@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/query-core'
 import { analyzeMutation, type MutationAnalysis } from './analysis.js'
 import { GolemCommitUnknownError, GolemPartialCommitError, GolemSessionError, GolemError } from './errors.js'
 import { sessionState, type SessionStamp, type SessionState } from './session-state.js'
-import { readGolemMeta } from './live.js'
+import { invalidateGolemReads } from './query-invalidation.js'
 import type { ClientManifest } from './manifest.js'
 import type { ExecuteRequest } from './transport.js'
 
@@ -122,20 +122,6 @@ export class Mutations {
   private invalidateCommitted(analysis: MutationAnalysis, stamp: SessionStamp): void {
     const unscoped = analysis.roots.some((root) => root.mutationScope.kind === 'unscoped')
     const models = new Set(analysis.roots.flatMap((root) => root.mutationScope.kind === 'models' ? root.mutationScope.models : []))
-    const selected = new Set(this.client.getQueryCache().getAll().filter((query) => {
-      const dependencies = readGolemMeta(query)?.analysis.dependencies
-      return dependencies !== undefined && (unscoped || dependencies.opaque || dependencies.models.some((model) => models.has(model)))
-    }))
-    // Route each commit through its existing read owner before TanStack marks
-    // stale/refetches. This also fences repeated writes while already stale;
-    // Query.invalidate() alone emits no second event in that interval.
-    for (const query of selected) {
-      if (!this.state.current(stamp)) return
-      readGolemMeta(query)?.invalidate(query)
-      // Cache notifications and refetch admission can synchronously reset the
-      // session. Finish one query before admitting the next old invalidation.
-      if (!this.state.current(stamp)) return
-      void this.client.invalidateQueries({ queryKey: query.queryKey, exact: true, predicate: (candidate) => candidate === query && this.state.current(stamp) })
-    }
+    void invalidateGolemReads({ queryClient: this.client, session: this.state, stamp, manifest: this.manifest }, { models: unscoped ? undefined : [...models] })
   }
 }

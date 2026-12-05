@@ -22,84 +22,84 @@ import type { GolemDocument, ResultFor, VariablesFor } from './types.js'
 
 type Variables = Readonly<Record<string, unknown>>
 
-export type GolemQueryOptions<TData> = Omit<UseQueryOptions<TData, Error, TData, readonly unknown[]>, 'queryKey' | 'queryFn' | 'meta' | 'structuralSharing'>
+export type GolemQueryOptions<TData, TSelected = TData> = Omit<UseQueryOptions<TData, Error, TSelected, readonly unknown[]>, 'queryKey' | 'queryFn' | 'meta' | 'structuralSharing'>
 
-export type GolemInfiniteQueryOptions<TPage> = Omit<
-  UseInfiniteQueryOptions<TPage, Error, InfiniteData<TPage, Cursor | null>, readonly unknown[], Cursor | null>,
+export type GolemInfiniteQueryOptions<TPage, TSelected = InfiniteData<TPage, Cursor | null>> = Omit<
+  UseInfiniteQueryOptions<TPage, Error, TSelected, readonly unknown[], Cursor | null>,
   'queryKey' | 'queryFn' | 'meta' | 'structuralSharing' | 'initialPageParam' | 'getNextPageParam'
 >
 
-export type GolemContinuationQueryOptions<TPage> = Omit<
-  UseInfiniteQueryOptions<TPage, Error, InfiniteData<TPage, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>,
+export type GolemContinuationQueryOptions<TPage, TSelected = InfiniteData<TPage, ContinuationPageParam>> = Omit<
+  UseInfiniteQueryOptions<TPage, Error, TSelected, readonly unknown[], ContinuationPageParam>,
   'queryKey' | 'queryFn' | 'meta' | 'structuralSharing' | 'initialPageParam' | 'getNextPageParam'
 >
 
 export type GolemMutationOptions<TData, TVariables, TContext = unknown> = Omit<UseMutationOptions<TData, Error, TVariables, TContext>, 'mutationFn'> & { readonly keepalive?: boolean }
 
-export function useGolemQuery<TDocument extends GolemDocument>(
+export function useGolemQuery<TDocument extends GolemDocument, TSelected = ResultFor<TDocument>>(
   document: TDocument,
   variables?: VariablesFor<TDocument>,
-  options?: GolemQueryOptions<ResultFor<TDocument>>,
-): UseQueryResult<ResultFor<TDocument>, Error> {
+  options?: GolemQueryOptions<ResultFor<TDocument>, TSelected>,
+): UseQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
   const base = useMemo(() => client.queryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
-  return useQuery({ ...options, ...base } as UseQueryOptions<ResultFor<TDocument>, Error, ResultFor<TDocument>, readonly unknown[]>)
+  return useQuery({ ...options, ...base } as UseQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[]>)
 }
 
-export function useGolemStaticQuery<TDocument extends GolemDocument>(
+export function useGolemStaticQuery<TDocument extends GolemDocument, TSelected = ResultFor<TDocument>>(
   document: TDocument,
   variables?: VariablesFor<TDocument>,
-  options?: GolemQueryOptions<ResultFor<TDocument>>,
-): UseQueryResult<ResultFor<TDocument>, Error> {
+  options?: GolemQueryOptions<ResultFor<TDocument>, TSelected>,
+): UseQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
   const base = useMemo(() => client.staticQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
-  return useQuery({ ...options, ...base } as UseQueryOptions<ResultFor<TDocument>, Error, ResultFor<TDocument>, readonly unknown[]>)
+  return useQuery({ ...options, ...base } as UseQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[]>)
 }
 
-export function useGolemInfiniteQuery<TDocument extends GolemDocument>(
+export function useGolemInfiniteQuery<TDocument extends GolemDocument, TSelected = InfiniteData<ResultFor<TDocument>, Cursor | null>>(
   document: TDocument,
   variables?: VariablesFor<TDocument>,
-  options?: GolemInfiniteQueryOptions<ResultFor<TDocument>>,
-): UseInfiniteQueryResult<InfiniteData<ResultFor<TDocument>, Cursor | null>, Error> {
+  options?: GolemInfiniteQueryOptions<ResultFor<TDocument>, TSelected>,
+): UseInfiniteQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
   const base = useMemo(() => client.infiniteQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
-  return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, InfiniteData<ResultFor<TDocument>, Cursor | null>, readonly unknown[], Cursor | null>)
+  return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[], Cursor | null>)
 }
 
-export function useGolemStaticInfiniteQuery<TDocument extends GolemDocument>(
+export function useGolemStaticInfiniteQuery<TDocument extends GolemDocument, TSelected = InfiniteData<ResultFor<TDocument>, Cursor | null>>(
   document: TDocument,
   variables?: VariablesFor<TDocument>,
-  options?: GolemInfiniteQueryOptions<ResultFor<TDocument>>,
-): UseInfiniteQueryResult<InfiniteData<ResultFor<TDocument>, Cursor | null>, Error> {
+  options?: GolemInfiniteQueryOptions<ResultFor<TDocument>, TSelected>,
+): UseInfiniteQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
   const base = useMemo(() => client.staticInfiniteQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
-  return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, InfiniteData<ResultFor<TDocument>, Cursor | null>, readonly unknown[], Cursor | null>)
+  return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[], Cursor | null>)
 }
 
-export function useGolemContinuationQuery<TDocument extends GolemDocument>(
+export function useGolemContinuationQuery<TDocument extends GolemDocument, TSelected = InfiniteData<ResultFor<TDocument>, ContinuationPageParam>>(
   document: TDocument,
   variables?: VariablesFor<TDocument>,
-  options?: GolemContinuationQueryOptions<ResultFor<TDocument>>,
-): UseInfiniteQueryResult<InfiniteData<ResultFor<TDocument>, ContinuationPageParam>, Error> {
+  options?: GolemContinuationQueryOptions<ResultFor<TDocument>, TSelected>,
+): UseInfiniteQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
   const base = useMemo(() => client.continuationQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
-  return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, InfiniteData<ResultFor<TDocument>, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>)
+  return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[], ContinuationPageParam>)
 }
 
-export function useGolemStaticContinuationQuery<TDocument extends GolemDocument>(
+export function useGolemStaticContinuationQuery<TDocument extends GolemDocument, TSelected = InfiniteData<ResultFor<TDocument>, ContinuationPageParam>>(
   document: TDocument,
   variables?: VariablesFor<TDocument>,
-  options?: GolemContinuationQueryOptions<ResultFor<TDocument>>,
-): UseInfiniteQueryResult<InfiniteData<ResultFor<TDocument>, ContinuationPageParam>, Error> {
+  options?: GolemContinuationQueryOptions<ResultFor<TDocument>, TSelected>,
+): UseInfiniteQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
   const base = useMemo(() => client.staticContinuationQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
-  return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, InfiniteData<ResultFor<TDocument>, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>)
+  return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[], ContinuationPageParam>)
 }
 
 export function useGolemMutation<TDocument extends GolemDocument, TContext = unknown>(

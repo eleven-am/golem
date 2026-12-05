@@ -47,6 +47,29 @@ Keep application adoption work outside Golem's task list. Consumer fixtures in
 this repository test Golem's compatibility boundaries; they do not certify an
 application migration or production deployment.
 
+## Client read and failure ownership
+
+The core client owns terminal live-query transitions, HTTP/GraphQL failure
+classification, and read invalidation. React hooks retain raw query identity
+and delegate result selection to TanStack observers; selected view shapes never
+replace the shared raw cache. A terminal failure fences pending work and closes
+sibling streams before publishing query error and FAILED status. Ordinary late
+failures retain accepted data; authorization/session boundaries and malformed protocol packets clear it.
+
+`errors.ts` owns safe classification and response status context. Transport
+response parsing retains status and retry metadata without discarding commit
+evidence or converting cancellation into a retryable network failure.
+`query-invalidation.ts` owns dependency selection and the complete session-fenced
+invalidation sequence for both public refresh and committed mutations. Document
+normalization uses the existing analyzer; unknown model filters reject before
+side effects. Opaque and variable-dependent reads remain conservative.
+
+These client additions are unreleased. The focused live-failure, failure,
+public-invalidation and selector regressions cover the new contracts; the full
+core/React suites and real generated-server acceptance remain required before
+release. Query-cost checking is a separate follow-up using server validation,
+not a copied browser formula. Session REST endpoints remain application-owned.
+
 <a id="verification"></a>
 
 ## Verification
