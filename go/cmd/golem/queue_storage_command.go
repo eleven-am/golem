@@ -9,13 +9,13 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/physical"
 	internalpostgresql "github.com/eleven-am/golem/go/internal/provider/postgresql"
 	internalsqlite "github.com/eleven-am/golem/go/internal/provider/sqlite"
 	queueprovider "github.com/eleven-am/golem/go/internal/queue/provider"
 	"github.com/eleven-am/golem/go/provider"
 	publicpostgresql "github.com/eleven-am/golem/go/provider/postgresql"
-	publicsqlite "github.com/eleven-am/golem/go/provider/sqlite"
 	"github.com/jmoiron/sqlx"
 	sqlitedriver "github.com/ncruces/go-sqlite3/driver"
 )
@@ -33,16 +33,21 @@ func runQueueStorage(ctx context.Context, args []string, stdout, stderr io.Write
 	kind := flags.String("provider", "", "database provider")
 	dsn := flags.String("dsn", "", "explicit existing database data source name")
 	namespace := flags.String("system-namespace", "", "existing provider system namespace")
-	profile := flags.String("sqlite-profile", "local", "SQLite profile: local, network, or network-wal")
-	if err := flags.Parse(args[2:]); err != nil || flags.NArg() != 0 || *dsn == "" || (*kind != "sqlite" && *kind != "postgresql") || (*profile != "local" && *profile != "network" && *profile != "network-wal") || (*kind == "postgresql" && *profile != "local") || (*kind == "sqlite" && *namespace != "" && *namespace != "main") {
+	profileName := flags.String("sqlite-profile", string(sqliteProfileLocal), sqliteProfileHelp)
+	if err := flags.Parse(args[2:]); err != nil || flags.NArg() != 0 || *dsn == "" || (*kind != "sqlite" && *kind != "postgresql") || (*kind == "sqlite" && *namespace != "" && *namespace != "main") {
 		writeError(stderr, errors.New("queue storage arguments are invalid; upgrade requires all queue producers and workers to be stopped"))
+		return 2
+	}
+	profile, profileErr := parseSQLiteProfile(ir.Provider(*kind), *profileName)
+	if profileErr != nil {
+		writeError(stderr, profileErr)
 		return 2
 	}
 	var database *provider.Database
 	var store queueprovider.Store
 	var err error
 	if *kind == "sqlite" {
-		value, parseErr := existingQueueSQLiteDSN(*dsn, operation == "inspect", *profile == "network-wal")
+		value, parseErr := existingQueueSQLiteDSN(*dsn, operation == "inspect", profile == sqliteProfileNetworkWAL)
 		if parseErr != nil {
 			writeError(stderr, errors.New("queue storage requires an explicit existing file-backed SQLite database"))
 			return 2
@@ -61,15 +66,7 @@ func runQueueStorage(ctx context.Context, args []string, stdout, stderr io.Write
 				store, err = internalsqlite.New().QueueStore(readOnly, nil)
 			}
 		} else {
-			config := publicsqlite.Config{DataSourceName: value}
-			switch *profile {
-			case "local":
-				database, err = publicsqlite.Open(ctx, config)
-			case "network":
-				database, err = publicsqlite.OpenNetworkFilesystem(ctx, config)
-			case "network-wal":
-				database, err = publicsqlite.OpenNetworkFilesystemWAL(ctx, config)
-			}
+			database, err = profile.open(ctx, value)
 			if err == nil {
 				store, err = internalsqlite.New().QueueStore(database.UnsafeSQLX(), nil)
 			}

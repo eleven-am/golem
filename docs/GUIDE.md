@@ -6170,6 +6170,21 @@ concurrency inside the process. Choose
 `sqlite.OpenNetworkFilesystem` when anything else must open the file while the
 application runs.
 
+Use the same profile when applying migrations and running doctor:
+
+```sh
+golem migration apply --provider sqlite --dsn "file:/data/application.sqlite" --sqlite-profile network-wal
+golem doctor --schema ./schema --provider sqlite --dsn "file:/data/application.sqlite" --sqlite-profile network-wal --json
+```
+
+Both commands accept `local` (the default), `network` for rollback journaling,
+and `network-wal` for WAL with exclusive locking. Stop the application and all
+other database users before running either command with `network-wal`; the
+command needs exclusive access for its lifetime and closes its handle before
+returning. Doctor requires an existing database. Non-local SQLite profiles are
+rejected for PostgreSQL. Profile selection does not verify a NAS mount's locking
+or durability guarantees.
+
 A rollback-journal database opened with this profile is converted to WAL. The
 reverse needs no manual step. On a filesystem that rejects the `-shm` file, a
 connection without exclusive locking cannot read a WAL database at all, so

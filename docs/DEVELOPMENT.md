@@ -94,11 +94,39 @@ For the browser client, install with `npm --prefix client ci --strict-peer-deps`
 then use the workspace build, type-check and test scripts in `client/package.json`.
 The shared development tools require Node 22.22.2, 24.15 or later in those major
 lines, or Node 26 and later. Public SDKs retain Node >=20.19 with GraphQL 16.
-TypeScript 6.0.3 is the newest compatible compiler: gql.tada's language-service
-plugin currently accepts TypeScript 5 and 6, so TypeScript 7 is excluded.
+TypeScript 6.0.3 remains the selected compiler. The current GraphQL language
+plugin accepts TypeScript 5 and 6, but its TypeScript 7 range starts at
+7.1.0-0; stable 7.0.2 is outside that range. gql.tada 1.11.6 declares TypeScript
+6 support, but npm 11.16.0's strict resolver selects an incompatible automatic
+TypeScript 7 peer for that graph. The lockfile retains the working gql.tada
+1.11.5 graph. Accept an update only when the complete workspace resolves and
+installs with strict peer checks.
 For the Prisma backend, use `make ts-install`, `make ts-build` and `make ts-test`.
 These are independent workspaces; a client-only change does not require rebuilding
 the Prisma backend.
+
+Custom GraphQL scalars use gqlgen's function-backed
+`github.com/99designs/gqlgen/graphql.Any` model. Upstream resolves this name through
+`MarshalAny` and `UnmarshalAny`; the absence of an `Any` type is not a generation
+defect. Replacing it with bare `any` can omit those codecs. Exercise nested scalar
+inputs with `TestCustomScalarExecutableGeneration`, the complete CLI lifecycle
+with `TestCustomScalarInspectCheckAndDoctor`, and actual wire values with
+`TestFreshGeneratedGQLGenHTTPExactScalarAndRenamedEnumContract`.
+
+Compare generated content hashes as well as `GenerationDigest` when updating
+gqlgen. The digest identifies schema, provider, generator and artifact inventory;
+it excludes artifact bytes. Executable output can change while the generation
+digest stays the same. Do not bump unrelated ABIs to manufacture a digest change.
+
+`migration apply`, `doctor` and queue storage commands share the CLI's SQLite
+profile parser and public provider opener. The default is `local`; `network`
+selects rollback journaling and `network-wal` selects exclusive WAL. Doctor
+retains its existing-file DSN guard, and queue inspection retains its raw
+read-only connection rather than running public-opener maintenance. Profile
+arguments are validated before module recovery or database access. Exercise the
+actual CLI lifecycle with `TestSQLiteProfilesMigrationAndDoctor`, including
+journal/locking state, repeated application and refusal of a competing handle.
+These local-file checks establish profile behavior, not NAS performance.
 
 Before the first local `scripts/verify.sh database-bound` or
 `scripts/verify.sh oracle-failure-and-event` run, explicitly cache the pinned
@@ -476,6 +504,22 @@ The merged lock-read evaluates the target row's own columns on the version it
 locked, but a statement cannot see other tables after its start. That is why a
 reader that reads any other table, or that cannot be proven not to, uses the
 fresh-read path; the price is the second statement go/v0.6.6 paid.
+<a id="row-locks-nullable-unique-values"></a>
+
+### Nullable unique values
+
+Scalar identity verification requires complete before/after projections, including
+the primary key and all unique-key fields when an identity may change. A present
+SQL NULL in a nullable unique field is a complete projected value. The shared
+row decoder enforces schema nullability before the verifier receives a result;
+primary and other required fields still reject NULL. Keep missing-field checks
+separate from nullability rather than imposing another non-NULL policy on the
+flattened identity projection.
+
+`TestNullableUniqueScalarUpdatesAcrossProviders` exercises nullable transitions,
+unrelated composite uniques, real conflicts and transaction rollback.
+`TestFreshGeneratedNullableUniqueGraphQLUpdates` covers the generated HTTP path.
+The batch renderer retains its separate restriction on authoring identity fields.
 <!-- /chapter:row-locks -->
 
 <!-- chapter:continuations -->

@@ -17,25 +17,25 @@ import (
 func TestDependencyLicenseAuthorityIsCanonicalDigestBoundAndDetached(t *testing.T) {
 	root := dependencyLicenseModuleRoot(t)
 	encoded := dependencyLicenseRead(t, root, DependencyLicenseAuthorityPath)
-	if got := DependencyLicenseAuthorityDigest(encoded); got != "c04c105a040b6f6db9f4cf94c4f743b8ac91959b4b5eca13bac66bcc39f2a323" {
+	if got := DependencyLicenseAuthorityDigest(encoded); got != "d6fc46f75915961f76bf3d4216c1752fb91e530fdc530f8707152c9d0a04220a" {
 		t.Fatalf("dependency license authority digest=%s", got)
 	}
-	if DependencyLicenseAuthoritySHA256 != "c04c105a040b6f6db9f4cf94c4f743b8ac91959b4b5eca13bac66bcc39f2a323" {
+	if DependencyLicenseAuthoritySHA256 != "d6fc46f75915961f76bf3d4216c1752fb91e530fdc530f8707152c9d0a04220a" {
 		t.Fatalf("dependency license source digest=%s", DependencyLicenseAuthoritySHA256)
 	}
 	value, err := ParseDependencyLicenseAuthority(encoded, DependencyLicenseAuthoritySHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Project.Path != "LICENSE" || value.Project.LicenseDeclared != "LicenseRef-Golem-GPLv3-Unspecified" || value.Project.SHA256 != "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986" || value.Notices.Path != "THIRD_PARTY_NOTICES" || value.Notices.SHA256 != "7a0f90a5f3ae5a508fbf3a7cd5c4674ad2ffd4a2415775c126a2f2ec5630936b" {
+	if value.Project.Path != "LICENSE" || value.Project.LicenseDeclared != "LicenseRef-Golem-GPLv3-Unspecified" || value.Project.SHA256 != "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986" || value.Notices.Path != "THIRD_PARTY_NOTICES" || value.Notices.SHA256 != "dcd1f81d40adc21325e296e557a497a495f6ce9081f31aea5408d551fc79ad89" {
 		t.Fatalf("project/notices authority=%+v %+v", value.Project, value.Notices)
 	}
 	want := []DependencyLicense{
 		{Module: "github.com/klauspost/compress", Version: "v1.20.5", LicenseDeclared: "LicenseRef-Klauspost-Compress-Composite", LicenseSHA256: "0d9e582ee4bff57bf1189c9e514e6da7ce277f9cd3bc2d488b22fbb39a6d87cf"},
 		{Module: "github.com/nats-io/nats.go", Version: "v1.56.0", LicenseDeclared: "Apache-2.0", LicenseSHA256: "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"},
-		{Module: "github.com/nats-io/nkeys", Version: "v0.4.17", LicenseDeclared: "Apache-2.0", LicenseSHA256: "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"},
+		{Module: "github.com/nats-io/nkeys", Version: "v0.4.18", LicenseDeclared: "Apache-2.0", LicenseSHA256: "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"},
 		{Module: "github.com/nats-io/nuid", Version: "v1.0.1", LicenseDeclared: "Apache-2.0", LicenseSHA256: "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"},
-		{Module: "golang.org/x/crypto", Version: "v0.59.0", LicenseDeclared: "BSD-3-Clause", LicenseSHA256: "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"},
+		{Module: "golang.org/x/crypto", Version: "v0.60.0", LicenseDeclared: "BSD-3-Clause", LicenseSHA256: "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"},
 		{Module: "golang.org/x/sys", Version: "v0.50.0", LicenseDeclared: "BSD-3-Clause", LicenseSHA256: "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"},
 	}
 	if len(value.Dependencies) != len(want) {

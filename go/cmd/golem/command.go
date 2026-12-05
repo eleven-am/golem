@@ -35,7 +35,7 @@ import (
 
 const usage = `usage:
   golem version [--json]
-  golem doctor --provider <sqlite|postgresql> --dsn <explicit> [--schema <pattern>] [--root <name>] [--migrations <path>] [--json]
+  golem doctor --provider <sqlite|postgresql> --dsn <explicit> [--sqlite-profile <local|network|network-wal>] [--schema <pattern>] [--root <name>] [--migrations <path>] [--json]
   golem inspect  [--schema <pattern>] [--root <name>] [--manifest <path>]
   golem generate --app-out <directory> [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]
   golem check    --app-out <directory> [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]
@@ -43,7 +43,7 @@ const usage = `usage:
   golem migration plan [--schema <pattern>] [--root <name>] [--migrations <path>] [--migration <id>] [--provider <sqlite|postgresql>] [--json]
   golem migration backfill attach --migration <id> --field <Model.Field> --file <path> [--migrations <path>]
   golem migration data new --name <slug> --field <Model.Field> --file <path> [--schema <pattern>] [--root <name>] [--migrations <path>] [--approve <operation-id> ...]
-  golem migration apply --provider <sqlite|postgresql> --dsn <explicit> [--migrations <path>]
+  golem migration apply --provider <sqlite|postgresql> --dsn <explicit> [--sqlite-profile <local|network|network-wal>] [--migrations <path>]
   golem queue storage inspect --provider <sqlite|postgresql> --dsn <explicit> [--system-namespace <name>] [--sqlite-profile <local|network|network-wal>]
   golem queue storage upgrade --provider <sqlite|postgresql> --dsn <explicit> [--system-namespace <name>] [--sqlite-profile <local|network|network-wal>]
     Queue storage upgrade requires all queue producers and workers, including older binaries, to have stopped.`

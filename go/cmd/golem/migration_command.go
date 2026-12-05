@@ -272,6 +272,7 @@ func runMigrationApply(ctx context.Context, directory string, args []string, std
 	flags.SetOutput(stderr)
 	providerName := flags.String("provider", "", "database provider (sqlite or postgresql)")
 	dsn := flags.String("dsn", "", "explicit provider data source name")
+	sqliteProfileName := flags.String("sqlite-profile", string(sqliteProfileLocal), sqliteProfileHelp)
 	migrations := flags.String("migrations", workflow.DefaultRoot, "module-relative migration history root")
 	if err := flags.Parse(args); err != nil || *providerName == "" || *dsn == "" || flags.NArg() != 0 {
 		writeError(stderr, errors.New(usage))
@@ -280,6 +281,11 @@ func runMigrationApply(ctx context.Context, directory string, args []string, std
 	providerID := ir.Provider(*providerName)
 	if providerID != ir.SQLite && providerID != ir.PostgreSQL {
 		writeError(stderr, fmt.Errorf("unsupported migration provider %q", *providerName))
+		return 2
+	}
+	profile, err := parseSQLiteProfile(providerID, *sqliteProfileName)
+	if err != nil {
+		writeError(stderr, err)
 		return 2
 	}
 	migrationRoot, err := canonicalMigrationRoot(*migrations)
@@ -316,7 +322,7 @@ func runMigrationApply(ctx context.Context, directory string, args []string, std
 		writeError(stderr, fmt.Errorf("reviewed migration history does not declare provider %s", providerID))
 		return 1
 	}
-	applied, err := applyReviewedHistory(ctx, providerID, *dsn, history)
+	applied, err := applyReviewedHistory(ctx, providerID, *dsn, profile, history)
 	if err != nil {
 		writeError(stderr, err)
 		return 1
@@ -387,16 +393,16 @@ func providerRenderer(provider ir.Provider) (func(migration.ManifestEntry) ([]by
 	}
 }
 
-func applyReviewedHistory(ctx context.Context, provider ir.Provider, dsn string, history workflow.History) ([]migration.MigrationID, error) {
+func applyReviewedHistory(ctx context.Context, provider ir.Provider, dsn string, profile sqliteProfile, history workflow.History) ([]migration.MigrationID, error) {
 	switch provider {
 	case ir.SQLite:
 		value := sqlite.New()
-		database, _, err := value.Open(ctx, dsn)
+		database, err := profile.open(ctx, dsn)
 		if err != nil {
 			return nil, errors.New("open sqlite database: connection or capability validation failed")
 		}
 		defer database.Close()
-		return applyPending(ctx, database, history, value.ReadLedger, value.ApplyMigration)
+		return applyPending(ctx, database.UnsafeSQLX(), history, value.ReadLedger, value.ApplyMigration)
 	case ir.PostgreSQL:
 		value := postgresql.New()
 		database, _, err := value.Open(ctx, dsn)

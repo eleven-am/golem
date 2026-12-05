@@ -104,7 +104,7 @@ with_private_postgresql() (
 	# Short path avoids Unix-socket path limits on both Linux and macOS.
 	owned_root="$(mktemp -d /tmp/golem-pg.XXXXXXXX)" || return 1
 	cleanup_private_postgresql() {
-		local result=$?
+		local result="$1" owned_root="$2" pg_bin="$3"
 		trap - EXIT INT TERM
 		if [ -f "$owned_root/data/postmaster.pid" ]; then
 			if ! "$pg_bin/pg_ctl" -D "$owned_root/data" -m immediate -w -t 30 stop >>"$owned_root/server.log" 2>&1; then
@@ -118,7 +118,9 @@ with_private_postgresql() (
 		fi
 		exit "$result"
 	}
-	trap cleanup_private_postgresql EXIT
+	local cleanup_command
+	printf -v cleanup_command 'cleanup_private_postgresql "$?" %q %q' "$owned_root" "$pg_bin"
+	trap "$cleanup_command" EXIT
 	trap 'exit 130' INT
 	trap 'exit 143' TERM
 	chmod 700 "$owned_root" || return 1

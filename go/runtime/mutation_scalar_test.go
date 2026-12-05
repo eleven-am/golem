@@ -19,6 +19,7 @@ import (
 	policysql "github.com/eleven-am/golem/go/internal/policy/sql"
 	postgresprovider "github.com/eleven-am/golem/go/internal/provider/postgresql"
 	sqliteprovider "github.com/eleven-am/golem/go/internal/provider/sqlite"
+	readdecode "github.com/eleven-am/golem/go/internal/read/decode"
 	"github.com/eleven-am/golem/go/internal/testenv"
 	"github.com/jmoiron/sqlx"
 )
@@ -197,6 +198,35 @@ func TestScalarMutationIdentityMismatchRollsBack(t *testing.T) {
 	}
 	if err := database.GetContext(ctx, &count, `SELECT COUNT(*) FROM "posts" WHERE "id" = ?`, scalarMutationUUIDText(11)); err != nil || count != 0 {
 		t.Fatalf("new identity rows=%d err=%v", count, err)
+	}
+}
+
+func TestScalarMutationIdentityTupleRejectsMissingProjection(t *testing.T) {
+	field := policyir.FieldID{1}
+	_, err := scalarMutationIdentityTuple(mutationir.Update, []scalarMutationStatementResult{{role: mutationsql.SelectPreImage, fields: map[policyir.FieldID]any{}}}, 0, []policyir.FieldID{field})
+	var failure *scalarMutationFailure
+	if !errors.As(err, &failure) || failure.kind != scalarMutationInvariant {
+		t.Fatalf("missing identity projection was accepted: %v", err)
+	}
+}
+
+func TestScalarMutationRequiredIdentityFieldsRejectNull(t *testing.T) {
+	fixture := schematest.NewNullableUnique(t)
+	for _, provider := range []policyir.Provider{policyir.ProviderSQLite, policyir.ProviderPostgreSQL} {
+		for _, key := range []struct {
+			name  string
+			field golem.FieldID
+		}{{"primary", fixture.CategoryID}, {"unique owner", fixture.OwnerID}, {"unique name", fixture.Name}} {
+			t.Run(string(provider)+"/"+key.name, func(t *testing.T) {
+				decoder, err := readdecode.NewFields(policyir.ModelID(fixture.Category), fixture.Registry, provider, []policyir.FieldID{policyir.FieldID(key.field)})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := decoder.Values([]any{nil}); err == nil {
+					t.Fatal("NULL in a required identity field was accepted by the mutation row decoder")
+				}
+			})
+		}
 	}
 }
 
