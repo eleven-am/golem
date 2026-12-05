@@ -1,7 +1,7 @@
 # Golem user guide
 
 **Go module:** `go/v0.9.3`
-**TypeScript / React client:** `0.3.1`
+**TypeScript / React client:** `0.3.2`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
@@ -6711,10 +6711,10 @@ Client-side failures: `GolemConfigurationError` (bad setup), `GolemDocumentError
 - `@tanstack/query-core` 5.
 - A socket deadline for every principal. See [The socket deadline](#application-the-socket-deadline).
 
-### Unreleased client improvements
+### Client 0.3.2 improvements
 
-The APIs and corrections in this section are prepared for the next client
-release. Published client and React packages at `0.3.1` do not yet include them.
+The APIs and corrections in this section are available in matching client and
+React packages at `0.3.2`.
 
 #### Classify failures
 
@@ -6922,9 +6922,9 @@ page chain, disposes the old socket and discovers the current data identity;
 other TanStack cache entries remain available. `operation-invalidation-v1` can
 be required alongside the incarnation capability.
 
-#### Unreleased typed selectors and terminal failures
+#### Client 0.3.2 typed selectors and terminal failures
 
-The next client release allows a result mapper on every query hook. With the
+Client 0.3.2 allows a result mapper on every query hook. With the
 application's configured gql.tada `graphql` function:
 
 ```tsx
@@ -7305,7 +7305,8 @@ before running either command with `network-wal`, which requires exclusive
 access. These flags do not establish NAS locking or performance guarantees.
 
 This patch also refreshes compatible Go dependencies, browser development tools
-and license evidence. Browser client and React packages 0.3.1 remain current.
+and license evidence. Browser client and React packages were 0.3.1 when this Go
+patch shipped; the current matching browser packages are 0.3.2.
 For applications already on v0.9.2, these fixes require no schema migration or
 binding regeneration: run `go mod tidy`, rebuild and test. Applications upgrading
 from before v0.9.1 must also follow its regeneration instructions below.

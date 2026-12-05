@@ -25,7 +25,7 @@ and plain `v*` for the Prisma/NestJS packages.
 
 ## Start with Go
 
-The documented release is **go/v0.9.3**, with browser client **0.3.1**.
+The documented release is **go/v0.9.3**, with browser client **0.3.2**.
 Use Go **1.26.11 or later**, matching CLI/library versions, and regenerate your
 application and client manifest when upgrading.
 

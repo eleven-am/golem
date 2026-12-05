@@ -64,10 +64,10 @@ invalidation sequence for both public refresh and committed mutations. Document
 normalization uses the existing analyzer; unknown model filters reject before
 side effects. Opaque and variable-dependent reads remain conservative.
 
-These client additions are unreleased. The focused live-failure, failure,
-public-invalidation and selector regressions cover the new contracts; the full
-core/React suites and real generated-server acceptance remain required before
-release. Query-cost checking is a separate follow-up using server validation,
+These client additions ship in 0.3.2. The focused live-failure, failure,
+public-invalidation and selector regressions cover the new contracts. The full
+core/React suites, package builds and real generated-server acceptance passed
+for this release. Query-cost checking is a separate follow-up using server validation,
 not a copied browser formula. Session REST endpoints remain application-owned.
 
 <a id="verification"></a>
@@ -213,7 +213,7 @@ Prisma/NestJS packages. A tag in one namespace does not release the others.
    package versions and distribution tags. Workflow definitions in
    `.github/workflows/` are the executable release authority.
 
-Current documented releases are Go 0.9.2 and browser client 0.3.1. The Go release
+Current documented releases are Go 0.9.3 and browser client 0.3.2. The Go release
 requires Go 1.26.11 or later. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. After a V4 commit, rollback must
 retain V4 readers. NAS measurements and production rollout remain unverified.
