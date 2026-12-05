@@ -1,7 +1,7 @@
 import { CancelledError, replaceEqualDeep, type Query, type QueryCacheNotifyEvent, type QueryClient, type QueryFunctionContext } from '@tanstack/query-core'
 import { assertLive, streamRequest, type DocumentAnalysis, type StaticDocumentAnalysis, type LivePlan, type StreamPlan } from './analysis.js'
 import { Coalescer, COALESCE_MAX_WAIT_MS, COALESCE_WINDOW_MS } from './coalescer.js'
-import { GolemNotFoundError, GolemProtocolError, GolemError } from './errors.js'
+import { GolemNotFoundError, GolemProtocolError, GolemError, classifyGolemError } from './errors.js'
 import type { ClientManifest } from './manifest.js'
 import { applyRemoval, decideUpdate, EMPTY_MERGE_STATE, noteChange, parseVersion, resolveResponse, type MergeState } from './merge.js'
 import { backoffDelay } from './protocol.js'
@@ -36,10 +36,9 @@ export const REASON_DEPENDENCY_CHANGED = 'DEPENDENCY_CHANGED'
 
 export type LiveState = 'CONNECTING' | 'LIVE' | 'RECOVERING' | 'LIMIT' | 'FORBIDDEN' | 'NOT_FOUND' | 'FAILED'
 
-export interface LiveStatus {
-  readonly state: LiveState
-  readonly error: Error | undefined
-}
+export type LiveStatus =
+  | { readonly state: 'FAILED'; readonly error: Error }
+  | { readonly state: Exclude<LiveState, 'FAILED'>; readonly error: Error | undefined }
 
 export interface GolemQueryMeta {
   readonly mode?: never
@@ -647,12 +646,24 @@ export class LiveSync {
   }
 
   private fail(entry: Entry, error: Error): void {
-    this.invalidate(entry)
+    if (entry.closed) return
+    const generation = this.authGeneration
+    this.advanceGeneration(entry)
+    entry.outage = true
+    entry.notFound = undefined
+    entry.coalescer.cancel()
+    const kind = classifyGolemError(error).kind
+    if (error instanceof GolemProtocolError || kind === 'unauthenticated' || kind === 'forbidden') void this.clearQuery(entry.query)
+    else void entry.query.cancel({ silent: true, revert: false })
+    if (entry.closed || generation !== this.authGeneration) return
     entry.failure = error
     for (const stream of entry.streams) {
       this.stopStream(stream)
       stream.phase = 'failed'
     }
+    if (entry.closed || generation !== this.authGeneration) return
+    entry.query.setState({ error, errorUpdatedAt: Date.now(), errorUpdateCount: entry.query.state.errorUpdateCount + 1, status: 'error', fetchStatus: 'idle', fetchFailureCount: 1, fetchFailureReason: error })
+    if (entry.closed || generation !== this.authGeneration) return
     this.publish(entry)
     this.releaseWaiters(entry)
     this.retryLimited()
@@ -697,7 +708,7 @@ export class LiveSync {
         this.expireCredentials()
         return
       case 'fatal':
-        this.endFatal(entry, stream, end.error)
+        this.fail(entry, end.error)
         return
       case 'complete':
         this.reopen(entry, stream, this.backoff(stream))
@@ -729,7 +740,7 @@ export class LiveSync {
         this.endStream(entry, stream, 'limit')
         return
       default:
-        this.endFatal(entry, stream, first ?? new GolemProtocolError('a stream ended with an empty error list'))
+        this.fail(entry, first ?? new GolemProtocolError('a stream ended with an empty error list'))
     }
   }
 
@@ -747,16 +758,6 @@ export class LiveSync {
       this.releaseWaiters(entry)
       this.retryLimited()
     }
-  }
-
-  private endFatal(entry: Entry, stream: StreamState, error: Error): void {
-    this.invalidate(entry)
-    this.stopStream(stream)
-    stream.phase = 'failed'
-    entry.failure = error
-    this.publish(entry)
-    this.releaseWaiters(entry)
-    this.retryLimited()
   }
 
   private backoff(stream: StreamState): number {
@@ -807,7 +808,7 @@ export class LiveSync {
   }
 
   private statusFor(entry: Entry): LiveStatus {
-    if (entry.failure !== undefined || entry.streams.some((stream) => stream.phase === 'failed')) {
+    if (entry.failure !== undefined) {
       return { state: 'FAILED', error: entry.failure }
     }
     if (entry.streams.some((stream) => stream.phase === 'forbidden')) {

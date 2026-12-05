@@ -1,7 +1,7 @@
 # Golem user guide
 
 **Go module:** `go/v0.9.3`
-**TypeScript / React client:** `0.3.1`
+**TypeScript / React client:** `0.3.2`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
@@ -6371,7 +6371,7 @@ Live GraphQL for golem servers, without a UI framework: `GolemClient`, the live 
 npm install @eleven-am/golem-client @tanstack/query-core graphql graphql-ws
 ```
 
-Peer dependencies: `@tanstack/query-core` ^5, `graphql` ^16, `graphql-ws` ^6.
+Peer dependencies: `@tanstack/query-core` ^5, `graphql` ^16 or ^17, `graphql-ws` ^6. Use GraphQL 16 on Node 20; GraphQL 17 requires Node 22, Node 24, or Node 26 and later.
 
 <a id="client-golemclient"></a>
 
@@ -6711,6 +6711,98 @@ Client-side failures: `GolemConfigurationError` (bad setup), `GolemDocumentError
 - `@tanstack/query-core` 5.
 - A socket deadline for every principal. See [The socket deadline](#application-the-socket-deadline).
 
+### Client 0.3.2 improvements
+
+The APIs and corrections in this section are available in matching client and
+React packages at `0.3.2`.
+
+#### Classify failures
+
+`classifyGolemError(error)` returns a safe display message and a stable `kind`:
+`unauthenticated`, `forbidden`, `notFound`, `rateLimited`, `input`, `limit`,
+`contractMismatch`, `protocolMismatch`, `network`, `server` or `unknown`.
+Import it from `@eleven-am/golem-client`.
+
+HTTP status takes precedence: every 401 is unauthenticated even when its body is
+text, empty or malformed; 403 is forbidden, 404 is notFound, 429 is rateLimited,
+and 5xx is server. A valid `Retry-After` header becomes `retryAfterMs`, in
+milliseconds, for a rate limit. Public input diagnostics retain `code` and
+`reason`; query/input budget refusals retain `code`, `cost`, `limit` and `max`
+when supplied. Server and unknown failures use generic display messages rather
+than server-internal text. Fetch/body-read failures are typed at the transport;
+intentional caller cancellation remains cancellation.
+
+Classification does not authorize retries. The original error still carries
+partial/unknown commit evidence and remains non-retryable. Read back an
+uncertain write rather than replaying it because of a status or failure kind.
+A generic terminal stream error is not automatically a query-limit failure.
+
+#### Refresh static queries
+
+After an application job changes server data, use the public helper rather
+than matching query-key internals:
+
+```ts
+import { invalidateGolemQueries } from '@eleven-am/golem-client'
+
+await invalidateGolemQueries(queryClient, { static: true })
+await invalidateGolemQueries(queryClient, { static: true, models: ['Post'] })
+await invalidateGolemQueries(queryClient, { document: POSTS })
+```
+
+The helper marks matching Golem reads stale and waits for active refetches.
+Inactive reads refetch when next observed. `static: true` selects static reads,
+`static: false` selects live reads, and omitting it selects both. A document
+filter covers its cached variables and pagination variants. Model names use
+the generated manifest; an unknown name rejects before invalidation, and an
+empty model list selects nothing. Filters combine. Unrelated TanStack queries
+are untouched; a QueryClient with no active GolemClient is a no-op.
+`client.invalidateQueries(filters)` exposes the same operation.
+
+Dependency matching is conservative. Variable filters/orderings can depend on
+related models, and opaque/computed resolvers can have undeclared dependencies.
+Those reads may also refresh when a model filter is supplied. The SDK preserves
+session fences and page-chain reset behavior while invalidating.
+
+A computed DTO selection without declared invalidation support can still be
+non-live. `golem.Requires` for parent field loading does not by itself establish
+all cross-model refresh dependencies. Choose a static hook explicitly and call
+the helper from an application refresh trigger. There is no automatic switch
+from live to static and no implicit `refreshOn` behavior.
+
+#### Cookie sessions
+
+The application owns its session and OAuth endpoints. Configure the HTTP
+transport to include cookies when the GraphQL endpoint requires them:
+
+```ts
+const cookieFetch: typeof globalThis.fetch = (input, init) =>
+  globalThis.fetch(input, { ...init, credentials: 'include' })
+
+const client = new GolemClient({
+  queryClient,
+  url: graphqlURL,
+  manifest: golemClientManifest,
+  fetch: cookieFetch,
+})
+```
+
+The `credentials` callback supplies headers and connection parameters; it is
+not Fetch's `credentials` option. Browser WebSockets send eligible cookies
+automatically. Keep session cookies HttpOnly, configure Secure/SameSite and
+credentialed CORS for the deployment, and validate browser-supplied Origin on
+the application's HTTP and WebSocket authentication boundaries. JavaScript
+does not set the browser's Origin header or read the HttpOnly cookie. Tokens
+need not be placed in JavaScript storage.
+
+Handle `unauthenticated` as an authentication state rather than a render crash.
+If the application's bootstrap detects a stale cookie, it can clear it through
+its own DELETE session endpoint and allow one bootstrap-read retry. Keep the
+login route usable when that retry is also unauthenticated. Call
+`client.resetSession()` when the principal/profile changes or logs out; handle
+any authentication refusal from readiness explicitly. Do not retry mutations
+through this bootstrap recovery.
+
 <!-- /chapter:client -->
 
 <!-- chapter:react -->
@@ -6829,6 +6921,38 @@ each principal/profile switch or logout. Reset clears every Golem query and
 page chain, disposes the old socket and discovers the current data identity;
 other TanStack cache entries remain available. `operation-invalidation-v1` can
 be required alongside the incarnation capability.
+
+#### Client 0.3.2 typed selectors and terminal failures
+
+Client 0.3.2 allows a result mapper on every query hook. With the
+application's configured gql.tada `graphql` function:
+
+```tsx
+const USERS = graphql(`query UserNames($take: Int!) {
+  users(take: $take) { id handle }
+}`)
+
+const names = useGolemQuery(USERS, { take: 20 }, {
+  enabled: signedIn,
+  select: (result) => result.users.map((user) => user.handle),
+})
+```
+
+The selected result type is inferred. This also applies to static,
+infinite and continuation hooks. Infinite/continuation selectors receive the
+whole `InfiniteData` value, including `pages` and `pageParams`. The SDK still
+owns query keys, query functions, metadata, pagination and structural sharing.
+Different selectors over the same document/variables share the raw cache and
+live subscription; selectors run again as accepted snapshots change.
+
+A terminal stream refusal sets the query error, including before its first
+snapshot, and FAILED always carries its original error. A late ordinary failure
+retains the last accepted data, matching refetch-error behavior. Authentication
+or authorization loss, malformed protocol packets and session changes continue
+clearing protected data.
+Transient reconnect/backoff remains recovery rather than a terminal error.
+Use `classifyGolemError(query.error)` for display and authentication decisions;
+do not fabricate a second live-failure error in application code.
 
 <a id="react-usegolemmutation"></a>
 
@@ -7181,7 +7305,8 @@ before running either command with `network-wal`, which requires exclusive
 access. These flags do not establish NAS locking or performance guarantees.
 
 This patch also refreshes compatible Go dependencies, browser development tools
-and license evidence. Browser client and React packages 0.3.1 remain current.
+and license evidence. Browser client and React packages were 0.3.1 when this Go
+patch shipped; the current matching browser packages are 0.3.2.
 For applications already on v0.9.2, these fixes require no schema migration or
 binding regeneration: run `go mod tidy`, rebuild and test. Applications upgrading
 from before v0.9.1 must also follow its regeneration instructions below.

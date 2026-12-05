@@ -1,5 +1,23 @@
 export type PathSegment = string | number
 
+export interface GolemHttpContext {
+  readonly status: number
+  readonly retryAfterMs?: number
+}
+
+export type GolemFailureKind = 'unauthenticated' | 'forbidden' | 'notFound' | 'rateLimited' | 'input' | 'limit' | 'contractMismatch' | 'protocolMismatch' | 'network' | 'server' | 'unknown'
+
+export interface GolemFailure {
+  readonly kind: GolemFailureKind
+  readonly message: string
+  readonly code?: string
+  readonly reason?: string
+  readonly retryAfterMs?: number
+  readonly cost?: number
+  readonly limit?: string
+  readonly max?: number
+}
+
 export interface GraphQLErrorShape {
   readonly message: string
   readonly path?: ReadonlyArray<PathSegment>
@@ -19,8 +37,9 @@ export class GolemError extends Error {
   readonly path: ReadonlyArray<PathSegment> | undefined
   readonly extensions: Readonly<Record<string, unknown>>
   readonly retryable: boolean
+  readonly http: GolemHttpContext | undefined
 
-  constructor(shape: GraphQLErrorShape, retryable = true) {
+  constructor(shape: GraphQLErrorShape, retryable = true, http?: GolemHttpContext) {
     super(shape.message)
     this.name = new.target.name
     const extensions = shape.extensions ?? {}
@@ -28,24 +47,25 @@ export class GolemError extends Error {
     this.path = shape.path
     this.extensions = extensions
     this.retryable = retryable
+    this.http = http === undefined ? undefined : { ...http }
   }
 }
 
 export class GolemProtocolMismatchError extends GolemError {
-  constructor(shape: GraphQLErrorShape) {
-    super(shape, false)
+  constructor(shape: GraphQLErrorShape, http?: GolemHttpContext) {
+    super(shape, false, http)
   }
 }
 
 export class GolemContractMismatchError extends GolemError {
-  constructor(shape: GraphQLErrorShape) {
-    super(shape, false)
+  constructor(shape: GraphQLErrorShape, http?: GolemHttpContext) {
+    super(shape, false, http)
   }
 }
 
 export class GolemDeadlineRequiredError extends GolemError {
-  constructor(shape: GraphQLErrorShape) {
-    super(shape, false)
+  constructor(shape: GraphQLErrorShape, http?: GolemHttpContext) {
+    super(shape, false, http)
   }
 }
 
@@ -66,11 +86,17 @@ export class GolemSessionError extends GolemError {
 }
 
 export class GolemHttpError extends GolemError {
-  readonly status: number
+  get status(): number { return this.http!.status }
 
-  constructor(status: number, message: string) {
-    super({ message, extensions: { code: `GOLEM_HTTP_${status}` } })
-    this.status = status
+  constructor(status: number, message: string, retryAfterMs?: number) {
+    super({ message, extensions: { code: `GOLEM_HTTP_${status}` } }, true, { status, retryAfterMs })
+  }
+}
+
+export class GolemNetworkError extends GolemError {
+  constructor(cause: unknown, http?: GolemHttpContext) {
+    super({ message: 'The request could not reach the server.', extensions: { code: 'GOLEM_NETWORK' } }, true, http)
+    this.cause = cause
   }
 }
 
@@ -79,7 +105,7 @@ export abstract class GolemCommitError extends GolemError {
   readonly data: unknown
 
   constructor(first: GolemError, errors: ReadonlyArray<GolemError>, data: unknown) {
-    super({ message: first.message, path: first.path, extensions: first.extensions }, false)
+    super({ message: first.message, path: first.path, extensions: first.extensions }, false, first.http)
     this.errors = errors
     this.data = data
   }
@@ -90,9 +116,12 @@ export class GolemPartialCommitError extends GolemCommitError {}
 export class GolemCommitUnknownError extends GolemCommitError {}
 
 export class GolemProtocolError extends Error {
-  constructor(message: string) {
+  readonly http: GolemHttpContext | undefined
+
+  constructor(message: string, http?: GolemHttpContext) {
     super(message)
     this.name = 'GolemProtocolError'
+    this.http = http === undefined ? undefined : { ...http }
   }
 }
 
@@ -158,16 +187,16 @@ export class GolemMultipleOperationsError extends GolemDocumentError {
   }
 }
 
-export function toGolemError(shape: GraphQLErrorShape): GolemError {
+export function toGolemError(shape: GraphQLErrorShape, http?: GolemHttpContext): GolemError {
   switch (shape.extensions?.code) {
     case CODE_PROTOCOL_MISMATCH:
-      return new GolemProtocolMismatchError(shape)
+      return new GolemProtocolMismatchError(shape, http)
     case CODE_CONTRACT_MISMATCH:
-      return new GolemContractMismatchError(shape)
+      return new GolemContractMismatchError(shape, http)
     case CODE_DEADLINE_REQUIRED:
-      return new GolemDeadlineRequiredError(shape)
+      return new GolemDeadlineRequiredError(shape, http)
     default:
-      return new GolemError(shape)
+      return new GolemError(shape, true, http)
   }
 }
 
@@ -177,7 +206,7 @@ export interface GraphQLResponseBody {
   readonly extensions?: { readonly golem?: { readonly commit?: unknown; readonly live?: unknown; readonly dataIncarnation?: unknown; readonly discover?: unknown; readonly protocol?: unknown; readonly contract?: unknown; readonly manifestVersion?: unknown; readonly capabilities?: unknown } }
 }
 
-export function commitState(body: GraphQLResponseBody): CommitState | undefined {
+export function commitState(body: GraphQLResponseBody, http?: GolemHttpContext): CommitState | undefined {
   const commit = body.extensions?.golem?.commit
   if (commit === undefined) {
     return undefined
@@ -185,25 +214,91 @@ export function commitState(body: GraphQLResponseBody): CommitState | undefined 
   if (commit === 'PARTIAL' || commit === 'UNKNOWN') {
     return commit
   }
-  throw new GolemProtocolError(`unrecognised extensions.golem.commit value ${JSON.stringify(commit)}`)
+  throw new GolemProtocolError(`unrecognised extensions.golem.commit value ${JSON.stringify(commit)}`, http)
 }
 
-export function errorsOf(body: GraphQLResponseBody): GolemError[] {
-  return (body.errors ?? []).map(toGolemError)
+export function errorsOf(body: GraphQLResponseBody, http?: GolemHttpContext): GolemError[] {
+  return (body.errors ?? []).map((shape) => toGolemError(shape, http))
 }
 
-export function failureOf(body: GraphQLResponseBody): GolemError | undefined {
-  const errors = errorsOf(body)
+export function failureOf(body: GraphQLResponseBody, http?: GolemHttpContext): GolemError | undefined {
+  const errors = errorsOf(body, http)
   const first = errors[0]
   if (first === undefined) {
     return undefined
   }
-  switch (commitState(body)) {
+  switch (commitState(body, http)) {
     case 'PARTIAL':
       return new GolemPartialCommitError(first, errors, body.data)
     case 'UNKNOWN':
       return new GolemCommitUnknownError(first, errors, body.data)
     default:
       return first
+  }
+}
+
+function httpContextOf(error: unknown): GolemHttpContext | undefined {
+  return error instanceof GolemError || error instanceof GolemProtocolError ? error.http : undefined
+}
+
+function failureKind(error: unknown): GolemFailureKind {
+  const http = httpContextOf(error)
+  switch (http?.status) {
+    case 401: return 'unauthenticated'
+    case 403: return 'forbidden'
+    case 404: return 'notFound'
+    case 429: return 'rateLimited'
+  }
+  if (http !== undefined && http.status >= 500 && http.status <= 599) return 'server'
+  if (error instanceof GolemNotFoundError) return 'notFound'
+  if (!(error instanceof GolemError)) return 'unknown'
+  if (error instanceof GolemNetworkError) return 'network'
+  switch (error.code) {
+    case 'UNAUTHENTICATED':
+    case 'GOLEM_UNAUTHENTICATED': return 'unauthenticated'
+    case 'FORBIDDEN':
+    case 'GOLEM_SUBSCRIPTION_FORBIDDEN': return 'forbidden'
+    case 'NOT_FOUND': return 'notFound'
+    case 'BAD_USER_INPUT': return 'input'
+    case 'QUERY_LIMIT_EXCEEDED':
+    case 'INPUT_LIMIT_EXCEEDED':
+    case 'LIMIT_EXCEEDED':
+    case 'GOLEM_SUBSCRIPTION_LIMIT': return 'limit'
+    case CODE_CONTRACT_MISMATCH: return 'contractMismatch'
+    case CODE_PROTOCOL_MISMATCH: return 'protocolMismatch'
+    case 'INTERNAL':
+    case 'INTERNAL_SERVER_ERROR': return 'server'
+    default: return 'unknown'
+  }
+}
+
+const failureMessages: Readonly<Record<GolemFailureKind, string>> = {
+  unauthenticated: 'Authentication is required.',
+  forbidden: 'This operation is not permitted.',
+  notFound: 'The requested resource was not found.',
+  rateLimited: 'Too many requests. Try again later.',
+  input: 'The request input is invalid.',
+  limit: 'The request exceeds a server limit.',
+  contractMismatch: 'The client and server contracts do not match.',
+  protocolMismatch: 'The client and server protocols do not match.',
+  network: 'The request could not reach the server.',
+  server: 'The server could not complete the request.',
+  unknown: 'The request could not be completed.',
+}
+
+export function classifyGolemError(error: unknown): GolemFailure {
+  const kind = failureKind(error)
+  const failure = error instanceof GolemError ? error : undefined
+  const extensions = failure?.extensions
+  const http = httpContextOf(error)
+  return {
+    kind,
+    message: (kind === 'input' || kind === 'limit') && failure !== undefined ? failure.message : failureMessages[kind],
+    ...(failure === undefined ? {} : { code: failure.code }),
+    ...(kind === 'input' && typeof extensions?.reason === 'string' ? { reason: extensions.reason } : {}),
+    ...(kind === 'rateLimited' && http?.retryAfterMs !== undefined ? { retryAfterMs: http.retryAfterMs } : {}),
+    ...(kind === 'limit' && typeof extensions?.cost === 'number' && Number.isFinite(extensions.cost) ? { cost: extensions.cost } : {}),
+    ...(kind === 'limit' && typeof extensions?.limit === 'string' ? { limit: extensions.limit } : {}),
+    ...(kind === 'limit' && typeof extensions?.max === 'number' && Number.isFinite(extensions.max) ? { max: extensions.max } : {}),
   }
 }

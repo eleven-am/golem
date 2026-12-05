@@ -8,6 +8,9 @@ import { Mutations, type MutateOptions } from './mutations.js'
 import type { CredentialsGetter, SocketFactory } from './session.js'
 import { Transport } from './transport.js'
 import { sessionState } from './session-state.js'
+import { invalidateGolemReads, type GolemInvalidationFilters } from './query-invalidation.js'
+
+export type { GolemInvalidationFilters } from './query-invalidation.js'
 
 export interface GolemClientOptions {
   readonly queryClient: QueryClient
@@ -77,6 +80,11 @@ export class GolemClient {
     return this.live.staticContinuationOptions(this.analyzer.analyzeStatic(document), variables)
   }
 
+  async invalidateQueries(filters: GolemInvalidationFilters = {}): Promise<void> {
+    const session = sessionState(this.transport)
+    await invalidateGolemReads({ queryClient: this.queryClient, session, stamp: session.capture(), manifest: this.manifest }, filters)
+  }
+
   // Update the credentials callback's source first, then reset on logout or
   // principal/profile changes. No cached Golem data crosses that boundary.
   ready(): Promise<void> { return this.transport.ready() }
@@ -122,4 +130,8 @@ export class GolemClient {
       claimed.delete(this.queryClient)
     }
   }
+}
+
+export async function invalidateGolemQueries(queryClient: QueryClient, filters: GolemInvalidationFilters = {}): Promise<void> {
+  await claimed.get(queryClient)?.invalidateQueries(filters)
 }
