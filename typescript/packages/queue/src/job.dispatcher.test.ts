@@ -81,6 +81,7 @@ async function seed(
     type: string;
     payload: string;
     maxAttempts: number;
+    runAt: Date;
   }> = {},
 ): Promise<string> {
   await store.create({
@@ -88,7 +89,7 @@ async function seed(
     payload: overrides.payload ?? JSON.stringify({ articleId: 'a1' }),
     scopeType: SCOPE.type,
     scopeId: SCOPE.id,
-    runAt: new Date(Date.now() - 1),
+    runAt: overrides.runAt ?? new Date(Date.now() - 1),
     dedupeKey: null,
     maxAttempts: overrides.maxAttempts ?? 3,
   });
@@ -981,24 +982,32 @@ describe('waitsFor — drain a backlog before running', () => {
     expect(await statusOf(store, target)).toBe('SUCCEEDED');
   });
 
-  it('refuses a claim when an awaited job appears after candidates are read', async () => {
-    const { store, dispatcher } = build([hydrate()]);
-    const target = await seed(store, { type: 'track-hydrate' });
+  it.each([0, 25])('refuses a claim when an awaited job appears after candidates are read with %i ms clock advance', async (advanceMs) => {
+    jest.useFakeTimers();
+    try {
+      const { store, dispatcher } = build([hydrate()]);
+      const target = await seed(store, { type: 'track-hydrate' });
 
-    const original = store.findClaimCandidates.bind(store);
-    let raced = false;
-    store.findClaimCandidates = async (input) => {
-      const candidates = await original(input);
-      if (!raced) {
-        raced = true;
-        await seed(store, { type: 'history-import' });
-      }
-      return candidates;
-    };
+      const original = store.findClaimCandidates.bind(store);
+      let raced = false;
+      store.findClaimCandidates = async (input) => {
+        const candidates = await original(input);
+        if (!raced) {
+          raced = true;
+          expect(candidates.map((candidate) => candidate.id)).toContain(target);
+          jest.setSystemTime(input.now.getTime() + advanceMs);
+          await seed(store, { type: 'history-import', runAt: new Date(input.now) });
+        }
+        return candidates;
+      };
 
-    await tick(dispatcher);
+      await tick(dispatcher);
 
-    expect(await statusOf(store, target)).toBe('PENDING');
+      expect(raced).toBe(true);
+      expect(await statusOf(store, target)).toBe('PENDING');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('enforces against a type this process has no handler for', async () => {
