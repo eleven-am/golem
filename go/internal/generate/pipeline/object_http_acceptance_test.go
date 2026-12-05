@@ -305,7 +305,10 @@ replace github.com/eleven-am/golem/go => %s
 			if err != nil {
 				t.Fatalf("generated %s consumer failed after %s (budget %s): %v\n%s", provider, elapsed, consumerTimeout, err, output)
 			}
-			t.Logf("generated %s consumer completed in %s (budget %s)\n%s", provider, elapsed, consumerTimeout, output)
+			t.Logf("generated %s consumer completed in %s (budget %s)", provider, elapsed, consumerTimeout)
+			for _, line := range strings.Split(strings.TrimSuffix(string(output), "\n"), "\n") {
+				t.Logf("generated %s child: %s", provider, line)
+			}
 		})
 	}
 }
