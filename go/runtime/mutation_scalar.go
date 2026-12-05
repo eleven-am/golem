@@ -1045,8 +1045,8 @@ func scalarMutationIdentityTuple(operation mutationir.Operation, results []scala
 	tuple := make([]any, len(fields))
 	for index, field := range fields {
 		value, present := results[statement].fields[field]
-		if !present || value == nil {
-			return nil, scalarMutationError(operation, scalarMutationInvariant, results[statement].role, statement, "identity field is absent or NULL", nil)
+		if !present {
+			return nil, scalarMutationError(operation, scalarMutationInvariant, results[statement].role, statement, "identity field is absent", nil)
 		}
 		tuple[index] = cloneMutationPhysicalValue(value)
 	}

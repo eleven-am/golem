@@ -28,7 +28,6 @@ import (
 	internalsqlite "github.com/eleven-am/golem/go/internal/provider/sqlite"
 	publicprovider "github.com/eleven-am/golem/go/provider"
 	providerpostgresql "github.com/eleven-am/golem/go/provider/postgresql"
-	providersqlite "github.com/eleven-am/golem/go/provider/sqlite"
 )
 
 const (
@@ -179,12 +178,18 @@ func runDoctor(ctx context.Context, directory string, args []string, stdout, std
 	migrations := flags.String("migrations", workflow.DefaultRoot, "module-relative migration history root")
 	providerName := flags.String("provider", "", "database provider")
 	dsn := flags.String("dsn", "", "explicit provider data source name")
+	sqliteProfileName := flags.String("sqlite-profile", string(sqliteProfileLocal), sqliteProfileHelp)
 	jsonOutput := flags.Bool("json", false, "emit versioned JSON")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || *schemaPattern == "" || *root == "" || *dsn == "" || (*providerName != string(ir.SQLite) && *providerName != string(ir.PostgreSQL)) {
 		writeError(stderr, errors.New(usage))
 		return 2
 	}
 
+	profile, profileErr := parseSQLiteProfile(ir.Provider(*providerName), *sqliteProfileName)
+	if profileErr != nil {
+		writeError(stderr, profileErr)
+		return 2
+	}
 	output := newDoctorOutput(*providerName)
 	emit := func() int {
 		if err := writeDoctorOutput(stdout, output, *jsonOutput); err != nil {
@@ -281,7 +286,7 @@ func runDoctor(ctx context.Context, directory string, args []string, stdout, std
 		output.add("GOLEM_DOCTOR_GENERATION_INCOMPATIBLE", "error")
 	}
 
-	database, openErr := openDoctorDatabase(ctx, providerID, *dsn)
+	database, openErr := openDoctorDatabase(ctx, providerID, *dsn, profile)
 	if openErr != nil {
 		output.add("GOLEM_DOCTOR_PROVIDER_UNREACHABLE", "error")
 		return emit()
@@ -343,14 +348,14 @@ func doctorProviderResult(result pipeline.Result, provider ir.Provider) (pipelin
 // default always opens through the public provider packages.
 var openDoctorDatabase = openDoctorDatabasePublic
 
-func openDoctorDatabasePublic(ctx context.Context, provider ir.Provider, dsn string) (*publicprovider.Database, error) {
+func openDoctorDatabasePublic(ctx context.Context, provider ir.Provider, dsn string, profile sqliteProfile) (*publicprovider.Database, error) {
 	switch provider {
 	case ir.SQLite:
 		existing, err := sqliteExistingDataSourceName(dsn)
 		if err != nil {
 			return nil, err
 		}
-		return providersqlite.Open(ctx, providersqlite.Config{DataSourceName: existing})
+		return profile.open(ctx, existing)
 	case ir.PostgreSQL:
 		return providerpostgresql.Open(ctx, providerpostgresql.Config{DataSourceName: dsn})
 	default:

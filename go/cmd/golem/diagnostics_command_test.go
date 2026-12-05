@@ -211,8 +211,8 @@ func TestDoctorIsReadOnlyAndUsesPublicProviderLifecycle(t *testing.T) {
 
 	originalOpen := openDoctorDatabase
 	var observed []*publicprovider.Database
-	openDoctorDatabase = func(ctx context.Context, provider ir.Provider, dsn string) (*publicprovider.Database, error) {
-		opened, openErr := originalOpen(ctx, provider, dsn)
+	openDoctorDatabase = func(ctx context.Context, provider ir.Provider, dsn string, profile sqliteProfile) (*publicprovider.Database, error) {
+		opened, openErr := originalOpen(ctx, provider, dsn, profile)
 		if opened != nil {
 			observed = append(observed, opened)
 		}
@@ -467,7 +467,7 @@ func exerciseP8DoctorPostgreSQLMatrix(t *testing.T, administrativeDSN string) {
 	assertDoctorState(t, module, "postgresql", databaseDSN, doctorState{capabilities: "pass", history: "pending", schema: "drift", generation: "current"})
 	runP8Command(t, module, "migration", "apply", "--provider", "postgresql", "--dsn", databaseDSN)
 
-	database, err := openDoctorDatabasePublic(context.Background(), ir.PostgreSQL, databaseDSN)
+	database, err := openDoctorDatabasePublic(context.Background(), ir.PostgreSQL, databaseDSN, sqliteProfileLocal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,7 +489,7 @@ func exerciseP8DoctorPostgreSQLMatrix(t *testing.T, administrativeDSN string) {
 		t.Fatalf("current PostgreSQL doctor modified catalog, ledger, or user data:\nbefore=%#v\nafter=%#v", currentBefore, currentAfter)
 	}
 
-	database, err = openDoctorDatabasePublic(context.Background(), ir.PostgreSQL, databaseDSN)
+	database, err = openDoctorDatabasePublic(context.Background(), ir.PostgreSQL, databaseDSN, sqliteProfileLocal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +519,7 @@ func exerciseP8DoctorPostgreSQLMatrix(t *testing.T, administrativeDSN string) {
 		t.Fatalf("drift PostgreSQL doctor modified catalog, ledger, or user data:\nbefore=%#v\nafter=%#v", driftBefore, driftAfter)
 	}
 
-	database, err = openDoctorDatabasePublic(context.Background(), ir.PostgreSQL, databaseDSN)
+	database, err = openDoctorDatabasePublic(context.Background(), ir.PostgreSQL, databaseDSN, sqliteProfileLocal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -636,7 +636,7 @@ type postgreSQLDoctorSnapshot struct {
 
 func snapshotPostgreSQLDoctorState(t *testing.T, dsn string) postgreSQLDoctorSnapshot {
 	t.Helper()
-	database, err := openDoctorDatabasePublic(context.Background(), ir.PostgreSQL, dsn)
+	database, err := openDoctorDatabasePublic(context.Background(), ir.PostgreSQL, dsn, sqliteProfileLocal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -729,7 +729,7 @@ func TestDoctorCloseFailureIsClosedAndRedacted(t *testing.T) {
 	})
 	database := (*publicprovider.Database)(internal)
 	originalOpen := openDoctorDatabase
-	openDoctorDatabase = func(context.Context, ir.Provider, string) (*publicprovider.Database, error) {
+	openDoctorDatabase = func(context.Context, ir.Provider, string, sqliteProfile) (*publicprovider.Database, error) {
 		return database, nil
 	}
 	t.Cleanup(func() { openDoctorDatabase = originalOpen })

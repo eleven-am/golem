@@ -315,7 +315,7 @@ func (value *evolution) exec(statement string) {
 		if provider == ir.PostgreSQL {
 			qualified = strings.ReplaceAll(statement, "INSERT INTO \"", "INSERT INTO \"public\".\"")
 		}
-		database, err := openDoctorDatabasePublic(context.Background(), provider, value.dataSource(provider))
+		database, err := openDoctorDatabasePublic(context.Background(), provider, value.dataSource(provider), sqliteProfileLocal)
 		if err != nil {
 			value.t.Fatal(err)
 		}
@@ -332,7 +332,7 @@ func (value *evolution) exec(statement string) {
 
 func (value *evolution) query(provider ir.Provider, statement string) string {
 	value.t.Helper()
-	database, err := openDoctorDatabasePublic(context.Background(), provider, value.dataSource(provider))
+	database, err := openDoctorDatabasePublic(context.Background(), provider, value.dataSource(provider), sqliteProfileLocal)
 	if err != nil {
 		value.t.Fatal(err)
 	}

@@ -114,7 +114,7 @@ func newEnumCheckEvolution(t *testing.T, fields []string, checks []string) *evol
 func (value *evolution) replacePostgreSQLCheck(column, definition string) {
 	value.t.Helper()
 	name := value.query(ir.PostgreSQL, `SELECT conname FROM pg_catalog.pg_constraint WHERE conrelid='"public"."jobs"'::regclass AND contype='c' AND (conname='`+column+`' OR pg_catalog.pg_get_constraintdef(oid) LIKE '%`+column+`%') ORDER BY conname LIMIT 1`)
-	database, err := openDoctorDatabasePublic(value.t.Context(), ir.PostgreSQL, value.dataSource(ir.PostgreSQL))
+	database, err := openDoctorDatabasePublic(value.t.Context(), ir.PostgreSQL, value.dataSource(ir.PostgreSQL), sqliteProfileLocal)
 	if err != nil {
 		value.t.Fatal(err)
 	}

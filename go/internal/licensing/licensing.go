@@ -13,7 +13,7 @@ import (
 
 const (
 	DependencyLicenseAuthorityPath   = "compatibility/dependency-licenses.json"
-	DependencyLicenseAuthoritySHA256 = "c04c105a040b6f6db9f4cf94c4f743b8ac91959b4b5eca13bac66bcc39f2a323"
+	DependencyLicenseAuthoritySHA256 = "d6fc46f75915961f76bf3d4216c1752fb91e530fdc530f8707152c9d0a04220a"
 	ProjectLicensePath               = "LICENSE"
 	ThirdPartyNoticesPath            = "THIRD_PARTY_NOTICES"
 	ProjectLicenseDeclared           = "LicenseRef-Golem-GPLv3-Unspecified"
