@@ -113,6 +113,16 @@ when `pg_config` points to client-only tools. CI keeps its PostgreSQL 17 service
 profiles and explicitly uses PostgreSQL 18 for the private cluster. The verifier
 prints the selected server version before creating that cluster.
 
+The complete staged policy read/write consumer has a five-minute child budget;
+other generated consumers retain two minutes. The generated-execution owner
+resolves this duration once and derives an outer watchdog with one minute for
+child failure output. Successful runs retain child output and elapsed time so a
+provider slowdown remains visible. Each child line is labeled to distinguish its
+test records from the outer verifier's required tests. The policy fixture reports
+PostgreSQL JIT availability/settings and analyzed-table counts without changing planner
+settings or running ANALYZE. CI PostgreSQL 18 completion must establish the
+appropriate budget; local PostgreSQL 17 timing alone is insufficient evidence.
+
 For the browser client, install with `npm --prefix client ci --strict-peer-deps`,
 then use the workspace build, type-check and test scripts in `client/package.json`.
 The shared development tools require Node 22.22.2, 24.15 or later in those major
