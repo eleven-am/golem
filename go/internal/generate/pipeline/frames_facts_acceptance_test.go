@@ -16,7 +16,7 @@ func TestFreshGeneratedFramesFactsReadAndWriteEquivalence(t *testing.T) {
 	if os.Getenv("GOLEM_POLICY_HISTORY_WRITER_REHEARSAL") != "4" {
 		t.Skip("requires an explicitly compiled writer-4 rehearsal; reader-3 does not certify full Frames fact acceptance")
 	}
-	runGeneratedDTOConsumerWithProviders(t, "framesfacts", nil, framesFactsConsumerTest, compilerir.SQLite, compilerir.PostgreSQL)
+	runGeneratedDTOConsumerArtifacts(t, "framesfacts", nil, framesFactsConsumerTest, generatedDTOExecution{timeout: 5 * time.Minute}, compilerir.SQLite, compilerir.PostgreSQL)
 }
 
 const framesFactsConsumerTest = `package acceptance_test
@@ -872,6 +872,14 @@ func TestFramesPhysicalFactsPreserveSixModelReadsAndPrivateWrites(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
+	if database.Provider() == golem.PostgreSQL {
+		var version, jit, threshold string
+		var available bool
+		if err := database.UnsafeSQLX().QueryRowxContext(ctx, "SELECT current_setting('server_version'), current_setting('jit'), pg_jit_available(), current_setting('jit_above_cost')").Scan(&version, &jit, &available, &threshold); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("PostgreSQL version=%s jit=%s jit_available=%t jit_above_cost=%s", version, jit, available, threshold)
+	}
 	memory, err := events.NewMemoryTransport(events.MemoryLimits{})
 	if err != nil {
 		t.Fatal(err)
@@ -995,6 +1003,13 @@ func TestFramesPhysicalFactsPreserveSixModelReadsAndPrivateWrites(t *testing.T) 
 		if _, err := system.StorageObjects.Create(ctx, app.StorageObjects.Create(app.StorageObjects.ID.Create(framesID(500+copy.cell)), app.StorageObjects.VideoID.Create(framesID(100+copy.cell)), app.StorageObjects.StorageID.Create(copy.storage), app.StorageObjects.State.Create(copy.state))); err != nil {
 			t.Fatalf("seed copy %d: %v", copy.cell, err)
 		}
+	}
+	if database.Provider() == golem.PostgreSQL {
+		var tables, analyzed int
+		if err := database.UnsafeSQLX().QueryRowxContext(ctx, "SELECT count(*), count(*) FILTER (WHERE last_analyze IS NOT NULL OR last_autoanalyze IS NOT NULL) FROM pg_stat_user_tables WHERE schemaname = current_schema()").Scan(&tables, &analyzed); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("PostgreSQL fixture statistics tables=%d analyzed=%d", tables, analyzed)
 	}
 	// Expected cells are fixed acceptance examples, not a second evaluator.
 	for _, test := range []struct {

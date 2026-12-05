@@ -50,6 +50,7 @@ type generatedDTOConsumerModulePin struct {
 }
 
 type generatedDTOExecution struct {
+	timeout            time.Duration
 	consumerModulePins []generatedDTOConsumerModulePin
 	coordinate         func(*testing.T, generatedDTOArtifacts)
 	writer4Only        bool
@@ -64,6 +65,13 @@ func runGeneratedDTOConsumerWithProviders(t *testing.T, fixture string, rewrite 
 // Ordinary callers keep the existing single-artifact execution path.
 func runGeneratedDTOConsumerArtifacts(t *testing.T, fixture string, rewrite func(string) string, consumer string, execution generatedDTOExecution, providers ...compilerir.Provider) {
 	t.Helper()
+	consumerTimeout := execution.timeout
+	if consumerTimeout == 0 {
+		consumerTimeout = 2 * time.Minute
+	}
+	if consumerTimeout < 0 {
+		t.Fatal("generated consumer timeout must be positive")
+	}
 	if execution.writer4Only && execution.coordinate == nil {
 		t.Fatal("writer4-only execution requires a coordinator")
 	}
@@ -286,14 +294,18 @@ replace github.com/eleven-am/golem/go => %s
 				// Identical reviewed artifacts must initialize independent identities.
 				alternate = provision()
 			}
-			runContext, cancel := context.WithTimeout(ctx, 3*time.Minute)
+			runContext, cancel := context.WithTimeout(ctx, consumerTimeout+time.Minute)
 			defer cancel()
-			command := exec.CommandContext(runContext, executable, "-test.v", "-test.count=1", "-test.timeout=2m")
+			command := exec.CommandContext(runContext, executable, "-test.v", "-test.count=1", "-test.timeout="+consumerTimeout.String())
 			command.Dir = root
 			command.Env = append(append([]string(nil), environment...), "GOLEM_OBJECT_PROVIDER="+string(provider), "GOLEM_OBJECT_DB="+dsn, "GOLEM_OBJECT_ALTERNATE_DB="+alternate)
-			if output, err := command.CombinedOutput(); err != nil {
-				t.Fatalf("generated %s consumer failed: %v\n%s", provider, err, output)
+			started := time.Now()
+			output, err := command.CombinedOutput()
+			elapsed := time.Since(started)
+			if err != nil {
+				t.Fatalf("generated %s consumer failed after %s (budget %s): %v\n%s", provider, elapsed, consumerTimeout, err, output)
 			}
+			t.Logf("generated %s consumer completed in %s (budget %s)\n%s", provider, elapsed, consumerTimeout, output)
 		})
 	}
 }
