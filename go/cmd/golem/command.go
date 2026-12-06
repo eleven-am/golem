@@ -39,6 +39,7 @@ const usage = `usage:
   golem inspect  [--schema <pattern>] [--root <name>] [--manifest <path>]
   golem generate --app-out <directory> [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]
   golem check    --app-out <directory> [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]
+  golem check-documents --profile <path> --requests <path> [--json]
   golem migration new --name <slug> [--schema <pattern>] [--root <name>] [--migrations <path>] [--approve <operation-id> ...]
   golem migration plan [--schema <pattern>] [--root <name>] [--migrations <path>] [--migration <id>] [--provider <sqlite|postgresql>] [--json]
   golem migration backfill attach --migration <id> --field <Model.Field> --file <path> [--migrations <path>]
@@ -121,6 +122,8 @@ func run(ctx context.Context, directory string, args []string, stdout, stderr io
 		return runGeneration(ctx, directory, args[1:], stdout, stderr, "generate", publication.ModePublish)
 	case "check":
 		return runGeneration(ctx, directory, args[1:], stdout, stderr, "check", publication.ModeCheck)
+	case "check-documents":
+		return runDocumentCheck(directory, args[1:], stdout, stderr)
 	case "migration":
 		return runMigration(ctx, directory, args[1:], stdout, stderr)
 	case "queue":

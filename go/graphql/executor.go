@@ -86,12 +86,9 @@ func NewGeneratedExecutor[P any](config GeneratedExecutorConfig[P]) (Executor[P]
 	if err != nil {
 		return nil, err
 	}
-	compiler, err := graphqloperation.New(compilation, graphqloperation.Limits{
-		Bind:  graphqlbind.Limits{MaxInputDepth: limits.MaxInputDepth, MaxInputNodes: limits.MaxInputNodes, MaxListItems: limits.MaxListItems, MaxPageSize: limits.MaxPageSize},
-		Depth: limits.MaxDepth, Fields: limits.MaxSelectedFields, Aliases: limits.MaxAliases, ListItems: limits.MaxListItems, MaxGroups: limits.MaxGroups,
-	})
+	compiler, err := newGeneratedOperationCompiler(compilation, limits)
 	if err != nil {
-		return nil, fmt.Errorf("GraphQL operation compiler: %w", err)
+		return nil, err
 	}
 	computed, err := newComputedExecution(compilation, config.ComputedBindings, limits.MaxComputedBatchSize)
 	if err != nil {
@@ -372,4 +369,15 @@ func errOr(err error, message string) error {
 		return err
 	}
 	return fmt.Errorf("%s", message)
+}
+
+func newGeneratedOperationCompiler(compilation compilerir.CompilationIR, limits Limits) (*graphqloperation.Compiler, error) {
+	compiler, err := graphqloperation.New(compilation, graphqloperation.Limits{
+		Bind:  graphqlbind.Limits{MaxInputDepth: limits.MaxInputDepth, MaxInputNodes: limits.MaxInputNodes, MaxListItems: limits.MaxListItems, MaxPageSize: limits.MaxPageSize},
+		Depth: limits.MaxDepth, Fields: limits.MaxSelectedFields, Aliases: limits.MaxAliases, ListItems: limits.MaxListItems, MaxGroups: limits.MaxGroups,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("GraphQL operation compiler: %w", err)
+	}
+	return compiler, nil
 }
