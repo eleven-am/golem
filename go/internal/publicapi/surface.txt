@@ -3595,6 +3595,12 @@ graphql.(*CustomRegistry).ForCaller func(CustomCallerCapability) (*CallerCustomE
 graphql.(*CustomResult).Value func() any
 graphql.(*CustomResultError).Error func() string
 graphql.(*CustomResultError).Unwrap func() error
+graphql.(*DocumentCheckProfile).MarshalJSON func() ([]uint8, error)
+graphql.(*DocumentCheckReport).OK func() bool
+graphql.(*DocumentCheckResult).OK func() bool
+graphql.(*DocumentChecker).Check func(Request) DocumentCheckResult
+graphql.(*DocumentChecker).CheckBatch func(DocumentCheckBatch) (DocumentCheckReport, error)
+graphql.(*DocumentChecker).Profile func() DocumentCheckProfile
 graphql.(*Server).ContractFingerprint func() golem.SchemaDigest
 graphql.(*Server).Execute func(context.Context, P, Request) Response
 graphql.(*Server).Handler func() net/http.Handler
@@ -3605,6 +3611,9 @@ graphql.(ComputedBatchParent).Parent func() golem.RuntimeModelRow
 graphql.(CustomArgument).Name func() string
 graphql.(CustomArgument).Value func() any
 graphql.(CustomResult).Value func() any
+graphql.(DocumentCheckProfile).MarshalJSON func() ([]uint8, error)
+graphql.(DocumentCheckReport).OK func() bool
+graphql.(DocumentCheckResult).OK func() bool
 graphql.AdaptGeneratedEventStream func[E any](golem.EventStream[E], func(E) (GeneratedEvent, error)) (EventStream, error)
 graphql.AuthenticatePrincipal[P any] type func(context.Context, P) error
 graphql.BeginCaller[P any] type func(context.Context, P) (CallerExecution, error)
@@ -3695,6 +3704,41 @@ graphql.CustomResultError comparable
 graphql.CustomResultError type struct
 graphql.DataIncarnationExecutor type interface {DataIncarnation}
 graphql.DataIncarnationExecutor.DataIncarnation func() internal/dataincarnation.Value
+graphql.DocumentCheckBatch type struct
+graphql.DocumentCheckBatch unkeyed literal {FormatVersion, Contract, Cases}
+graphql.DocumentCheckBatch.Cases field []DocumentCheckCase tag "json:\"cases\""
+graphql.DocumentCheckBatch.Contract field string tag "json:\"contract\""
+graphql.DocumentCheckBatch.FormatVersion field uint16 tag "json:\"formatVersion\""
+graphql.DocumentCheckCase type struct
+graphql.DocumentCheckCase unkeyed literal {Name, Query, OperationName, Variables}
+graphql.DocumentCheckCase.Name field string tag "json:\"name\""
+graphql.DocumentCheckCase.OperationName field string tag "json:\"operationName,omitempty\""
+graphql.DocumentCheckCase.Query field string tag "json:\"query\""
+graphql.DocumentCheckCase.Variables field map[string]any tag "json:\"variables,omitempty\""
+graphql.DocumentCheckConfig type struct
+graphql.DocumentCheckConfig unkeyed literal {SDL, Limits, ListBounds, Introspection, ContractFingerprint}
+graphql.DocumentCheckConfig.ContractFingerprint field golem.SchemaDigest
+graphql.DocumentCheckConfig.Introspection field bool
+graphql.DocumentCheckConfig.Limits field Limits
+graphql.DocumentCheckConfig.ListBounds field ListBounds
+graphql.DocumentCheckConfig.SDL field string
+graphql.DocumentCheckFormatVersion const uint16 = 1
+graphql.DocumentCheckMaxBytes const untyped int = 16777216
+graphql.DocumentCheckProfile type struct
+graphql.DocumentCheckReport type struct
+graphql.DocumentCheckReport unkeyed literal {FormatVersion, Contract, Cases}
+graphql.DocumentCheckReport.Cases field []DocumentCheckResult tag "json:\"cases\""
+graphql.DocumentCheckReport.Contract field string tag "json:\"contract\""
+graphql.DocumentCheckReport.FormatVersion field uint16 tag "json:\"formatVersion\""
+graphql.DocumentCheckResult type struct
+graphql.DocumentCheckResult unkeyed literal {Name, OperationName, Operation, Cost, MaxComplexity, Errors}
+graphql.DocumentCheckResult.Cost field *int tag "json:\"cost\""
+graphql.DocumentCheckResult.Errors field []Error tag "json:\"errors,omitempty\""
+graphql.DocumentCheckResult.MaxComplexity field int tag "json:\"maxComplexity\""
+graphql.DocumentCheckResult.Name field string tag "json:\"name,omitempty\""
+graphql.DocumentCheckResult.Operation field string tag "json:\"operation,omitempty\""
+graphql.DocumentCheckResult.OperationName field string tag "json:\"operationName,omitempty\""
+graphql.DocumentChecker type struct
 graphql.Error type struct
 graphql.Error unkeyed literal {Message, Locations, Path, Extensions}
 graphql.Error.Extensions field map[string]any tag "json:\"extensions\""
@@ -3711,6 +3755,11 @@ graphql.GeneratedCustomArgumentConversion type func(any) (any, error)
 graphql.GeneratedCustomMutationInputArgument func[M any](golem.ModelDescriptor[M], golem.RuntimeMutationInputKind) GeneratedCustomArgumentConversion
 graphql.GeneratedCustomPredicateArgument func[M any](golem.ModelDescriptor[M]) GeneratedCustomArgumentConversion
 graphql.GeneratedCustomSelectorArgument func[M any](golem.ModelDescriptor[M]) GeneratedCustomArgumentConversion
+graphql.GeneratedDocumentCheckConfig type struct
+graphql.GeneratedDocumentCheckConfig unkeyed literal {Bundle, Limits, Introspection}
+graphql.GeneratedDocumentCheckConfig.Bundle field golem.SchemaBundle
+graphql.GeneratedDocumentCheckConfig.Introspection field bool
+graphql.GeneratedDocumentCheckConfig.Limits field Limits
 graphql.GeneratedEvent type struct
 graphql.GeneratedExecutorConfig unkeyed literal {DataIncarnationSource, Bundle, Limits, BeginCaller, ComputedBindings, CustomBindings, ReportInternalError, AuthenticatePrincipal}
 graphql.GeneratedExecutorConfig.AuthenticatePrincipal field AuthenticatePrincipal[P]
@@ -3757,6 +3806,9 @@ graphql.Location unkeyed literal {Line, Column}
 graphql.Location.Column field int tag "json:\"column\""
 graphql.Location.Line field int tag "json:\"line\""
 graphql.NewCustomRegistry func(golem.SchemaBundle, ...CustomBinding) (*CustomRegistry, error)
+graphql.NewDocumentChecker func(DocumentCheckConfig) (*DocumentChecker, error)
+graphql.NewDocumentCheckerFromProfile func(DocumentCheckProfile) (*DocumentChecker, error)
+graphql.NewGeneratedDocumentChecker func(GeneratedDocumentCheckConfig) (*DocumentChecker, error)
 graphql.NewGeneratedEvent func(golem.EventMetadata, []any, *golem.RuntimeModelRow) (GeneratedEvent, error)
 graphql.NewGeneratedExecutor func[P any](GeneratedExecutorConfig[P]) (Executor[P], error)
 graphql.NewListBounds func(map[string]int) ListBounds
@@ -3767,6 +3819,8 @@ graphql.Operation unkeyed literal {Document, Definition, Variables}
 graphql.Operation.Definition field *github.com/vektah/gqlparser/v2/ast.OperationDefinition
 graphql.Operation.Document field *github.com/vektah/gqlparser/v2/ast.QueryDocument
 graphql.Operation.Variables field map[string]any
+graphql.ParseDocumentCheckBatch func([]uint8) (DocumentCheckBatch, error)
+graphql.ParseDocumentCheckProfile func([]uint8) (DocumentCheckProfile, error)
 graphql.PreparedInput type map[string]any
 graphql.PreparedObject type map[string]any
 graphql.PresentError func(context.Context, error, []any, func(context.Context, error)) Error

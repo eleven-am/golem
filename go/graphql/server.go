@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"runtime/debug"
 	"slices"
@@ -30,8 +29,6 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 	"github.com/vektah/gqlparser/v2/lexer"
-	"github.com/vektah/gqlparser/v2/parser"
-	"github.com/vektah/gqlparser/v2/validator"
 	_ "github.com/vektah/gqlparser/v2/validator/rules"
 )
 
@@ -299,18 +296,23 @@ type ClientManifestExecutor interface {
 
 type ClientCapabilitiesExecutor interface{ RequiredClientCapabilities() []string }
 
+type serverExecutionConfig[P any] struct {
+	PrincipalFromContext func(context.Context) (P, bool)
+	ReportInternalError  func(context.Context, error)
+	Observer             observe.Observer
+	Provider             golem.Provider
+	WebSocketInit        func(context.Context, json.RawMessage) (context.Context, error)
+	SubscriptionRecheck  SubscriptionRecheck[P]
+}
+
 type Server[P any] struct {
+	documentCheckPolicy
 	dataIncarnation       golem.DataIncarnation
 	clientManifestVersion int
 	clientCapabilities    []string
-	schema                *ast.Schema
-	sdl                   string
-	config                Config[P]
-	limits                Limits
+	config                serverExecutionConfig[P]
 	executor              Executor[P]
-	listBounds            ListBounds
 	concurrency           chan struct{}
-	contractFingerprint   golem.SchemaDigest
 	executable            gqlgengraphql.ExecutableSchema
 	eventLimits           events.Limits
 	lifecycle             context.Context
@@ -342,12 +344,11 @@ func NewServer[P any](sdl string, config Config[P], executor Executor[P]) (*Serv
 	if err := validateSubscriptionRecheck(config.SubscriptionRecheck); err != nil {
 		return nil, err
 	}
-	schema, err := validator.LoadSchema(validator.Prelude, &ast.Source{Name: "golem.graphql", Input: sdl})
+	policy, err := newDocumentCheckPolicy(DocumentCheckConfig{
+		SDL: sdl, Limits: limits, ListBounds: executor.ListBounds(),
+		Introspection: config.Introspection, ContractFingerprint: config.ContractFingerprint,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("invalid generated GraphQL schema: %w", err)
-	}
-	listBounds := executor.ListBounds()
-	if err := validateListBounds(schema, listBounds); err != nil {
 		return nil, err
 	}
 	if config.ExecutableSchema != nil && config.ExecutableSchema.Schema() == nil {
@@ -392,7 +393,17 @@ func NewServer[P any](sdl string, config Config[P], executor Executor[P]) (*Serv
 		}
 	}
 	lifecycle, cancel := context.WithCancel(context.Background())
-	return &Server[P]{dataIncarnation: incarnation, clientManifestVersion: manifestVersion, clientCapabilities: capabilities, schema: schema, sdl: sdl, config: config, limits: limits, executor: executor, listBounds: listBounds, concurrency: make(chan struct{}, limits.MaxResolverConcurrency), contractFingerprint: config.ContractFingerprint, executable: config.ExecutableSchema, eventLimits: eventLimits, lifecycle: lifecycle, cancel: cancel}, nil
+	return &Server[P]{
+		documentCheckPolicy: policy,
+		dataIncarnation:     incarnation, clientManifestVersion: manifestVersion, clientCapabilities: capabilities,
+		config: serverExecutionConfig[P]{
+			PrincipalFromContext: config.PrincipalFromContext, ReportInternalError: config.ReportInternalError,
+			Observer: config.Observer, Provider: config.Provider,
+			WebSocketInit: config.WebSocketInit, SubscriptionRecheck: config.SubscriptionRecheck,
+		},
+		executor: executor, concurrency: make(chan struct{}, policy.limits.MaxResolverConcurrency),
+		executable: config.ExecutableSchema, eventLimits: eventLimits, lifecycle: lifecycle, cancel: cancel,
+	}, nil
 }
 
 func (server *Server[P]) SDL() string {
@@ -634,8 +645,9 @@ func graphQLObservationResult(response Response) (observe.Outcome, observe.Reaso
 }
 
 type preparedRequest struct {
-	Operation Operation
-	rootMeta  bool
+	Operation  Operation
+	rootMeta   bool
+	complexity *int
 }
 
 const (
@@ -644,109 +656,7 @@ const (
 )
 
 func (server *Server[P]) prepareRequest(request Request, byteLimitsChecked bool) (preparedRequest, *Response) {
-	fail := func(failures ...Error) (preparedRequest, *Response) {
-		response := Response{Errors: failures}
-		return preparedRequest{}, &response
-	}
-	limits := server.limits
-	invalidVariables := publicError("BAD_USER_INPUT", "GraphQL variables are invalid")
-	encodedVariables, err := json.Marshal(request.Variables)
-	if err != nil {
-		return fail(invalidVariables)
-	}
-	if !byteLimitsChecked && len(encodedVariables) > limits.MaxVariableBytes {
-		return fail(limitError(limitVariableBytes, limits.MaxVariableBytes, nil))
-	}
-	ownedVariables := map[string]any{}
-	if string(encodedVariables) != "null" {
-		decoder := json.NewDecoder(bytes.NewReader(encodedVariables))
-		decoder.UseNumber()
-		if err := decoder.Decode(&ownedVariables); err != nil {
-			return fail(invalidVariables)
-		}
-	}
-	request.Variables = ownedVariables
-	if !byteLimitsChecked {
-		encodedEnvelope, err := json.Marshal(requestEnvelope{Query: request.Query, OperationName: request.OperationName, Variables: encodedVariables})
-		if err != nil || len(encodedEnvelope) > limits.MaxRequestBytes {
-			return fail(limitError(limitRequestBytes, limits.MaxRequestBytes, nil))
-		}
-	}
-	if request.Query == "" {
-		return fail(publicError("BAD_REQUEST", "GraphQL request requires a query"))
-	}
-	if exceedsLexicalTokenLimit(request.Query, limits.MaxTokens) {
-		return fail(limitError(limitTokens, limits.MaxTokens, nil))
-	}
-	document, err := parser.ParseQuery(&ast.Source{Name: "request.graphql", Input: request.Query})
-	if err != nil {
-		return fail(publicError("GRAPHQL_PARSE_FAILED", "GraphQL parsing failed"))
-	}
-	if validationErrors := validator.Validate(server.schema, document); len(validationErrors) != 0 {
-		if diagnostic := enumInputDiagnostic(server.schema, document, request.OperationName, request.Variables); diagnostic != nil {
-			return fail(*diagnostic)
-		}
-		return fail(presentValidationErrors(validationErrors)...)
-	}
-	if len(document.Fragments) > limits.MaxFragments {
-		return fail(limitError(limitFragments, limits.MaxFragments, nil))
-	}
-	if documentASTNodesExceed(document, limits.MaxASTNodes) {
-		return fail(limitError(limitASTNodes, limits.MaxASTNodes, nil))
-	}
-	definition := document.Operations.ForName(request.OperationName)
-	if definition == nil {
-		return fail(publicError("GRAPHQL_VALIDATION_FAILED", "GraphQL operation was not found"))
-	}
-	shape := boundedOperationShape(definition.SelectionSet, document.Fragments, limits)
-	if shape.malformed {
-		return fail(invalidDocumentError())
-	}
-	if shape.limit != nil {
-		return fail(limitError(shape.limit, limits.valueOf(shape.limit), nil))
-	}
-	if !server.config.Introspection && shape.introspection {
-		return fail(publicError("GRAPHQL_VALIDATION_FAILED", "GraphQL introspection is disabled"))
-	}
-	inputNodes, inputDepth, listItems, inputBytes := inputShape(request.Variables, 1)
-	switch {
-	case inputNodes > limits.MaxInputNodes:
-		return fail(limitError(limitInputNodes, limits.MaxInputNodes, nil))
-	case inputDepth > limits.MaxInputDepth:
-		return fail(limitError(limitInputDepth, limits.MaxInputDepth, nil))
-	case listItems > limits.MaxListItems:
-		return fail(limitError(limitListItems, limits.MaxListItems, nil))
-	case inputBytes > limits.MaxVariableBytes:
-		return fail(limitError(limitVariableBytes, limits.MaxVariableBytes, nil))
-	}
-	coerced, err := validator.VariableValues(server.schema, definition, request.Variables)
-	if err != nil {
-		if diagnostic := enumInputDiagnostic(server.schema, document, request.OperationName, request.Variables); diagnostic != nil {
-			return fail(*diagnostic)
-		}
-		return fail(invalidVariables)
-	}
-	if bound := resolvedInputLimit(server.schema, definition, document.Fragments, coerced, limits); bound != nil {
-		return fail(limitError(bound, limits.valueOf(bound), nil))
-	}
-	complexity, err := operationComplexity(definition.SelectionSet, document.Fragments, coerced, server.listBounds, map[string]bool{}, false)
-	if err != nil {
-		return fail(invalidDocumentError())
-	}
-	if complexity > limits.MaxComplexity {
-		return fail(limitError(limitComplexity, limits.MaxComplexity, &complexity))
-	}
-	meta := rootMetaSelection{schemas: map[string]bool{}, types: map[string]bool{}}
-	if err := meta.collect(definition.SelectionSet, document.Fragments, coerced, map[string]bool{}); err != nil {
-		return fail(invalidDocumentError())
-	}
-	if len(meta.schemas) > maxIntrospectionSchemaRoots {
-		return fail(limitError(limitSchemaRoots, maxIntrospectionSchemaRoots, nil))
-	}
-	if len(meta.types) > maxIntrospectionTypeRoots {
-		return fail(limitError(limitTypeRoots, maxIntrospectionTypeRoots, nil))
-	}
-	return preparedRequest{Operation: Operation{Document: document, Definition: definition, Variables: coerced}, rootMeta: len(meta.schemas) != 0 || len(meta.types) != 0 || meta.typename}, nil
+	return server.documentCheckPolicy.prepareRequest(request, byteLimitsChecked)
 }
 
 func (server *Server[P]) executePrepared(ctx context.Context, request Request, document *ast.QueryDocument, definition *ast.OperationDefinition, variables map[string]any, prepared Response) Response {
@@ -760,7 +670,7 @@ func (server *Server[P]) executePrepared(ctx context.Context, request Request, d
 	}
 	opCtx := &gqlgengraphql.OperationContext{
 		RawQuery: request.Query, Variables: variables, OperationName: request.OperationName,
-		Doc: document, Operation: definition, DisableIntrospection: !server.config.Introspection,
+		Doc: document, Operation: definition, DisableIntrospection: !server.introspection,
 		RecoverFunc: recoverExecution,
 		ResolverMiddleware: func(middlewareCtx context.Context, next gqlgengraphql.Resolver) (any, error) {
 			return next(middlewareCtx)
@@ -970,128 +880,6 @@ func inputShape(value any, depth int) (nodes, maximumDepth, listItems, bytes int
 		}
 	}
 	return
-}
-
-func operationComplexity(set ast.SelectionSet, fragments ast.FragmentDefinitionList, variables map[string]any, bounds ListBounds, stack map[string]bool, introspection bool) (int, error) {
-	total := 0
-	for _, selection := range set {
-		switch value := selection.(type) {
-		case *ast.Field:
-			if !graphqlIncluded(value.Directives, variables) {
-				continue
-			}
-			nested := introspection || introspectionRoot(value)
-			child, err := operationComplexity(value.SelectionSet, fragments, variables, bounds, stack, nested)
-			if err != nil {
-				return 0, err
-			}
-			multiplier := 1
-			boundedLeaf := false
-			if !nested && value.Definition != nil && value.Definition.Type != nil && value.Definition.Type.Elem != nil {
-				key := value.ObjectDefinition.Name + "." + value.Name
-				if bounds.fixed[key] {
-					multiplier, boundedLeaf = bounds.entries[key], true
-				} else if take, ok := exactComplexityTake(value.ArgumentMap(variables)["take"]); ok {
-					multiplier = take
-				} else if bound, declared := bounds.of(value.ObjectDefinition.Name, value.Name); declared {
-					multiplier = bound
-					boundedLeaf = true
-				}
-			}
-			cost := 1
-			if child != 0 {
-				cost = saturatingAdd(cost, saturatingMultiply(child, multiplier))
-			} else if boundedLeaf {
-				cost = saturatingAdd(cost, multiplier)
-			}
-			total = saturatingAdd(total, cost)
-		case *ast.InlineFragment:
-			if !graphqlIncluded(value.Directives, variables) {
-				continue
-			}
-			cost, err := operationComplexity(value.SelectionSet, fragments, variables, bounds, stack, introspection)
-			if err != nil {
-				return 0, err
-			}
-			total = saturatingAdd(total, cost)
-		case *ast.FragmentSpread:
-			if !graphqlIncluded(value.Directives, variables) {
-				continue
-			}
-			fragment := fragments.ForName(value.Name)
-			if fragment == nil || stack[value.Name] {
-				return 0, fmt.Errorf("GraphQL fragment expansion is invalid")
-			}
-			stack[value.Name] = true
-			cost, err := operationComplexity(fragment.SelectionSet, fragments, variables, bounds, stack, introspection)
-			delete(stack, value.Name)
-			if err != nil {
-				return 0, err
-			}
-			total = saturatingAdd(total, cost)
-		default:
-			return 0, fmt.Errorf("GraphQL selection kind is invalid")
-		}
-	}
-	return total, nil
-}
-
-func saturatingAdd(left, right int) int {
-	if left > math.MaxInt-right {
-		return math.MaxInt
-	}
-	return left + right
-}
-
-func saturatingMultiply(left, right int) int {
-	if left == 0 || right == 0 {
-		return 0
-	}
-	if left > math.MaxInt/right {
-		return math.MaxInt
-	}
-	return left * right
-}
-
-func graphqlIncluded(directives ast.DirectiveList, variables map[string]any) bool {
-	if directive := directives.ForName("skip"); directive != nil {
-		if value, ok := directive.ArgumentMap(variables)["if"].(bool); ok && value {
-			return false
-		}
-	}
-	if directive := directives.ForName("include"); directive != nil {
-		if value, ok := directive.ArgumentMap(variables)["if"].(bool); ok && !value {
-			return false
-		}
-	}
-	return true
-}
-
-func exactComplexityTake(value any) (int, bool) {
-	var result int64
-	switch value := value.(type) {
-	case int:
-		result = int64(value)
-	case int32:
-		result = int64(value)
-	case int64:
-		result = value
-	case json.Number:
-		parsed, err := value.Int64()
-		if err != nil {
-			return 0, false
-		}
-		result = parsed
-	default:
-		return 0, false
-	}
-	if result < 0 {
-		result = -result
-	}
-	if result < 1 || result > int64(^uint(0)>>1) {
-		return 0, false
-	}
-	return int(result), true
 }
 
 type operationShapeStats struct {

@@ -9,6 +9,7 @@ or dated task ledgers. Historical release notes and proposals remain in Git.
 
 - [Repository and ownership](#repository)
 - [Verification](#verification)
+- [Query-cost checking](#document-checking)
 - [Release procedure](#releasing)
 - [System-owned fields](#system-fields)
 - [Mutation row locks](#row-locks)
@@ -67,8 +68,52 @@ side effects. Opaque and variable-dependent reads remain conservative.
 These client additions ship in 0.3.2. The focused live-failure, failure,
 public-invalidation and selector regressions cover the new contracts. The full
 core/React suites, package builds and real generated-server acceptance passed
-for this release. Query-cost checking is a separate follow-up using server validation,
-not a copied browser formula. Session REST endpoints remain application-owned.
+for this release. Session REST endpoints remain application-owned.
+
+<a id="document-checking"></a>
+
+## Document admission and query-cost checking
+
+Released in Go 0.9.4 and browser packages 0.3.3.
+
+`go/graphql/document_check.go` owns the shared document admission flow used by
+the server and offline checker. `document_complexity.go` retains the server's
+single cost calculation; there is no TypeScript approximation. Both generated
+execution and profile export derive list bounds from the existing operation
+compiler and the same limit translation. Callers must export with their actual
+deployment configuration, not independently chosen defaults.
+
+`document_check_profile.go` serializes the trusted backend build artifact:
+contract fingerprint, SDL, fully resolved limits, introspection and sorted list
+bounds, including whether a generated take argument narrows each bound. Parsing
+rejects unknown formats, incomplete policy and invalid bounds. Format 1 pins
+both the wire shape and admission/cost semantics; an incompatible rule change
+requires a format bump, with rejection of unsupported formats. The contract
+fingerprint detects different generated schemas, not tampering with a profile.
+Profiles must come from the backend build being checked.
+
+`client/core/src/document-checks.ts` owns conversion of a named document catalog
+to concrete wire request cases. It delegates enrichment, streams and pagination
+to the runtime analyzer/planners. Its output carries the manifest contract and
+never calculates cost. Variables are snapshotted with JSON wire semantics;
+paginated inputs require representative noninitial parameters. The CLI parses
+the two bounded artifacts and reports the shared checker results. It does not
+load a schema project, connect to a database or execute application resolvers.
+
+The checker covers GraphQL document admission, not generated operation
+compilation or execution. A passing cost check cannot establish page-size
+semantics, authorization, valid continuation tokens, protocol negotiation,
+response limits or SQL latency. Missing-variable/validation failures have
+unknown cost rather than a fabricated zero. Documentation and output must keep
+these boundaries clear. See the [usage workflow](GUIDE.md#application-document-checks).
+
+The focused Go tests compare server refusals and profile round-trips. SDK tests
+compare actual runtime requests for each mode. `TestFreshGeneratedDocumentChecks`
+uses a fresh generated bundle and manifest, gql.tada documents, the real SDK
+helper and CLI; computed/page resolver sentinels must never run. The existing
+generated-consumer harness owns its disposable SQLite fixture. This test is
+registered with the existing `writer4-client` tier alongside the three HTTP
+client acceptances; no second verification path is introduced.
 
 <a id="verification"></a>
 
@@ -223,7 +268,7 @@ Prisma/NestJS packages. A tag in one namespace does not release the others.
    package versions and distribution tags. Workflow definitions in
    `.github/workflows/` are the executable release authority.
 
-Current documented releases are Go 0.9.3 and browser client 0.3.2. The Go release
+Current documented releases are Go 0.9.4 and browser client 0.3.3. The Go release
 requires Go 1.26.11 or later. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. After a V4 commit, rollback must
 retain V4 readers. NAS measurements and production rollout remain unverified.

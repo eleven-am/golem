@@ -1,7 +1,7 @@
 # Golem user guide
 
-**Go module:** `go/v0.9.3`
-**TypeScript / React client:** `0.3.2`
+**Go module:** `go/v0.9.4`
+**TypeScript / React client:** `0.3.3`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.9.3
-go get github.com/eleven-am/golem/go@v0.9.3
+go install github.com/eleven-am/golem/go/cmd/golem@v0.9.4
+go get github.com/eleven-am/golem/go@v0.9.4
 ```
 
 Automatic event writing remains V3. Named-fact declarations and V3/V4 readers ship
@@ -62,10 +62,10 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.9.3
+go install github.com/eleven-am/golem/go/cmd/golem@v0.9.4
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.9.3
+go get github.com/eleven-am/golem/go@v0.9.4
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -1832,6 +1832,89 @@ generators send, passes at the default limits whatever the schema's size.
 Data selections in the same operation are costed and depth-limited exactly as
 they would be alone. Placing them beside `__schema`, or inside a fragment that
 also selects it, does not exempt them.
+
+<a id="application-document-checks"></a>
+
+#### Check client query costs before deployment
+
+Available with matching Go v0.9.4 CLI/library builds and client packages 0.3.3.
+
+`golem check-documents` checks concrete client requests without opening the
+application database or invoking resolvers. It uses the server's GraphQL
+document admission and complexity calculation, including generated list bounds.
+The TypeScript helper prepares the same requests as the client runtime, including
+injected identity/version fields, subscriptions and representative pagination requests.
+
+First export a profile from the backend build. Use the same `GraphQLConfig`
+values that the application passes to `app.GraphQL`; changing deployment limits
+requires exporting the profile again. For a generated package imported as `app`:
+
+```go
+checker, err := golemgraphql.NewGeneratedDocumentChecker(golemgraphql.GeneratedDocumentCheckConfig{
+	Bundle: app.GolemGeneratedSchemaBundle(),
+	Limits: graphqlConfig.Limits,
+	Introspection: graphqlConfig.Introspection,
+})
+if err != nil {
+	return err
+}
+return json.NewEncoder(writer).Encode(checker.Profile())
+```
+
+Here `golemgraphql` imports `github.com/eleven-am/golem/go/graphql`, `writer`
+is your profile output, and `graphqlConfig` is your application's existing
+configuration. The exporter needs the generated package, not an opened `App`.
+The profile contains SDL, resolved limits, list-bound policy and the contract
+fingerprint. Keep it with the build artifacts for that backend configuration.
+
+In the frontend's build or test script, prepare named cases using the generated
+`golemClientManifest` and your real documents (including gql.tada documents):
+
+```ts
+import { writeFile } from 'node:fs/promises'
+import { prepareDocumentChecks } from '@eleven-am/golem-client'
+import { golemClientManifest } from './generated/zz_golem_client.gen.js'
+import { inboxDocument } from './documents.js'
+
+const requests = prepareDocumentChecks(golemClientManifest, [
+  { name: 'Inbox/default', document: inboxDocument, variables: { take: 25 } },
+  { name: 'Inbox/large', document: inboxDocument, variables: { take: 100 } },
+  { name: 'Inbox/static', mode: 'static', document: inboxDocument, variables: { take: 25 } },
+])
+await writeFile('client-document-checks.json', JSON.stringify(requests))
+```
+
+The default mode is `live`. Use the mode matching the runtime API: `static`,
+`infinite`, `staticInfinite`, `continuation`, `staticContinuation`, or `mutation`.
+Every paginated case must provide a nonempty `pageParams` array: cursor objects
+for infinite queries, strings for continuation queries. The helper always
+includes the initial request and adds those supplied noninitial pages. It never
+invents cursors, tokens or variable values. Live modes also include their streams;
+static modes open no streams. Static infinite queries retain the runtime's
+identity enrichment needed to build cursors.
+
+```sh
+golem check-documents --profile graphql-check-profile.json --requests client-document-checks.json --json
+```
+
+Each result contains its case name, known `cost`, `maxComplexity`, and admission
+errors. `cost: null` means checking failed before cost could be calculated; zero
+is a valid computed cost. Exit `0` means all cases passed admission/cost checks,
+`1` means a case was refused or output failed, and `2` means invalid command
+inputs, an unsupported artifact format or a mismatched client/backend contract.
+Omit `--json` for a concise text report. Each input file is capped at 16 MiB,
+and a batch supports at most 1,000 prepared requests. Reports omit request bodies
+and variable values; validation errors may still name schema fields or enum values.
+
+A passing case establishes document admission and structural cost for those
+exact variables and page parameters. It does not prove that every possible
+runtime input passes. Generated operation compilation (including page-size
+semantics), authorization, protocol/session negotiation, continuation token
+validity, resolver results and SQL performance remain runtime checks. The checker
+applies the canonical request-envelope byte budget; actual transport serialization,
+headers and protocol extensions can add overhead outside the offline artifact.
+Regenerate both artifacts after schema changes;
+an unsupported checker format is refused rather than interpreted using guessed rules.
 
 <a id="application-custom-operations"></a>
 
@@ -7287,6 +7370,25 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+<a id="upgrading-gov094"></a>
+
+### go/v0.9.4
+
+Install matching v0.9.4 CLI and library builds and matching browser packages
+0.3.3. This release adds the database-free document admission/cost checker,
+backend checking-profile export and `golem check-documents`. The SDK's
+`prepareDocumentChecks` prepares the actual live, static, mutation and pagination
+requests; it does not duplicate the server's cost formula. See the
+[query-cost workflow](#application-document-checks).
+
+Applications already using v0.9.3 need no schema migration, storage-format change
+or binding regeneration for this addition. Rebuild the backend and CLI, update
+both client packages, and export a profile using the deployed GraphQL limits.
+A passing check covers only the supplied variables and representative pages;
+authorization, generated operation compilation, execution and SQL performance
+remain runtime checks. Older applications must also follow their intervening
+upgrade sections below.
 
 <a id="upgrading-gov093"></a>
 

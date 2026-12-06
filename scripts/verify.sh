@@ -38,7 +38,7 @@ GATE_IDENTITY_TESTS="TestP5GeneratedExtensionFixtureRegeneratesByteIdentically|T
 
 WRITER4_RUNTIME_TESTS='^Test(MutationHistoryWriter|MutationHistoryPostgreSQL|PolicyFactRuntime|PolicyFactSQLite|EventHistory(CurrentGuard|Scope)|HistoricalFactDependency|EventPolicyHistory(Delivery|Intermediate|OrdinaryPrefixLoss|NeverUsesLegacyLiveRouting))'
 WRITER4_GENERATED_TESTS='^TestFreshGenerated(FramesFactsReadAndWriteEquivalence|RelatedFactTemplateUsesPhysicalTruth|ScopeTemplatePreservesActorDomain|FactTemplatePreservesActorDomain)$'
-WRITER4_CLIENT_TESTS='^TestFreshGenerated(ContinuationPagesHTTP|CustomInvalidationHTTP|RestoreHTTP)$'
+WRITER4_CLIENT_TESTS='^TestFreshGenerated(ContinuationPagesHTTP|CustomInvalidationHTTP|RestoreHTTP|DocumentChecks)$'
 
 go_test() {
 	(cd "$GO_DIR" && "$GO" test "$@")
@@ -309,7 +309,7 @@ writer4_client_acceptance() (
 		return 1
 	}
 	export GOLEM_GENERATED_CLIENT_ROOT="$ROOT/client"
-	with_private_postgresql with_writer4 go_test_required 3 "$WRITER4_CLIENT_TESTS" ./internal/generate/pipeline
+	with_private_postgresql with_writer4 go_test_required 4 "$WRITER4_CLIENT_TESTS" ./internal/generate/pipeline
 )
 
 database_bound_packages() {
