@@ -72,7 +72,9 @@ for this release. Session REST endpoints remain application-owned.
 
 <a id="document-checking"></a>
 
-## Document admission and query-cost checking (unreleased)
+## Document admission and query-cost checking
+
+Released in Go 0.9.4 and browser packages 0.3.3.
 
 `go/graphql/document_check.go` owns the shared document admission flow used by
 the server and offline checker. `document_complexity.go` retains the server's
@@ -266,7 +268,7 @@ Prisma/NestJS packages. A tag in one namespace does not release the others.
    package versions and distribution tags. Workflow definitions in
    `.github/workflows/` are the executable release authority.
 
-Current documented releases are Go 0.9.3 and browser client 0.3.2. The Go release
+Current documented releases are Go 0.9.4 and browser client 0.3.3. The Go release
 requires Go 1.26.11 or later. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. After a V4 commit, rollback must
 retain V4 readers. NAS measurements and production rollout remain unverified.

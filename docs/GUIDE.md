@@ -1,7 +1,7 @@
 # Golem user guide
 
-**Go module:** `go/v0.9.3`
-**TypeScript / React client:** `0.3.2`
+**Go module:** `go/v0.9.4`
+**TypeScript / React client:** `0.3.3`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.9.3
-go get github.com/eleven-am/golem/go@v0.9.3
+go install github.com/eleven-am/golem/go/cmd/golem@v0.9.4
+go get github.com/eleven-am/golem/go@v0.9.4
 ```
 
 Automatic event writing remains V3. Named-fact declarations and V3/V4 readers ship
@@ -62,10 +62,10 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.9.3
+go install github.com/eleven-am/golem/go/cmd/golem@v0.9.4
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.9.3
+go get github.com/eleven-am/golem/go@v0.9.4
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -1835,7 +1835,9 @@ also selects it, does not exempt them.
 
 <a id="application-document-checks"></a>
 
-#### Check client query costs before deployment (unreleased)
+#### Check client query costs before deployment
+
+Available with matching Go v0.9.4 CLI/library builds and client packages 0.3.3.
 
 `golem check-documents` checks concrete client requests without opening the
 application database or invoking resolvers. It uses the server's GraphQL
@@ -7368,6 +7370,25 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+<a id="upgrading-gov094"></a>
+
+### go/v0.9.4
+
+Install matching v0.9.4 CLI and library builds and matching browser packages
+0.3.3. This release adds the database-free document admission/cost checker,
+backend checking-profile export and `golem check-documents`. The SDK's
+`prepareDocumentChecks` prepares the actual live, static, mutation and pagination
+requests; it does not duplicate the server's cost formula. See the
+[query-cost workflow](#application-document-checks).
+
+Applications already using v0.9.3 need no schema migration, storage-format change
+or binding regeneration for this addition. Rebuild the backend and CLI, update
+both client packages, and export a profile using the deployed GraphQL limits.
+A passing check covers only the supplied variables and representative pages;
+authorization, generated operation compilation, execution and SQL performance
+remain runtime checks. Older applications must also follow their intervening
+upgrade sections below.
 
 <a id="upgrading-gov093"></a>
 
