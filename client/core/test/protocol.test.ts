@@ -9,6 +9,7 @@ import {
   GolemProtocolMismatchError,
   classifyClose,
   failureOf,
+  golemBlock,
 } from '../src/index.js'
 import { actor, collector, headerSocket, manifest, POST_EVENTS, socialUrl, transport } from './harness/social.js'
 
@@ -35,12 +36,26 @@ async function refusalOf(golem: unknown, headers: Record<string, string> = {}): 
 }
 
 describe('negotiation on the real server', () => {
-  it('maps an HTTP contract mismatch to a typed, non-retryable error', async () => {
+  it('serves ordinary HTTP requests without requiring a matching manifest', async () => {
     const client = transport({ manifest: WRONG_CONTRACT })
+    try {
+      const rows = await client.execute<{ posts: unknown[] }>({ query: '{ posts { id } }' })
+      expect(Array.isArray(rows.posts)).toBe(true)
+    } finally {
+      client.dispose()
+    }
+  })
+
+  it('maps an explicitly supplied HTTP contract mismatch to a typed, non-retryable error', async () => {
+    const client = transport({ manifest: WRONG_CONTRACT, fetch: async (input, init) => {
+      const body = JSON.parse(String(init?.body)) as object
+      return fetch(input, { ...init, body: JSON.stringify({ ...body, extensions: { golem: golemBlock(WRONG_CONTRACT) } }) })
+    } })
     const failure = await client.execute({ query: '{ posts { id } }' }).catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(GolemContractMismatchError)
     expect((failure as GolemError).code).toBe(CODE_CONTRACT_MISMATCH)
     expect((failure as GolemError).retryable).toBe(false)
+    client.dispose()
   })
 
   it('maps an HTTP protocol mismatch to a typed, non-retryable error', async () => {

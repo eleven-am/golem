@@ -6,7 +6,7 @@ toolchain go1.26.11
 
 require (
 	github.com/99designs/gqlgen v0.17.98
-	github.com/eleven-am/golem/go v0.10.0
+	github.com/eleven-am/golem/go v0.10.1
 	github.com/vektah/gqlparser/v2 v2.5.64
 	golang.org/x/mod v0.43.0
 	golang.org/x/sys v0.50.0

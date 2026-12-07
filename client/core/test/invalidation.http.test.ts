@@ -10,18 +10,42 @@ async function change(value: Record<string, unknown>) {
 }
 
 describe.skipIf(url === undefined || generatedFixture !== 'invalidation')('fresh generated invalidation HTTP and WebSocket', () => {
+  it('admits ordinary requests from a stale manifest while refusing its live handshake', async () => {
+    const manifest = { ...generatedManifest(), contract: '0'.repeat(64) }
+    const transport = new Transport({ url: `${url}/graphql`, manifest, credentials: () => ({ headers: { 'x-golem-profile': 'a' } }), createSocket: generatedSocket })
+    let stop: (() => void) | undefined
+    try {
+      await transport.ready()
+      const query = '{staticState(category:"watch"){revision}}'
+      expect(await transport.execute({ query })).toEqual({ staticState: { revision: 0 } })
+      let end: StreamEnd | undefined
+      let acknowledgements = 0
+      stop = transport.subscribe({ query: 'subscription{progressStateChanges(category:"watch")}' }, {
+        onAck: () => { acknowledgements++ }, onEvent: () => { throw new Error('stale live client received data') },
+        onInterrupted: () => undefined, onEnd: (value) => { end = value },
+      })
+      await until(() => end !== undefined, 5000, 'stale live contract refusal')
+      expect(end).toMatchObject({ kind: 'fatal', status: 'contract-mismatch' })
+      expect(acknowledgements).toBe(0)
+      expect(await transport.execute({ query })).toEqual({ staticState: { revision: 0 } })
+    } finally {
+      stop?.()
+      transport.dispose()
+    }
+  })
+
   it('isolates readable and hidden-fact authority and resets two independent live continuation chains', async () => {
     const manifest = generatedManifest()
     expect(manifest.requiredCapabilities).toEqual(['data-incarnation-v1', 'operation-invalidation-v1'])
     const stats = async () => (await (await fetch(`${url}/test/stats`)).json()) as { resolvers: number; binders: number; reports: number }
     const before = await stats()
-    // An old client must fail before static execution or inferred row streams.
-    for (const extensions of [undefined, { golem: { protocol: 1, contract: manifest.contract, manifestVersion: 3 } }]) {
-      const response = await fetch(`${url}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-golem-profile': 'a' }, body: JSON.stringify({ query: '{staticState(category:"watch"){revision}}', extensions }) })
-      const body = await response.json() as { errors?: Array<{ extensions?: { code?: string } }> }
-      expect(body.errors?.[0]?.extensions?.code).toBe('GOLEM_PROTOCOL_MISMATCH')
-    }
-    expect((await stats()).resolvers).toBe(before.resolvers)
+    const rawResponse = await fetch(`${url}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-golem-profile': 'a' }, body: JSON.stringify({ query: '{staticState(category:"watch"){revision}}' }) })
+    expect(await rawResponse.json()).toEqual(expect.objectContaining({ data: { staticState: { revision: 0 } } }))
+    const incompleteHandshake = { golem: { protocol: 1, contract: manifest.contract, manifestVersion: 3 } }
+    const refusedResponse = await fetch(`${url}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-golem-profile': 'a' }, body: JSON.stringify({ query: '{staticState(category:"watch"){revision}}', extensions: incompleteHandshake }) })
+    const refusedBody = await refusedResponse.json() as { errors?: Array<{ extensions?: { code?: string } }> }
+    expect(refusedBody.errors?.[0]?.extensions?.code).toBe('GOLEM_PROTOCOL_MISMATCH')
+    expect((await stats()).resolvers).toBe(before.resolvers + 1)
     const legacySocket = generatedSocket(`${url!.replace(/^http/, 'ws')}/graphql`, ['graphql-transport-ws'], { headers: { 'x-golem-profile': 'a' } })
     let legacyClose: CloseEvent | undefined
     let legacyAck = false

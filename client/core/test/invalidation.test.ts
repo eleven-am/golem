@@ -124,10 +124,10 @@ describe('declared operation invalidation plans and capability negotiation',()=>
     expect(analysis.streams.map((plan)=>plan.kind??'rows')).toEqual(['invalidation','rows'])
     expect(analysis.query).toContain('_version')
   })
-  it('advertises the capability for static HTTP but opens no stream',async()=>{
+  it('omits the schema handshake for static HTTP and opens no stream',async()=>{
     const queryClient=new QueryClient();const socket=vi.fn(()=>{throw new Error('static operation opened a socket')})
     const fetch=vi.fn<typeof globalThis.fetch>(async(_url,init)=>{
-      expect(JSON.parse(String(init?.body)).extensions.golem.capabilities).toEqual([OPERATION_INVALIDATION_CAPABILITY])
+      expect(JSON.parse(String(init?.body)).extensions).toBeUndefined()
       return new Response(JSON.stringify({data:{state:{index:1}}}))
     })
     const client=new GolemClient({queryClient,url:'http://static.test/graphql',manifest,fetch,createSocket:socket})

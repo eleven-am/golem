@@ -24,7 +24,7 @@ describe('static generated infinite queries', () => {
       expect(init?.method).toBe('POST')
       expect(init?.headers).toMatchObject({ authorization: 'Bearer static-principal' })
       const payload = JSON.parse(String(init?.body))
-      expect(payload.extensions.golem).toEqual({ protocol: 1, contract: manifest.contract, manifestVersion: 2 })
+      expect(payload.extensions).toBeUndefined()
       expect(validate(schema, parse(payload.query))).toEqual([])
       expect(payload.query).not.toContain('_version')
       expect(payload.variables.prefix).toBe('static-')

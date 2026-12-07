@@ -76,7 +76,7 @@ it('renders the typed home-feed fixture with the static hook and no row stream',
     fetch: async (_input, init) => {
       requests++
       const payload = JSON.parse(String(init?.body))
-      expect(payload.extensions.golem).toEqual({ protocol: 1, contract: golemClientManifest.contract, manifestVersion: 2 })
+      expect(payload.extensions).toBeUndefined()
       expect(validate(schema, parse(payload.query))).toEqual([])
       expect(payload.variables).toEqual(variables)
       expect(payload.query).not.toContain('_version')

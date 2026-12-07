@@ -221,7 +221,7 @@ describe('continuation transport and manifest', () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
       const payload = JSON.parse(String(init?.body))
       expect(validate(schema, parse(payload.query))).toEqual([])
-      expect(payload.extensions.golem.manifestVersion).toBe(3)
+      expect(payload.extensions).toBeUndefined()
       const start = payload.variables.golemAfter === 'second' ? 25 : payload.variables.golemAfter === 'third' ? 50 : 0
       return new Response(JSON.stringify({ data: response(start === 0 ? 'second' : start === 25 ? 'third' : null, records.slice(start, start + 25)) }))
     })

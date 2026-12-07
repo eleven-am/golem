@@ -115,6 +115,27 @@ invalidation sequence for both public refresh and committed mutations. Document
 normalization uses the existing analyzer; unknown model filters reject before
 side effects. Opaque and variable-dependent reads remain conservative.
 
+GraphQL handshake admission is owned by `go/graphql/protocol.go`. Ordinary
+HTTP queries and mutations may omit the Golem block regardless of schema
+capabilities. Explicit full handshakes retain complete validation. An
+identity-only block independently enforces the database-incarnation precondition;
+explicit null handshake fields count as a supplied handshake and cannot turn
+partial declarations into identity-only requests. The existing incarnation
+admission owner is shared by both forms. WebSocket connection
+initialization and SSE subscription admission require a matching handshake
+before acknowledgement or subscription execution. SSE content negotiation does
+not change this rule for ordinary queries or mutations. Authentication,
+authorization, document admission, continuation checks and response identity
+stamping remain with their existing owners. A request without the block does
+not assert an expected contract or data incarnation. SDK 0.3.4 ordinary requests
+omit schema metadata; opted requests retain the identity-only precondition.
+Authenticated nonce discovery is independent of schema fingerprint, but validates
+an explicitly supplied handshake. The client validates the nonce and canonical
+identity, retains session/mutation/cache fencing, and never adopts an identity
+from a business response or subscription acknowledgement. Subscription payloads
+and socket initialization retain their existing handshake bytes. No compiler,
+manifest format, generated-contract digest or event-storage contract changes.
+
 These client additions ship in 0.3.2. The focused live-failure, failure,
 public-invalidation and selector regressions cover the new contracts. The full
 core/React suites, package builds and real generated-server acceptance passed
@@ -312,6 +333,9 @@ The private integration module is repository verification tooling and is not
 an application dependency. The core `go/v*` tag starts the coordinated Go CI
 run; sibling module tags refer to the same tested commit and do not repeat that
 full run. All Go release namespaces are excluded from the Prisma publisher.
+Push sibling tags in batches of at most three, then the core tag separately;
+GitHub suppresses push workflows when more than three tags are pushed together.
+Verify that every tag push succeeded before querying public module versions.
 Publish/verify the core and selected providers,
 then private tooling and the CLI; do not announce the set while any required
 module version is unavailable. The CLI retains both providers.
@@ -328,7 +352,13 @@ module version is unavailable. The CLI retains both providers.
    package versions and distribution tags. Workflow definitions in
    `.github/workflows/` are the executable release authority.
 
-Current documented releases are Go 0.10.0 and browser client 0.3.3. The Go release
+For a server-before-client release, merge and publish the Go change while
+browser package versions remain at the already-published version. Verify all
+public Go modules and the installed CLI, then merge the browser version bump.
+The client workflow publishes automatically on client changes reaching `main`;
+its package-version commit must remain separate until the Go release is ready.
+
+Current documented releases are Go 0.10.1 and browser client 0.3.3. The Go release
 requires Go 1.26.11 or later. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. After a V4 commit, rollback must
 retain V4 readers. NAS measurements and production rollout remain unverified.

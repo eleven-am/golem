@@ -1,5 +1,6 @@
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/query-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { parse, print } from 'graphql'
 import { CONTINUATION_RESPONSE_KEY, OPERATION_INVALIDATION_CAPABILITY, DATA_INCARNATION_CAPABILITY, GolemClient, GolemCommitUnknownError, GolemPartialCommitError, GolemSessionError, Transport, golemBlock, type ClientManifest, type Credentials } from '../src/index.js'
 
 import { continuationManifest } from './fixtures/continuation.js'
@@ -22,11 +23,12 @@ function build(options: { opted?: boolean; credentials?: () => Credentials | Pro
   const send = vi.fn<typeof fetch>(async (_url, init) => {
     const body = JSON.parse(String(init?.body))
     calls.push(body)
-    if (body.extensions.golem.discover) {
+    if (body.extensions?.golem?.discover) {
       expect(Object.keys(body)).toEqual(['extensions'])
       expect(body.extensions.golem.dataIncarnation).toBeUndefined()
       expect(body.extensions.golem.discover.nonce).toMatch(/^[0-9a-f]{32}$/)
       expect(body.extensions.golem.discover.nonce).not.toBe('0'.repeat(32))
+      expect(Object.keys(body.extensions.golem)).toEqual(['discover'])
       expect(init?.cache).toBe('no-store')
       return response({ data: null, extensions: { golem: { ...body.extensions.golem, dataIncarnation: identity } } })
     }
@@ -55,6 +57,32 @@ describe('authenticated incarnation and the single client session boundary', () 
     expect(world.queryClient.getQueryData(old)).toBeUndefined()
     expect(world.queryClient.getQueryData(['other'])).toEqual({ kept: true })
     expect(world.calls.at(-1)?.extensions.golem.dataIncarnation).toBe(A)
+    expect(world.calls.at(-1)?.extensions.golem).toEqual({ dataIncarnation: A })
+  })
+
+  it('discovers database identity independently of informational schema metadata', async () => {
+    const world = build({ fetch: async (_url, init) => {
+      const request = JSON.parse(String(init?.body))
+      if (request.extensions.golem.discover !== undefined) {
+        return response({ data: null, extensions: { golem: { protocol: 99, contract: 'another-contract', manifestVersion: 99, capabilities: ['another-capability'], discover: request.extensions.golem.discover, dataIncarnation: A } } })
+      }
+      expect(request.extensions.golem).toEqual({ dataIncarnation: A })
+      return response({ data: { value: A }, extensions: { golem: { dataIncarnation: A } } })
+    } })
+    await world.client.ready()
+    await expect(world.client.transport.execute({ query: '{value}' })).resolves.toEqual({ value: A })
+  })
+
+  it.each(['nonce', 'identity', 'data'] as const)('rejects invalid %s in authenticated discovery', async (invalid) => {
+    const world = build({ fetch: async (_url, init) => {
+      const request = JSON.parse(String(init?.body))
+      return response({ data: invalid === 'data' ? {} : null, extensions: { golem: {
+        discover: { nonce: invalid === 'nonce' ? `${request.extensions.golem.discover.nonce}0` : request.extensions.golem.discover.nonce },
+        dataIncarnation: invalid === 'identity' ? '0'.repeat(32) : A,
+      } } })
+    } })
+    await expect(world.client.ready()).rejects.toMatchObject({ name: 'GolemProtocolError' })
+    await expect(world.client.mutate(WRITE, { value: 1 })).rejects.toMatchObject({ code: 'GOLEM_CLIENT_NOT_READY', dispatched: false })
   })
 
   it.each(['reset', 'dispose'] as const)('does not send an old mutation queued for credentials across %s', async (boundary) => {
@@ -212,7 +240,7 @@ describe('authenticated incarnation and the single client session boundary', () 
     }
   })
 
-  it('fences the final mutation microtask and preserves legacy wire/readiness', async () => {
+  it('fences the final mutation microtask and sends ordinary mutations without a handshake', async () => {
     const world = build({ opted: false })
     await world.client.ready()
     expect(world.send).not.toHaveBeenCalled()
@@ -223,7 +251,7 @@ describe('authenticated incarnation and the single client session boundary', () 
     await expect(world.client.mutate(WRITE, { value: 1 })).rejects.toBeInstanceOf(GolemCommitUnknownError)
     vi.restoreAllMocks()
     await world.client.mutate(WRITE, { value: 2 })
-    expect(world.calls[0]?.extensions.golem).toEqual(golemBlock(legacy))
+    expect(world.calls[0]).toEqual({ query: print(parse(WRITE)), variables: { value: 2 } })
     world.client.dispose()
     await expect(world.client.mutate(WRITE, { value: 3 })).rejects.toMatchObject({ code: 'GOLEM_CLIENT_DISPOSED' })
     expect(world.calls).toHaveLength(1)

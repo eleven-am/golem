@@ -23,12 +23,12 @@ describe('keepalive on the transport', () => {
     expect(init(off.send).keepalive).toBeFalsy()
   })
 
-  it('still sends the protocol block and credentials', async () => {
+  it.each(['{ a }', 'mutation { write }'])('sends credentials without a schema handshake for %s', async (query) => {
     const { send, transport } = build(() => ({ headers: { authorization: 'Bearer t' } }))
-    await transport.execute({ query: '{ a }', keepalive: true })
+    await transport.execute({ query, keepalive: true })
     const sent = init(send)
     expect((sent.headers as Record<string, string>).authorization).toBe('Bearer t')
-    expect(JSON.parse(sent.body as string).extensions.golem.contract).toBe(manifest.contract)
+    expect(JSON.parse(sent.body as string)).toEqual({ query })
   })
 
   it('refuses an oversized body before any fetch', async () => {

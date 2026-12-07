@@ -1,5 +1,5 @@
 import { GolemConfigurationError, GolemError, GolemHttpError, GolemNetworkError, GolemKeepaliveTooLargeError, KEEPALIVE_BODY_LIMIT, GolemProtocolError, GolemSessionError, GolemCommitError, failureOf, type GolemHttpContext, type GraphQLResponseBody } from './errors.js'
-import { golemBlock, type ContractManifest, type SessionStatus } from './protocol.js'
+import { type ContractManifest, type SessionStatus } from './protocol.js'
 import { canonicalIncarnation, sessionState, shareSession, type SessionStamp, type SessionState } from './session-state.js'
 import { getOperationAST, parse } from 'graphql'
 import { Session, type CredentialsGetter, type SocketFactory, type StreamHandlers, type SubscriptionRequest } from './session.js'
@@ -101,13 +101,12 @@ export class Transport {
   ready(): Promise<void> { return this.state.ready() }
 
   private async discover(nonce: string, entry: SessionStamp): Promise<string> {
-    const block = golemBlock(this.options.manifest)
     const credentials = (await this.options.credentials?.()) ?? {}
     this.state.assert(entry)
     const received = await receiveResponse(this.options, {
       method: 'POST', cache: 'no-store',
       headers: { 'content-type': 'application/json', accept: 'application/json', ...credentials.headers },
-      body: JSON.stringify({ extensions: { golem: { ...block, discover: { nonce } } } }),
+      body: JSON.stringify({ extensions: { golem: { discover: { nonce } } } }),
     })
     this.state.assert(entry)
     const body = responseBody(received)
@@ -116,7 +115,7 @@ export class Transport {
     if (!received.response.ok) throw new GolemHttpError(received.http.status, `HTTP ${received.http.status} without GraphQL errors`, received.http.retryAfterMs)
     const found = body.extensions?.golem
     const discovery = found?.discover
-    if (body.data !== null || found?.protocol !== block.protocol || found.contract !== block.contract || found.manifestVersion !== 3 || JSON.stringify(found.capabilities) !== JSON.stringify(block.capabilities) || typeof discovery !== 'object' || discovery === null || !('nonce' in discovery) || discovery.nonce !== nonce || !canonicalIncarnation(found.dataIncarnation)) {
+    if (body.data !== null || typeof discovery !== 'object' || discovery === null || !('nonce' in discovery) || discovery.nonce !== nonce || !canonicalIncarnation(found?.dataIncarnation)) {
       throw new GolemProtocolError('invalid authenticated incarnation discovery response')
     }
     return found.dataIncarnation
@@ -132,7 +131,7 @@ export class Transport {
     this.state.assert(entry)
     const stamp = mutation ? this.state.mutation() : await this.state.read(entry)
     this.state.assert(stamp)
-    const payload = JSON.stringify({ ...JSON.parse(document) as object, extensions: { golem: { ...golemBlock(this.options.manifest), ...(stamp.incarnation === undefined ? {} : { dataIncarnation: stamp.incarnation }) } } })
+    const payload = stamp.incarnation === undefined ? document : JSON.stringify({ ...JSON.parse(document) as object, extensions: { golem: { dataIncarnation: stamp.incarnation } } })
     if (request.keepalive === true) {
       const bytes = new TextEncoder().encode(payload).length
       if (bytes > KEEPALIVE_BODY_LIMIT) throw new GolemKeepaliveTooLargeError(bytes)

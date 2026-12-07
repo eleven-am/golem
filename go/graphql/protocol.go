@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -54,12 +55,13 @@ func (extensions *requestExtensions) block() json.RawMessage {
 }
 
 type liveHandshake struct {
-	DataIncarnation json.RawMessage `json:"dataIncarnation"`
-	Discover        json.RawMessage `json:"discover"`
-	Protocol        *int            `json:"protocol"`
-	Contract        *string         `json:"contract"`
-	ManifestVersion json.RawMessage `json:"manifestVersion"`
-	Capabilities    json.RawMessage `json:"capabilities"`
+	declaresHandshake bool
+	DataIncarnation   json.RawMessage `json:"dataIncarnation"`
+	Discover          json.RawMessage `json:"discover"`
+	Protocol          *int            `json:"protocol"`
+	Contract          *string         `json:"contract"`
+	ManifestVersion   json.RawMessage `json:"manifestVersion"`
+	Capabilities      json.RawMessage `json:"capabilities"`
 }
 
 func parseLiveHandshake(block json.RawMessage) (liveHandshake, handshakeRefusal) {
@@ -76,10 +78,24 @@ func parseLiveHandshake(block json.RawMessage) (liveHandshake, handshakeRefusal)
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return handshake, refusedProtocol
 	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(block, &fields); err != nil {
+		return handshake, refusedProtocol
+	}
+	for field := range fields {
+		if strings.EqualFold(field, "protocol") || strings.EqualFold(field, "contract") || strings.EqualFold(field, "manifestVersion") || strings.EqualFold(field, "capabilities") {
+			handshake.declaresHandshake = true
+			break
+		}
+	}
 	return handshake, ""
 }
 
 func (server *Server[P]) checkHandshake(block json.RawMessage) handshakeRefusal {
+	return server.checkRequestMetadata(block, true)
+}
+
+func (server *Server[P]) checkRequestMetadata(block json.RawMessage, requireHandshake bool) handshakeRefusal {
 	handshake, refusal := parseLiveHandshake(block)
 	if refusal != "" {
 		return refusal
@@ -87,17 +103,25 @@ func (server *Server[P]) checkHandshake(block json.RawMessage) handshakeRefusal 
 	if len(handshake.Discover) != 0 {
 		return refusedProtocol
 	}
-	if refusal := server.checkStaticHandshake(handshake); refusal != "" {
-		return refusal
+	if requireHandshake || handshake.declaresHandshake {
+		if refusal := server.checkStaticHandshake(handshake); refusal != "" {
+			return refusal
+		}
+	} else if len(handshake.DataIncarnation) == 0 {
+		return refusedProtocol
 	}
+	return server.checkDataIncarnation(handshake.DataIncarnation)
+}
+
+func (server *Server[P]) checkDataIncarnation(raw json.RawMessage) handshakeRefusal {
 	if !server.dataIncarnation.Valid() {
-		if len(handshake.DataIncarnation) != 0 {
+		if len(raw) != 0 {
 			return refusedProtocol
 		}
 		return ""
 	}
 	var stamp string
-	if err := json.Unmarshal(handshake.DataIncarnation, &stamp); err != nil {
+	if err := json.Unmarshal(raw, &stamp); err != nil {
 		return refusedIncarnation
 	}
 	value, err := dataincarnation.Parse(stamp)
@@ -164,10 +188,10 @@ func (server *Server[P]) requiredCapabilities() []string {
 
 func (server *Server[P]) handshakeFailure(extensions *requestExtensions, required bool) *Error {
 	block := extensions.block()
-	if block == nil && !required && len(server.requiredCapabilities()) == 0 {
+	if block == nil && !required {
 		return nil
 	}
-	refusal := server.checkHandshake(block)
+	refusal := server.checkRequestMetadata(block, required)
 	if refusal == "" {
 		return nil
 	}
