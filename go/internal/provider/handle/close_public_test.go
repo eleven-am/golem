@@ -20,12 +20,12 @@ func TestDatabaseCloseFailureIsStableClosedAndRedactedThroughPublicAPI(t *testin
 	if err := raw.PingContext(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	internal := providerhandle.AdoptUnverifiedForTest(sqlx.NewDb(raw, "close-failure"), providerhandle.TestMetadata{
+	internal := providerhandle.AdoptUnverifiedForTest(sqlx.NewDb(raw, "close-failure"), providerhandle.Metadata{
 		Provider:    golem.SQLite,
 		Version:     providerhandle.Version{Major: 3, Minor: 38},
 		MaximumOpen: 1,
 		MaximumIdle: 1,
-	})
+	}, nil)
 	database := (*provider.Database)(internal)
 
 	first := database.Close()

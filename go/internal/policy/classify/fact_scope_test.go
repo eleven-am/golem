@@ -1,8 +1,9 @@
 package classify
 
 import (
-	"github.com/eleven-am/golem/go/internal/policy/ir"
 	"testing"
+
+	"github.com/eleven-am/golem/go/internal/policy/ir"
 )
 
 // These low-level execution tests deliberately authorize the whole root domain.

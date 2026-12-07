@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+
 	"sync"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -41,14 +44,14 @@ func withinOperationAttempt[P, A, R any](ctx context.Context, caller *Caller[P, 
 	return result, err
 }
 
-func commitWithinOperation(ctx context.Context, commit func() error) error {
-	return operationLeaseFrom(ctx).Commit(reportUnknownCommit(ctx, commit))
+func commitWithinOperation(ctx context.Context, commit func() error, faults providerfault.Classifier) error {
+	return operationLeaseFrom(ctx).Commit(reportUnknownCommit(ctx, commit, faults))
 }
 
-func reportUnknownCommit(ctx context.Context, commit func() error) func() error {
+func reportUnknownCommit(ctx context.Context, commit func() error, faults providerfault.Classifier) func() error {
 	return func() error {
 		err := commit()
-		if err != nil && !providerInterference(err) && !errors.Is(err, sql.ErrTxDone) {
+		if err != nil && !providerInterference(err, faults) && !errors.Is(err, sql.ErrTxDone) {
 			commitreport.From(ctx).Unknown()
 		}
 		return err

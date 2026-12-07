@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+
 	"math"
 	"strconv"
 	"time"
@@ -18,7 +21,7 @@ import (
 func CallerScoped[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], query golem.ScopedQuery[M]) ([]golem.ScopedRow, error) {
 	frozen, err := golem.RuntimeFreezeScopedQuery(query)
 	if err != nil {
-		failure := scopedError(descriptor.Metadata().ModelID(), err)
+		failure := scopedError(descriptor.Metadata().ModelID(), err, nil)
 		if caller != nil && caller.app != nil {
 			reportScoped(ctx, caller.app, golem.FrozenScopedQuery{}, caller.auditID, caller.execution, false, "", time.Now(), 0, golem.ScopedOutcomeRefused)
 			observeScopedInputRefusal(ctx, caller.app, caller.executor, descriptor.Metadata().ModelID(), failure)
@@ -26,7 +29,7 @@ func CallerScoped[P, A, M any](ctx context.Context, caller *Caller[P, A], descri
 		return nil, failure
 	}
 	if caller == nil || caller.app == nil || caller.policies == nil || caller.executor == nil {
-		return nil, scopedError(descriptor.Metadata().ModelID(), fmt.Errorf("caller execution unavailable"))
+		return nil, scopedError(descriptor.Metadata().ModelID(), fmt.Errorf("caller execution unavailable"), nil)
 	}
 	return executeScoped(ctx, caller.app, caller.executor, caller.policies, false, caller.auditID, caller.execution, descriptor.Metadata().ModelID(), frozen)
 }
@@ -34,11 +37,11 @@ func CallerScoped[P, A, M any](ctx context.Context, caller *Caller[P, A], descri
 func SystemScoped[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], query golem.ScopedQuery[M]) ([]golem.ScopedRow, error) {
 	frozen, err := golem.RuntimeFreezeScopedQuery(query)
 	if system.app == nil {
-		return nil, scopedError(descriptor.Metadata().ModelID(), fmt.Errorf("system execution unavailable"))
+		return nil, scopedError(descriptor.Metadata().ModelID(), fmt.Errorf("system execution unavailable"), nil)
 	}
 	execution := system.app.nextExecution.Add(1)
 	if err != nil {
-		failure := scopedError(descriptor.Metadata().ModelID(), err)
+		failure := scopedError(descriptor.Metadata().ModelID(), err, system.app.backend)
 		reportScoped(ctx, system.app, golem.FrozenScopedQuery{}, "", execution, true, "", time.Now(), 0, golem.ScopedOutcomeRefused)
 		observeScopedInputRefusal(ctx, system.app, system.executor, descriptor.Metadata().ModelID(), failure)
 		return nil, failure
@@ -49,7 +52,7 @@ func SystemScoped[P, A, M any](ctx context.Context, system System[P, A], descrip
 func CallerTxScoped[P, A, M any](ctx context.Context, tx *CallerTx[P, A], descriptor golem.ModelDescriptor[M], query golem.ScopedQuery[M]) ([]golem.ScopedRow, error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) ([]golem.ScopedRow, error) {
 		if tx == nil || tx.caller == nil {
-			return nil, scopedError(descriptor.Metadata().ModelID(), fmt.Errorf("caller transaction unavailable"))
+			return nil, scopedError(descriptor.Metadata().ModelID(), fmt.Errorf("caller transaction unavailable"), nil)
 		}
 		return CallerScoped(ctx, tx.caller, descriptor, query)
 	})
@@ -57,11 +60,11 @@ func CallerTxScoped[P, A, M any](ctx context.Context, tx *CallerTx[P, A], descri
 func SystemTxScoped[P, A, M any](ctx context.Context, tx *SystemTx[P, A], descriptor golem.ModelDescriptor[M], query golem.ScopedQuery[M]) ([]golem.ScopedRow, error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) ([]golem.ScopedRow, error) {
 		if tx == nil || tx.system.app == nil {
-			return nil, scopedError(descriptor.Metadata().ModelID(), fmt.Errorf("system transaction unavailable"))
+			return nil, scopedError(descriptor.Metadata().ModelID(), fmt.Errorf("system transaction unavailable"), nil)
 		}
 		frozen, err := golem.RuntimeFreezeScopedQuery(query)
 		if err != nil {
-			failure := scopedError(descriptor.Metadata().ModelID(), err)
+			failure := scopedError(descriptor.Metadata().ModelID(), err, tx.system.app.backend)
 			reportScoped(ctx, tx.system.app, golem.FrozenScopedQuery{}, "", tx.execution, true, "", time.Now(), 0, golem.ScopedOutcomeRefused)
 			observeScopedInputRefusal(ctx, tx.system.app, tx.system.executor, descriptor.Metadata().ModelID(), failure)
 			return nil, failure
@@ -82,13 +85,13 @@ type preparedScopedStatement struct {
 
 func prepareScopedStatement[P, A any](app *App[P, A], policies scoped.PolicySet, system bool, descriptor golem.ModelID, request golem.FrozenScopedQuery) (preparedScopedStatement, error) {
 	if descriptor != request.RootModelID() {
-		return preparedScopedStatement{}, scopedError(descriptor, fmt.Errorf("scoped request does not match generated client"))
+		return preparedScopedStatement{}, scopedError(descriptor, fmt.Errorf("scoped request does not match generated client"), app.backend)
 	}
 	if len(request.Joins()) > app.analyticsLimits.MaxScopedJoins || len(request.Selections()) > app.analyticsLimits.MaxScopedSelections || request.PredicateNodeCount() > app.analyticsLimits.MaxScopedPredicateNodes {
-		return preparedScopedStatement{}, scopedError(descriptor, fmt.Errorf("scoped query limit exceeded"))
+		return preparedScopedStatement{}, scopedError(descriptor, fmt.Errorf("scoped query limit exceeded"), app.backend)
 	}
 	if take, present := request.Take(); present && (take > app.analyticsLimits.MaxProgrammaticGroups || take < -app.analyticsLimits.MaxProgrammaticGroups) {
-		return preparedScopedStatement{}, scopedError(descriptor, fmt.Errorf("scoped result limit exceeded"))
+		return preparedScopedStatement{}, scopedError(descriptor, fmt.Errorf("scoped result limit exceeded"), app.backend)
 	}
 	var planned scoped.Plan
 	var err error
@@ -102,7 +105,7 @@ func prepareScopedStatement[P, A any](app *App[P, A], policies scoped.PolicySet,
 		if errors.As(err, &refusal) {
 			return preparedScopedStatement{}, golem.RuntimeReadError(golem.CodeForbidden, "scoped", descriptor, refusal.Field, "scoped query is not permitted", err)
 		}
-		return preparedScopedStatement{}, scopedError(descriptor, err)
+		return preparedScopedStatement{}, scopedError(descriptor, err, app.backend)
 	}
 	statement, err := scoped.Render(planned, app.registry, app.provider, app.capabilities, scoped.RenderOptions{
 		MaxContributionRows:   app.analyticsLimits.MaxContributionRows,
@@ -110,7 +113,7 @@ func prepareScopedStatement[P, A any](app *App[P, A], policies scoped.PolicySet,
 		MaxResultRows:         app.analyticsLimits.MaxProgrammaticGroups,
 	})
 	if err != nil {
-		return preparedScopedStatement{}, scopedError(descriptor, err)
+		return preparedScopedStatement{}, scopedError(descriptor, err, app.backend)
 	}
 	return preparedScopedStatement{plan: planned, statement: statement}, nil
 }
@@ -131,7 +134,7 @@ func executeScoped[P, A any](ctx context.Context, app *App[P, A], executor *exec
 	}()
 	if ctx == nil || descriptor != request.RootModelID() || executor == nil {
 		outcome = golem.ScopedOutcomeRefused
-		return nil, scopedError(descriptor, fmt.Errorf("scoped request does not match generated client"))
+		return nil, scopedError(descriptor, fmt.Errorf("scoped request does not match generated client"), app.backend)
 	}
 	prepared, err := prepareScopedStatement(app, policies, system, descriptor, request)
 	if err != nil {
@@ -145,7 +148,7 @@ func executeScoped[P, A any](ctx context.Context, app *App[P, A], executor *exec
 	}
 	queryer, err := executor.queryerFor(app.database)
 	if err != nil {
-		return nil, scopedError(descriptor, err)
+		return nil, scopedError(descriptor, err, app.backend)
 	}
 	rows, err := queryer.QueryxContext(ctx, statement.SQL(), statement.Args()...)
 	if err != nil {
@@ -156,7 +159,7 @@ func executeScoped[P, A any](ctx context.Context, app *App[P, A], executor *exec
 			// retaining the context cause for errors.Is and audit consumers.
 			err = contextErr
 		}
-		return nil, scopedError(descriptor, err)
+		return nil, scopedError(descriptor, err, app.backend)
 	}
 	defer rows.Close()
 	columns := statement.Columns()
@@ -168,21 +171,21 @@ func executeScoped[P, A any](ctx context.Context, app *App[P, A], executor *exec
 			targets[index] = &raw[index]
 		}
 		if err := rows.Scan(targets...); err != nil {
-			return nil, scopedError(descriptor, err)
+			return nil, scopedError(descriptor, err, app.backend)
 		}
 		if statement.Guarded() {
 			contributionRows, err = scopedInt64(raw[len(columns)])
 			if err != nil {
-				return nil, scopedError(descriptor, fmt.Errorf("scoped contribution guard decode failed: %w", err))
+				return nil, scopedError(descriptor, fmt.Errorf("scoped contribution guard decode failed: %w", err), app.backend)
 			}
 			intermediateGroups, err = scopedInt64(raw[len(columns)+1])
 			if err != nil {
-				return nil, scopedError(descriptor, fmt.Errorf("scoped intermediate guard decode failed: %w", err))
+				return nil, scopedError(descriptor, fmt.Errorf("scoped intermediate guard decode failed: %w", err), app.backend)
 			}
 			if statement.HasGuardRow() {
 				marker, markerErr := scopedInt64(raw[len(columns)+2])
 				if markerErr != nil || marker != 0 && marker != 1 {
-					return nil, scopedError(descriptor, fmt.Errorf("scoped guard marker decode failed: %w", markerErr))
+					return nil, scopedError(descriptor, fmt.Errorf("scoped guard marker decode failed: %w", markerErr), app.backend)
 				}
 				if marker == 1 {
 					continue
@@ -197,7 +200,7 @@ func executeScoped[P, A any](ctx context.Context, app *App[P, A], executor *exec
 			}
 			value, decodeErr := decodeScopedValue(raw[index], column.Expression, column.Logical, app.provider)
 			if decodeErr != nil {
-				return nil, scopedError(descriptor, decodeErr)
+				return nil, scopedError(descriptor, decodeErr, app.backend)
 			}
 			cells[index] = golem.RuntimePresentScopedCell(column.Expression, value)
 		}
@@ -208,12 +211,12 @@ func executeScoped[P, A any](ctx context.Context, app *App[P, A], executor *exec
 			outcome = golem.ScopedOutcomeCancelled
 			err = contextErr
 		}
-		return nil, scopedError(descriptor, err)
+		return nil, scopedError(descriptor, err, app.backend)
 	}
 	if detail := statement.LimitOverflow(contributionRows, intermediateGroups, len(result)); detail != "" {
 		result = nil
 		outcome = golem.ScopedOutcomeRefused
-		return nil, scopedError(descriptor, fmt.Errorf("%s", detail))
+		return nil, scopedError(descriptor, fmt.Errorf("%s", detail), app.backend)
 	}
 	outcome = golem.ScopedOutcomeSucceeded
 	return result, nil
@@ -232,14 +235,14 @@ func reportScoped[P, A any](ctx context.Context, app *App[P, A], request golem.F
 	app.reportScopedQuery(ctx, record)
 }
 
-func scopedError(model golem.ModelID, cause error) error {
+func scopedError(model golem.ModelID, cause error, faults providerfault.Classifier) error {
 	if limited, ok := publicLimitError("scoped", model, cause); ok {
 		return limited
 	}
 	if refused, ok := publicScopedValueError(model, cause); ok {
 		return refused
 	}
-	return golem.RuntimeReadError(readFaultCode(cause), "scoped", model, golem.FieldID{}, "scoped query could not be executed", cause)
+	return golem.RuntimeReadError(readFaultCode(cause, faults), "scoped", model, golem.FieldID{}, "scoped query could not be executed", cause)
 }
 
 func decodeScopedValue(raw any, expression golem.FrozenScopedExpression, logical compilerir.LogicalTypeIR, provider policyir.Provider) (any, error) {

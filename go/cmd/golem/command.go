@@ -15,21 +15,20 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/eleven-am/golem/go/internal/codegen/bindings"
-	"github.com/eleven-am/golem/go/internal/codegen/manifest"
-	modelcodegen "github.com/eleven-am/golem/go/internal/codegen/model"
-	"github.com/eleven-am/golem/go/internal/compiler/compile"
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
-	"github.com/eleven-am/golem/go/internal/generate/pipeline"
-	"github.com/eleven-am/golem/go/internal/generate/publication"
-	graphqlcodegen "github.com/eleven-am/golem/go/internal/graphql/codegen"
 	"github.com/eleven-am/golem/go/internal/migration"
-	"github.com/eleven-am/golem/go/internal/migration/workflow"
 	"github.com/eleven-am/golem/go/internal/physical"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	"github.com/eleven-am/golem/go/internal/policy/operator"
-	"github.com/eleven-am/golem/go/internal/provider/postgresql"
-	"github.com/eleven-am/golem/go/internal/provider/sqlite"
+	"github.com/eleven-am/golem/go/internal/tooling/codegen/bindings"
+	"github.com/eleven-am/golem/go/internal/tooling/codegen/manifest"
+	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
+	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
+	"github.com/eleven-am/golem/go/internal/tooling/generate/pipeline"
+	"github.com/eleven-am/golem/go/internal/tooling/generate/publication"
+	graphqlcodegen "github.com/eleven-am/golem/go/internal/tooling/graphql/codegen"
+	"github.com/eleven-am/golem/go/internal/tooling/migration/workflow"
+
 	"golang.org/x/mod/modfile"
 )
 
@@ -371,7 +370,7 @@ func pipelineRequest(directory string, options commonOptions, app modelcodegen.P
 	return pipeline.Request{
 		Compile:    compile.Config{Dir: directory, Pattern: options.schemaPattern, Root: options.root},
 		AppPackage: app, PreviousManifest: previous,
-		Lowerers:           []physical.Lowerer{sqlite.New(), postgresql.New()},
+		Lowerers:           []physical.Lowerer{sqliteTooling(), postgresqlTooling()},
 		GraphQLExecutables: &graphqlcodegen.ExecutableCache{},
 	}
 }

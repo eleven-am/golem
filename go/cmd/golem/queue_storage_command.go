@@ -11,8 +11,7 @@ import (
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/physical"
-	internalpostgresql "github.com/eleven-am/golem/go/internal/provider/postgresql"
-	internalsqlite "github.com/eleven-am/golem/go/internal/provider/sqlite"
+
 	queueprovider "github.com/eleven-am/golem/go/internal/queue/provider"
 	"github.com/eleven-am/golem/go/provider"
 	publicpostgresql "github.com/eleven-am/golem/go/provider/postgresql"
@@ -63,12 +62,12 @@ func runQueueStorage(ctx context.Context, args []string, stdout, stderr io.Write
 				readOnly.SetMaxOpenConns(1)
 				readOnly.SetMaxIdleConns(1)
 				defer readOnly.Close()
-				store, err = internalsqlite.New().QueueStore(readOnly, nil)
+				store, err = sqliteTooling().QueueStoreAt(readOnly, "main", nil)
 			}
 		} else {
 			database, err = profile.open(ctx, value)
 			if err == nil {
-				store, err = internalsqlite.New().QueueStore(database.UnsafeSQLX(), nil)
+				store, err = sqliteTooling().QueueStoreAt(database.UnsafeSQLX(), "main", nil)
 			}
 		}
 	} else {
@@ -77,7 +76,7 @@ func runQueueStorage(ctx context.Context, args []string, stdout, stderr io.Write
 		}
 		database, err = publicpostgresql.Open(ctx, publicpostgresql.Config{DataSourceName: *dsn, Pool: publicpostgresql.PoolConfig{MaximumOpen: 2, MaximumIdle: 2}})
 		if err == nil {
-			store, err = internalpostgresql.New().QueueStoreAt(database.UnsafeSQLX(), physical.PhysicalName(*namespace), nil)
+			store, err = postgresqlTooling().QueueStoreAt(database.UnsafeSQLX(), physical.PhysicalName(*namespace), nil)
 		}
 	}
 	if database != nil {

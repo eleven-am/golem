@@ -20,9 +20,11 @@ type PolicyDialect struct{}
 func NewPolicyDialect() PolicyDialect { return PolicyDialect{} }
 
 func (PolicyDialect) Provider() ir.Provider                   { return ir.ProviderSQLite }
-func (PolicyDialect) Quote(name physical.PhysicalName) string { return quote(name) }
-func (PolicyDialect) Table(model policysql.Model) string      { return quote(model.Table) }
-func (PolicyDialect) Placeholder(position int) string         { return "?" + strconv.Itoa(position) }
+func (PolicyDialect) Quote(name physical.PhysicalName) string { return physical.QuoteIdentifier(name) }
+func (PolicyDialect) Table(model policysql.Model) string {
+	return physical.QuoteIdentifier(model.Table)
+}
+func (PolicyDialect) Placeholder(position int) string { return "?" + strconv.Itoa(position) }
 
 func (PolicyDialect) Supports(operator ir.OperatorID) bool {
 	return operator >= ir.OperatorEqual && operator <= ir.OperatorIsNotNull ||
@@ -89,21 +91,21 @@ func (PolicyDialect) Encode(bound policysql.BoundValue) (any, error) {
 		return bound.EnumWires[0], nil
 	case ir.ValueJSON:
 		value, _ := value.JSON()
-		return encodePolicyJSON(value)
+		return EncodePolicyJSON(value)
 	case ir.ValueScalarList:
 		values, _ := value.List()
 		element, ok := typ.Element()
 		if !ok {
 			return nil, fmt.Errorf("sqlite policy codec: scalar-list element type is missing")
 		}
-		return encodePolicyList(values, element, bound.EnumWires)
+		return EncodePolicyList(values, element, bound.EnumWires)
 	default:
 		return nil, fmt.Errorf("sqlite policy codec: unsupported value kind %d", typ.Kind())
 	}
 }
 
 func (PolicyDialect) RenderScalar(leaf policysql.ScalarLeaf, binder *policysql.Binder) (string, error) {
-	column := policyColumn(leaf.Column)
+	column := PolicyColumn(leaf.Column)
 	if leaf.Operator == ir.OperatorIsNull {
 		return column + " IS NULL", nil
 	}
@@ -183,7 +185,7 @@ func (PolicyDialect) RenderScalar(leaf policysql.ScalarLeaf, binder *policysql.B
 }
 
 func (PolicyDialect) RenderList(leaf policysql.ListLeaf, binder *policysql.Binder) (string, error) {
-	column := policyColumn(leaf.Column)
+	column := PolicyColumn(leaf.Column)
 	if leaf.Operator == ir.OperatorListIsNull {
 		return column + " IS NULL", nil
 	}
@@ -219,7 +221,7 @@ func (PolicyDialect) RenderList(leaf policysql.ListLeaf, binder *policysql.Binde
 		}
 	case ir.OperandMany:
 		values, _ := leaf.Operand.Many()
-		encoded, err := encodePolicyList(values, element, nil)
+		encoded, err := EncodePolicyList(values, element, nil)
 		if element.Kind() == ir.ValueEnum {
 			// Resolve enum wire labels through the sole binder path.
 			list, listErr := ir.NewListValue(values)
@@ -243,19 +245,19 @@ func (PolicyDialect) RenderList(leaf policysql.ListLeaf, binder *policysql.Binde
 	default:
 		return "", fmt.Errorf("sqlite policy list: invalid operand kind %d", leaf.Operand.Kind())
 	}
-	typeArgument := binder.Text(policyListTypeDescriptor(element))
+	typeArgument := binder.Text(PolicyListTypeDescriptor(element))
 	return "golem_policy_list(" + column + ", " + wanted + ", " + typeArgument + ", " + strconv.Itoa(int(leaf.Operator)) + ")", nil
 }
 
 func (PolicyDialect) RenderJSON(leaf policysql.JSONLeaf, binder *policysql.Binder) (string, error) {
-	column := policyColumn(leaf.Column)
+	column := PolicyColumn(leaf.Column)
 	if leaf.Operator == ir.OperatorJSONIsNull {
 		return column + " IS NULL", nil
 	}
 	if leaf.Operator == ir.OperatorJSONIsNotNull {
 		return column + " IS NOT NULL", nil
 	}
-	path, err := encodePolicyPath(leaf.Path)
+	path, err := EncodePolicyPath(leaf.Path)
 	if err != nil {
 		return "", err
 	}
@@ -273,7 +275,7 @@ func (PolicyDialect) RenderJSON(leaf policysql.JSONLeaf, binder *policysql.Binde
 		if !ok {
 			return "", fmt.Errorf("sqlite policy JSON: operand is not JSON")
 		}
-		operand, err = encodePolicyJSON(value)
+		operand, err = EncodePolicyJSON(value)
 		if err != nil {
 			return "", err
 		}
@@ -282,8 +284,8 @@ func (PolicyDialect) RenderJSON(leaf policysql.JSONLeaf, binder *policysql.Binde
 	return "golem_policy_json(" + column + ", " + pathArgument + ", " + operandArgument + ", " + strconv.Itoa(int(leaf.Operator)) + ", " + strconv.Itoa(int(leaf.Mode)) + ", " + strconv.Itoa(operandKind) + ")", nil
 }
 
-func policyColumn(column policysql.Column) string {
-	return quote(column.Alias) + "." + quote(column.Name)
+func PolicyColumn(column policysql.Column) string {
+	return physical.QuoteIdentifier(column.Alias) + "." + physical.QuoteIdentifier(column.Name)
 }
 
 func scalarComparisonOperands(column, argument string, kind ir.ValueKind, mode ir.ComparisonMode) (string, string) {
@@ -330,11 +332,11 @@ func formatTime(microseconds int64, precision uint16) string {
 	return base + "." + fmt.Sprintf("%06d", fraction)[:precision]
 }
 
-func policyListTypeDescriptor(typ ir.TypeRef) string {
+func PolicyListTypeDescriptor(typ ir.TypeRef) string {
 	return fmt.Sprintf("%d:%d:%d", typ.Kind(), typ.Precision(), typ.Scale())
 }
 
-func encodePolicyPath(path ir.JSONPath) (string, error) {
+func EncodePolicyPath(path ir.JSONPath) (string, error) {
 	segments := make([][2]any, 0, len(path.Segments()))
 	for _, segment := range path.Segments() {
 		if key, ok := segment.Key(); ok {

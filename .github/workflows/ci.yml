@@ -22,7 +22,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      go: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.go == 'true' }}
+      go: ${{ startsWith(github.ref, 'refs/tags/go/') || github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.go == 'true' }}
       typescript: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.typescript == 'true' }}
       client: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.client == 'true' }}
       dependencies: ${{ steps.changes.outputs.dependencies == 'true' }}
@@ -38,6 +38,8 @@ jobs:
               - go/**
               - docs/**
               - README.md
+              - go.work
+              - go.work.sum
               - scripts/verify.sh
               - Makefile
               - .github/workflows/ci.yml
@@ -47,11 +49,25 @@ jobs:
             client:
               - client/**
               - go/**
+              - go.work
+              - go.work.sum
               - scripts/verify.sh
               - .github/workflows/ci.yml
             dependencies:
               - go/go.mod
               - go/go.sum
+              - go/provider/sqlite/go.mod
+              - go/provider/sqlite/go.sum
+              - go/provider/postgresql/go.mod
+              - go/provider/postgresql/go.sum
+              - go/cmd/golem/go.mod
+              - go/cmd/golem/go.sum
+              - go/internal/tooling/go.mod
+              - go/internal/tooling/go.sum
+              - go/internal/integration/go.mod
+              - go/internal/integration/go.sum
+              - go.work
+              - go.work.sum
       - id: plan
         run: echo "steps=$(scripts/verify.sh list | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
 
@@ -110,9 +126,17 @@ jobs:
           go-version-file: go/go.mod
           cache-dependency-path: |
             go/go.sum
+            go/provider/sqlite/go.sum
+            go/provider/postgresql/go.sum
+            go/cmd/golem/go.sum
+            go/internal/tooling/go.sum
+            go/internal/integration/go.sum
+            go/examples/social/go.sum
+            go/examples/kernel/go.sum
+            go/examples/loadmix/go.sum
             go/compatibility/testdata/priorrelease/go.sum
             go/compatibility/testdata/framesgqlgen/go.sum
-            go/internal/generate/pipeline/session_acceptance_test.go
+            go/internal/integration/testdata/overlays/go/internal/tooling/generate/pipeline/session_acceptance_test.go
       - name: Cache pinned compatibility consumer dependencies
         if: matrix.step == 'database-bound'
         timeout-minutes: 5

@@ -80,6 +80,13 @@ NAS performance and durability remain unverified.
 - **[Developer guide](docs/DEVELOPMENT.md)** — architecture, security and storage
   invariants, verification, compatibility fixtures and releases.
 
+The working tree is preparing provider separation for Go 0.10: core, SQLite,
+PostgreSQL and the CLI are separate modules, with private compiler and
+integration modules. The CLI continues to support both databases. See the
+[provider-module upgrade notes](docs/GUIDE.md#upgrading-provider-modules) and
+[development module layout](docs/DEVELOPMENT.md#repository). The public versions
+listed above remain the current releases.
+
 For repository commands, run `make help`. The Go module, browser client and
 Prisma/NestJS backend have separate dependency workspaces. Historical release
 notes and migration records remain accessible through the versioned links in

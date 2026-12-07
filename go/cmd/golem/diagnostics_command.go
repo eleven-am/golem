@@ -16,23 +16,22 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/eleven-am/golem/go/internal/codegen/manifest"
-	modelcodegen "github.com/eleven-am/golem/go/internal/codegen/model"
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
-	"github.com/eleven-am/golem/go/internal/generate/pipeline"
 	"github.com/eleven-am/golem/go/internal/migration"
-	"github.com/eleven-am/golem/go/internal/migration/workflow"
 	"github.com/eleven-am/golem/go/internal/physical"
 	providerdrift "github.com/eleven-am/golem/go/internal/provider/drift"
-	internalpostgresql "github.com/eleven-am/golem/go/internal/provider/postgresql"
-	internalsqlite "github.com/eleven-am/golem/go/internal/provider/sqlite"
+	"github.com/eleven-am/golem/go/internal/tooling/codegen/manifest"
+	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
+	"github.com/eleven-am/golem/go/internal/tooling/generate/pipeline"
+	"github.com/eleven-am/golem/go/internal/tooling/migration/workflow"
+
 	publicprovider "github.com/eleven-am/golem/go/provider"
 	providerpostgresql "github.com/eleven-am/golem/go/provider/postgresql"
 )
 
 const (
 	diagnosticsFormatVersion uint16 = 1
-	diagnosticsModule               = "github.com/eleven-am/golem/go"
+	diagnosticsModule               = "github.com/eleven-am/golem/go/cmd/golem"
 	unknownCommit                   = "0000000000000000000000000000000000000000"
 )
 
@@ -405,9 +404,9 @@ func readDoctorLedger(ctx context.Context, provider ir.Provider, database *publi
 	}
 	switch provider {
 	case ir.SQLite:
-		return internalsqlite.New().ReadLedgerForSchema(ctx, pool, system)
+		return sqliteTooling().ReadLedgerForSchema(ctx, pool, system)
 	case ir.PostgreSQL:
-		return internalpostgresql.New().ReadLedgerForSchema(ctx, pool, system)
+		return postgresqlTooling().ReadLedgerForSchema(ctx, pool, system)
 	default:
 		return nil, errors.New("unsupported provider")
 	}
@@ -427,9 +426,9 @@ func inspectDoctorSchema(ctx context.Context, provider ir.Provider, database *pu
 	var err error
 	switch provider {
 	case ir.SQLite:
-		actual, err = internalsqlite.New().Introspect(ctx, pool, expected.Schema)
+		actual, err = sqliteTooling().Introspect(ctx, pool, expected.Schema)
 	case ir.PostgreSQL:
-		actual, err = internalpostgresql.New().Introspect(ctx, pool, expected.Schema)
+		actual, err = postgresqlTooling().Introspect(ctx, pool, expected.Schema)
 	default:
 		return doctorSchemaInspection{status: "unreachable"}
 	}

@@ -7,8 +7,7 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/physical"
 	"github.com/eleven-am/golem/go/internal/policy/schema"
-	"github.com/eleven-am/golem/go/internal/provider/postgresql"
-	"github.com/eleven-am/golem/go/internal/provider/sqlite"
+	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -21,7 +20,7 @@ func (app *App[P, A]) DataIncarnation() golem.DataIncarnation {
 	return app.dataIncarnation
 }
 
-func loadDataIncarnation(ctx context.Context, database *sqlx.DB, provider golem.Provider, system physical.SystemSchema, bundle golem.SchemaBundle) (golem.DataIncarnation, error) {
+func loadDataIncarnation(ctx context.Context, database *sqlx.DB, backend providerhandle.Operations, system physical.SystemSchema, bundle golem.SchemaBundle) (golem.DataIncarnation, error) {
 	compilation, err := schema.DecodeActive(bundle)
 	if err != nil {
 		return golem.DataIncarnation{}, err
@@ -29,15 +28,7 @@ func loadDataIncarnation(ctx context.Context, database *sqlx.DB, provider golem.
 	if compilation.Contract.DataIncarnation == nil {
 		return golem.DataIncarnation{}, nil
 	}
-	var value golem.DataIncarnation
-	switch provider {
-	case golem.SQLite:
-		value, err = sqlite.New().ReadDataIncarnation(ctx, database, system)
-	case golem.PostgreSQL:
-		value, err = postgresql.New().ReadDataIncarnation(ctx, database, system)
-	default:
-		err = fmt.Errorf("unsupported data identity provider")
-	}
+	value, err := backend.ReadDataIncarnation(ctx, database, system)
 	if err != nil || !value.Valid() {
 		if ctx.Err() != nil {
 			return golem.DataIncarnation{}, ctx.Err()

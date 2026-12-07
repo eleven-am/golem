@@ -5,9 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/eleven-am/golem/go/golem"
-	postgresprovider "github.com/eleven-am/golem/go/internal/provider/postgresql"
-	sqliteprovider "github.com/eleven-am/golem/go/internal/provider/sqlite"
 	queueprovider "github.com/eleven-am/golem/go/internal/queue/provider"
 	queueworker "github.com/eleven-am/golem/go/internal/queue/worker"
 	"github.com/eleven-am/golem/go/queue"
@@ -72,17 +69,7 @@ func (app *App[P, A]) queueStoreFor() (queueprovider.Store, error) {
 	if !ok || namespace == "" {
 		return nil, fmt.Errorf("queue system namespace is absent")
 	}
-	switch app.eventProvider {
-	case golem.SQLite:
-		if namespace != "main" {
-			return nil, fmt.Errorf("SQLite queue system namespace is not main")
-		}
-		return sqliteprovider.New().QueueStore(app.database, app.reviewedUnmanaged)
-	case golem.PostgreSQL:
-		return postgresprovider.New().QueueStoreAt(app.database, namespace, app.reviewedUnmanaged)
-	default:
-		return nil, fmt.Errorf("queue provider is unsupported")
-	}
+	return app.backend.QueueStoreAt(app.database, namespace, app.reviewedUnmanaged)
 }
 
 // RunQueueWorker owns the durable job worker for the lifetime of ctx. Open
@@ -215,7 +202,7 @@ func txCancelJob[P, A any](ctx context.Context, app *App[P, A], binding *executi
 	}
 	result, err := app.queueStore.Cancel(ctx, executor, value)
 	if err != nil {
-		if providerInterference(err) {
+		if providerInterference(err, app.backend) {
 			return false, transactionConflict("cancel job conflicted with another transaction", err)
 		}
 		return false, queue.Fail(queue.CodeStoreFailure, "cancel job %s: %v", id, err)
@@ -245,7 +232,7 @@ func (app *App[P, A]) enqueueOn(ctx context.Context, executor queueprovider.Exec
 		DedupeKey: pending.DedupeKey(), ExclusiveKey: pending.ExclusiveKey(),
 	})
 	if err != nil {
-		if providerInterference(err) {
+		if providerInterference(err, app.backend) {
 			return queueprovider.EnqueueResult{}, transactionConflict("enqueue conflicted with another transaction", err)
 		}
 		return queueprovider.EnqueueResult{}, queue.Fail(queue.CodeStoreFailure, "enqueue job type %q: %v", pending.TypeName(), err)

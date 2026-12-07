@@ -238,13 +238,13 @@ func executeCallerHookUpsert[P, A any](ctx context.Context, caller *Caller[P, A]
 			return newCallerHookExecutor(caller, binding, gate)
 		},
 	}
-	backend := sqlxUpsertBackend{database: caller.app.database, registry: caller.app.registry, provider: caller.app.provider, binding: caller.executor, mutation: mutationConfig(caller.app, caller.executor)}
+	backend := sqlxUpsertBackend{Classifier: caller.app.backend, database: caller.app.database, registry: caller.app.registry, provider: caller.app.provider, binding: caller.executor, mutation: mutationConfig(caller.app, caller.executor)}
 	executor := &callerHookUpsertBranchExecutor[P, A]{caller: caller, prepared: prepared, hooks: hooks}
 	result, err := mutationupsert.Run(ctx, prepared.kernel, backend, func(context.Context) (mutationupsert.FrozenValues, error) {
 		return mutationupsert.NewFrozenValues(nil), nil
 	}, executor, mutationupsert.Options{MaxAttempts: uint32(caller.app.mutationLimits.upsertAttempts)})
 	if err != nil {
-		return golem.RuntimeHookExecutorResult{}, publicRootUpsertError(request.ModelID(), err)
+		return golem.RuntimeHookExecutorResult{}, publicRootUpsertError(request.ModelID(), err, caller.app.backend)
 	}
 	row, ok := result.Value().(golem.RuntimeModelRow)
 	if !ok {

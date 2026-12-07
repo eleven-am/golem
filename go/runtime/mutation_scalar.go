@@ -6,9 +6,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	policyruntime "github.com/eleven-am/golem/go/internal/policy/runtime"
 	"reflect"
 	"time"
+
+	policyruntime "github.com/eleven-am/golem/go/internal/policy/runtime"
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 
 	"github.com/eleven-am/golem/go/golem"
 	mutationbind "github.com/eleven-am/golem/go/internal/mutation/bind"
@@ -243,16 +245,6 @@ func executeSystemScalarProgram[P, A any](ctx context.Context, system System[P, 
 	return executeScalarMutationProgramConfigured(ctx, system.app.database, system.app.provider, system.app.registry, model, system.executor, program, mutationConfig(system.app, system.executor), nil)
 }
 
-// executeScalarMutationProgram executes the complete ordered program on one
-// transaction. When binding already carries a transaction, ownership remains
-// with the outer callback: this function neither commits nor rolls it back.
-// For an ordinary client it owns begin/rollback/commit and rolls back every
-// failure, including context cancellation and identity verification failure.
-func executeScalarMutationProgram(ctx context.Context, database *sqlx.DB, provider policyir.Provider, registry *schema.Registry, model policyir.ModelID, binding *executionBinding, program mutationsql.Program) (result scalarMutationExecution, err error) {
-	limits, _ := normalizeMutationLimits(MutationLimits{})
-	return executeScalarMutationProgramConfigured(ctx, database, provider, registry, model, binding, program, executionMutationConfig{enabled: true, provider: provider, limits: limits}, nil)
-}
-
 func executeScalarMutationProgramConfigured(ctx context.Context, database *sqlx.DB, provider policyir.Provider, registry *schema.Registry, model policyir.ModelID, binding *executionBinding, program mutationsql.Program, config executionMutationConfig, observer scalarMutationStatementObserver) (result scalarMutationExecution, err error) {
 	return executeScalarMutationProgramWithObservers(ctx, database, provider, registry, model, binding, program, config, observer, nil)
 }
@@ -292,7 +284,7 @@ func executeScalarMutationProgramWithObservers(ctx context.Context, database *sq
 	}
 	transactionBinding, beginErr := beginMutationTransaction(ctx, database, plan)
 	if beginErr != nil {
-		return scalarMutationExecution{}, scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(beginErr), 0, 0, "transaction could not begin", beginErr)
+		return scalarMutationExecution{}, scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(beginErr, config.faults), 0, 0, "transaction could not begin", beginErr)
 	}
 	transaction := transactionBinding.transaction
 	defer undoOnPanic(func() { _ = transaction.Rollback() })
@@ -320,12 +312,12 @@ func executeScalarMutationProgramWithObservers(ctx context.Context, database *sq
 		transactionBinding.discardMutation()
 		return scalarMutationExecution{}, rollbackScalarMutation(transaction, err)
 	}
-	if commitErr := commitWithinOperation(ctx, transaction.Commit); commitErr != nil {
+	if commitErr := commitWithinOperation(ctx, transaction.Commit, config.faults); commitErr != nil {
 		if errors.Is(commitErr, policyruntime.ErrOperationEnded) {
 			_ = transaction.Rollback()
 		}
 		transactionBinding.discardMutation()
-		return scalarMutationExecution{}, scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(commitErr), 0, 0, "transaction commit failed", commitErr)
+		return scalarMutationExecution{}, scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(commitErr, config.faults), 0, 0, "transaction commit failed", commitErr)
 	}
 	commitMutationBinding(ctx, transactionBinding)
 	return result, nil
@@ -580,7 +572,7 @@ func captureScalarCascade(ctx context.Context, queryer sqlx.QueryerContext, bind
 		return nil, err
 	}
 	effects, err := captureCascadeEffects(ctx, queryer, registry, provider, binding.mutation.limits, state, model, []mutationdecode.Row{parent})
-	if err != nil && mutationupsert.Interference(err) {
+	if err != nil && mutationupsert.Interference(err, binding.mutation.faults) {
 		return nil, scalarMutationError(mutationir.Delete, scalarMutationConflict, mutationsql.ApplyDelete, 0, "cascaded rows could not be locked", err)
 	}
 	return effects, err
@@ -719,7 +711,7 @@ func lockScalarWriteReferences(ctx context.Context, queryer sqlx.QueryerContext,
 		return scalarMutationError(program.Operation(), scalarMutationInvariant, statement.Role(), statementIndex, "referenced rows could not be determined", err)
 	}
 	if err := binding.lockSession(queryer, registry, provider, binding.mutation.limits.statementParameters).LockReferences(ctx, references); err != nil {
-		return scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(err), statement.Role(), statementIndex, "referenced rows could not be locked", err)
+		return scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(err, binding.mutation.faults), statement.Role(), statementIndex, "referenced rows could not be locked", err)
 	}
 	return nil
 }
@@ -737,7 +729,7 @@ func lockBatchWriteReferences(ctx context.Context, session rowlock.Session, regi
 
 func queryMutationStatement(ctx context.Context, queryer sqlx.QueryerContext, binding *executionBinding, registry *schema.Registry, model policyir.ModelID, provider policyir.Provider, operation mutationir.Operation, statementIndex uint32, statement mutationsql.Statement, arguments []any) (scalarMutationStatementResult, error) {
 	if statement.Role() != mutationsql.SelectPreImage {
-		return queryExactlyOneMutationRow(ctx, queryer, registry, model, provider, operation, statementIndex, statement, arguments)
+		return queryExactlyOneMutationRow(ctx, queryer, registry, model, provider, operation, statementIndex, statement, arguments, binding.mutation.faults)
 	}
 	reader, readable := statement.LockReader(arguments)
 	if !readable {
@@ -749,7 +741,7 @@ func queryMutationStatement(ctx context.Context, queryer sqlx.QueryerContext, bi
 	}
 	session := binding.lockSession(queryer, registry, provider, binding.mutation.limits.statementParameters)
 	locked, err := rowlock.SelectMatching(ctx, session, []rowlock.Reader{reader}, func(ctx context.Context, _ int) ([]scalarMutationStatementResult, []rowlock.Key, error) {
-		row, err := queryExactlyOneMutationRow(ctx, queryer, registry, model, provider, operation, statementIndex, statement, arguments)
+		row, err := queryExactlyOneMutationRow(ctx, queryer, registry, model, provider, operation, statementIndex, statement, arguments, binding.mutation.faults)
 		var failure *scalarMutationFailure
 		if errors.As(err, &failure) && failure.kind == scalarMutationNotFound && failure.statement == statementIndex {
 			return nil, nil, nil
@@ -774,7 +766,7 @@ func queryMutationStatement(ctx context.Context, queryer sqlx.QueryerContext, bi
 		if errors.As(err, &failure) {
 			return scalarMutationStatementResult{}, err
 		}
-		return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationProviderFailureKind(err), statement.Role(), statementIndex, "mutation target could not be locked", err)
+		return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationProviderFailureKind(err, binding.mutation.faults), statement.Role(), statementIndex, "mutation target could not be locked", err)
 	}
 	if len(locked[0]) != 1 {
 		return scalarMutationStatementResult{}, zeroRowMutationError(operation, statement.Role(), statementIndex)
@@ -849,7 +841,7 @@ func exactMutationRowScanner(registry *schema.Registry, model policyir.ModelID, 
 	}, nil
 }
 
-func queryExactlyOneMutationRow(ctx context.Context, queryer sqlx.QueryerContext, registry *schema.Registry, model policyir.ModelID, provider policyir.Provider, operation mutationir.Operation, statementIndex uint32, statement mutationsql.Statement, arguments []any) (scalarMutationStatementResult, error) {
+func queryExactlyOneMutationRow(ctx context.Context, queryer sqlx.QueryerContext, registry *schema.Registry, model policyir.ModelID, provider policyir.Provider, operation mutationir.Operation, statementIndex uint32, statement mutationsql.Statement, arguments []any, faults providerfault.Classifier) (scalarMutationStatementResult, error) {
 	scan, err := exactMutationRowScanner(registry, model, provider, operation, statementIndex, statement)
 	if err != nil {
 		return scalarMutationStatementResult{}, err
@@ -857,12 +849,12 @@ func queryExactlyOneMutationRow(ctx context.Context, queryer sqlx.QueryerContext
 	recordQueryerStatement(ctx, queryer)
 	rows, err := queryer.QueryxContext(ctx, statement.SQL(), arguments...)
 	if err != nil {
-		return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationProviderFailureKind(err), statement.Role(), statementIndex, "mutation statement failed", err)
+		return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationProviderFailureKind(err, faults), statement.Role(), statementIndex, "mutation statement failed", err)
 	}
 	defer rows.Close()
 	if !rows.Next() {
 		if streamErr := rows.Err(); streamErr != nil {
-			return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationProviderFailureKind(streamErr), statement.Role(), statementIndex, "mutation result stream failed", streamErr)
+			return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationProviderFailureKind(streamErr, faults), statement.Role(), statementIndex, "mutation result stream failed", streamErr)
 		}
 		return scalarMutationStatementResult{}, zeroRowMutationError(operation, statement.Role(), statementIndex)
 	}
@@ -874,7 +866,7 @@ func queryExactlyOneMutationRow(ctx context.Context, queryer sqlx.QueryerContext
 		return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationInvariant, statement.Role(), statementIndex, "mutation statement returned more than one row", nil)
 	}
 	if err := rows.Err(); err != nil {
-		return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationProviderFailureKind(err), statement.Role(), statementIndex, "mutation result stream failed", err)
+		return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationProviderFailureKind(err, faults), statement.Role(), statementIndex, "mutation result stream failed", err)
 	}
 	if err := rows.Close(); err != nil {
 		return scalarMutationStatementResult{}, scalarMutationError(operation, scalarMutationProvider, statement.Role(), statementIndex, "mutation result stream could not close", err)
@@ -1085,8 +1077,8 @@ func cloneMutationPhysicalValue(value any) any {
 // and values remain exclusively in the trusted cause. Unknown provider failures
 // fail closed as BAD_USER_INPUT at the public boundary rather than exposing or
 // guessing their semantics.
-func scalarMutationProviderFailureKind(err error) scalarMutationFailureKind {
-	if mutationupsert.ClassifyProviderFault(err) == mutationupsert.ProviderFaultNone {
+func scalarMutationProviderFailureKind(err error, faults providerfault.Classifier) scalarMutationFailureKind {
+	if mutationupsert.ClassifyProviderFault(err, faults) == providerfault.None {
 		return scalarMutationProvider
 	}
 	return scalarMutationConflict

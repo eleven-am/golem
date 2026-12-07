@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+
 	"time"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -354,7 +357,7 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 	}
 	scope, err := beginBatchExecution(ctx, app.database, app.provider, binding, program.TransactionRequirement(), app.registry)
 	if err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	activeBinding := scope.binding
 	if activeBinding == nil {
@@ -363,7 +366,7 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 	state, stateScope, outerState, err := beginBatchMutationState(ctx, app, binding, activeBinding)
 	if err != nil {
 		_ = scope.abort()
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	done := false
 	abandon := func(cause error) {
@@ -384,11 +387,11 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 	capture := program.CaptureStatement()
 	reader, readable := capture.LockReader(batchStatementArguments(capture))
 	if !readable {
-		return 0, publicBatchExecutionError(program, fmt.Errorf("batch capture has no locking read"))
+		return 0, publicBatchExecutionError(program, fmt.Errorf("batch capture has no locking read"), app.backend)
 	}
 	scan, err := batchRowScanner(app.registry, app.provider, program.ModelID(), capture)
 	if err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	locked, err := rowlock.SelectMatching(ctx, session, []rowlock.Reader{reader}, func(ctx context.Context, _ int) ([]mutationdecode.Row, []rowlock.Key, error) {
 		rows, _, err := executeMutationBatchStatement(ctx, scope.queryer, app.registry, app.provider, program.ModelID(), capture, program.SentinelRows())
@@ -402,18 +405,18 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 		return row, err
 	})
 	if err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	captured := locked[0]
 	prepared, err := program.PrepareCaptured(captured)
 	if err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	if err := invokeBatchAfterCaptureObserver(ctx); err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	if err := lockBatchWriteReferences(ctx, session, app.registry, program.ModelID(), program.Writes(), captured); err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	var authorized []mutationbatch.AuthorizedRow
 	var applied, after []mutationdecode.Row
@@ -421,7 +424,7 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 	for _, statement := range prepared.Statements() {
 		if statement.Role() == mutationbatch.ApplyDelete && cascade == nil {
 			if cascade, err = captureCascadeEffects(ctx, scope.queryer, app.registry, app.provider, app.mutationLimits, state, program.ModelID(), captured); err != nil {
-				return 0, publicBatchExecutionError(program, err)
+				return 0, publicBatchExecutionError(program, err, app.backend)
 			}
 			if cascade == nil {
 				cascade = &cascadeEffects{}
@@ -429,14 +432,14 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 		}
 		rows, grants, executeErr := executeMutationBatchStatement(ctx, scope.queryer, app.registry, app.provider, program.ModelID(), statement, statement.ExpectedRows())
 		if executeErr != nil {
-			return 0, publicBatchExecutionError(program, executeErr)
+			return 0, publicBatchExecutionError(program, executeErr, app.backend)
 		}
 		switch statement.Role() {
 		case mutationbatch.AuthorizePreImage:
 			for index, row := range rows {
 				authorizedRow, authorizedErr := mutationbatch.NewAuthorizedRow(row, grants[index]...)
 				if authorizedErr != nil {
-					return 0, publicBatchExecutionError(program, authorizedErr)
+					return 0, publicBatchExecutionError(program, authorizedErr, app.backend)
 				}
 				authorized = append(authorized, authorizedRow)
 			}
@@ -446,28 +449,28 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 			after = append(after, rows...)
 		case mutationbatch.VerifyReference, mutationbatch.StampVersion:
 		default:
-			return 0, publicBatchExecutionError(program, fmt.Errorf("unknown prepared batch statement role %d", statement.Role()))
+			return 0, publicBatchExecutionError(program, fmt.Errorf("unknown prepared batch statement role %d", statement.Role()), app.backend)
 		}
 	}
 	verification, err := prepared.VerifyAuthorized(authorized, applied, after, 0)
 	if err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	if err := recordBatchHistory(ctx, state, app.registry, app.provider, verification); err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	if err := recordAppliedCascadeHistory(ctx, scope.queryer, app.registry, app.provider, app.mutationLimits, state, cascade); err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	if program.SemanticIndexed() {
 		if markErr := markBatchSemanticRecords(ctx, state, program.ModelID(), program.PrimaryKey(), verification); markErr != nil {
-			return 0, publicBatchExecutionError(program, markErr)
+			return 0, publicBatchExecutionError(program, markErr, app.backend)
 		}
 	}
 	if hooks != nil {
 		operation, ok := mutationHookOperation(program.Operation())
 		if !ok {
-			return 0, publicBatchExecutionError(program, fmt.Errorf("batch operation has no hook family"))
+			return 0, publicBatchExecutionError(program, fmt.Errorf("batch operation has no hook family"), app.backend)
 		}
 		model := golem.ModelID(program.ModelID())
 		result := golem.RuntimeDeleteManyMutationHookResult(model, verification.Count())
@@ -475,19 +478,19 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 			result = golem.RuntimeUpdateManyMutationHookResult(model, verification.Count())
 		}
 		if err := invokeBatchAfterHooks(ctx, hooks, activeBinding, model, operation, &result); err != nil {
-			return 0, publicBatchExecutionError(program, err)
+			return 0, publicBatchExecutionError(program, err, app.backend)
 		}
 		if hasMutationHook(hooks.bindings, model, operation, golem.HookAfterCommit) {
 			afterCommitResult := golem.RuntimeMutationHookResultWithoutExecutor(result)
 			if err := state.addAfterCommit(ctx, operation, model, func(commitContext context.Context) error {
 				return invokeMutationResultHooks(commitContext, hooks.bindings, hooks.actor, afterCommitResult, golem.HookAfterCommit)
 			}); err != nil {
-				return 0, publicBatchExecutionError(program, err)
+				return 0, publicBatchExecutionError(program, err, app.backend)
 			}
 		}
 	}
 	if err := state.touch(ctx, int(verification.Count())); err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	requirement := prepared.FactRequirement()
 	recordedAt := time.Now()
@@ -498,23 +501,23 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 			after = &value
 		}
 		if _, err := state.buildFact(ctx, app.registry, requirement, &before, after, recordedAt); err != nil {
-			return 0, publicBatchExecutionError(program, err)
+			return 0, publicBatchExecutionError(program, err, app.backend)
 		}
 	}
 	if err := recordCascadeEffects(ctx, scope.queryer, app.registry, app.provider, app.mutationLimits, state, cascade); err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	if !outerState {
 		if err := flushMutationBinding(ctx, scope.execer, activeBinding); err != nil {
-			return 0, publicBatchExecutionError(program, err)
+			return 0, publicBatchExecutionError(program, err, app.backend)
 		}
 	}
 	if err := scope.finish(ctx); err != nil {
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	if err := stateScope.release(); err != nil {
 		state.poison(ctx, err)
-		return 0, publicBatchExecutionError(program, err)
+		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
 	if !outerState {
 		commitMutationBinding(ctx, activeBinding)
@@ -753,7 +756,7 @@ func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policy
 		}
 		return batchExecutionScope{queryer: queryer, execer: transaction, binding: active, finish: func(ctx context.Context) error {
 			defer active.close()
-			return commitWithinOperation(ctx, transaction.Commit)
+			return commitWithinOperation(ctx, transaction.Commit, active.mutation.faults)
 		}, abort: func() error {
 			defer active.close()
 			return ignoreTransactionDone(transaction.Rollback())
@@ -783,7 +786,7 @@ func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policy
 			execer:  connection,
 			binding: active,
 			finish: func(ctx context.Context) error {
-				return commitSQLiteImmediate(ctx, connection, active.close)
+				return commitSQLiteImmediate(ctx, connection, active.close, active.mutation.faults)
 			},
 			abort: func() error {
 				defer active.close()
@@ -820,7 +823,7 @@ func publicBatchPreparationError(operation mutationir.Operation, model golem.Mod
 	return golem.RuntimeOperationError(golem.CodeBadUserInput, batchOperationName(operation), model, golem.FieldID{}, "batch mutation request is invalid", err)
 }
 
-func publicBatchExecutionError(program mutationbatch.Program, err error) error {
+func publicBatchExecutionError(program mutationbatch.Program, err error, faults providerfault.Classifier) error {
 	model := programModel(program)
 	if limited, ok := publicLimitError(batchOperationName(program.Operation()), model, err); ok {
 		return limited
@@ -846,7 +849,7 @@ func publicBatchExecutionError(program mutationbatch.Program, err error) error {
 		}
 		return golem.RuntimeOperationError(code, batchOperationName(program.Operation()), model, golem.FieldID{}, "batch mutation cardinality verification failed", err)
 	}
-	if scalarMutationProviderFailureKind(err) == scalarMutationConflict {
+	if scalarMutationProviderFailureKind(err, faults) == scalarMutationConflict {
 		return golem.RuntimeOperationError(golem.CodeConflict, batchOperationName(program.Operation()), model, golem.FieldID{}, "batch mutation conflicted", err)
 	}
 	return golem.RuntimeOperationError(golem.CodeBadUserInput, batchOperationName(program.Operation()), model, golem.FieldID{}, "batch mutation could not be completed", err)

@@ -14,7 +14,7 @@ import (
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	policysql "github.com/eleven-am/golem/go/internal/policy/sql"
 	readsql "github.com/eleven-am/golem/go/internal/read/sql"
-	"github.com/eleven-am/golem/go/internal/semantic/sqlitevec"
+	sqlitevec "github.com/eleven-am/golem/go/internal/semantic/vector"
 	"github.com/eleven-am/golem/go/observe"
 	"github.com/jmoiron/sqlx"
 )

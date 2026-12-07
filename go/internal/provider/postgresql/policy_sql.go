@@ -29,10 +29,10 @@ func NewPolicyDialect() PolicyDialect { return PolicyDialect{} }
 
 func (PolicyDialect) Provider() policyir.Provider { return policyir.ProviderPostgreSQL }
 
-func (PolicyDialect) Quote(name physical.PhysicalName) string { return quote(name) }
+func (PolicyDialect) Quote(name physical.PhysicalName) string { return physical.QuoteIdentifier(name) }
 
 func (PolicyDialect) Table(model policysql.Model) string {
-	return qualified(model.Namespace, model.Table)
+	return physical.QualifiedIdentifier(model.Namespace, model.Table)
 }
 
 func (PolicyDialect) Placeholder(position int) string { return "$" + strconv.Itoa(position) }
@@ -74,7 +74,7 @@ func (dialect PolicyDialect) RenderScalar(leaf policysql.ScalarLeaf, binder *pol
 		if err != nil {
 			return "", err
 		}
-		left, right := scalarComparisonOperands(column, policyCast(placeholder, leaf.Field.Type), leaf.Field.Type.Kind(), leaf.Mode)
+		left, right := scalarComparisonOperands(column, PolicyCast(placeholder, leaf.Field.Type), leaf.Field.Type.Kind(), leaf.Mode)
 		return "COALESCE(" + left + " " + operator + " " + right + ", FALSE)", nil
 	}
 
@@ -102,7 +102,7 @@ func (dialect PolicyDialect) RenderScalar(leaf policysql.ScalarLeaf, binder *pol
 			return "", err
 		}
 		if packed {
-			left, right := scalarComparisonOperands(column, policyCast("golem_set.value", leaf.Field.Type), leaf.Field.Type.Kind(), leaf.Mode)
+			left, right := scalarComparisonOperands(column, PolicyCast("golem_set.value", leaf.Field.Type), leaf.Field.Type.Kind(), leaf.Mode)
 			array := "ARRAY(SELECT " + right + " FROM pg_catalog.jsonb_array_elements_text(" + parameter + "::jsonb) AS golem_set(value))"
 			predicate := "COALESCE(" + left + " = ANY (" + array + "), FALSE)"
 			if leaf.Operator == policyir.OperatorNotIn {
@@ -313,7 +313,7 @@ func (dialect PolicyDialect) column(column policysql.Column) string {
 	return dialect.Quote(column.Alias) + "." + dialect.Quote(column.Name)
 }
 
-func policyCast(placeholder string, typ policyir.TypeRef) string {
+func PolicyCast(placeholder string, typ policyir.TypeRef) string {
 	switch typ.Kind() {
 	case policyir.ValueBool:
 		return placeholder + "::boolean"

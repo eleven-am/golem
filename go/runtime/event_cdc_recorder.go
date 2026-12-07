@@ -5,6 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+
 	"strings"
 
 	"github.com/eleven-am/golem/go/events"
@@ -23,6 +26,7 @@ type cdcOutboxExecer interface {
 }
 
 type cdcOutboxRecorder struct {
+	faults    providerfault.Classifier
 	registry  *schema.Registry
 	history   mutationfact.HistoricalSchemaResolver
 	database  *sqlx.DB
@@ -40,7 +44,7 @@ func (app *App[P, A]) cdcOutboxRecorder() (*cdcOutboxRecorder, error) {
 	if app.provider != policyir.ProviderSQLite && app.provider != policyir.ProviderPostgreSQL {
 		return nil, fmt.Errorf("P7_CDC_RECORD_CONFIG: provider is unsupported")
 	}
-	return &cdcOutboxRecorder{registry: app.registry, history: app.eventSchemas, database: app.database, provider: app.provider, namespace: string(namespace), limits: app.mutationLimits, scan: app.scanOutboxFact}, nil
+	return &cdcOutboxRecorder{faults: app.backend, registry: app.registry, history: app.eventSchemas, database: app.database, provider: app.provider, namespace: string(namespace), limits: app.mutationLimits, scan: app.scanOutboxFact}, nil
 }
 
 func (recorder *cdcOutboxRecorder) RecordCDC(ctx context.Context, causation golem.CausationID, changes []eventcdc.Change, build func([]eventcdc.Stamp) ([]mutationfact.OutboxRow, error)) error {
@@ -228,7 +232,7 @@ func (recorder *cdcOutboxRecorder) within(ctx context.Context, run func(cdcOutbo
 		rollbackErr := execMutationCleanup(ctx, connection, "ROLLBACK")
 		return errors.Join(err, rollbackErr, connection.Close())
 	}
-	if err := commitSQLiteImmediate(ctx, connection, nil); err != nil {
+	if err := commitSQLiteImmediate(ctx, connection, nil, recorder.faults); err != nil {
 		return errors.Join(err, execMutationCleanup(ctx, connection, "ROLLBACK"), connection.Close())
 	}
 	return nil

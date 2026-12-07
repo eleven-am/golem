@@ -24,6 +24,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/policy/publicvalue"
 	"github.com/eleven-am/golem/go/internal/policy/schema"
 	policysql "github.com/eleven-am/golem/go/internal/policy/sql"
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	readplan "github.com/eleven-am/golem/go/internal/read/plan"
 	"github.com/eleven-am/golem/go/observe"
 	"github.com/jmoiron/sqlx"
@@ -780,7 +781,7 @@ func executeSystemNestedScalar[P, A, M any](ctx context.Context, system System[P
 	if projection.active {
 		boundary.verify = nestedProjectionObserver(system.app, descriptor, projection, &projected, &materialized)
 	}
-	if err := executeNestedGraphWithRetry(ctx, graph, system.executor, system.app.mutationLimits, func() mutationnested.ExecutionBoundary {
+	if err := executeNestedGraphWithRetry(ctx, graph, system.executor, system.app.mutationLimits, system.app.backend, func() mutationnested.ExecutionBoundary {
 		// Each attempt owns fresh guard/projection/mutation transaction state.
 		boundary.rootResult = nil
 		return boundary
@@ -822,7 +823,7 @@ func executeCallerNestedScalar[P, A, M any](ctx context.Context, caller *Caller[
 	if projection.active {
 		boundary.verify = nestedProjectionObserver(caller.app, descriptor, projection, &projected, &materialized)
 	}
-	if err := executeNestedGraphWithRetry(ctx, graph, caller.executor, caller.app.mutationLimits, func() mutationnested.ExecutionBoundary {
+	if err := executeNestedGraphWithRetry(ctx, graph, caller.executor, caller.app.mutationLimits, caller.app.backend, func() mutationnested.ExecutionBoundary {
 		boundary.rootResult = nil
 		return boundary
 	}); err != nil {
@@ -837,7 +838,7 @@ func executeCallerNestedScalar[P, A, M any](ctx context.Context, caller *Caller[
 	return golem.RuntimeReadRow(descriptor)
 }
 
-func executeNestedGraphWithRetry(ctx context.Context, graph mutationir.Graph, source *executionBinding, limits normalizedMutationLimits, boundary func() mutationnested.ExecutionBoundary) error {
+func executeNestedGraphWithRetry(ctx context.Context, graph mutationir.Graph, source *executionBinding, limits normalizedMutationLimits, faults providerfault.Classifier, boundary func() mutationnested.ExecutionBoundary) error {
 	if source == nil || boundary == nil {
 		return fmt.Errorf("P4_RUNTIME_NESTED_RETRY: execution binding and boundary factory are required")
 	}
@@ -857,7 +858,7 @@ func executeNestedGraphWithRetry(ctx context.Context, graph mutationir.Graph, so
 		if err == nil {
 			return nil
 		}
-		retryable := guardedBranch && mutationupsert.RetryableInterference(err)
+		retryable := guardedBranch && mutationupsert.RetryableInterference(err, faults)
 		if retryable && (source.scoped || ordinal == attempts) {
 			// Preserve retry ownership as typed runtime provenance. Public error
 			// mapping must not infer that a raw provider error is an exhausted
@@ -1215,7 +1216,7 @@ func (boundary *systemNestedBoundary[P, A]) BeginNested(ctx context.Context) (mu
 				return commitSQLiteImmediate(ctx, connection, func() {
 					commitMutationBinding(ctx, binding)
 					binding.close()
-				})
+				}, boundary.app.backend)
 			},
 			rollback: func(ctx context.Context) error {
 				release()
@@ -1257,7 +1258,7 @@ func (boundary *systemNestedBoundary[P, A]) BeginNested(ctx context.Context) (mu
 			if err := flushMutationBinding(ctx, transaction, binding); err != nil {
 				return err
 			}
-			if err := commitWithinOperation(ctx, transaction.Commit); err != nil {
+			if err := commitWithinOperation(ctx, transaction.Commit, boundary.app.backend); err != nil {
 				return err
 			}
 			commitMutationBinding(ctx, binding)

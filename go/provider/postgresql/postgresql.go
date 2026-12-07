@@ -6,8 +6,8 @@ import (
 	"context"
 	"time"
 
-	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	"github.com/eleven-am/golem/go/provider"
+	providerhandle "github.com/eleven-am/golem/go/provider/postgresql/internal/handle"
 )
 
 type Config struct {

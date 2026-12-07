@@ -2,6 +2,7 @@ package ir
 
 import (
 	"fmt"
+
 	"github.com/eleven-am/golem/go/internal/dataincarnation"
 )
 

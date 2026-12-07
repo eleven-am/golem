@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/mutation/rowlock"
 	mutationupsert "github.com/eleven-am/golem/go/internal/mutation/upsert"
@@ -69,8 +71,8 @@ func lockKeys[P, A any](ctx context.Context, app *App[P, A], binding *executionB
 	if contextErr := ctx.Err(); contextErr != nil {
 		return golem.RuntimeOperationError(golem.CodeConflict, lockKeysOperation, golem.ModelID{}, golem.FieldID{}, "lock key wait was cancelled", contextErr)
 	}
-	switch mutationupsert.ClassifyProviderFault(err) {
-	case mutationupsert.ProviderFaultInterference:
+	switch mutationupsert.ClassifyProviderFault(err, app.backend) {
+	case providerfault.Interference:
 		return golem.RuntimeOperationError(golem.CodeConflict, lockKeysOperation, golem.ModelID{}, golem.FieldID{}, "lock key conflicted with another transaction", err)
 	default:
 		return &lockKeysFailure{cause: err}

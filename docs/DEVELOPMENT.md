@@ -25,7 +25,12 @@ or dated task ledgers. Historical release notes and proposals remain in Git.
 
 | Directory | Responsibility |
 | --- | --- |
-| `go/` | Go module, CLI, generated application runtime, providers and acceptance tests |
+| `go/` | Core SDK, generated application runtime, driver-free SQL policy and shared contracts |
+| `go/provider/sqlite/` | SQLite module, WASM driver, SQL engine, pool and maintenance lifecycle |
+| `go/provider/postgresql/` | PostgreSQL module, pgx driver, SQL engine, pool and PostgreSQL test environment |
+| `go/cmd/golem/` | Installable CLI module; explicitly composes both providers |
+| `go/internal/tooling/` | Private compiler, generation, GraphQL code generation and migration workflow module |
+| `go/internal/integration/` | Private cross-provider fixtures, acceptance orchestration and white-box test sources |
 | `client/core/`, `client/react/` | Go protocol client and React hooks; independently published npm workspaces |
 | `typescript/` | Prisma/NestJS backend and its npm workspace packages |
 | `docs/GUIDE.md` | Authoritative user documentation, including executable examples |
@@ -43,6 +48,49 @@ All `go/internal/` packages are private. The exported API is enforced by
 When an intentional public change occurs, review the reported additions/removals
 and update that record in the same change. A generated `surface.actual.txt` is
 ignored; it is a comparison artifact, not an alternative specification.
+
+The provider separation is being prepared for 0.10; the published release
+remains 0.9.4. `go.work` is the development module-set owner, including the three
+examples. Its exact-version replacements resolve unpublished matching modules
+locally. Distribution checks must use actual candidate module archives with
+`GOWORK=off`, fresh consumer caches and no replacements in module files.
+
+Provider handles retain a selected backend, so runtime verification, ledger and
+data identity, queue/event storage, query plans and driver fault classification
+follow the database that was opened. Core policy renderers and the vector codec
+remain driver-free. Concrete SQLite functions and vector registration belong to
+the SQLite module. The CLI composes opaque handles from each selected provider's `tooling.New()`
+entry point. These factories import the SQL engine without the database-handle
+restore lifecycle, so lower-level test packages can exercise storage without
+an import cycle through outbox validation. Neutral fault vocabulary belongs to
+`internal/provider/fault`; upsert owns rowlock precedence and untrusted retry
+policy, while each provider decodes its own driver errors. Compiler IR remains
+behind Go's internal-package boundary.
+
+Driver-dependent white-box tests have one authoritative source under
+`go/internal/integration/testdata/overlays`, mirrored by repository-relative
+virtual paths. The verifier's `coretests` command composes these files with the
+optional staged-writer overlay through Go's supported `-overlay` mechanism.
+Tests keep their original package, source identity and physical fixtures.
+`testworkspace` derives fixture workspaces and standalone fixture replacements
+from the repository's module set. It owns this local-only preparation; real
+archive-consumer acceptance deliberately does not use it.
+Running `go test ./...` directly in core, the CLI or the examples does not include this
+integration coverage; use `scripts/verify.sh` for the maintained tiers. For a focused pass
+from the repository root:
+
+```sh
+GOLEM_REPOSITORY_ROOT="$PWD" GOMAXPROCS=1 GOFLAGS=-p=1 \
+  go run ./go/internal/integration/cmd/coretests test -count=1 ./runtime -run '^TestName$'
+```
+
+The outer verifier invocation owns its process group and temporary overlay
+stage. Nested invocations share that ownership, wait for atomic group
+publication, and leave cleanup to the outer owner. Cancellation stops that
+group before its overlay maps are removed. A failed cleanup retains the maps
+and reports failure. Existing compiler overlays must be supplied through
+`GOLEM_VERIFICATION_OVERLAY`; rehearsal overlays use
+`GOLEM_VERIFICATION_EXTRA_OVERLAY` so neither silently replaces the other.
 
 Keep application adoption work outside Golem's task list. Consumer fixtures in
 this repository test Golem's compatibility boundaries; they do not certify an
@@ -252,9 +300,19 @@ path, required-test inventory, and generated-application checks stay intact.
 
 ## Release procedure
 
-Release namespaces are independent: `go/vX.Y.Z` is the Go module,
+Release namespaces are independent: `go/vX.Y.Z` is the core Go module,
 `client/vX.Y.Z` is the browser client, and plain `vX.Y.Z` belongs to the
-Prisma/NestJS packages. A tag in one namespace does not release the others.
+Prisma/NestJS packages. A tag in one namespace does not release the others. Starting with the prepared
+0.10 module layout, coordinated Go releases also require
+`go/provider/sqlite/vX.Y.Z`, `go/provider/postgresql/vX.Y.Z`,
+`go/internal/tooling/vX.Y.Z` and `go/cmd/golem/vX.Y.Z` at the same tested commit.
+The private integration module is repository verification tooling and is not
+an application dependency. The core `go/v*` tag starts the coordinated Go CI
+run; sibling module tags refer to the same tested commit and do not repeat that
+full run. All Go release namespaces are excluded from the Prisma publisher.
+Publish/verify the core and selected providers,
+then private tooling and the CLI; do not announce the set while any required
+module version is unavailable. The CLI retains both providers.
 
 1. Update the appropriate package/lockfile versions and guide requirements.
    For Go, use matching CLI/library builds and state any generated-contract,
@@ -531,8 +589,8 @@ fresh-read predicate selection (a policy, grant or predicate that reads another
 table, or arguments that fill the parameter bound) and a complete selection
 cost two. A single-row update with a single-table policy is 6 statements inside
 its transaction; with a relation policy it is 7, as in go/v0.6.6. The counts
-are pinned by the PostgreSQL observation oracles (`internal/p8oracle/mutation`,
-`internal/p8oracle/load`, single-table policies), by
+are pinned by the PostgreSQL observation oracles (`internal/integration/p8oracle/mutation`,
+`internal/integration/p8oracle/load`, single-table policies), by
 `runtime/mutation_cascade_cost_test.go`, and, for the fresh-read path, by
 `runtime/row_lock_fresh_read_test.go`.
 
@@ -1156,7 +1214,7 @@ bounded diagnostic capture. Do not run it concurrently with another build.
 From the `go` directory, with a local Go 1.26 toolchain:
 
 ```sh
-GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOWORK=off GOPRIVATE= GONOPROXY=none GONOSUMDB=none GOVCS='*:off' GOMAXPROCS=1 go test -p=1 -count=1 -timeout=5m ./compatibility -run '^TestReleasedV088AndCurrentFactCodecCompatibility$'
+GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOPRIVATE= GONOPROXY=none GONOSUMDB=none GOVCS='*:off' GOMAXPROCS=1 GOLEM_REPOSITORY_ROOT="$(cd .. && pwd)" go run ./internal/integration/cmd/coretests test -p=1 -count=1 -timeout=5m ./compatibility -run '^TestReleasedV088AndCurrentFactCodecCompatibility$'
 ```
 
 The offline acceptance passes locally against cached v0.8.8. It verifies the
@@ -1225,7 +1283,7 @@ A regression that deletes the archived queue is observed to fail before these
 checks pass on the normal implementation.
 
 ```sh
-GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOWORK=off GOPRIVATE= GONOPROXY=none GONOSUMDB=none GOVCS='*:off' GOMAXPROCS=1 go test -p=1 -count=1 -timeout=5m ./compatibility -run '^TestReleasedV088BackupRestore$'
+GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOPRIVATE= GONOPROXY=none GONOSUMDB=none GOVCS='*:off' GOMAXPROCS=1 GOLEM_REPOSITORY_ROOT="$(cd .. && pwd)" go run ./internal/integration/cmd/coretests test -p=1 -count=1 -timeout=5m ./compatibility -run '^TestReleasedV088BackupRestore$'
 ```
 
 This names the tested local archive window: v0.8.8 Contract7/Physical3 with V3
@@ -1251,7 +1309,7 @@ queue field and the complete SQLite schema before and after the refusal, then
 checks that current startup still accepts the database.
 
 ```sh
-GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOWORK=off GOPRIVATE= GONOPROXY=none GONOSUMDB=none GOVCS='*:off' GOMAXPROCS=1 go test -p=1 -count=1 -timeout=5m ./compatibility -run '^TestReleasedV088RefusesPrioritySQLiteQueueBeforeService$'
+GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOPRIVATE= GONOPROXY=none GONOSUMDB=none GOVCS='*:off' GOMAXPROCS=1 GOLEM_REPOSITORY_ROOT="$(cd .. && pwd)" go run ./internal/integration/cmd/coretests test -p=1 -count=1 -timeout=5m ./compatibility -run '^TestReleasedV088RefusesPrioritySQLiteQueueBeforeService$'
 ```
 
 This is startup refusal for the exact v0.8.8 SQLite executable, not a fence on

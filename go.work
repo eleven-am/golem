@@ -1,0 +1,25 @@
+go 1.26.0
+
+toolchain go1.26.11
+
+use (
+	./go
+	./go/cmd/golem
+	./go/examples/kernel
+	./go/examples/loadmix
+	./go/examples/social
+	./go/internal/tooling
+	./go/internal/integration
+	./go/provider/postgresql
+	./go/provider/sqlite
+)
+
+replace github.com/eleven-am/golem/go v0.10.0 => ./go
+
+replace github.com/eleven-am/golem/go/provider/sqlite v0.10.0 => ./go/provider/sqlite
+
+replace github.com/eleven-am/golem/go/provider/postgresql v0.10.0 => ./go/provider/postgresql
+
+replace github.com/eleven-am/golem/go/cmd/golem v0.10.0 => ./go/cmd/golem
+
+replace github.com/eleven-am/golem/go/internal/tooling v0.10.0 => ./go/internal/tooling

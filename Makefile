@@ -44,15 +44,15 @@ ts-benchmark: ## Run the TypeScript hardening benchmark
 	$(NPM) --prefix $(TS_DIR) run benchmark:hardening
 
 go-download: ## Download and verify the Go module graph
-	cd $(GO_DIR) && GOWORK=off $(GO) mod download
-	cd $(GO_DIR) && GOWORK=off $(GO) mod verify
+	cd $(GO_DIR) && GOWORK=$(abspath go.work) $(GO) mod download
+	cd $(GO_DIR) && GOWORK=$(abspath go.work) $(GO) mod verify
 
 go-build: ## Build the Golem CLI
 	mkdir -p $(dir $(GO_BINARY))
-	cd $(GO_DIR) && GOWORK=off $(GO) build -trimpath -o bin/golem ./cmd/golem
+	cd $(GO_DIR)/cmd/golem && GOWORK=$(abspath go.work) $(GO) build -trimpath -o ../../bin/golem .
 
 go-install: ## Install the Golem CLI into GOBIN
-	cd $(GO_DIR) && GOWORK=off $(GO) install ./cmd/golem
+	cd $(GO_DIR)/cmd/golem && GOWORK=$(abspath go.work) $(GO) install .
 
 go-vuln: ## Scan for reachable known vulnerabilities with the pinned govulncheck
 	$(VERIFY) vulncheck
