@@ -71,6 +71,9 @@ Driver-dependent white-box tests have one authoritative source under
 virtual paths. The verifier's `coretests` command composes these files with the
 optional staged-writer overlay through Go's supported `-overlay` mechanism.
 Tests keep their original package, source identity and physical fixtures.
+Packages consisting entirely of overlay tests retain a physical `package.go`:
+Go vet and the verifier need an existing package working directory in a fresh
+checkout. Their test implementations remain under the private overlay owner.
 `testworkspace` derives fixture workspaces and standalone fixture replacements
 from the repository's module set. It owns this local-only preparation; real
 archive-consumer acceptance deliberately does not use it.
