@@ -5,6 +5,7 @@ on:
     branches: [main]
     tags: ["go/v*"]
   pull_request:
+  workflow_dispatch:
   schedule:
     - cron: "17 5 * * *"
 
@@ -22,9 +23,9 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      go: ${{ startsWith(github.ref, 'refs/tags/go/') || github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.go == 'true' }}
-      typescript: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.typescript == 'true' }}
-      client: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.client == 'true' }}
+      go: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/go/') || github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.go == 'true' }}
+      typescript: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.typescript == 'true' }}
+      client: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' && github.event_name == 'push' || steps.changes.outputs.client == 'true' }}
       dependencies: ${{ steps.changes.outputs.dependencies == 'true' }}
       steps: ${{ steps.plan.outputs.steps }}
     steps:
