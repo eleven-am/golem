@@ -1,7 +1,7 @@
 # Golem user guide
 
 **Go module:** `go/v0.10.1`
-**TypeScript / React client:** `0.3.3`
+**TypeScript / React client:** `0.3.4`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
