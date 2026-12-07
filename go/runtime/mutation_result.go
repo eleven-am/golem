@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+
 	"github.com/eleven-am/golem/go/golem"
 	mutationbatch "github.com/eleven-am/golem/go/internal/mutation/batch"
 	mutationbind "github.com/eleven-am/golem/go/internal/mutation/bind"
@@ -461,7 +463,7 @@ func executeCallerRootScalar[P, A, M any](ctx context.Context, caller *Caller[P,
 	if finalInput != nil && len(finalInput.Relations()) != 0 {
 		row, err := executeCallerNestedScalar(ctx, caller, descriptor, operation, finalInput, finalTarget, projection, finalHookAuthored, runtimeValues)
 		if err != nil {
-			return golem.Row[M]{}, publicNestedMutationExecutionError(operation, golem.ModelID(model), err)
+			return golem.Row[M]{}, publicNestedMutationExecutionError(operation, golem.ModelID(model), err, caller.app.backend)
 		}
 		return row, nil
 	}
@@ -475,7 +477,7 @@ func executeCallerRootScalar[P, A, M any](ctx context.Context, caller *Caller[P,
 	return executeRootScalarProjection(ctx, caller.app, caller.executor, descriptor, projection, program, &hooks)
 }
 
-func publicNestedMutationExecutionError(operation mutationir.Operation, model golem.ModelID, err error) error {
+func publicNestedMutationExecutionError(operation mutationir.Operation, model golem.ModelID, err error, faults providerfault.Classifier) error {
 	if limited, ok := publicLimitError(scalarMutationOperationName(operation), model, err); ok {
 		return limited
 	}
@@ -512,7 +514,7 @@ func publicNestedMutationExecutionError(operation mutationir.Operation, model go
 	if errors.As(err, &cardinality) {
 		return golem.RuntimeOperationError(golem.CodeForbidden, scalarMutationOperationName(operation), model, golem.FieldID{}, "nested batch mutation is not authorized", err)
 	}
-	if mutationupsert.Interference(err) {
+	if mutationupsert.Interference(err, faults) {
 		return golem.RuntimeOperationError(golem.CodeConflict, scalarMutationOperationName(operation), model, golem.FieldID{}, "mutation conflicted", err)
 	}
 	return publicMutationPreparationError(operation, model, err)
@@ -525,7 +527,7 @@ func executeSystemRootScalar[P, A, M any](ctx context.Context, system System[P, 
 	if input != nil && len(input.Relations()) != 0 {
 		row, err := executeSystemNestedScalar(ctx, system, descriptor, operation, input, target, projection)
 		if err != nil {
-			return golem.Row[M]{}, publicNestedMutationExecutionError(operation, golem.ModelID(model), err)
+			return golem.Row[M]{}, publicNestedMutationExecutionError(operation, golem.ModelID(model), err, system.app.backend)
 		}
 		return row, nil
 	}

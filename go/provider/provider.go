@@ -5,6 +5,8 @@ package provider
 import (
 	"time"
 
+	"github.com/eleven-am/golem/go/internal/provider/tooling"
+
 	"github.com/eleven-am/golem/go/golem"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	"github.com/jmoiron/sqlx"
@@ -128,3 +130,5 @@ func CodeOf(err error) (Code, bool) {
 	}
 	return Code(code), true
 }
+
+type Tooling tooling.Handle

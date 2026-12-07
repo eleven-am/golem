@@ -4179,6 +4179,8 @@ provider.FeaturePolicyRelation const Feature = "policy-relation.v1"
 provider.FeaturePolicyScalarList const Feature = "policy-scalar-list.v1"
 provider.PoolStatus comparable
 provider.PoolStatus type struct
+provider.Tooling comparable
+provider.Tooling type struct
 provider.Version comparable
 provider.Version type struct
 provider.Version unkeyed literal {Major, Minor, Patch}
@@ -4198,6 +4200,7 @@ provider/postgresql.PoolConfig.ConnectionMaximumIdleTime field time.Duration
 provider/postgresql.PoolConfig.ConnectionMaximumLifetime field time.Duration
 provider/postgresql.PoolConfig.MaximumIdle field int
 provider/postgresql.PoolConfig.MaximumOpen field int
+provider/postgresql/tooling.New func() provider.Tooling
 provider/sqlite.(*RestoreSession).Close func() error
 provider/sqlite.(*RestoreSession).Database func() *provider.Database
 provider/sqlite.(*RestoreSession).Publish func(context.Context) (internal/dataincarnation.Value, error)
@@ -4226,6 +4229,7 @@ provider/sqlite.RestoreResumeAtLeastOnce const RestoreMode = "resume-at-least-on
 provider/sqlite.RestoreSession comparable
 provider/sqlite.RestoreSession type struct
 provider/sqlite.Snapshot func(context.Context, *provider.Database, golem.SchemaBundle, string) error
+provider/sqlite/tooling.New func() provider.Tooling
 queryplan.(*Node).Access func() AccessKind
 queryplan.(*Node).BatchCapacity func() (uint32, bool)
 queryplan.(*Node).Children func() []Node

@@ -1,9 +1,10 @@
 package runtime
 
 import (
+	"time"
+
 	mutationfact "github.com/eleven-am/golem/go/internal/mutation/fact"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
-	"time"
 )
 
 // Every runtime outbox reader shares this fixed column/scanner contract.

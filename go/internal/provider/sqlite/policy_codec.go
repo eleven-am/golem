@@ -14,7 +14,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/policy/ir"
 )
 
-func encodePolicyJSON(value ir.JSONValue) (string, error) {
+func EncodePolicyJSON(value ir.JSONValue) (string, error) {
 	var output bytes.Buffer
 	if err := writePolicyJSON(&output, value); err != nil {
 		return "", err
@@ -80,7 +80,7 @@ func writePolicyJSON(output *bytes.Buffer, value ir.JSONValue) error {
 	return nil
 }
 
-func encodePolicyList(values []ir.Value, element ir.TypeRef, enumWires []string) (string, error) {
+func EncodePolicyList(values []ir.Value, element ir.TypeRef, enumWires []string) (string, error) {
 	var output strings.Builder
 	output.WriteByte('[')
 	for index, value := range values {

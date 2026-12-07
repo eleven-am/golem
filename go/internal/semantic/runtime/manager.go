@@ -24,8 +24,8 @@ import (
 	policysql "github.com/eleven-am/golem/go/internal/policy/sql"
 	readsql "github.com/eleven-am/golem/go/internal/read/sql"
 	semantickey "github.com/eleven-am/golem/go/internal/semantic/key"
-	"github.com/eleven-am/golem/go/internal/semantic/sqlitevec"
 	semanticstorage "github.com/eleven-am/golem/go/internal/semantic/storage"
+	sqlitevec "github.com/eleven-am/golem/go/internal/semantic/vector"
 	"github.com/eleven-am/golem/go/observe"
 	"github.com/jmoiron/sqlx"
 )

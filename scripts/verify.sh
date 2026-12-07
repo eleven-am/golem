@@ -8,7 +8,9 @@ LOG_DIR="${VERIFY_LOG_DIR:-$GO_DIR/bin/verify}"
 GOVULNCHECK="golang.org/x/vuln/cmd/govulncheck@v1.10.0"
 NATS_IMAGE="nats:2.14.4@sha256:ecf677bae6a0ae7900bd3217be041c6614d5dcd2cae780000f9cd69462b36541"
 
-export GOWORK=off GOLEM_P8_REQUIRE_POSTGRESQL=1 GOLEM_REQUIRE_PGVECTOR=1
+export GOWORK="" GOLEM_REPOSITORY_ROOT="$ROOT" GOLEM_P8_REQUIRE_POSTGRESQL=1 GOLEM_REQUIRE_PGVECTOR=1
+WORKSPACE_GO=""
+export GOLEM_GO_EXECUTABLE="$GO"
 
 STEPS=(
 	format vet gate database-free cli-and-harness database-bound
@@ -17,22 +19,22 @@ STEPS=(
 
 CLI_PACKAGES=(./cmd/golem ./golemtest)
 DATABASE_PACKAGES=(
-	./runtime ./internal/generate/pipeline ./internal/semantic/runtime ./internal/fulltext/runtime ./internal/provider/postgresql
+	./runtime ./provider/sqlite ./provider/sqlite/internal/engine ./provider/sqlite/internal/handle ./provider/postgresql/internal/handle ./internal/tooling/generate/pipeline ./internal/semantic/runtime ./internal/fulltext/runtime ./provider/postgresql/internal/engine
 	./internal/read/decode ./internal/read/sql ./internal/p7oracle ./internal/policy/oracle ./provider/postgresql
-	./internal/event/outbox ./internal/queue/worker ./internal/mutation/batch ./internal/testenv ./compatibility
+	./internal/event/outbox ./internal/queue/worker ./internal/mutation/batch ./provider/postgresql/testenv ./compatibility
 )
-ORACLE_MUTATION_AND_LOAD=(./internal/p8oracle/mutation ./internal/p8oracle/load ./internal/p8oracle/analytics)
-ORACLE_FAILURE_AND_EVENT=(./internal/p8oracle/failure ./internal/p8oracle/event ./internal/p8oracle/natslive)
+ORACLE_MUTATION_AND_LOAD=(./internal/integration/p8oracle/mutation ./internal/integration/p8oracle/load ./internal/integration/p8oracle/analytics)
+ORACLE_FAILURE_AND_EVENT=(./internal/integration/p8oracle/failure ./internal/integration/p8oracle/event ./internal/integration/p8oracle/natslive)
 ORACLE_READ_AND_DIAGNOSTICS=(
-	./internal/p8oracle ./internal/p8oracle/disclosure ./internal/p8oracle/rejection ./internal/p8oracle/diagnostic
+	./internal/integration/p8oracle ./internal/integration/p8oracle/disclosure ./internal/integration/p8oracle/rejection ./internal/integration/p8oracle/diagnostic
 )
 RACE_PACKAGES=(
-	./events/... ./provider/... ./runtime ./queue
+	./events/... ./provider/... ./provider/sqlite/... ./provider/postgresql/... ./runtime ./queue
 	./internal/event/outbox ./internal/event/cdc ./internal/queue/worker ./internal/subscription
 )
 RACE_SKIP_TESTS="^(TestBatchChunkMagnitudeAndPerParentPagingSQLite|Test.*FixtureRegeneratesByteIdentically|TestP5GeneratedExtensionFixtureBuildsFromCleanSourceThenRepeatsIdentically|TestP6GeneratedArtifactsAreByteIdenticalAcrossShuffleAndRepeat)$"
 RACE_SKIP_COUNT=10
-GATE_PACKAGES=(./internal/migration/workflow ./internal/physical ./observe)
+GATE_PACKAGES=(./internal/tooling/migration/workflow ./internal/physical ./observe)
 GATE_GOLDEN_TEST="TestInspectSocialGoldenAndDeterminism"
 GATE_IDENTITY_TESTS="TestP5GeneratedExtensionFixtureRegeneratesByteIdentically|TestP5GeneratedSocialFixtureRegeneratesByteIdentically|TestP6GeneratedMetricsFixtureRegeneratesByteIdentically|TestP6GeneratedArtifactsAreByteIdenticalAcrossShuffleAndRepeat"
 
@@ -40,8 +42,16 @@ WRITER4_RUNTIME_TESTS='^Test(MutationHistoryWriter|MutationHistoryPostgreSQL|Pol
 WRITER4_GENERATED_TESTS='^TestFreshGenerated(FramesFactsReadAndWriteEquivalence|RelatedFactTemplateUsesPhysicalTruth|ScopeTemplatePreservesActorDomain|FactTemplatePreservesActorDomain)$'
 WRITER4_CLIENT_TESTS='^TestFreshGenerated(ContinuationPagesHTTP|CustomInvalidationHTTP|RestoreHTTP|DocumentChecks)$'
 
+workspace_go() {
+ if [ ! -x "$WORKSPACE_GO" ]; then
+  mkdir -p "$(dirname "$WORKSPACE_GO")" || return 1
+  (cd "$ROOT" && "$GO" build -o "$WORKSPACE_GO" ./go/internal/integration/cmd/coretests) || return 1
+ fi
+ "$WORKSPACE_GO" "$@"
+}
+
 go_test() {
-	(cd "$GO_DIR" && "$GO" test "$@")
+ workspace_go test "$@"
 }
 
 go_test_serial() {
@@ -151,6 +161,7 @@ PGCONF
 
 cache_compatibility() (
 	set -euo pipefail
+ export GOWORK=off
 	local consumer_dir prior_dir generator_dir session_dir root_dir pond_version
 	consumer_dir=$(mktemp -d)
 	trap 'rm -rf "$consumer_dir"' EXIT
@@ -167,7 +178,7 @@ cache_compatibility() (
 	cat "$GO_DIR/go.sum" "$GO_DIR/compatibility/testdata/framesgqlgen/go.sum" > "$generator_dir/go.sum"
 	printf '%s\n' 'package compatibilitycache' 'import _ "github.com/eleven-am/golem/go/graphql"' > "$generator_dir/cache.go"
 	(cd "$generator_dir" && "$GO" mod edit "-replace=github.com/eleven-am/golem/go=$GO_DIR" && "$GO" list -mod=mod -m all && "$GO" mod tidy && "$GO" mod download all)
-	pond_version=$(sed -nE 's/^const sessionConsumerPondVersion = "(v[^\"]+)"$/\1/p' "$GO_DIR/internal/generate/pipeline/session_acceptance_test.go")
+	pond_version=$(sed -nE 's/^const sessionConsumerPondVersion = "(v[^\"]+)"$/\1/p' "$GO_DIR/internal/integration/testdata/overlays/go/internal/tooling/generate/pipeline/session_acceptance_test.go")
 	[[ "$pond_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'invalid shared-session dependency pin' >&2; exit 1; }
 	printf '%s\n' 'module example.test/sessioncache' '' 'go 1.26' > "$session_dir/go.mod"
 	cp "$GO_DIR/go.sum" "$session_dir/go.sum"
@@ -178,7 +189,7 @@ cache_compatibility() (
 
 require_matching() {
 	local want="$1" filter="$2" package="$3" matched
-	matched="$(cd "$GO_DIR" && "$GO" test -list "$filter" "$package" | grep -c '^Test')"
+	matched="$(cd "$GO_DIR" && workspace_go test -list "$filter" "$package" | grep -c '^Test')"
 	if [ "$matched" != "$want" ]; then
 		echo "filter $filter matched $matched tests in $package; want $want" >&2
 		return 1
@@ -225,9 +236,8 @@ with_writer4() (
 		caller_flags="$(cd "$GO_DIR" && "$GO" env GOFLAGS)" || return 1
 	fi
 	case "$caller_flags" in *-overlay*)
-		echo "writer4 rehearsal cannot compose an existing GOFLAGS overlay" >&2
-		return 1 ;;
-	esac
+ [ -n "${GOLEM_VERIFICATION_OVERLAY:-}" ] || { echo "verification overlays require GOLEM_VERIFICATION_OVERLAY" >&2; return 1; } ;;
+ esac
 	matches="$(grep -Fxc "$old" "$source")" || true
 	[ "$matches" = 1 ] || { echo "expected exactly one default V3 writer constant" >&2; return 1; }
 	owned_root="$(mktemp -d /tmp/golem-writer4.XXXXXXXX)" || return 1
@@ -248,11 +258,10 @@ with_writer4() (
 	# go test compiles runtime_test even when all selected cases are internal.
 	# List the real package before exporting the overlay; never change its
 	# import path or the unmodified default-V3 verification pass.
-	local external_files file declaration_status retain_external=0 index=0 stub
-	external_files="$(cd "$GO_DIR" && "$GO" list -f '{{range .XTestGoFiles}}{{println .}}{{end}}' ./runtime)" || return 1
-	while IFS= read -r file; do
+	local external_files file target declaration_status retain_external=0 index=0 stub
+	external_files="$(workspace_go external-sources)" || return 1
+	while IFS=$'\t' read -r target file; do
 		[ -n "$file" ] || continue
-		file="$GO_DIR/runtime/$file"
 		[ -r "$file" ] || { echo "cannot read runtime external test: $file" >&2; return 1; }
 		# Match name tokens conservatively (including comments), so a future
 		# selected external declaration is never erased. Retain the WHOLE
@@ -269,12 +278,12 @@ with_writer4() (
 		case "$declaration_status" in 0) retain_external=1 ;; 1) ;; *) return "$declaration_status" ;; esac
 	done <<<"$external_files"
 	if [ "$retain_external" -eq 0 ]; then
-		while IFS= read -r file; do
+		while IFS=$'\t' read -r target file; do
 			[ -n "$file" ] || continue
 			index=$((index + 1))
 			stub="$owned_root/runtime-external-$index.go"
 			printf 'package runtime_test\n' >"$stub" || return 1
-			source_json="$GO_DIR/runtime/$file"
+			source_json="$target"
 			if LC_ALL=C printf '%s' "$source_json" | LC_ALL=C grep -q '[[:cntrl:]]'; then
 				echo "external test overlay path contains control characters" >&2; return 1
 			fi
@@ -287,14 +296,14 @@ with_writer4() (
 		echo 'writer4 overlay: retaining runtime external package for selected tests or initialization hooks'
 	fi
 	printf '}}\n' >>"$owned_root/overlay.json" || return 1
-	export GOFLAGS="${caller_flags:+$caller_flags }-overlay=$owned_root/overlay.json"
+	export GOLEM_VERIFICATION_EXTRA_OVERLAY="$owned_root/overlay.json"
 	export GOLEM_POLICY_HISTORY_WRITER_REHEARSAL=4 GOLEM_STAGED_FACT_WRITER=4
 	"$@"
 )
 
 writer4_database_acceptance() {
 	go_test_required 47 "$WRITER4_RUNTIME_TESTS" ./runtime || return 1
-	go_test_required 4 "$WRITER4_GENERATED_TESTS" ./internal/generate/pipeline
+	go_test_required 4 "$WRITER4_GENERATED_TESTS" ./internal/tooling/generate/pipeline
 }
 
 database_bound_acceptance() {
@@ -309,18 +318,18 @@ writer4_client_acceptance() (
 		return 1
 	}
 	export GOLEM_GENERATED_CLIENT_ROOT="$ROOT/client"
-	with_private_postgresql with_writer4 go_test_required 4 "$WRITER4_CLIENT_TESTS" ./internal/generate/pipeline
+	with_private_postgresql with_writer4 go_test_required 4 "$WRITER4_CLIENT_TESTS" ./internal/tooling/generate/pipeline
 )
 
 database_bound_packages() {
-	(cd "$GO_DIR" && "$GO" list "${CLI_PACKAGES[@]}" "${DATABASE_PACKAGES[@]}" \
+	(cd "$GO_DIR" && workspace_go list "${CLI_PACKAGES[@]}" "${DATABASE_PACKAGES[@]}" \
 		"${ORACLE_MUTATION_AND_LOAD[@]}" "${ORACLE_FAILURE_AND_EVENT[@]}" "${ORACLE_READ_AND_DIAGNOSTICS[@]}")
 }
 
 check_database_tier() {
 	local bound declared file directory candidate covered status=0
 	bound="$(database_bound_packages)" || return 1
-	declared="$(cd "$GO_DIR" && "$GO" list -f '{{.Dir}}' $bound)" || return 1
+	declared="$(cd "$GO_DIR" && workspace_go list -f '{{.Dir}}' $bound)" || return 1
 	while IFS= read -r file; do
 		directory="$(cd "$(dirname "$file")" && pwd)"
 		case "$directory" in "$GO_DIR/examples/"*) continue ;; esac
@@ -332,15 +341,15 @@ check_database_tier() {
 			echo "undeclared database package: $file" >&2
 			status=1
 		fi
-	done < <(grep -rl --include='*.go' --exclude-dir='old' \
+	done < <(grep -rl --include='*.go' --exclude-dir='*old' \
 		-e GOLEM_TEST_POSTGRES_DSN -e GOLEM_TEST_POSTGRES_LINGUISTIC_DSN -e GOLEM_TEST_PGVECTOR_DSN \
-		-e '/internal/testenv"' "$GO_DIR")
+		-e '/provider/postgresql/testenv"' "$GO_DIR" | workspace_go virtual-sources)
 	return "$status"
 }
 
 format() {
 	local unformatted latest declared install readme_install guide="$ROOT/docs/GUIDE.md"
-	unformatted="$(cd "$GO_DIR" && find . -type d -name old -prune -o -type f -name '*.go' -print0 | xargs -0 gofmt -l)" || return 1
+	unformatted="$(cd "$GO_DIR" && find . -type d -name '*old' -prune -o -type f -name '*.go' -print0 | xargs -0 gofmt -l)" || return 1
 	[ -z "$unformatted" ] || {
 		printf 'gofmt would rewrite:\n%s\n' "$unformatted" >&2
 		return 1
@@ -356,18 +365,16 @@ format() {
 }
 
 gate() {
-	local work="$GO_DIR/bin/gate.work" social="$GO_DIR/examples/social" kernel="$GO_DIR/examples/kernel"
+	local social="$GO_DIR/examples/social" kernel="$GO_DIR/examples/kernel"
 	make -C "$ROOT" --no-print-directory GO="$GO" go-build || return 1
-	printf 'go 1.26.0\n\nuse (\n\t%s\n\t%s\n)\n\nreplace github.com/eleven-am/golem/go v0.0.0 => %s\n' \
-		"$GO_DIR" "$social" "$GO_DIR" >"$work" || return 1
-	(cd "$social" && GOWORK="$work" "$GO_DIR/bin/golem" check \
+	(cd "$social" && "$GO_DIR/bin/golem" check \
 		--schema ./social --app-out ./social --migrations migrations) || return 1
-	(cd "$social" && GOWORK="$work" "$GO" vet ./...) || return 1
-	(cd "$social" && GOWORK="$work" "$GO" test -p=1 -count=1 -timeout=30m ./...) || return 1
+	workspace_go vet ./examples/social/... || return 1
+	go_test -p=1 -count=1 -timeout=30m ./examples/social/... || return 1
 	(cd "$kernel" && "$GO_DIR/bin/golem" check \
 		--schema ./kernel --app-out ./kernel --migrations migrations) || return 1
-	(cd "$kernel" && "$GO" vet ./...) || return 1
-	(cd "$kernel" && "$GO" test -p=1 -count=1 -timeout=30m ./...) || return 1
+	workspace_go vet ./examples/kernel/... || return 1
+	go_test -p=1 -count=1 -timeout=30m ./examples/kernel/... || return 1
 	go_test_matching 1 "$GATE_GOLDEN_TEST" ./cmd/golem || return 1
 	go_test_matching 4 "$GATE_IDENTITY_TESTS" ./runtime || return 1
 	go_test -count=1 "${GATE_PACKAGES[@]}"
@@ -377,17 +384,17 @@ database_free() {
 	local bound packages
 	check_database_tier || return 1
 	bound="$(database_bound_packages)" || return 1
-	packages="$(cd "$GO_DIR" && "$GO" list ./... | grep -vxF -f <(printf '%s\n' "$bound"))" || return 1
+	packages="$(cd "$GO_DIR" && workspace_go list ./... ./cmd/golem/... ./provider/sqlite/... ./provider/postgresql/... ./internal/tooling/... ./internal/integration/... | grep -vxF -f <(printf '%s\n' "$bound"))" || return 1
 	go_test -count=1 -timeout=30m $packages
 }
 
 run() {
 	case "$1" in
 	format) format ;;
-	vet) (cd "$GO_DIR" && "$GO" vet ./...) ;;
+	vet) workspace_go vet ./... ./cmd/golem/... ./provider/sqlite/... ./provider/postgresql/... ./internal/tooling/... ./internal/integration/... ;;
 	gate) gate ;;
 	database-free) database_free ;;
-	cli-and-harness) go_test -p=1 -count=1 -timeout=90m "${CLI_PACKAGES[@]}" ;;
+	cli-and-harness) go_test -json -p=1 -count=1 -timeout=90m "${CLI_PACKAGES[@]}" ;;
 	database-bound)
 		require_local_nats || return 1
 		with_private_postgresql database_bound_acceptance
@@ -412,7 +419,7 @@ run() {
 		require_local_nats || return 1
 		docker --host "$DOCKER_HOST" pull "$NATS_IMAGE"
 		;;
-	vulncheck) (cd "$GO_DIR" && "$GO" run "$GOVULNCHECK" ./...) ;;
+	vulncheck) workspace_go run "$GOVULNCHECK" ./... ./provider/sqlite/... ./provider/postgresql/... ./cmd/golem/... ./internal/tooling/... ;;
 	*)
 		echo "unknown step: $1 (steps: ${STEPS[*]}; explicit actions: cache-nats cache-compatibility compatibility writer4-database writer4-client)" >&2
 		return 2
@@ -426,6 +433,11 @@ if [ "${1:-}" = list ]; then
 fi
 [ "$#" -gt 0 ] || set -- "${STEPS[@]}"
 
+WORKSPACE_GO_DIR="$(mktemp -d "${TMPDIR:-/tmp}/golem-verifier.XXXXXXXX")" || exit 1
+WORKSPACE_GO="$WORKSPACE_GO_DIR/golem-test-workspace"
+trap 'rm -rf -- "$WORKSPACE_GO_DIR"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mkdir -p "$LOG_DIR"
 rm -f "$LOG_DIR"/*.log
 failed=""

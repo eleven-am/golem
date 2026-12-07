@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eleven-am/golem/go/internal/testenv"
+	"github.com/eleven-am/golem/go/provider/postgresql/testenv"
 )
 
-const exampleTestHarnessPackage = "github.com/eleven-am/golem/go/internal/testenv"
+const exampleTestHarnessPackage = "github.com/eleven-am/golem/go/provider/postgresql/testenv"
 
 func TestExampleNamesItsPostgreSQLConnectionOnlyThroughTheSharedHarness(t *testing.T) {
 	root := socialExampleRoot(t)

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+
 	mutationir "github.com/eleven-am/golem/go/internal/mutation/ir"
 	mutationsql "github.com/eleven-am/golem/go/internal/mutation/sql"
 )
@@ -38,6 +40,7 @@ type AdmittedAttempt interface {
 }
 
 type Backend interface {
+	providerfault.Classifier
 	Begin(context.Context, mutationsql.TransactionRequirement, uint32) (Attempt, error)
 }
 
@@ -94,7 +97,7 @@ func Run(ctx context.Context, program Program, backend Backend, freeze Freeze, e
 	for ordinal := uint32(1); ordinal <= maxAttempts; ordinal++ {
 		attempt, beginErr := backend.Begin(ctx, program.transaction, ordinal)
 		if beginErr != nil {
-			if retry, resultErr := retryDecision(program.retry, ordinal, maxAttempts, "attempt could not begin", beginErr); retry {
+			if retry, resultErr := retryDecision(program.retry, ordinal, maxAttempts, "attempt could not begin", beginErr, backend); retry {
 				continue
 			} else {
 				return Result{}, resultErr
@@ -115,7 +118,7 @@ func Run(ctx context.Context, program Program, backend Backend, freeze Freeze, e
 		if abortErr != nil {
 			return Result{}, fail(CodeExecution, "attempt failed and abort also failed", errors.Join(attemptErr, abortErr))
 		}
-		if retry, resultErr := retryDecision(program.retry, ordinal, maxAttempts, "upsert attempt failed", attemptErr); retry {
+		if retry, resultErr := retryDecision(program.retry, ordinal, maxAttempts, "upsert attempt failed", attemptErr, backend); retry {
 			continue
 		} else {
 			return Result{}, resultErr
@@ -172,8 +175,8 @@ func runAttempt(ctx context.Context, program Program, attempt Attempt, frozen Fr
 	return Result{branch: branch, attempt: ordinal, value: value}, nil
 }
 
-func retryDecision(class mutationir.RetryClass, ordinal, maxAttempts uint32, detail string, cause error) (bool, error) {
-	if !retryableInterference(cause) {
+func retryDecision(class mutationir.RetryClass, ordinal, maxAttempts uint32, detail string, cause error, classifier providerfault.Classifier) (bool, error) {
+	if !retryableInterference(cause, classifier) {
 		var failure *Error
 		if errors.As(cause, &failure) {
 			return false, cause
@@ -186,22 +189,24 @@ func retryDecision(class mutationir.RetryClass, ordinal, maxAttempts uint32, det
 	return false, fail(CodeConflict, "concurrent upsert interference", cause)
 }
 
-func retryableInterference(err error) bool {
-	return !untrustedRetryCause(err) && ClassifyProviderFault(err) != ProviderFaultNone
+func retryableInterference(err error, classifier providerfault.Classifier) bool {
+	return !untrustedRetryCause(err) && ClassifyProviderFault(err, classifier) != providerfault.None
 }
 
 // RetryableInterference is the shared provider classification used by nested
 // upsert/connect-or-create whole-attempt retry. It exposes only the decision;
 // retry ownership and bounds remain with the calling mutation kernel.
-func RetryableInterference(err error) bool { return retryableInterference(err) }
+func RetryableInterference(err error, classifier providerfault.Classifier) bool {
+	return retryableInterference(err, classifier)
+}
 
-func Interference(err error) bool {
-	return !untrustedRetryCause(err) && ClassifyProviderFault(err) == ProviderFaultInterference
+func Interference(err error, classifier providerfault.Classifier) bool {
+	return !untrustedRetryCause(err) && ClassifyProviderFault(err, classifier) == providerfault.Interference
 }
 
 // UniqueCollision identifies only trusted provider unique/primary-key
 // collisions. Expectation-aware absent upsert uses it after rolling back its
 // create savepoint to reclassify the winner without an existence oracle.
-func UniqueCollision(err error) bool {
-	return !untrustedRetryCause(err) && ClassifyProviderFault(err) == ProviderFaultUniqueCollision
+func UniqueCollision(err error, classifier providerfault.Classifier) bool {
+	return !untrustedRetryCause(err) && ClassifyProviderFault(err, classifier) == providerfault.UniqueCollision
 }

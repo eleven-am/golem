@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.9.4`
+**Go module:** `go/v0.10.0`
 **TypeScript / React client:** `0.3.3`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,9 +11,13 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.9.4
-go get github.com/eleven-am/golem/go@v0.9.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.10.0
+go get github.com/eleven-am/golem/go@v0.10.0
 ```
+
+Add the provider the application opens at the same version: `provider/sqlite`,
+`provider/postgresql`, or both. The [quickstart](#quickstart) installs SQLite;
+the [provider-module upgrade notes](#upgrading-provider-modules) cover existing applications.
 
 Automatic event writing remains V3. Named-fact declarations and V3/V4 readers ship
 in this release; named-fact runtime admission and V4 writer activation remain
@@ -62,10 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.9.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.10.0
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.9.4
+go get github.com/eleven-am/golem/go@v0.10.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.0
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -1013,8 +1018,8 @@ Ordinary relation predicates retain the target-readable semantics above.
 Historical observation must retain complete committed before/after evidence
 and recheck current actor scope. Missing, partial, stale or unsupported evidence
 fails closed; a current relationship cannot replace a historical audience.
-See the [compiled fact example](../go/internal/compiler/compile/testdata/policyfacts/schema.go),
-the [scope/template example](../go/internal/compiler/compile/testdata/policyscopes/schema.go)
+See the [compiled fact example](../go/internal/tooling/compiler/compile/testdata/policyfacts/schema.go),
+the [scope/template example](../go/internal/tooling/compiler/compile/testdata/policyscopes/schema.go)
 and the [reader-first release requirements](#upgrading-gov090).
 
 <a id="application-field-masks"></a>
@@ -1837,7 +1842,7 @@ also selects it, does not exempt them.
 
 #### Check client query costs before deployment
 
-Available with matching Go v0.9.4 CLI/library builds and client packages 0.3.3.
+Available since Go v0.9.4 with client packages 0.3.3. Use matching CLI/library builds.
 
 `golem check-documents` checks concrete client requests without opening the
 application database or invoking resolvers. It uses the server's GraphQL
@@ -2085,8 +2090,8 @@ Computed and batched computed fields reuse the registered DTO through
 mutation commit reporting still applies: a post-commit hydration/encoding
 failure must not look like an uncommitted mutation.
 
-The [compiled DTO/input schema](../go/internal/compiler/compile/testdata/objecttypes/schema.go)
-and [embedded-row/gate schema](../go/internal/compiler/compile/testdata/objectrows/schema.go)
+The [compiled DTO/input schema](../go/internal/tooling/compiler/compile/testdata/objecttypes/schema.go)
+and [embedded-row/gate schema](../go/internal/tooling/compiler/compile/testdata/objectrows/schema.go)
 are exercised by the generated HTTP acceptance fixtures.
 
 <a id="application-named-inputs-omission-and-exactly-one-choices"></a>
@@ -3691,7 +3696,7 @@ For example, an object supplied to `orderBy` is refused with its list type and
 a valid example such as `[{id: asc}]`. An invalid enum value identifies the
 nested argument path and the enum's actual GraphQL wire members; renamed enum
 members must use those wire names. These hints never echo caller values or
-private schema members. The [input-diagnostic acceptance](../go/runtime/graphql_relation_empty_test.go)
+private schema members. The [input-diagnostic acceptance](../go/internal/integration/testdata/overlays/go/runtime/graphql_relation_empty_test.go)
 executes the suggested `orderBy` example and checks that invalid input runs no SQL.
 
 | Message form | Cause |
@@ -4251,8 +4256,8 @@ protect you.
 
 ### Application reference: bounded removal (go/v0.9.0 P10)
 
-The [bounded maintenance application](../go/internal/compiler/compile/testdata/boundedmaintenance/schema.go)
-and its [generated acceptance tests](../go/internal/generate/pipeline/maintenance_acceptance_test.go)
+The [bounded maintenance application](../go/internal/tooling/compiler/compile/testdata/boundedmaintenance/schema.go)
+and its [generated acceptance tests](../go/internal/integration/testdata/overlays/go/internal/tooling/generate/pipeline/maintenance_acceptance_test.go)
 show how to remove a large root using existing transactions and the durable
 queue. `Maintenance`, `RequestRemoval`, `ProcessPage`, `IngestCaller`,
 `IngestSystem` and their `IntoTx` variants are **application functions in that
@@ -5965,7 +5970,7 @@ similar returned 2
 
 ### Local exact-ranking characterization (go/v0.9.0)
 
-The [generated public-API benchmark](../go/internal/semantic/runtime/rank_public_benchmark_test.go)
+The [generated public-API benchmark](../go/internal/integration/testdata/overlays/go/internal/semantic/runtime/rank_public_benchmark_test.go)
 measured 3,864 rows with 1,024-dimensional vectors on 2026-11-15. The fixture's
 generated-code identity check passed in the same run. Environment: Apple M3 Pro,
 18 GiB RAM, macOS/arm64, Go 1.26.10, `GOMAXPROCS=1`, low CPU priority, one SQLite
@@ -7229,7 +7234,7 @@ failures, `events.ObservationTopology`, `events.ObservationDeleteCoverage`,
 
 ## Public API and compatibility
 
-Eighteen packages are public. Everything under `internal/` is not, and Go
+Twenty packages are public in the 0.10 module layout. Everything under `internal/` is not, and Go
 enforces that — an application cannot import it.
 
 | Package | What it is for |
@@ -7237,6 +7242,7 @@ enforces that — an application cannot import it.
 | `golem` | schema declaration, policies, values, rows |
 | `runtime` | opening an application, limits, queue configuration |
 | `provider`, `provider/sqlite`, `provider/postgresql` | opening a database |
+| `provider/sqlite/tooling`, `provider/postgresql/tooling` | opaque selected-provider factories for infrastructure tooling |
 | `graphql` | serving the generated GraphQL API |
 | `queue` | durable jobs |
 | `render` | serving a single-page application |
@@ -7370,6 +7376,38 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+<a id="upgrading-provider-modules"></a>
+
+### go/v0.10.0
+
+This release separates the core SDK, SQLite provider, PostgreSQL provider and
+CLI while retaining their Go import paths. Add the provider your server opens
+at the same version as core:
+
+```sh
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.0 github.com/eleven-am/golem/go@v0.10.0
+```
+
+Use `provider/postgresql` instead for PostgreSQL, or require both when the
+application supports both. Existing `sqlite.Open` and `postgresql.Open` calls
+remain the entry points. Run `go mod tidy` after upgrading to remove obsolete
+requirements. The CLI remains a separate install with both databases available;
+install it at the matching version. Private compiler modules are implementation
+dependencies of the CLI and are not an application API.
+`golem version --json` identifies the executable module as
+`github.com/eleven-am/golem/go/cmd/golem` in this layout.
+
+Use the matching v0.10.0 CLI to regenerate and check application bindings, then
+rebuild and test the application. Browser client and React packages remain at
+0.3.3; this release does not require an npm upgrade.
+
+This change separates driver selection and packaging. It does not convert an
+application's database or change its migration, outbox, queue or GraphQL
+formats. Review the intervening release boundaries below when upgrading an
+older application. SQLx's legacy test dependencies may still be downloaded by
+`go mod tidy`; those drivers are not linked into an application that does not
+import them.
 
 <a id="upgrading-gov094"></a>
 

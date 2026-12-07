@@ -10,12 +10,12 @@ import (
 	"sort"
 	"strings"
 
-	modelcodegen "github.com/eleven-am/golem/go/internal/codegen/model"
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
-	"github.com/eleven-am/golem/go/internal/generate/pipeline"
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/migration/explain"
-	"github.com/eleven-am/golem/go/internal/migration/workflow"
+	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
+	"github.com/eleven-am/golem/go/internal/tooling/generate/pipeline"
+	"github.com/eleven-am/golem/go/internal/tooling/migration/workflow"
 )
 
 type migrationPlanOptions struct {

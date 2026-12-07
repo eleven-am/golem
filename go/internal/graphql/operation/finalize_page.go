@@ -2,9 +2,10 @@ package operation
 
 import (
 	"fmt"
+	"reflect"
+
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 	selectset "github.com/eleven-am/golem/go/internal/graphql/select"
-	"reflect"
 )
 
 func (c *Compiler) validatePageRoot(root CustomRoot) error {

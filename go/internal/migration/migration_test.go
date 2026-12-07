@@ -3,15 +3,16 @@ package migration
 import (
 	"encoding/json"
 	"fmt"
+	"math/rand"
+	"strings"
+	"testing"
+
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	fulltextcontract "github.com/eleven-am/golem/go/internal/fulltext/contract"
 	fulltextstorage "github.com/eleven-am/golem/go/internal/fulltext/storage"
 	"github.com/eleven-am/golem/go/internal/physical"
 	semanticcontract "github.com/eleven-am/golem/go/internal/semantic/contract"
 	semanticstorage "github.com/eleven-am/golem/go/internal/semantic/storage"
-	"math/rand"
-	"strings"
-	"testing"
 )
 
 func TestDeterministicTopologicalOrder(t *testing.T) {

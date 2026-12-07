@@ -7,8 +7,6 @@ import (
 	analytics "github.com/eleven-am/golem/go/internal/analytics"
 	"github.com/eleven-am/golem/go/internal/observeexec"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
-	postgresprovider "github.com/eleven-am/golem/go/internal/provider/postgresql"
-	sqliteprovider "github.com/eleven-am/golem/go/internal/provider/sqlite"
 	"github.com/eleven-am/golem/go/internal/queryplanbuild"
 	"github.com/eleven-am/golem/go/internal/queryplancapture"
 	"github.com/eleven-am/golem/go/internal/queryplanreport"
@@ -106,7 +104,7 @@ func CallerExplainScoped[P, A, M any](ctx context.Context, caller *Caller[P, A],
 	return explainCaller(ctx, caller, descriptor.Metadata().ModelID(), func(explainContext context.Context) (queryplanreport.Report, error) {
 		frozen, err := golem.RuntimeFreezeScopedQuery(request)
 		if err != nil {
-			return queryplanreport.Report{}, scopedError(descriptor.Metadata().ModelID(), err)
+			return queryplanreport.Report{}, scopedError(descriptor.Metadata().ModelID(), err, caller.app.backend)
 		}
 		prepared, err := prepareScopedStatement(caller.app, caller.policies, false, descriptor.Metadata().ModelID(), frozen)
 		if err != nil {
@@ -183,15 +181,7 @@ func captureQueryPlan[P, A any](ctx context.Context, app *App[P, A], statement s
 		return queryplancapture.Plan{}, queryplanreport.NewError(queryplanreport.CodeUnavailable)
 	}
 	observeexec.RecordStatement(ctx)
-	var captured queryplancapture.Plan
-	switch app.provider {
-	case policyir.ProviderSQLite:
-		captured, err = sqliteprovider.CaptureQueryPlan(ctx, connection, statement, arguments, app.registry, aliases)
-	case policyir.ProviderPostgreSQL:
-		captured, err = postgresprovider.CaptureQueryPlan(ctx, connection, statement, arguments, app.registry, aliases)
-	default:
-		err = queryplancapture.Refuse(queryplancapture.ErrorInvalid)
-	}
+	captured, err := app.backend.CaptureQueryPlan(ctx, connection, statement, arguments, app.registry, aliases)
 	closeErr := connection.Close()
 	if err != nil {
 		return queryplancapture.Plan{}, publicCaptureError(err)

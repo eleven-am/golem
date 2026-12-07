@@ -8,8 +8,6 @@ import (
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/physical"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
-	postgresprovider "github.com/eleven-am/golem/go/internal/provider/postgresql"
-	sqliteprovider "github.com/eleven-am/golem/go/internal/provider/sqlite"
 	providerapi "github.com/eleven-am/golem/go/provider"
 	"github.com/jmoiron/sqlx"
 )
@@ -33,22 +31,11 @@ func prepareReviewedMigrationStartup(database *providerapi.Database, bundle gole
 	return &reviewedMigrationStartup{manifest: manifest}, nil
 }
 
-func verifyReviewedMigrationLedger(ctx context.Context, database *sqlx.DB, provider golem.Provider, system physical.SystemSchema, startup *reviewedMigrationStartup) error {
+func verifyReviewedMigrationLedger(ctx context.Context, database *sqlx.DB, backend providerhandle.Operations, system physical.SystemSchema, startup *reviewedMigrationStartup) error {
 	if startup == nil {
 		return nil
 	}
-	var (
-		ledger []migration.LedgerEntry
-		err    error
-	)
-	switch provider {
-	case golem.SQLite:
-		ledger, err = sqliteprovider.New().ReadLedgerForSchema(ctx, database, system)
-	case golem.PostgreSQL:
-		ledger, err = postgresprovider.New().ReadLedgerForSchema(ctx, database, system)
-	default:
-		return fmt.Errorf("P8_RUNTIME_MIGRATION: unsupported provider %q", provider)
-	}
+	ledger, err := backend.ReadLedgerForSchema(ctx, database, system)
 	if err != nil {
 		return fmt.Errorf("P8_RUNTIME_MIGRATION: read live migration ledger: %w", err)
 	}

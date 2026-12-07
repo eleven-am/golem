@@ -5,9 +5,9 @@ import (
 	"context"
 
 	"github.com/eleven-am/golem/go/golem"
-	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
-	internalsqlite "github.com/eleven-am/golem/go/internal/provider/sqlite"
 	"github.com/eleven-am/golem/go/provider"
+	internalsqlite "github.com/eleven-am/golem/go/provider/sqlite/internal/engine"
+	providerhandle "github.com/eleven-am/golem/go/provider/sqlite/internal/handle"
 )
 
 type Config struct {

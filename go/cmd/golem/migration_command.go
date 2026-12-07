@@ -11,17 +11,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	modelcodegen "github.com/eleven-am/golem/go/internal/codegen/model"
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
-	"github.com/eleven-am/golem/go/internal/generate/pipeline"
-	"github.com/eleven-am/golem/go/internal/generate/publication"
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/migration/explain"
 	migrationfailpoint "github.com/eleven-am/golem/go/internal/migration/failpoint"
-	"github.com/eleven-am/golem/go/internal/migration/workflow"
 	"github.com/eleven-am/golem/go/internal/physical"
-	"github.com/eleven-am/golem/go/internal/provider/postgresql"
-	"github.com/eleven-am/golem/go/internal/provider/sqlite"
+	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
+	"github.com/eleven-am/golem/go/internal/tooling/generate/pipeline"
+	"github.com/eleven-am/golem/go/internal/tooling/generate/publication"
+	"github.com/eleven-am/golem/go/internal/tooling/migration/workflow"
+
 	"github.com/jmoiron/sqlx"
 )
 
@@ -357,9 +356,9 @@ func reviewedMigrationProviders(ids []ir.Provider) ([]workflow.Provider, error) 
 		var providerManifest physical.ProviderManifest
 		switch id {
 		case ir.SQLite:
-			providerManifest = sqlite.New().Manifest()
+			providerManifest = sqliteTooling().Manifest()
 		case ir.PostgreSQL:
-			providerManifest = postgresql.New().Manifest()
+			providerManifest = postgresqlTooling().Manifest()
 		}
 		normalized, normalizeErr := physical.Normalize(physical.PhysicalSchema{
 			Version: physical.SchemaFormatVersion, CanonicalVersion: physical.CanonicalFormatVersion,
@@ -377,13 +376,13 @@ func reviewedMigrationProviders(ids []ir.Provider) ([]workflow.Provider, error) 
 func providerRenderer(provider ir.Provider) (func(migration.ManifestEntry) ([]byte, error), error) {
 	switch provider {
 	case ir.SQLite:
-		value := sqlite.New()
+		value := sqliteTooling()
 		return func(entry migration.ManifestEntry) ([]byte, error) {
 			script, err := value.RenderMigration(entry)
 			return []byte(script.SQL()), err
 		}, nil
 	case ir.PostgreSQL:
-		value := postgresql.New()
+		value := postgresqlTooling()
 		return func(entry migration.ManifestEntry) ([]byte, error) {
 			script, renderErr := value.RenderMigration(entry)
 			return []byte(script.SQL()), renderErr
@@ -396,7 +395,7 @@ func providerRenderer(provider ir.Provider) (func(migration.ManifestEntry) ([]by
 func applyReviewedHistory(ctx context.Context, provider ir.Provider, dsn string, profile sqliteProfile, history workflow.History) ([]migration.MigrationID, error) {
 	switch provider {
 	case ir.SQLite:
-		value := sqlite.New()
+		value := sqliteTooling()
 		database, err := profile.open(ctx, dsn)
 		if err != nil {
 			return nil, errors.New("open sqlite database: connection or capability validation failed")
@@ -404,8 +403,8 @@ func applyReviewedHistory(ctx context.Context, provider ir.Provider, dsn string,
 		defer database.Close()
 		return applyPending(ctx, database.UnsafeSQLX(), history, value.ReadLedger, value.ApplyMigration)
 	case ir.PostgreSQL:
-		value := postgresql.New()
-		database, _, err := value.Open(ctx, dsn)
+		value := postgresqlTooling()
+		database, err := value.Open(ctx, dsn)
 		if err != nil {
 			return nil, errors.New("open postgresql database: connection or capability validation failed")
 		}

@@ -13,8 +13,6 @@ import (
 	eventoutbox "github.com/eleven-am/golem/go/internal/event/outbox"
 	eventprovider "github.com/eleven-am/golem/go/internal/event/provider"
 	"github.com/eleven-am/golem/go/internal/observeexec"
-	postgresprovider "github.com/eleven-am/golem/go/internal/provider/postgresql"
-	sqliteprovider "github.com/eleven-am/golem/go/internal/provider/sqlite"
 	"github.com/eleven-am/golem/go/observe"
 )
 
@@ -129,17 +127,7 @@ func (app *App[P, A]) eventCoordinator() (eventprovider.Coordinator, error) {
 	if !ok || namespace == "" {
 		return nil, fmt.Errorf("event system namespace is absent")
 	}
-	switch app.eventProvider {
-	case golem.SQLite:
-		if namespace != "main" {
-			return nil, fmt.Errorf("SQLite event system namespace is not main")
-		}
-		return sqliteprovider.New().EventCoordinatorAdmitting(app.database, app.reviewedUnmanaged)
-	case golem.PostgreSQL:
-		return postgresprovider.New().EventCoordinatorAtAdmitting(app.database, namespace, app.reviewedUnmanaged)
-	default:
-		return nil, fmt.Errorf("event provider is unsupported")
-	}
+	return app.backend.EventCoordinatorAtAdmitting(app.database, namespace, app.reviewedUnmanaged)
 }
 
 // EventLimits returns the normalized, app-owned event limits used by the

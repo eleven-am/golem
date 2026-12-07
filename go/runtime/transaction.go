@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	policyruntime "github.com/eleven-am/golem/go/internal/policy/runtime"
 	"math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	policyruntime "github.com/eleven-am/golem/go/internal/policy/runtime"
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 
 	"github.com/eleven-am/golem/go/events"
 	"github.com/eleven-am/golem/go/golem"
@@ -90,6 +92,7 @@ func (binding *executionBinding) notifyQueue() {
 }
 
 type executionMutationConfig struct {
+	faults           providerfault.Classifier
 	enabled          bool
 	provider         policyir.Provider
 	registry         *schema.Registry
@@ -285,7 +288,7 @@ func mutationConfig[P, A any](app *App[P, A], execution *executionBinding) execu
 	}
 	namespace, _ := app.registry.PhysicalSystemNamespace(publicProvider)
 	return executionMutationConfig{
-		enabled: true, provider: app.provider, limits: app.mutationLimits,
+		faults: app.backend, enabled: true, provider: app.provider, limits: app.mutationLimits,
 		registry: app.registry, eventSchemas: app.eventSchemas,
 		afterCommitError: app.afterCommitError, invalidate: execution.invalidateExecution,
 		outboxNamespace: string(namespace), flushSemantic: app.flushSemanticMarks,
@@ -362,7 +365,7 @@ func callerTransactionAttempt[P, A any](ctx context.Context, caller *Caller[P, A
 	defer finishObservationOrPanic(observation, deferredObserver, &err)
 	binding, err := beginMutationTransaction(ctx, caller.app.database, plan)
 	if err != nil {
-		return transactionBeginError("caller", err)
+		return transactionBeginError("caller", err, caller.app.backend)
 	}
 	transaction := binding.transaction
 	binding.observation = observation
@@ -413,7 +416,7 @@ func systemTransactionAttempt[P, A any](ctx context.Context, system System[P, A]
 	defer finishObservationOrPanic(observation, deferredObserver, &err)
 	binding, err := beginMutationTransaction(ctx, system.app.database, plan)
 	if err != nil {
-		return transactionBeginError("system", err)
+		return transactionBeginError("system", err, system.app.backend)
 	}
 	transaction := binding.transaction
 	binding.observation = observation
@@ -438,8 +441,8 @@ func transactionBeginOptions(provider policyir.Provider, isolation golem.Isolati
 	return nil
 }
 
-func transactionBeginError(scope string, err error) error {
-	if providerInterference(err) {
+func transactionBeginError(scope string, err error, faults providerfault.Classifier) error {
+	if providerInterference(err, faults) {
 		return transactionConflict("begin "+scope+" transaction conflicted with another transaction", err)
 	}
 	return fmt.Errorf("P4_RUNTIME_TRANSACTION: begin %s transaction: %w", scope, err)
@@ -478,9 +481,9 @@ func isConflict(err error) bool {
 	return errors.As(err, &failure) && failure.Code == golem.CodeConflict
 }
 
-func providerInterference(err error) bool {
+func providerInterference(err error, faults providerfault.Classifier) bool {
 	var failure *golem.Error
-	return !errors.As(err, &failure) && mutationupsert.ClassifyProviderFault(err) == mutationupsert.ProviderFaultInterference
+	return !errors.As(err, &failure) && mutationupsert.ClassifyProviderFault(err, faults) == providerfault.Interference
 }
 
 func transactionConflict(message string, cause error) error {
@@ -532,18 +535,18 @@ func finishTransaction(ctx context.Context, transaction *sqlx.Tx, binding *execu
 	}
 	if err := flushMutationBinding(ctx, transaction, binding); err != nil {
 		binding.discardMutation()
-		if providerInterference(err) {
+		if providerInterference(err, binding.mutation.faults) {
 			err = transactionConflict("transaction flush conflicted with another transaction", err)
 		}
 		return rollbackTransaction(transaction, err)
 	}
-	if commitErr := binding.operationWrites.commit(reportUnknownCommit(ctx, transaction.Commit)); commitErr != nil {
+	if commitErr := binding.operationWrites.commit(reportUnknownCommit(ctx, transaction.Commit, binding.mutation.faults)); commitErr != nil {
 		binding.discardMutation()
 		if errors.Is(commitErr, policyruntime.ErrOperationEnded) {
 			_ = transaction.Rollback()
 			return binding.operationWrites.refusal()
 		}
-		if providerInterference(commitErr) {
+		if providerInterference(commitErr, binding.mutation.faults) {
 			return transactionConflict("transaction commit conflicted with another transaction", commitErr)
 		}
 		return fmt.Errorf("P4_RUNTIME_TRANSACTION: commit: %w", commitErr)
@@ -604,14 +607,14 @@ type sqliteImmediateConnection interface {
 	Close() error
 }
 
-func commitSQLiteImmediate(ctx context.Context, connection sqliteImmediateConnection, committed func()) error {
+func commitSQLiteImmediate(ctx context.Context, connection sqliteImmediateConnection, committed func(), faults providerfault.Classifier) error {
 	if connection == nil {
 		return fmt.Errorf("P4_RUNTIME_TRANSACTION: SQLite connection is unavailable")
 	}
 	if err := commitWithinOperation(ctx, func() error {
 		_, err := connection.ExecContext(ctx, "COMMIT")
 		return err
-	}); err != nil {
+	}, faults); err != nil {
 		return err
 	}
 	if committed != nil {
@@ -700,8 +703,8 @@ func SystemTxCount[P, A, M any](ctx context.Context, transaction *SystemTx[P, A]
 	})
 }
 
-func readFaultCode(err error) golem.ErrorCode {
-	if providerInterference(err) {
+func readFaultCode(err error, faults providerfault.Classifier) golem.ErrorCode {
+	if providerInterference(err, faults) {
 		return golem.CodeConflict
 	}
 	return golem.CodeBadUserInput

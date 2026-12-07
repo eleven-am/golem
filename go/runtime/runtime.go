@@ -28,8 +28,6 @@ import (
 	"github.com/eleven-am/golem/go/internal/policy/schema"
 	policysql "github.com/eleven-am/golem/go/internal/policy/sql"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
-	postgresprovider "github.com/eleven-am/golem/go/internal/provider/postgresql"
-	sqliteprovider "github.com/eleven-am/golem/go/internal/provider/sqlite"
 	queueprovider "github.com/eleven-am/golem/go/internal/queue/provider"
 	queueworker "github.com/eleven-am/golem/go/internal/queue/worker"
 	readbind "github.com/eleven-am/golem/go/internal/read/bind"
@@ -89,6 +87,7 @@ type Config[P, A any] struct {
 type App[P, A any] struct {
 	dataIncarnation           golem.DataIncarnation
 	databaseHandle            *providerapi.Database
+	backend                   providerhandle.Operations
 	database                  *sqlx.DB
 	provider                  policyir.Provider
 	registry                  *schema.Registry
@@ -197,6 +196,10 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 	database := databaseHandle.UnsafeSQLX()
 	if database == nil {
 		return nil, fmt.Errorf("P3_RUNTIME_CONFIG: database handle is zero or closed")
+	}
+	backend := (*providerhandle.Database)(databaseHandle).Backend()
+	if backend == nil {
+		return nil, fmt.Errorf("P3_RUNTIME_PROVIDER: database handle has no provider operations")
 	}
 	pool := databaseHandle.Pool()
 	if pool.MaximumOpen() < 1 || pool.MaximumIdle() < 1 || pool.MaximumIdle() > pool.MaximumOpen() {
@@ -313,22 +316,22 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 		return nil, fmt.Errorf("P8_RUNTIME_MIGRATION: reviewed migration state is invalid")
 	}
 	migrationContext, migrationObservation := observeexec.BeginChild(ctx, golem.ModelID{}, observe.KindMigration, observe.OperationMigrationInspect, observe.PhaseVerify)
-	if err := verifyReviewedMigrationLedger(migrationContext, database, providerIdentity, expected.System, migrationStartup); err != nil {
+	if err := verifyReviewedMigrationLedger(migrationContext, database, backend, expected.System, migrationStartup); err != nil {
 		observeexec.Finish(migrationObservation, observe.OutcomeRefused, observe.ReasonMigrationHistory)
 		openReason = observe.ReasonMigrationHistory
 		return nil, fmt.Errorf("P8_RUNTIME_MIGRATION: live migration state is incompatible")
 	}
 	observeexec.Finish(migrationObservation, observe.OutcomeSuccess, observe.ReasonNone)
 	openReason = observe.ReasonCapability
-	proof, err := proveCapabilities(ctx, database, provider, [32]byte(registry.ModelFingerprint()), pool.MaximumOpen())
+	proof, err := proveCapabilities(ctx, database, backend, [32]byte(registry.ModelFingerprint()), pool.MaximumOpen())
 	if err != nil {
 		return nil, fmt.Errorf("P3_RUNTIME_CAPABILITY: database capabilities are incompatible")
 	}
-	if err := verifyPhysical(ctx, database, provider, expected); err != nil {
+	if err := verifyPhysical(ctx, database, backend, expected); err != nil {
 		openReason = observe.ReasonSchemaDrift
 		return nil, fmt.Errorf("P3_RUNTIME_DRIFT: managed database schema is incompatible")
 	}
-	incarnation, err := loadDataIncarnation(ctx, database, providerIdentity, expected.System, config.Bundle)
+	incarnation, err := loadDataIncarnation(ctx, database, backend, expected.System, config.Bundle)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -341,7 +344,7 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 		}
 		pages.incarnation = incarnation.String()
 	}
-	app := &App[P, A]{databaseHandle: databaseHandle, database: database, provider: provider, registry: registry, providers: providers, capabilities: proof, bindings: config.Bindings, descriptors: config.Descriptors, resolvePrincipal: config.ResolvePrincipal, snapshotActor: config.SnapshotActor, policyCache: cache, policyCacheKey: config.PolicyCacheKey, readLimits: readLimits, mutationLimits: mutationLimits, analyticsLimits: analyticsLimits, eventRegistry: config.EventRegistry, eventFactories: config.EventFactories, eventLimits: eventLimits, eventTransport: config.EventTransport, observer: config.Observer, eventSchemas: eventSchemas, eventProvider: providerIdentity, snapshotPrincipal: config.SnapshotPrincipal, subscriptionPrincipalKey: config.SubscriptionPrincipalKey, eventHubs: make(map[golem.ModelID]*subscription.ModelHub[any]), afterCommitError: config.AfterCommitError, auditPrincipal: config.AuditPrincipal, reportScopedQuery: config.ReportScopedQuery, semantic: semanticManager, fulltext: fullTextManager, reviewedUnmanaged: expected.Unmanaged}
+	app := &App[P, A]{backend: backend, databaseHandle: databaseHandle, database: database, provider: provider, registry: registry, providers: providers, capabilities: proof, bindings: config.Bindings, descriptors: config.Descriptors, resolvePrincipal: config.ResolvePrincipal, snapshotActor: config.SnapshotActor, policyCache: cache, policyCacheKey: config.PolicyCacheKey, readLimits: readLimits, mutationLimits: mutationLimits, analyticsLimits: analyticsLimits, eventRegistry: config.EventRegistry, eventFactories: config.EventFactories, eventLimits: eventLimits, eventTransport: config.EventTransport, observer: config.Observer, eventSchemas: eventSchemas, eventProvider: providerIdentity, snapshotPrincipal: config.SnapshotPrincipal, subscriptionPrincipalKey: config.SubscriptionPrincipalKey, eventHubs: make(map[golem.ModelID]*subscription.ModelHub[any]), afterCommitError: config.AfterCommitError, auditPrincipal: config.AuditPrincipal, reportScopedQuery: config.ReportScopedQuery, semantic: semanticManager, fulltext: fullTextManager, reviewedUnmanaged: expected.Unmanaged}
 	app.eventObserver = adaptEventObserver(config.Observer, providerIdentity)
 	app.dataIncarnation = incarnation
 	app.pages = pages
@@ -1083,7 +1086,7 @@ func executeRenderedPlan[P, A any](ctx context.Context, app *App[P, A], executor
 	}
 	databaseRows, err := queryer.QueryxContext(ctx, statement.SQL(), statement.Args()...)
 	if err != nil {
-		return nil, golem.RuntimeReadError(readFaultCode(err), operationName(operation), golem.ModelID(planned.ModelID()), golem.FieldID{}, "read execution failed", err)
+		return nil, golem.RuntimeReadError(readFaultCode(err, app.backend), operationName(operation), golem.ModelID(planned.ModelID()), golem.FieldID{}, "read execution failed", err)
 	}
 	result := make([]executedRow, 0)
 	correlatedColumns := statement.CorrelatedColumns()
@@ -1160,7 +1163,7 @@ func executeRenderedPlan[P, A any](ctx context.Context, app *App[P, A], executor
 	}
 	if err := databaseRows.Err(); err != nil {
 		databaseRows.Close()
-		return nil, golem.RuntimeReadError(readFaultCode(err), operationName(operation), golem.ModelID(planned.ModelID()), golem.FieldID{}, "read result stream failed", err)
+		return nil, golem.RuntimeReadError(readFaultCode(err, app.backend), operationName(operation), golem.ModelID(planned.ModelID()), golem.FieldID{}, "read result stream failed", err)
 	}
 	if err := databaseRows.Close(); err != nil {
 		return nil, golem.RuntimeReadError(golem.CodeBadUserInput, operationName(operation), golem.ModelID(planned.ModelID()), golem.FieldID{}, "read result stream could not be closed", err)
@@ -1458,7 +1461,7 @@ func executePreparedCount[P, A any](ctx context.Context, app *App[P, A], prepare
 		return 0, golem.RuntimeReadError(golem.CodeBadUserInput, "count", prepared.prepared.ModelID(), golem.FieldID{}, "count execution binding is unavailable", err)
 	}
 	if err := sqlx.GetContext(ctx, queryer, &result, prepared.statement.SQL(), prepared.statement.Args()...); err != nil {
-		return 0, golem.RuntimeReadError(readFaultCode(err), "count", prepared.prepared.ModelID(), golem.FieldID{}, "count execution failed", err)
+		return 0, golem.RuntimeReadError(readFaultCode(err, app.backend), "count", prepared.prepared.ModelID(), golem.FieldID{}, "count execution failed", err)
 	}
 	return result, nil
 }
@@ -1548,7 +1551,7 @@ func providerSet(registry *schema.Registry) (policyir.ProviderSet, error) {
 	return policyir.NewProviderSet(values...)
 }
 
-func proveCapabilities(ctx context.Context, database *sqlx.DB, provider policyir.Provider, fingerprint [32]byte, poolWidth ...int) (policysql.CapabilityProof, error) {
+func proveCapabilities(ctx context.Context, database *sqlx.DB, backend providerhandle.Operations, fingerprint [32]byte, poolWidth ...int) (policysql.CapabilityProof, error) {
 	width := database.Stats().MaxOpenConnections
 	if width < 1 {
 		width = 2
@@ -1556,29 +1559,15 @@ func proveCapabilities(ctx context.Context, database *sqlx.DB, provider policyir
 	if len(poolWidth) != 0 {
 		width = poolWidth[0]
 	}
-	switch provider {
-	case policyir.ProviderSQLite:
-		return sqliteprovider.New().VerifiedPoolPolicyCapabilityProof(ctx, database, fingerprint, width)
-	case policyir.ProviderPostgreSQL:
-		return postgresprovider.New().VerifiedPoolPolicyCapabilityProof(ctx, database, fingerprint, width)
-	default:
-		return policysql.CapabilityProof{}, fmt.Errorf("unknown provider %d", provider)
-	}
+	return backend.VerifiedPoolPolicyCapabilityProof(ctx, database, fingerprint, width)
 }
 
 func selectedPhysicalSchema(bundle golem.SchemaBundle, provider golem.Provider) (physical.PhysicalSchema, error) {
 	return migration.BundlePhysicalSchema(bundle, provider)
 }
 
-func verifyPhysical(ctx context.Context, database *sqlx.DB, provider policyir.Provider, expected physical.PhysicalSchema) error {
-	switch provider {
-	case policyir.ProviderSQLite:
-		return sqliteprovider.New().Verify(ctx, database, expected)
-	case policyir.ProviderPostgreSQL:
-		return postgresprovider.New().Verify(ctx, database, expected)
-	default:
-		return fmt.Errorf("unknown provider %d", provider)
-	}
+func verifyPhysical(ctx context.Context, database *sqlx.DB, backend providerhandle.Operations, expected physical.PhysicalSchema) error {
+	return backend.Verify(ctx, database, expected)
 }
 
 func internalProvider(provider golem.Provider) (policyir.Provider, bool) {

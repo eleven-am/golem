@@ -1,8 +1,9 @@
 package ir
 
 import (
-	"github.com/eleven-am/golem/go/internal/dataincarnation"
 	"testing"
+
+	"github.com/eleven-am/golem/go/internal/dataincarnation"
 )
 
 func TestDataIncarnationRequiresClosedCompleteProviderInventory(t *testing.T) {

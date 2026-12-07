@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"math"
 
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/concurrencyclaim"
 	mutationbind "github.com/eleven-am/golem/go/internal/mutation/bind"
@@ -479,7 +481,7 @@ func freezeVersionedUpsertInputs[M any](registry *schema.Registry, target golem.
 	return frozenTarget, frozenCreate, frozenUpdate, nil
 }
 
-func rebaseOptimisticUpsertError(model golem.ModelID, err error) error {
+func rebaseOptimisticUpsertError(model golem.ModelID, err error, faults providerfault.Classifier) error {
 	if err == nil {
 		return nil
 	}
@@ -487,7 +489,7 @@ func rebaseOptimisticUpsertError(model golem.ModelID, err error) error {
 	if errors.As(err, &public) {
 		return rebasePublicError(public, "upsert", model, public.Message, err)
 	}
-	return publicRootUpsertError(model, err)
+	return publicRootUpsertError(model, err, faults)
 }
 
 func executeObservedVersionedUpsertRetries[P, A, M any](ctx context.Context, app *App[P, A], source *executionBinding, model golem.ModelID, execute func(context.Context, uint32) (golem.Row[M], error)) (row golem.Row[M], resultErr error) {
@@ -510,10 +512,10 @@ func executeObservedVersionedUpsertRetries[P, A, M any](ctx context.Context, app
 			return row, nil
 		}
 		last = err
-		if mutationupsert.UniqueCollision(err) {
+		if mutationupsert.UniqueCollision(err, app.backend) {
 			return golem.Row[M]{}, golem.RuntimeOperationError(golem.CodeConflict, "upsert", model, golem.FieldID{}, "mutation conflicted", err)
 		}
-		if !mutationupsert.RetryableInterference(err) {
+		if !mutationupsert.RetryableInterference(err, app.backend) {
 			return golem.Row[M]{}, err
 		}
 	}
@@ -560,17 +562,17 @@ func executeSystemAbsentVersionedUpsert[P, A, M any](ctx context.Context, system
 }
 
 func executeAbsentVersionedUpsertAttempt[P, A, M any](ctx context.Context, app *App[P, A], source *executionBinding, descriptor golem.ModelDescriptor[M], projection scalarMutationProjection, prepared preparedRuntimeUpsert, policies mutationplan.PolicySet, hooks *callerMutationHookExecution[A], attemptOrdinal uint32) (row golem.Row[M], resultErr error) {
-	backend := sqlxUpsertBackend{database: app.database, registry: app.registry, provider: app.provider, binding: source, mutation: mutationConfig(app, source)}
+	backend := sqlxUpsertBackend{Classifier: app.backend, database: app.database, registry: app.registry, provider: app.provider, binding: source, mutation: mutationConfig(app, source)}
 	if err := applyAbsentUpsertFault(ctx, absentUpsertFaultBegin, nil); err != nil {
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	generic, err := backend.Begin(ctx, prepared.kernel.TransactionRequirement(), attemptOrdinal)
 	if err != nil {
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	attempt, ok := generic.(*sqlxUpsertAttempt)
 	if !ok || attempt == nil {
-		return golem.Row[M]{}, publicRootUpsertError(descriptor.Metadata().ModelID(), fmt.Errorf("expect-absent upsert received a foreign transaction"))
+		return golem.Row[M]{}, publicRootUpsertError(descriptor.Metadata().ModelID(), fmt.Errorf("expect-absent upsert received a foreign transaction"), app.backend)
 	}
 	ctx = attempt.AdmitAttempt(ctx)
 	committed := false
@@ -583,72 +585,72 @@ func executeAbsentVersionedUpsertAttempt[P, A, M any](ctx context.Context, app *
 		}
 	}()
 	if err := applyAbsentUpsertFault(ctx, absentUpsertFaultGuard, attempt); err != nil {
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	if err := attempt.AcquireGuard(ctx, prepared.kernel.Guard()); err != nil {
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	if err := applyAbsentUpsertFault(ctx, absentUpsertFaultAuthorizedProbe, attempt); err != nil {
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	rows, err := attempt.Probe(ctx, prepared.kernel.ProbeStatement())
 	if err != nil || rows > 1 {
 		if err == nil {
 			err = fmt.Errorf("expect-absent authorized probe returned %d rows", rows)
 		}
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	if rows == 1 {
 		return golem.Row[M]{}, golem.RuntimeOperationError(golem.CodeConflict, "upsert", descriptor.Metadata().ModelID(), golem.FieldID{}, "mutation conflicted", nil)
 	}
 	if err := applyAbsentUpsertFault(ctx, absentUpsertFaultExactProbe, attempt); err != nil {
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	rows, err = attempt.Probe(ctx, prepared.kernel.ExactSelectorProbeStatement())
 	if err != nil || rows > 1 {
 		if err == nil {
 			err = fmt.Errorf("expect-absent private selector probe returned %d rows", rows)
 		}
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	if rows == 1 {
 		return golem.Row[M]{}, golem.RuntimeOperationError(golem.CodeNotFound, "upsert", descriptor.Metadata().ModelID(), golem.FieldID{}, "record not found", nil)
 	}
 	executor := runtimeUpsertBranchExecutor[P, A, M]{app: app, descriptor: descriptor, projection: projection, prepared: prepared, binding: source, policies: policies, hooks: hooks}
 	if err := applyAbsentUpsertFault(ctx, absentUpsertFaultBeforeCreate, attempt); err != nil {
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	value, err := executeAbsentCreateSavepoint(ctx, attempt, func() (any, error) {
 		return executor.ExecuteBranch(ctx, attempt, prepared.kernel.CreateBranch(), mutationupsert.NewFrozenValues(nil))
 	})
 	if err != nil {
-		if mutationupsert.UniqueCollision(err) {
+		if mutationupsert.UniqueCollision(err, app.backend) {
 			return reclassifyAbsentCollision[M](ctx, attempt, prepared.kernel, descriptor.Metadata().ModelID())
 		}
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	if cleanup, present := prepared.kernel.CleanupStatement(); present {
 		if err := applyAbsentUpsertFault(ctx, absentUpsertFaultCleanup, attempt); err != nil {
-			return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+			return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 		}
 		rows, err = attempt.Query(ctx, cleanup)
 		if err != nil || rows != 1 {
 			if err == nil {
 				err = fmt.Errorf("expect-absent selector guard cleanup returned %d rows", rows)
 			}
-			return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+			return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 		}
 	}
 	if err := applyAbsentUpsertFault(ctx, absentUpsertFaultFinish, attempt); err != nil {
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	if err := attempt.Finish(ctx); err != nil {
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	committed = true
 	row, ok = value.(golem.Row[M])
 	if !ok {
-		return golem.Row[M]{}, publicRootUpsertError(descriptor.Metadata().ModelID(), fmt.Errorf("expect-absent create branch returned an invalid result"))
+		return golem.Row[M]{}, publicRootUpsertError(descriptor.Metadata().ModelID(), fmt.Errorf("expect-absent create branch returned an invalid result"), app.backend)
 	}
 	return row, nil
 }
@@ -699,7 +701,7 @@ func reclassifyAbsentCollision[M any](ctx context.Context, attempt *sqlxUpsertAt
 		if err == nil {
 			err = fmt.Errorf("expect-absent collision reach probe returned %d rows", rows)
 		}
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(model, err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(model, err, attempt.binding.mutation.faults)
 	}
 	if rows == 1 {
 		return golem.Row[M]{}, golem.RuntimeOperationError(golem.CodeConflict, "upsert", model, golem.FieldID{}, "mutation conflicted", nil)
@@ -709,7 +711,7 @@ func reclassifyAbsentCollision[M any](ctx context.Context, attempt *sqlxUpsertAt
 		if err == nil {
 			err = fmt.Errorf("expect-absent collision private probe returned %d rows", rows)
 		}
-		return golem.Row[M]{}, publicAbsentUpsertExecutionError(model, err)
+		return golem.Row[M]{}, publicAbsentUpsertExecutionError(model, err, attempt.binding.mutation.faults)
 	}
 	if rows == 1 {
 		return golem.Row[M]{}, golem.RuntimeOperationError(golem.CodeNotFound, "upsert", model, golem.FieldID{}, "record not found", nil)
@@ -717,7 +719,7 @@ func reclassifyAbsentCollision[M any](ctx context.Context, attempt *sqlxUpsertAt
 	return golem.Row[M]{}, golem.RuntimeOperationError(golem.CodeConflict, "upsert", model, golem.FieldID{}, "mutation conflicted", nil)
 }
 
-func publicAbsentUpsertExecutionError(model golem.ModelID, err error) error {
+func publicAbsentUpsertExecutionError(model golem.ModelID, err error, faults providerfault.Classifier) error {
 	if limited, ok := publicLimitError("upsert", model, err); ok {
 		return limited
 	}
@@ -725,25 +727,25 @@ func publicAbsentUpsertExecutionError(model golem.ModelID, err error) error {
 	if errors.As(err, &cleanup) {
 		return golem.RuntimeOperationError(golem.CodeBadUserInput, "upsert", model, golem.FieldID{}, "mutation could not be completed", err)
 	}
-	if mutationupsert.RetryableInterference(err) {
+	if mutationupsert.RetryableInterference(err, faults) {
 		return golem.RuntimeOperationError(golem.CodeConflict, "upsert", model, golem.FieldID{}, "mutation conflicted", err)
 	}
 	var hook *mutationHookFailure
 	if errors.As(err, &hook) {
 		return golem.RuntimeOperationError(golem.CodeBadUserInput, "upsert", model, golem.FieldID{}, "mutation hook rejected the operation", err)
 	}
-	return publicRootUpsertError(model, err)
+	return publicRootUpsertError(model, err, faults)
 }
 
 func executeCallerExistingVersionedUpsert[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], target golem.FrozenMutationTarget, input golem.FrozenMutationInput, claim observedConcurrencyClaim, projection scalarMutationProjection) (golem.Row[M], error) {
 	runtimeValues := newMutationRuntimeValues()
 	program, hooks, afterPrecheck, err := prepareCallerVersionedScalarExecution(caller, descriptor, mutationir.Update, &input, target, projection, runtimeValues)
 	if err != nil {
-		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), err, caller.app.backend)
 	}
 	return executeObservedVersionedUpsertRetries(ctx, caller.app, caller.executor, descriptor.Metadata().ModelID(), func(attemptContext context.Context, attempt uint32) (golem.Row[M], error) {
 		row, executionErr := executeVersionedScalarKernel(attemptContext, caller.app, caller.executor, descriptor, projection, program, claim, hooks, afterPrecheck, attempt)
-		return row, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), executionErr)
+		return row, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), executionErr, caller.app.backend)
 	})
 }
 
@@ -751,15 +753,15 @@ func executeSystemExistingVersionedUpsert[P, A, M any](ctx context.Context, syst
 	model := policyir.ModelID(descriptor.Metadata().ModelID())
 	requirements, err := projection.requirements(model)
 	if err != nil {
-		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), publicMutationPreparationError(mutationir.Update, golem.ModelID(model), err))
+		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), publicMutationPreparationError(mutationir.Update, golem.ModelID(model), err), system.app.backend)
 	}
 	program, err := prepareSystemVersionedScalarProgram(system, scalarMutationPrepareRequest{operation: mutationir.Update, model: model, input: &input, target: &target, result: requirements, runtimeValues: newMutationRuntimeValues()})
 	if err != nil {
-		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), publicMutationPreparationError(mutationir.Update, golem.ModelID(model), err))
+		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), publicMutationPreparationError(mutationir.Update, golem.ModelID(model), err), system.app.backend)
 	}
 	return executeObservedVersionedUpsertRetries(ctx, system.app, system.executor, descriptor.Metadata().ModelID(), func(attemptContext context.Context, attempt uint32) (golem.Row[M], error) {
 		row, executionErr := executeVersionedScalarKernel(attemptContext, system.app, system.executor, descriptor, projection, program, claim, nil, func(context.Context, *sqlxUpsertAttempt) (mutationsql.Program, error) { return program, nil }, attempt)
-		return row, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), executionErr)
+		return row, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), executionErr, system.app.backend)
 	})
 }
 
@@ -830,10 +832,10 @@ func executeCallerVersionedRootScalar[P, A, M any](ctx context.Context, caller *
 }
 
 func executeVersionedScalarKernel[P, A, M any](ctx context.Context, app *App[P, A], source *executionBinding, descriptor golem.ModelDescriptor[M], projection scalarMutationProjection, initial mutationsql.Program, claim observedConcurrencyClaim, hooks *callerMutationHookExecution[A], afterPrecheck func(context.Context, *sqlxUpsertAttempt) (mutationsql.Program, error), attemptOrdinal uint32) (row golem.Row[M], resultErr error) {
-	backend := sqlxUpsertBackend{database: app.database, registry: app.registry, provider: app.provider, binding: source, mutation: mutationConfig(app, source)}
+	backend := sqlxUpsertBackend{Classifier: app.backend, database: app.database, registry: app.registry, provider: app.provider, binding: source, mutation: mutationConfig(app, source)}
 	generic, err := backend.Begin(ctx, initial.TransactionRequirement(), attemptOrdinal)
 	if err != nil {
-		return golem.Row[M]{}, publicScalarMutationError(descriptor.Metadata().ModelID(), scalarMutationError(initial.Operation(), scalarMutationProviderFailureKind(err), 0, 0, "concurrency transaction could not begin", err))
+		return golem.Row[M]{}, publicScalarMutationError(descriptor.Metadata().ModelID(), scalarMutationError(initial.Operation(), scalarMutationProviderFailureKind(err, app.backend), 0, 0, "concurrency transaction could not begin", err))
 	}
 	attempt, ok := generic.(*sqlxUpsertAttempt)
 	if !ok || attempt == nil {
@@ -884,7 +886,7 @@ func executeVersionedScalarKernel[P, A, M any](ctx context.Context, app *App[P, 
 		return golem.Row[M]{}, publicScalarMutationError(descriptor.Metadata().ModelID(), err)
 	}
 	if err := attempt.Finish(ctx); err != nil {
-		return golem.Row[M]{}, publicScalarMutationError(descriptor.Metadata().ModelID(), scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(err), 0, 0, "concurrency transaction could not commit", err))
+		return golem.Row[M]{}, publicScalarMutationError(descriptor.Metadata().ModelID(), scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(err, app.backend), 0, 0, "concurrency transaction could not commit", err))
 	}
 	committed = true
 	return row, nil

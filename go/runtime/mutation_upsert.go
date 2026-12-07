@@ -8,6 +8,8 @@ import (
 	"sort"
 	"sync"
 
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+
 	"github.com/eleven-am/golem/go/golem"
 	mutationbind "github.com/eleven-am/golem/go/internal/mutation/bind"
 	mutationdecode "github.com/eleven-am/golem/go/internal/mutation/decode"
@@ -271,6 +273,7 @@ func renderUpsertBranch[P, A any](parent mutationir.Plan, node mutationir.Node, 
 // sqlxUpsertBackend creates an owned transaction for ordinary calls and one
 // savepoint attempt for a transaction-bound generated client.
 type sqlxUpsertBackend struct {
+	providerfault.Classifier
 	database *sqlx.DB
 	registry *schema.Registry
 	provider policyir.Provider
@@ -367,7 +370,7 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 				if err := flushMutationBinding(ctx, transaction, binding); err != nil {
 					return err
 				}
-				if err := commitWithinOperation(ctx, transaction.Commit); err != nil {
+				if err := commitWithinOperation(ctx, transaction.Commit, backend.Classifier); err != nil {
 					binding.discardMutation()
 					return err
 				}
@@ -425,7 +428,7 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 				if err := commitWithinOperation(ctx, func() error {
 					_, err := connection.ExecContext(ctx, "COMMIT")
 					return err
-				}); err != nil {
+				}, backend.Classifier); err != nil {
 					binding.discardMutation()
 					return err
 				}
@@ -803,7 +806,7 @@ func executeUpsertBranchProjection[P, A, M any](ctx context.Context, app *App[P,
 func executePreparedRootUpsert[P, A, M any](ctx context.Context, app *App[P, A], binding *executionBinding, descriptor golem.ModelDescriptor[M], projection scalarMutationProjection, prepared preparedRuntimeUpsert, policies mutationplan.PolicySet, hooks *callerMutationHookExecution[A]) (row golem.Row[M], resultErr error) {
 	ctx, observation, deferredObservation := beginDeferredExecutionObservation(ctx, app, binding, descriptor.Metadata().ModelID(), observe.KindMutation, observe.OperationMutationUpsert)
 	defer func() { finishDeferredObservation(observation, deferredObservation, resultErr) }()
-	backend := sqlxUpsertBackend{database: app.database, registry: app.registry, provider: app.provider, binding: binding, mutation: mutationConfig(app, binding)}
+	backend := sqlxUpsertBackend{Classifier: app.backend, database: app.database, registry: app.registry, provider: app.provider, binding: binding, mutation: mutationConfig(app, binding)}
 	executor := runtimeUpsertBranchExecutor[P, A, M]{app: app, descriptor: descriptor, projection: projection, prepared: prepared, binding: binding, policies: policies, hooks: hooks}
 	kernelResult, err := mutationupsert.Run(ctx, prepared.kernel, backend, func(context.Context) (mutationupsert.FrozenValues, error) {
 		// Public inputs were frozen and bound exactly once before Prepare. Branch
@@ -811,16 +814,16 @@ func executePreparedRootUpsert[P, A, M any](ctx context.Context, app *App[P, A],
 		return mutationupsert.NewFrozenValues(nil), nil
 	}, executor, mutationupsert.Options{MaxAttempts: uint32(app.mutationLimits.upsertAttempts)})
 	if err != nil {
-		return golem.Row[M]{}, publicRootUpsertError(descriptor.Metadata().ModelID(), err)
+		return golem.Row[M]{}, publicRootUpsertError(descriptor.Metadata().ModelID(), err, app.backend)
 	}
 	row, ok := kernelResult.Value().(golem.Row[M])
 	if !ok {
-		return golem.Row[M]{}, publicRootUpsertError(descriptor.Metadata().ModelID(), fmt.Errorf("upsert branch returned an invalid result"))
+		return golem.Row[M]{}, publicRootUpsertError(descriptor.Metadata().ModelID(), fmt.Errorf("upsert branch returned an invalid result"), app.backend)
 	}
 	return row, nil
 }
 
-func publicRootUpsertError(model golem.ModelID, err error) error {
+func publicRootUpsertError(model golem.ModelID, err error, faults providerfault.Classifier) error {
 	if limited, ok := publicLimitError("upsert", model, err); ok {
 		return limited
 	}
@@ -833,7 +836,7 @@ func publicRootUpsertError(model golem.ModelID, err error) error {
 	// scalar and hook failures) before rebasing it to the public root-Upsert
 	// boundary. The upsert kernel wraps selected-branch errors, so checking only
 	// for an already-public golem.Error loses typed nested causes.
-	translated := publicNestedMutationExecutionError(mutationir.Upsert, model, err)
+	translated := publicNestedMutationExecutionError(mutationir.Upsert, model, err, faults)
 	var public *golem.Error
 	if errors.As(translated, &public) {
 		message := "mutation could not be completed"

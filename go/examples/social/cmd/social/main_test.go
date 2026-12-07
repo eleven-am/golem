@@ -16,8 +16,8 @@ import (
 	"github.com/eleven-am/golem/go/events"
 	"github.com/eleven-am/golem/go/examples/social/social"
 	"github.com/eleven-am/golem/go/golem"
-	"github.com/eleven-am/golem/go/internal/testenv"
 	"github.com/eleven-am/golem/go/provider/postgresql"
+	"github.com/eleven-am/golem/go/provider/postgresql/testenv"
 	"github.com/eleven-am/golem/go/provider/sqlite"
 )
 

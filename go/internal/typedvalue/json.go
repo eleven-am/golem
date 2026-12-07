@@ -5,9 +5,10 @@ package typedvalue
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/eleven-am/golem/go/internal/bindingerr"
 	"io"
 	"unicode/utf8"
+
+	"github.com/eleven-am/golem/go/internal/bindingerr"
 )
 
 func invalidJSON() error {
