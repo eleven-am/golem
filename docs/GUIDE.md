@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.9.4`
+**Go module:** `go/v0.10.0`
 **TypeScript / React client:** `0.3.3`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,9 +11,13 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.9.4
-go get github.com/eleven-am/golem/go@v0.9.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.10.0
+go get github.com/eleven-am/golem/go@v0.10.0
 ```
+
+Add the provider the application opens at the same version: `provider/sqlite`,
+`provider/postgresql`, or both. The [quickstart](#quickstart) installs SQLite;
+the [provider-module upgrade notes](#upgrading-provider-modules) cover existing applications.
 
 Automatic event writing remains V3. Named-fact declarations and V3/V4 readers ship
 in this release; named-fact runtime admission and V4 writer activation remain
@@ -62,10 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.9.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.10.0
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.9.4
+go get github.com/eleven-am/golem/go@v0.10.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.0
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -1837,7 +1842,7 @@ also selects it, does not exempt them.
 
 #### Check client query costs before deployment
 
-Available with matching Go v0.9.4 CLI/library builds and client packages 0.3.3.
+Available since Go v0.9.4 with client packages 0.3.3. Use matching CLI/library builds.
 
 `golem check-documents` checks concrete client requests without opening the
 application database or invoking resolvers. It uses the server's GraphQL
@@ -7229,7 +7234,7 @@ failures, `events.ObservationTopology`, `events.ObservationDeleteCoverage`,
 
 ## Public API and compatibility
 
-Twenty packages are public in the prepared 0.10 module layout. Everything under `internal/` is not, and Go
+Twenty packages are public in the 0.10 module layout. Everything under `internal/` is not, and Go
 enforces that — an application cannot import it.
 
 | Package | What it is for |
@@ -7374,12 +7379,11 @@ Read the release boundary below before upgrading. Use matching CLI and library b
 
 <a id="upgrading-provider-modules"></a>
 
-### Provider modules (being prepared for Go 0.10)
+### go/v0.10.0
 
-The published release remains 0.9.4. The next module layout separates the core
-SDK, SQLite provider, PostgreSQL provider and CLI while retaining their Go
-import paths. Once the coordinated 0.10 release is available, add the provider
-your server opens at the same version as core:
+This release separates the core SDK, SQLite provider, PostgreSQL provider and
+CLI while retaining their Go import paths. Add the provider your server opens
+at the same version as core:
 
 ```sh
 go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.0 github.com/eleven-am/golem/go@v0.10.0
@@ -7393,6 +7397,10 @@ install it at the matching version. Private compiler modules are implementation
 dependencies of the CLI and are not an application API.
 `golem version --json` identifies the executable module as
 `github.com/eleven-am/golem/go/cmd/golem` in this layout.
+
+Use the matching v0.10.0 CLI to regenerate and check application bindings, then
+rebuild and test the application. Browser client and React packages remain at
+0.3.3; this release does not require an npm upgrade.
 
 This change separates driver selection and packaging. It does not convert an
 application's database or change its migration, outbox, queue or GraphQL

@@ -49,9 +49,8 @@ When an intentional public change occurs, review the reported additions/removals
 and update that record in the same change. A generated `surface.actual.txt` is
 ignored; it is a comparison artifact, not an alternative specification.
 
-The provider separation is being prepared for 0.10; the published release
-remains 0.9.4. `go.work` is the development module-set owner, including the three
-examples. Its exact-version replacements resolve unpublished matching modules
+Go 0.10 separates the providers from core. `go.work` owns the development module
+set, including the three examples. Its exact-version replacements resolve unpublished matching modules
 locally. Distribution checks must use actual candidate module archives with
 `GOWORK=off`, fresh consumer caches and no replacements in module files.
 
@@ -302,8 +301,8 @@ path, required-test inventory, and generated-application checks stay intact.
 
 Release namespaces are independent: `go/vX.Y.Z` is the core Go module,
 `client/vX.Y.Z` is the browser client, and plain `vX.Y.Z` belongs to the
-Prisma/NestJS packages. A tag in one namespace does not release the others. Starting with the prepared
-0.10 module layout, coordinated Go releases also require
+Prisma/NestJS packages. A tag in one namespace does not release the others.
+Starting with the 0.10 module layout, coordinated Go releases also require
 `go/provider/sqlite/vX.Y.Z`, `go/provider/postgresql/vX.Y.Z`,
 `go/internal/tooling/vX.Y.Z` and `go/cmd/golem/vX.Y.Z` at the same tested commit.
 The private integration module is repository verification tooling and is not
@@ -326,7 +325,7 @@ module version is unavailable. The CLI retains both providers.
    package versions and distribution tags. Workflow definitions in
    `.github/workflows/` are the executable release authority.
 
-Current documented releases are Go 0.9.4 and browser client 0.3.3. The Go release
+Current documented releases are Go 0.10.0 and browser client 0.3.3. The Go release
 requires Go 1.26.11 or later. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. After a V4 commit, rollback must
 retain V4 readers. NAS measurements and production rollout remain unverified.

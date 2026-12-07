@@ -25,16 +25,17 @@ and plain `v*` for the Prisma/NestJS packages.
 
 ## Start with Go
 
-The documented release is **go/v0.9.4**, with browser client **0.3.3**.
+The documented release is **go/v0.10.0**, with browser client **0.3.3**.
 Use Go **1.26.11 or later**, matching CLI/library versions, and regenerate your
 application and client manifest when upgrading.
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.9.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.10.0
 mkdir notes-app
 cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.9.4
+go get github.com/eleven-am/golem/go@v0.10.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.0
 ```
 
 Create the schema and policy files from the [complete quickstart](docs/GUIDE.md#quickstart),
@@ -80,12 +81,11 @@ NAS performance and durability remain unverified.
 - **[Developer guide](docs/DEVELOPMENT.md)** — architecture, security and storage
   invariants, verification, compatibility fixtures and releases.
 
-The working tree is preparing provider separation for Go 0.10: core, SQLite,
-PostgreSQL and the CLI are separate modules, with private compiler and
-integration modules. The CLI continues to support both databases. See the
+Go 0.10 separates core, SQLite, PostgreSQL and the CLI into matching modules,
+with private compiler and integration modules. Applications require the provider
+they open; the CLI continues to support both databases. See the
 [provider-module upgrade notes](docs/GUIDE.md#upgrading-provider-modules) and
-[development module layout](docs/DEVELOPMENT.md#repository). The public versions
-listed above remain the current releases.
+[development module layout](docs/DEVELOPMENT.md#repository).
 
 For repository commands, run `make help`. The Go module, browser client and
 Prisma/NestJS backend have separate dependency workspaces. Historical release
