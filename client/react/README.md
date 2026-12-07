@@ -8,6 +8,8 @@ npm install @eleven-am/golem-react @eleven-am/golem-client @tanstack/react-query
 
 Wrap the same QueryClient with QueryClientProvider and GolemProvider. The guide covers live/static queries, mutations, pagination and session changes.
 
-Use matching 0.3.3 client packages with React 18 or 19. GraphQL 16 supports Node 20.19; GraphQL 17 requires Node 22, 24 or 26 and later.
+Use matching 0.3.4 client packages with React 18 or 19. GraphQL 16 supports Node 20.19; GraphQL 17 requires Node 22, 24 or 26 and later.
+
+Ordinary queries and mutations omit the schema handshake. Data-incarnation-enabled requests retain the restore guard and authenticated nonce discovery; live subscriptions retain the full handshake. Upgrade capability-enabled Go servers with the optional-handshake fix before adopting 0.3.4: releases through Go v0.10.0 require the previous ordinary-request handshake.
 
 [Setup and API guide](https://github.com/eleven-am/golem/blob/main/docs/GUIDE.md#react) · [Repository](https://github.com/eleven-am/golem)
