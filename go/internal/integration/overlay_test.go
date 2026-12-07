@@ -14,7 +14,10 @@ import (
 )
 
 func TestWhiteBoxOverlayPreservesSourceIdentity(t *testing.T) {
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	core := filepath.Join(root, "go", "core")
 	tests := filepath.Join(root, "go", "internal", "integration", "testdata", "overlays", "go", "core")
 	for _, path := range []string{core, tests} {
