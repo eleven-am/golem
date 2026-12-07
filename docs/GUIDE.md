@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.10.0`
+**Go module:** `go/v0.10.1`
 **TypeScript / React client:** `0.3.3`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.10.0
-go get github.com/eleven-am/golem/go@v0.10.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.10.1
+go get github.com/eleven-am/golem/go@v0.10.1
 ```
 
 Add the provider the application opens at the same version: `provider/sqlite`,
@@ -66,11 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.10.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.10.1
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.10.0
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.0
+go get github.com/eleven-am/golem/go@v0.10.1
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.1
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -3038,7 +3038,7 @@ HTTP JSON bodies without a generated manifest or handshake:
 Go releases through `v0.10.0` required the handshake on ordinary requests when
 the schema declared required capabilities. Upgrade the server before relying
 on handshake-free ordinary requests against such a schema.
-SDK 0.3.4 also requires the updated server for identity-only guards and nonce-only
+SDK 0.3.4 requires Go v0.10.1 or later for identity-only guards and nonce-only
 discovery on data-incarnation schemas. Upgrade the server before the client;
 there is no automatic retry with the previous handshake. Other schemas continue
 to use plain query and mutation bodies. Live clients still need a matching
@@ -7427,6 +7427,25 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+<a id="upgrading-ordinary-handshake"></a>
+
+### go/v0.10.1
+
+Ordinary HTTP GraphQL queries and mutations may omit the schema handshake,
+including on schemas with required live capabilities. A supplied full handshake
+is still validated. Live subscriptions retain their existing handshake and
+admission requirements.
+
+Browser packages 0.3.4 omit the schema handshake on ordinary requests. On
+data-incarnation schemas they retain an identity-only precondition and use
+authenticated nonce-only discovery. Upgrade the Go server before those browser
+packages; older opted servers reject the new request forms. Client 0.3.3 remains
+supported with its full handshake when its generated contract matches.
+
+Use matching v0.10.1 core, provider and CLI modules. This patch changes no
+schema declarations, generated-contract format, migrations or event storage.
+Restore, authorization, query limits and continuation checks remain enforced.
 
 <a id="upgrading-provider-modules"></a>
 

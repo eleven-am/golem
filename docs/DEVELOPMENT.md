@@ -333,6 +333,9 @@ The private integration module is repository verification tooling and is not
 an application dependency. The core `go/v*` tag starts the coordinated Go CI
 run; sibling module tags refer to the same tested commit and do not repeat that
 full run. All Go release namespaces are excluded from the Prisma publisher.
+Push sibling tags in batches of at most three, then the core tag separately;
+GitHub suppresses push workflows when more than three tags are pushed together.
+Verify that every tag push succeeded before querying public module versions.
 Publish/verify the core and selected providers,
 then private tooling and the CLI; do not announce the set while any required
 module version is unavailable. The CLI retains both providers.
@@ -349,7 +352,13 @@ module version is unavailable. The CLI retains both providers.
    package versions and distribution tags. Workflow definitions in
    `.github/workflows/` are the executable release authority.
 
-Current documented releases are Go 0.10.0 and browser client 0.3.3. The Go release
+For a server-before-client release, merge and publish the Go change while
+browser package versions remain at the already-published version. Verify all
+public Go modules and the installed CLI, then merge the browser version bump.
+The client workflow publishes automatically on client changes reaching `main`;
+its package-version commit must remain separate until the Go release is ready.
+
+Current documented releases are Go 0.10.1 and browser client 0.3.3. The Go release
 requires Go 1.26.11 or later. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. After a V4 commit, rollback must
 retain V4 readers. NAS measurements and production rollout remain unverified.
