@@ -33,6 +33,7 @@ describe.skipIf(url === undefined || generatedFixture !== 'restore')('generated 
       createSocket: () => { throw new Error('static restore reads opened an event socket') },
       fetch: async (input, init) => {
         const request = JSON.parse(String(init?.body)) as Request
+        expect(Object.keys(request.extensions.golem)).toEqual(request.extensions.golem.discover === undefined ? ['dataIncarnation'] : ['discover'])
         requests.push(request)
         const response = await fetch(input, init)
         if (request.extensions.golem.discover !== undefined) {

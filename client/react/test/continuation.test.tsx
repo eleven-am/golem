@@ -84,7 +84,7 @@ it('renders empty nonterminal pages and stops at null next without row streams',
   const sent = vi.fn<typeof fetch>(async (_url, init) => {
     const payload = JSON.parse(String(init?.body))
     expect(validate(schema, parse(payload.query))).toEqual([])
-    expect(payload.extensions.golem.manifestVersion).toBe(3)
+    expect(payload.extensions).toBeUndefined()
     const token = payload.variables.golemAfter
     const items = token === 'second' ? [{ kind: 'visible', index: 27 }] : []
     const next = token === undefined ? 'second' : token === 'second' ? 'third' : null
@@ -141,7 +141,7 @@ it('restarts declared live pages after a terminal-only invalidation and new ack'
   let revision = 0
   const sent = vi.fn<typeof fetch>(async (_url, init) => {
     const payload = JSON.parse(String(init?.body))
-    expect(payload.extensions.golem.capabilities).toEqual([OPERATION_INVALIDATION_CAPABILITY])
+    expect(payload.extensions).toBeUndefined()
     return new Response(JSON.stringify({ data: { feed: { items: [{ kind: `revision-${revision}`, index: 0 }], [CONTINUATION_RESPONSE_KEY]: payload.variables.golemAfter === undefined ? `next-${revision}` : null } } }))
   })
   const client = new GolemClient({ queryClient, url: 'http://live-page-hook.test/graphql', manifest: opted, fetch: sent })

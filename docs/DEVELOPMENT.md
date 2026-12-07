@@ -115,6 +115,27 @@ invalidation sequence for both public refresh and committed mutations. Document
 normalization uses the existing analyzer; unknown model filters reject before
 side effects. Opaque and variable-dependent reads remain conservative.
 
+GraphQL handshake admission is owned by `go/graphql/protocol.go`. Ordinary
+HTTP queries and mutations may omit the Golem block regardless of schema
+capabilities. Explicit full handshakes retain complete validation. An
+identity-only block independently enforces the database-incarnation precondition;
+explicit null handshake fields count as a supplied handshake and cannot turn
+partial declarations into identity-only requests. The existing incarnation
+admission owner is shared by both forms. WebSocket connection
+initialization and SSE subscription admission require a matching handshake
+before acknowledgement or subscription execution. SSE content negotiation does
+not change this rule for ordinary queries or mutations. Authentication,
+authorization, document admission, continuation checks and response identity
+stamping remain with their existing owners. A request without the block does
+not assert an expected contract or data incarnation. SDK 0.3.4 ordinary requests
+omit schema metadata; opted requests retain the identity-only precondition.
+Authenticated nonce discovery is independent of schema fingerprint, but validates
+an explicitly supplied handshake. The client validates the nonce and canonical
+identity, retains session/mutation/cache fencing, and never adopts an identity
+from a business response or subscription acknowledgement. Subscription payloads
+and socket initialization retain their existing handshake bytes. No compiler,
+manifest format, generated-contract digest or event-storage contract changes.
+
 These client additions ship in 0.3.2. The focused live-failure, failure,
 public-invalidation and selector regressions cover the new contracts. The full
 core/React suites, package builds and real generated-server acceptance passed

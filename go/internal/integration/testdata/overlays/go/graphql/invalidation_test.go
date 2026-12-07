@@ -263,7 +263,7 @@ func TestInvalidationSubscriptionReusesCustomInputAndEnumCoercion(t *testing.T) 
 	}
 }
 
-func TestInvalidationBundleRequiresCapabilityEvenThroughExecutorWrapperAndOmittedHTTPBlock(t *testing.T) {
+func TestInvalidationBundleChecksSuppliedHandshakeThroughExecutorWrapper(t *testing.T) {
 	compilation, bundle, _, _ := invalidationCompilation(t)
 	document, err := graphqlschema.Build(compilation)
 	if err != nil {
@@ -284,13 +284,16 @@ func TestInvalidationBundleRequiresCapabilityEvenThroughExecutorWrapperAndOmitte
 			t.Fatalf("%s got=%q want=%q", block, got, test.want)
 		}
 	}
-	if failure := server.handshakeFailure(nil, false); failure == nil || failure.Extensions["code"] != codeProtocolMismatch {
-		t.Fatal("missing HTTP block bypassed capability")
+	if failure := server.handshakeFailure(nil, false); failure != nil {
+		t.Fatalf("ordinary request requires a handshake: %+v", failure)
+	}
+	if failure := server.handshakeFailure(nil, true); failure == nil || failure.Extensions["code"] != codeProtocolMismatch {
+		t.Fatal("subscription accepted a missing handshake")
 	}
 	response := httptest.NewRecorder()
 	server.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/graphql", bytes.NewBufferString(`{"query":"{ invalidationState(seed:1) }"}`)))
-	if executor.called {
-		t.Fatal("old client reached executor")
+	if !executor.called {
+		t.Fatalf("ordinary query did not reach executor: %s", response.Body)
 	}
 	bad := Config[int]{Bundle: bundle, PrincipalFromContext: func(context.Context) (int, bool) { return 1, true }, ReportInternalError: func(context.Context, error) {}}
 	if _, err := NewServer(document.SDL, bad, executor); err == nil {

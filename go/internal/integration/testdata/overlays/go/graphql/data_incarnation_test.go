@@ -143,6 +143,70 @@ func TestDataIncarnationHTTPAndWebSocketAdmission(t *testing.T) {
 	if executor.authentications.Load() != 1 || executor.executed.Load() != 1 {
 		t.Fatal("invalid discovery invoked auth/business callbacks")
 	}
+	t.Run("authenticated nonce discovery without schema handshake", func(t *testing.T) {
+		body := `{"extensions":{"golem":{"discover":{"nonce":"` + nonce + `"}}}}`
+		response := post(body, "application/json", true)
+		if response.Header().Get("Cache-Control") != "no-store" || !strings.Contains(response.Body.String(), `"data":null`) || !strings.Contains(response.Body.String(), `"nonce":"`+nonce+`"`) || !strings.Contains(response.Body.String(), identity.String()) || executor.authentications.Load() != 2 || executor.executed.Load() != 1 {
+			t.Fatalf("nonce-only discovery: %s auth=%d business=%d", response.Body, executor.authentications.Load(), executor.executed.Load())
+		}
+		for _, declaration := range []string{`"Protocol":null`, `"PROTOCOL":2`, `"Contract":null`, `"ManifestVersion":null`, `"Capabilities":null`, `"Capabilitieſ":null`} {
+			response = post(`{"extensions":{"golem":{"discover":{"nonce":"`+nonce+`"},`+declaration+`}}}`, "application/json", true)
+			if !strings.Contains(response.Body.String(), codeProtocolMismatch) || executor.authentications.Load() != 2 {
+				t.Fatalf("invalid supplied discovery handshake %s: %s auth=%d", declaration, response.Body, executor.authentications.Load())
+			}
+		}
+		for _, accept := range []string{"application/json", "text/event-stream", urqlDefaultAccept} {
+			response = post(body, accept, false)
+			if !strings.Contains(response.Body.String(), "UNAUTHENTICATED") || strings.Contains(response.Body.String(), identity.String()) {
+				t.Fatalf("unauthenticated nonce discovery accept=%q: %s", accept, response.Body)
+			}
+		}
+		response = post(body, "text/event-stream", true)
+		if !strings.Contains(response.Body.String(), "BAD_REQUEST") || executor.subscribed.Load() != 0 {
+			t.Fatalf("nonce discovery over SSE: %s", response.Body)
+		}
+	})
+	t.Run("ordinary identity preconditions without schema handshake", func(t *testing.T) {
+		for _, accept := range []string{"application/json", "text/event-stream", urqlDefaultAccept} {
+			for _, operation := range []string{`{ viewer }`, `mutation { setViewer(value:1) }`} {
+				before := executor.executed.Load()
+				for _, test := range []struct{ block, code string }{
+					{`{"dataIncarnation":"` + identity.String() + `"}`, ""},
+					{`{"dataIncarnation":"22222222222222222222222222222222"}`, codeDataIncarnationMismatch},
+					{`{"dataIncarnation":null}`, codeDataIncarnationMismatch},
+					{`{"dataIncarnation":""}`, codeDataIncarnationMismatch},
+					{`{"dataIncarnation":7}`, codeDataIncarnationMismatch},
+					{`{"dataIncarnation":"` + identity.String() + `","protocol":null}`, codeProtocolMismatch},
+					{`{"dataIncarnation":"` + identity.String() + `","contract":null}`, codeProtocolMismatch},
+					{`{"dataIncarnation":"` + identity.String() + `","unknown":true}`, codeProtocolMismatch},
+					{`{"dataIncarnation":"` + identity.String() + `","Protocol":2}`, codeProtocolMismatch},
+					{`{"dataIncarnation":"` + identity.String() + `","PROTOCOL":null}`, codeProtocolMismatch},
+					{`{"dataIncarnation":"` + identity.String() + `","Contract":null}`, codeProtocolMismatch},
+					{`{"dataIncarnation":"` + identity.String() + `","ManifestVersion":null}`, codeProtocolMismatch},
+					{`{"dataIncarnation":"` + identity.String() + `","Capabilities":null}`, codeProtocolMismatch},
+					{`{"dataIncarnation":"` + identity.String() + `","Capabilitieſ":null}`, codeProtocolMismatch},
+				} {
+					response := post(`{"query":"`+operation+`","extensions":{"golem":`+test.block+`}}`, accept, true)
+					if test.code == "" {
+						if strings.Contains(response.Body.String(), `"errors"`) || !strings.Contains(response.Body.String(), identity.String()) {
+							t.Fatalf("valid identity precondition: %s", response.Body)
+						}
+					} else if !strings.Contains(response.Body.String(), test.code) {
+						t.Fatalf("block=%s accept=%q: %s", test.block, accept, response.Body)
+					}
+				}
+				if executor.executed.Load() != before+1 {
+					t.Fatalf("identity refusals reached executor: before=%d after=%d", before, executor.executed.Load())
+				}
+			}
+		}
+		for _, accept := range []string{"text/event-stream", urqlDefaultAccept} {
+			response := post(`{"query":"subscription { ticks }","extensions":{"golem":{"dataIncarnation":"`+identity.String()+`"}}}`, accept, true)
+			if !strings.Contains(response.Body.String(), codeProtocolMismatch) || strings.Contains(response.Body.String(), `"live":true`) || executor.subscribed.Load() != 0 {
+				t.Fatalf("identity-only subscription: %s", response.Body)
+			}
+		}
+	})
 
 	for _, state := range []string{"PARTIAL", "UNKNOWN"} {
 		executor.commit = state
@@ -187,6 +251,17 @@ func TestDataIncarnationHTTPAndWebSocketAdmission(t *testing.T) {
 		t.Fatalf("operation ack: %+v", ack)
 	}
 	writeWS(t, connection, wsMessage{ID: "good", Type: "complete"})
+	for _, accept := range []string{"application/json", "text/event-stream", urqlDefaultAccept} {
+		for _, operation := range []struct{ query, result string }{
+			{`{ viewer }`, `"viewer":41`},
+			{`mutation { setViewer(value:1) }`, `"setViewer":41`},
+		} {
+			response := post(`{"query":"`+operation.query+`"}`, accept, true)
+			if strings.Contains(response.Body.String(), `"errors"`) || !strings.Contains(response.Body.String(), operation.result) || !strings.Contains(response.Body.String(), identity.String()) {
+				t.Fatalf("ordinary request without handshake accept=%q: %s", accept, response.Body)
+			}
+		}
+	}
 }
 
 func TestDataIncarnationDiscoveryUsesGeneratedAuthenticationOnly(t *testing.T) {

@@ -334,6 +334,56 @@ func TestPlainHTTPGraphQLChecksAPresentGolemBlock(t *testing.T) {
 	}
 }
 
+type capabilityProtocolExecutor struct{ *sseExecutor }
+
+func (capabilityProtocolExecutor) ClientManifestVersion() int { return 3 }
+
+func (capabilityProtocolExecutor) RequiredClientCapabilities() []string {
+	return []string{"operation-invalidation-v1"}
+}
+
+func TestCapabilityHTTPQueriesAndMutationsWithoutHandshake(t *testing.T) {
+	executor := capabilityProtocolExecutor{&sseExecutor{stream: newSSETestStream()}}
+	server, err := NewServer(`type Query { viewer: Int! } type Mutation { setViewer(value: Int!): Int! } type Subscription { ticks: Int! }`, Config[int]{
+		PrincipalFromContext: func(context.Context) (int, bool) { return 41, true },
+		ContractFingerprint:  protocolFingerprint,
+		ReportInternalError:  func(context.Context, error) {},
+	}, executor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, accept := range []string{"application/json", "text/event-stream", urqlDefaultAccept} {
+		for _, extensions := range []string{"", `,"extensions":{}`, `,"extensions":null`} {
+			for _, operation := range []struct{ query, result string }{
+				{`query { viewer }`, `"viewer":41`},
+				{`mutation($value:Int!){setViewer(value:$value)}`, `"setViewer":48`},
+			} {
+				request := httptest.NewRequest(http.MethodPost, "/graphql", strings.NewReader(`{"query":"`+operation.query+`","variables":{"value":7}`+extensions+`}`))
+				request.Header.Set("Accept", accept)
+				response := httptest.NewRecorder()
+				server.Handler().ServeHTTP(response, request)
+				if strings.Contains(response.Body.String(), `"errors"`) || !strings.Contains(response.Body.String(), operation.result) {
+					t.Fatalf("accept=%q extensions=%q query=%q: %s", accept, extensions, operation.query, response.Body)
+				}
+			}
+		}
+	}
+	for _, accept := range []string{"text/event-stream", urqlDefaultAccept} {
+		for _, extensions := range []string{"", `,"extensions":{"golem":{"protocol":1,"contract":"` + protocolFingerprint.String() + `","manifestVersion":3}}`} {
+			request := httptest.NewRequest(http.MethodPost, "/graphql", strings.NewReader(`{"query":"subscription { ticks }"`+extensions+`}`))
+			request.Header.Set("Accept", accept)
+			response := httptest.NewRecorder()
+			server.Handler().ServeHTTP(response, request)
+			if !strings.Contains(response.Body.String(), codeProtocolMismatch) || strings.Contains(response.Body.String(), `"live":true`) {
+				t.Fatalf("subscription handshake refusal accept=%q extensions=%q: %s", accept, extensions, response.Body)
+			}
+		}
+	}
+	if executor.executed.Load() != 18 || executor.subscribed.Load() != 0 {
+		t.Fatalf("executed=%d subscribed=%d", executor.executed.Load(), executor.subscribed.Load())
+	}
+}
+
 func TestEnvelopeRefusesUnknownExtensionKeys(t *testing.T) {
 	fixture := newProtocolFixture(t)
 	for name, accept := range map[string]string{"json": "", "event stream": "text/event-stream"} {

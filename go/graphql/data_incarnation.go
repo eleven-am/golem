@@ -54,7 +54,7 @@ func (server *Server[P]) discoverDataIncarnation(ctx context.Context, principal 
 		return Response{Errors: []Error{publicError("BAD_REQUEST", "data incarnation discovery is unavailable")}}
 	}
 	handshake, refusal := parseLiveHandshake(extensions.block())
-	if refusal == "" {
+	if refusal == "" && handshake.declaresHandshake {
 		refusal = server.checkStaticHandshake(handshake)
 	}
 	if refusal != "" {

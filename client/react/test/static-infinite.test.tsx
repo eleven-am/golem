@@ -75,7 +75,7 @@ it('renders 25/25/10 static pages without row streams or live cache metadata', a
   const sent = vi.fn<typeof fetch>(async (_url, init) => {
     signals.push(init?.signal)
     const payload = JSON.parse(String(init?.body))
-    expect(payload.extensions.golem).toEqual({ protocol: 1, contract: manifest.contract, manifestVersion: 2 })
+    expect(payload.extensions).toBeUndefined()
     expect(validate(schema, parse(payload.query))).toEqual([])
     expect(payload.query).not.toContain('_version')
     expect(payload.variables.take).toBe(25)

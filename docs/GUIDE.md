@@ -2229,7 +2229,7 @@ from the sealed migration operation, generates the identity with Go's
 Executing the rendered SQL alone cannot initialize it. Startup checks the exact
 reviewed ledger, physical catalog and singleton; it does not repair missing or
 malformed identity data. Unopted schemas retain Physical 3, and their existing
-history and generated request bytes remain unchanged.
+migration history and generated contracts remain unchanged.
 
 The generated `application.DataIncarnation()` getter exposes a read-only opaque
 `golem.DataIncarnation`. Its canonical wire form is 32 lowercase hexadecimal
@@ -2239,15 +2239,24 @@ initializing a new database generates a different identity. Continuation tokens
 bind the identity admitted by the application at startup.
 
 Opted GraphQL contracts require manifest 3 and `data-incarnation-v1`, alongside
-`operation-invalidation-v1` when declared. Every business HTTP request,
-WebSocket initialization and subscribe payload must carry the exact admitted
-identity. The current protocol discovers it through the same HTTP JSON endpoint
-using the static protocol/contract/manifest/capability handshake and a nonce.
+`operation-invalidation-v1` when declared. Golem SDK 0.3.4 business HTTP requests
+carry only `extensions.golem.dataIncarnation` as a database-identity precondition;
+they omit protocol, contract, manifest version and capabilities. WebSocket
+initialization and subscribe payloads still carry the full live handshake and
+exact admitted identity. Ordinary HTTP queries and mutations may omit `extensions.golem`,
+including on these schemas. Such requests retain authorization, document limits
+and continuation-token checks, but do not assert an expected contract or data
+incarnation. A supplied full handshake still requires the exact admitted
+identity. SDK 0.3.4 discovers identity through the same HTTP JSON endpoint using
+`extensions.golem.discover.nonce`, without a schema handshake. An explicitly
+supplied schema handshake on discovery remains fully validated.
 Discovery accepts no query, variables, operation name or identity field, even
 when null or empty. It authenticates the principal through the generated
 authentication path without beginning a caller or building business policies.
-The response echoes the nonce and static metadata with `data: null` and the
-identity; discovery and its refusals use `Cache-Control: no-store`. Discovery
+The response echoes the nonce with `data: null` and the identity; its static
+metadata is informational for SDK 0.3.4. The client accepts identity only from an
+authenticated response matching its current nonce. Discovery and its refusals
+use `Cache-Control: no-store`. Discovery
 over SSE is refused. Ordinary responses and acknowledgements carry identity
 only for comparison; clients never adopt identity from them.
 
@@ -2410,12 +2419,15 @@ APIs open no subscriptions and remain available when observation is unsupported.
 They still enforce ordinary query authorization and continuation checks.
 
 Opted schemas emit manifest format 3 with the required capability
-`operation-invalidation-v1`. The server checks it for **all HTTP requests and
-WebSocket initialization against that schema**, including static queries and
-mutations. Older clients are rejected globally, rather than substituting
-returned-model streams. Upgrade the client and regenerate its manifest together
-with the server. Schemas without durable data identity or invalidation retain
-their previous capability requirements and request bytes. Page schemas require
+`operation-invalidation-v1`. The server requires it for WebSocket initialization
+and SSE subscriptions against that schema. Ordinary HTTP queries and mutations
+can omit the handshake. When a request supplies a handshake, the server validates
+its protocol, contract, manifest, capabilities and required data identity before
+execution. Unsupported live clients are refused rather than substituting
+returned-model streams. Upgrade live clients and regenerate their manifests
+together with the server. Schemas without durable data identity or invalidation retain
+their previous live capability requirements and handshake bytes. SDK 0.3.4
+ordinary requests omit schema metadata for those schemas too. Page schemas require
 durable data identity and therefore also require `data-incarnation-v1`.
 Generated servers supply the exact
 active `graphql.Config.Bundle`; manual wrappers must preserve that bundle so
@@ -3007,12 +3019,50 @@ The declaration is the `golem` block `{"protocol": 1, "contract": "<hex>"}`.
   `extensions`.
 - **SSE.** Put the block in the request's `extensions.golem`. The envelope
   accepts no other extension key.
-- **Plain HTTP.** A query or mutation without the block runs unchanged. When
-  the block is present it is checked, and a mismatch is refused before the
-  operation runs.
+- **Plain HTTP.** A query or mutation without the block runs unchanged, even
+  if the schema declares required live capabilities. A supplied full handshake
+  is validated before execution. An identity-only block checks just the expected
+  database incarnation; malformed, unsupported or stale identities are refused.
 
-A block that is absent, not an object, has an unknown field, or names another
-protocol is a protocol mismatch. A well-formed block that names another
+For example, a schema exposing `viewer` and `setViewer` accepts these ordinary
+HTTP JSON bodies without a generated manifest or handshake:
+
+```json
+{"query":"{ viewer }"}
+```
+
+```json
+{"query":"mutation($value:Int!){setViewer(value:$value)}","variables":{"value":7}}
+```
+
+Go releases through `v0.10.0` required the handshake on ordinary requests when
+the schema declared required capabilities. Upgrade the server before relying
+on handshake-free ordinary requests against such a schema.
+SDK 0.3.4 also requires the updated server for identity-only guards and nonce-only
+discovery on data-incarnation schemas. Upgrade the server before the client;
+there is no automatic retry with the previous handshake. Other schemas continue
+to use plain query and mutation bodies. Live clients still need a matching
+generated manifest.
+
+For data-incarnation-enabled requests, SDK 0.3.4 adds only the restore guard:
+
+```json
+{"query":"{ viewer }","extensions":{"golem":{"dataIncarnation":"11111111111111111111111111111111"}}}
+```
+
+The identity above is illustrative; the SDK obtains the actual value through
+authenticated nonce discovery. Do not copy a fixed identity into application
+requests.
+
+Use the fields and input types from your schema, along with its normal request
+credentials. Sending a query through SSE does not turn it into a subscription;
+only a selected GraphQL subscription operation requires the live handshake.
+A subscription sent over JSON-only HTTP remains refused with
+`SUBSCRIPTION_TRANSPORT_REQUIRED`.
+
+An absent block is a protocol mismatch when opening a live subscription. A
+supplied block that is not an object, has an unknown field, or names another
+protocol is also a protocol mismatch. A well-formed block that names another
 contract is a contract mismatch, which means the client was generated from a
 different schema than this server and must be regenerated.
 
@@ -6579,7 +6629,8 @@ binds later HTTP requests and WebSocket subscriptions to that database identity.
 The supported opted entry points are `GolemClient` and `Transport`; a standalone
 `Session` does not own authenticated HTTP discovery.
 The capability can coexist with `operation-invalidation-v1`. Manifests without
-it need no discovery and preserve their existing wire contract.
+it need no discovery and preserve their existing live handshake; ordinary SDK
+0.3.4 HTTP requests omit schema metadata.
 
 Only a fresh discovery can adopt an identity. A business response or socket
 acknowledgement claiming another identity clears Golem data and starts fresh
@@ -6646,11 +6697,11 @@ Generated cursor pagination retains its normal refetch traversal.
 
 Custom DTO/scalar queries become live only when their generated root declares `invalidation: { kind: 'operation', subscriptionField: '…Changes' }`. The client observes that operation, independently of returned model rows. It preserves authored DTO/model projections and does not add public IDs, versions or typenames to those results. An unexpected data packet on the invalidation stream is a protocol failure; acknowledgement and terminal recovery use the same coordinator as generated lists.
 
-Such manifests remain format 3 and require `operation-invalidation-v1`. Matching clients advertise that capability on HTTP and WebSocket initialization, including static requests. Unknown required capabilities are a configuration error; an old client cannot silently infer returned-row streams against an opted server. Manifests without required capabilities retain their existing handshake bytes. Manually wrapped generated Go servers must pass the exact active `Config.Bundle` so capability requirements cannot be lost behind an executor wrapper.
+Such manifests remain format 3 and require `operation-invalidation-v1` for live subscriptions. Matching clients advertise that capability on WebSocket initialization and SSE subscriptions. SDK 0.3.4 omits the schema handshake on ordinary HTTP requests, retaining only an incarnation precondition when required. An explicitly supplied full handshake is always validated, including on static requests. Unknown required capabilities are a configuration error; an old live client cannot silently infer returned-row streams against an opted server. Manifests without required capabilities retain their existing live handshake bytes. Manually wrapped generated Go servers must pass the exact active `Config.Bundle` so capability requirements cannot be lost behind an executor wrapper.
 
-The capability requirement applies to the whole opted server schema: older clients are rejected for ordinary/static queries and mutations too, not only for the new subscription. Upgrade the client and regenerate its manifest with that server contract. These APIs require the matching go/v0.9.0 contract; the minimum server version listed below for older client features does not imply support for operation invalidation.
+Ordinary HTTP queries and mutations may omit the handshake even on an opted server schema. Upgrade live clients and regenerate their manifests with that server contract. These APIs require the matching go/v0.9.0 contract; the minimum server version listed below for older client features does not imply support for operation invalidation.
 
-Live admission remains a server authorization and coverage check. Readable dependencies currently require local ordinary row/filter/field-mask conditions and declared before-image coverage of the watched and controlling scalars. Ordinary related-row paths are refused; hidden policy facts require genuine bound scope authority and the certified historical writer, which the default V3 writer does not supply. The client does not fall back to broader model streams or infer authority from DTO values. Use `staticQueryOptions` or `staticContinuationQueryOptions` when live observation is unavailable; static mode skips subscriptions but still sends required capabilities. See [the supported server contract](#application-declared-operation-invalidation).
+Live admission remains a server authorization and coverage check. Readable dependencies currently require local ordinary row/filter/field-mask conditions and declared before-image coverage of the watched and controlling scalars. Ordinary related-row paths are refused; hidden policy facts require genuine bound scope authority and the certified historical writer, which the default V3 writer does not supply. The client does not fall back to broader model streams or infer authority from DTO values. Use `staticQueryOptions` or `staticContinuationQueryOptions` when live observation is unavailable; static mode skips subscriptions and sends only the database-incarnation precondition when enabled. See [the supported server contract](#application-declared-operation-invalidation).
 
 <a id="client-the-manifest"></a>
 
@@ -7165,7 +7216,7 @@ selected profile changes. Normal TanStack refetch options still apply.
 
 `useGolemContinuationQuery(document, variables, options)` exposes the same generated result and `string | null` page types as the static continuation hook. It requires a generated operation invalidation subscription; it never infers observability from the returned rows. Invalidations discard accumulated pages and restart after replacement acknowledgement. Use `useGolemStaticContinuationQuery` when the root has no invalidation declaration. Query functions, continuation parameters and structural sharing remain coordinator-owned options.
 
-The server may refuse live admission when the declared source lacks snapshot coverage or uses unsupported ordinary relation paths. `useGolemStaticContinuationQuery` remains available without subscribing; it does not bypass query authorization or the schema's required capability handshake. Operation-invalidation schemas require a matching client for every request, including static queries and mutations. See [the server's supported invalidation contract](#application-declared-operation-invalidation).
+The server may refuse live admission when the declared source lacks snapshot coverage or uses unsupported ordinary relation paths. `useGolemStaticContinuationQuery` remains available without subscribing; it does not bypass query authorization or validation of a supplied handshake. Ordinary HTTP queries and mutations may omit the handshake; live subscriptions still require it. See [the server's supported invalidation contract](#application-declared-operation-invalidation).
 
 <a id="react-usegolemstaticquery"></a>
 
