@@ -51,7 +51,7 @@ func invalidationWrongBinder(context.Context, invalidationActor, invalidationArg
 	return golem.All[pageBindingModel](), nil
 }
 
-func invalidationCompilation(t *testing.T) (compilerir.CompilationIR, golem.SchemaBundle, GeneratedInvalidationBindingSpec, golem.ModelDescriptor[pageBindingModel]) {
+func invalidationCompilation(t testing.TB) (compilerir.CompilationIR, golem.SchemaBundle, GeneratedInvalidationBindingSpec, golem.ModelDescriptor[pageBindingModel]) {
 	t.Helper()
 	fixture := schematest.NewPolicyCaptureGraph(t)
 	compilation, err := policyschema.DecodeActive(fixture.Bundle)

@@ -172,7 +172,7 @@ func TestGeneratedPageExecutionBoundsInputBeforeCallingDispatcher(t *testing.T) 
 	}
 }
 
-func pageBindingDescriptor(t *testing.T, compilation compilerir.CompilationIR, model compilerir.ModelDeclIR) golem.ModelDescriptor[pageBindingModel] {
+func pageBindingDescriptor(t testing.TB, compilation compilerir.CompilationIR, model compilerir.ModelDeclIR) golem.ModelDescriptor[pageBindingModel] {
 	t.Helper()
 	modelID := generatedTestModelID(t, model.ID)
 	var contract compilerir.ModelContractIR

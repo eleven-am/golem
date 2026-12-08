@@ -43,8 +43,11 @@ func eventHistoryRestart(t *testing.T, fixture policyFactRuntimeFixture) policyF
 	if err != nil {
 		t.Fatalf("real startup refused the persisted event backlog: %v", err)
 	}
-	if app == old || app.database == old.database || app.registry == old.registry || app.eventSchemas == old.eventSchemas {
-		t.Fatal("restart reused the original application or schema ownership")
+	if app == old || app.database == old.database || app.eventSchemas == old.eventSchemas {
+		t.Fatal("restart reused the original application or event ownership")
+	}
+	if app.registry != old.registry {
+		t.Fatal("same-bundle restart rebuilt immutable schema metadata")
 	}
 	if app.EventCapabilities().PublisherRunning() {
 		t.Fatal("reopening the application unexpectedly started its publisher")

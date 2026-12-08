@@ -1,4 +1,4 @@
-package operationargs
+package operationargs_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/operationargs"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 )
 
@@ -16,16 +17,30 @@ func TestRegistryAcceptsCoercedJSONInputsAndKeepsOutputWitness(t *testing.T) {
 	if compiled.Compilation == nil || len(compiled.Diagnostics) != 0 {
 		t.Fatalf("diagnostics=%#v", compiled.Diagnostics)
 	}
-	registry, err := New(*compiled.Compilation)
+	compilation := *compiled.Compilation
+	for index := range compilation.Contract.CustomOperations {
+		if compilation.Contract.CustomOperations[index].Name == "inputState" {
+			compilation.Contract.CustomOperations[index].Result = compilerir.GraphQLTypeIR{Kind: compilerir.GraphQLTypeScalar, Name: "JSON"}
+		}
+	}
+	registry, err := operationargs.New(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
 	document := map[string]any{"exact": json.Number("9007199254740993")}
-	if _, err := registry.Prepare(compilerir.CustomOperationQuery, "inputState", map[string]any{"patch": map[string]any{"document": document}}); err != nil {
+	request, err := registry.Prepare(compilerir.CustomOperationQuery, "inputState", map[string]any{"patch": map[string]any{"document": document}})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.validateValue(compilerir.GraphQLTypeIR{Kind: compilerir.GraphQLTypeScalar, Name: "JSON"}, document, false); err == nil {
+	if _, err := registry.Finish(request, document); err == nil {
 		t.Fatal("raw JSON output bypassed its native document witness")
+	}
+	native, err := golem.NewJSONDocument[any]([]byte(`{"exact":9007199254740993}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.Finish(request, native); err != nil {
+		t.Fatal("native JSON output was refused", err)
 	}
 }
 
@@ -34,7 +49,7 @@ func TestRegisteredObjectsValidateNestedInputsResultsAndFieldBounds(t *testing.T
 	if compiled.Compilation == nil || len(compiled.Diagnostics) != 0 {
 		t.Fatalf("compile diagnostics: %#v", compiled.Diagnostics)
 	}
-	registry, err := New(*compiled.Compilation)
+	registry, err := operationargs.New(*compiled.Compilation)
 	if err != nil {
 		t.Fatal(err)
 	}

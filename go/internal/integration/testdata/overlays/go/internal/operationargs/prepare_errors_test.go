@@ -1,4 +1,4 @@
-package operationargs
+package operationargs_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	compileerr "github.com/eleven-am/golem/go/internal/bindingerr"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/operationargs"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 )
 
@@ -16,7 +17,7 @@ func TestPrepareRefusalsAreTypedAndInvariantsAreInternal(t *testing.T) {
 	if len(compiled.Diagnostics) != 0 || compiled.Compilation == nil {
 		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
 	}
-	registry, err := New(*compiled.Compilation)
+	registry, err := operationargs.New(*compiled.Compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestPrepareRefusalsAreTypedAndInvariantsAreInternal(t *testing.T) {
 		cause string
 	}{
 		{"absent-registry", func() error {
-			_, err := (*Registry)(nil).Prepare(compilerir.CustomOperationQuery, "searchUsers", nil)
+			_, err := (*operationargs.Registry)(nil).Prepare(compilerir.CustomOperationQuery, "searchUsers", nil)
 			return err
 		}, "custom registry is absent"},
 		{"undeclared-root", func() error {

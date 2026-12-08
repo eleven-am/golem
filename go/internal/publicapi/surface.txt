@@ -3186,6 +3186,7 @@ golem.RuntimePredicateValue type struct
 golem.RuntimePredicateValue unkeyed literal {Kind, Value}
 golem.RuntimePredicateValue.Kind field FrozenValueKind
 golem.RuntimePredicateValue.Value field any
+golem.RuntimePrepareSchemaBundle func(SchemaBundle, bool, func() (any, error)) (any, error)
 golem.RuntimePresentAnalyticsCell func(string, any) RuntimeAnalyticsCell
 golem.RuntimePresentReadCell func[V any](FieldID, V, func(V) V) RuntimeReadCell
 golem.RuntimePresentRelationCountCell func(FieldID, RelationID, int64) RuntimeRelationCountCell
@@ -3245,6 +3246,7 @@ golem.RuntimeRelationCountCell type struct
 golem.RuntimeRelationGroupRow func[M any](ModelID, ...RuntimeAnalyticsCell) RelationGroupRow[M]
 golem.RuntimeRowIdentity comparable
 golem.RuntimeRowIdentity type struct
+golem.RuntimeSameSchemaBundle func(SchemaBundle, SchemaBundle) bool
 golem.RuntimeScalarListReadCell func(FieldID, []uint8) RuntimeReadCell
 golem.RuntimeScalarListValue type struct
 golem.RuntimeScopedAuditRecord func(FrozenScopedQuery, string, uint64, bool, Provider, string, time.Duration, int64, ScopedOutcome) ScopedAuditRecord

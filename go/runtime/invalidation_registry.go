@@ -16,16 +16,20 @@ type invalidationRuntime struct {
 }
 
 func newInvalidationRuntime[A any](bundle golem.SchemaBundle, bindings golem.ApplicationBindings[A]) (*invalidationRuntime, error) {
-	compilation, err := schema.DecodeActive(bundle)
+	prepared, err := schema.PrepareActive(bundle)
 	if err != nil {
 		return nil, err
 	}
-	if err := compilerir.ValidateGraphQLInvalidations(compilation.Contract); err != nil {
+	if err := prepared.ValidateInvalidations(); err != nil {
 		return nil, fmt.Errorf("P7_INVALIDATION_CONFIG: %w", err)
+	}
+	contracts, err := prepared.CustomOperations()
+	if err != nil {
+		return nil, err
 	}
 	operations := map[string]compilerir.CustomOperationContractIR{}
 	expected := map[golem.RuntimeInvalidationBindingIdentity]bool{}
-	for _, operation := range compilation.Contract.CustomOperations {
+	for _, operation := range contracts {
 		if operation.Invalidation == nil {
 			continue
 		}
@@ -51,7 +55,7 @@ func newInvalidationRuntime[A any](bundle golem.SchemaBundle, bindings golem.App
 	if len(operations) == 0 {
 		return nil, nil
 	}
-	registry, err := operationargs.New(compilation)
+	registry, err := prepared.Arguments()
 	if err != nil {
 		return nil, err
 	}

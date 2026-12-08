@@ -5,10 +5,10 @@ go 1.26.0
 toolchain go1.26.11
 
 require (
-	github.com/eleven-am/golem/go v0.10.1
-	github.com/eleven-am/golem/go/internal/tooling v0.10.1
-	github.com/eleven-am/golem/go/provider/postgresql v0.10.1
-	github.com/eleven-am/golem/go/provider/sqlite v0.10.1
+	github.com/eleven-am/golem/go v0.10.2
+	github.com/eleven-am/golem/go/internal/tooling v0.10.2
+	github.com/eleven-am/golem/go/provider/postgresql v0.10.2
+	github.com/eleven-am/golem/go/provider/sqlite v0.10.2
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/ncruces/go-sqlite3 v0.38.2
 	golang.org/x/mod v0.43.0

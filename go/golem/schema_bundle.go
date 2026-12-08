@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"sync"
 )
 
 // SchemaBundleFormatVersion versions the public, representation-opaque schema
@@ -154,6 +155,17 @@ func migrationManifestBinding(generationDigest SchemaDigest, provider Provider, 
 	return result
 }
 
+type schemaBundlePreparation struct {
+	active     schemaBundlePreparationSlot
+	historical schemaBundlePreparationSlot
+}
+
+type schemaBundlePreparationSlot struct {
+	once  sync.Once
+	value any
+	err   error
+}
+
 // SchemaBundle is the immutable deployable schema registry embedded in the
 // generated application binary. It contains canonical logical, contract, and
 // provider documents without exposing compiler or physical-schema types.
@@ -165,10 +177,12 @@ type SchemaBundle struct {
 	model              SchemaDocument
 	contract           SchemaDocument
 	providers          []ProviderSchemaDocument
+	preparation        *schemaBundlePreparation
 }
 
 func GeneratedSchemaBundle(generationDigest SchemaDigest, generatorVersion, templateABIVersion string, model, contract SchemaDocument, providers ...ProviderSchemaDocument) SchemaBundle {
 	bundle := SchemaBundle{
+		preparation:   &schemaBundlePreparation{},
 		formatVersion: SchemaBundleFormatVersion, generationDigest: generationDigest,
 		generatorVersion: generatorVersion, templateABIVersion: templateABIVersion,
 		model: model.clone(), contract: contract.clone(),
@@ -208,4 +222,23 @@ func (bundle SchemaBundle) MigrationManifest(provider Provider) ([]byte, error) 
 		return validateMigrationManifestDocument(document.migration, bundle.generationDigest, provider)
 	}
 	return nil, fmt.Errorf("generated provider is absent")
+}
+
+func RuntimePrepareSchemaBundle(bundle SchemaBundle, historical bool, initialize func() (any, error)) (any, error) {
+	if initialize == nil {
+		return nil, fmt.Errorf("schema bundle preparation requires an initializer")
+	}
+	if bundle.preparation == nil {
+		return initialize()
+	}
+	slot := &bundle.preparation.active
+	if historical {
+		slot = &bundle.preparation.historical
+	}
+	slot.once.Do(func() { slot.value, slot.err = initialize() })
+	return slot.value, slot.err
+}
+
+func RuntimeSameSchemaBundle(left, right SchemaBundle) bool {
+	return left.preparation != nil && left.preparation == right.preparation
 }

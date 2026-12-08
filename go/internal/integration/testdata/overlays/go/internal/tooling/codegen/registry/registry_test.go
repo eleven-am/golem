@@ -471,7 +471,15 @@ func GolemGeneratedBindings() golem.PackageBindings[Actor] {
 func GolemGeneratedDescriptors() golem.PackageDescriptors { return golem.GeneratedPackageDescriptors() }
 `,
 		"app/registry_test.go": `package app
-import "testing"
+import (
+ "testing"
+ golem "github.com/eleven-am/golem/go/golem"
+)
+func TestGeneratedSchemaBundleRetainsOneInstance(t *testing.T) {
+ if !golem.RuntimeSameSchemaBundle(GolemGeneratedSchemaBundle(), GolemGeneratedSchemaBundle()) {
+  t.Fatal("generated bundle is not retained")
+ }
+}
 func TestFinalRegistryRejectsUnstampedBootstrapPackages(t *testing.T) {
 	if _, err := GolemGeneratedApplicationBindings(); err == nil { t.Fatal("unstamped bindings accepted") }
 	if _, err := GolemGeneratedApplicationDescriptors(); err == nil { t.Fatal("unstamped descriptors accepted") }

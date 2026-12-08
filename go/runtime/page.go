@@ -34,12 +34,16 @@ type pageRuntime[A any] struct {
 }
 
 func newPageRuntime[A any](config *PageConfig[A], bundle golem.SchemaBundle, bindings golem.ApplicationBindings[A]) (*pageRuntime[A], error) {
-	compilation, err := policyschema.DecodeActive(bundle)
+	prepared, err := policyschema.PrepareActive(bundle)
+	if err != nil {
+		return nil, err
+	}
+	contracts, err := prepared.CustomOperations()
 	if err != nil {
 		return nil, err
 	}
 	operations := make(map[string]compilerir.CustomOperationContractIR)
-	for _, operation := range compilation.Contract.CustomOperations {
+	for _, operation := range contracts {
 		if operation.Pagination != nil {
 			operations[string(operation.ExtensionID)] = operation
 		}
@@ -59,7 +63,7 @@ func newPageRuntime[A any](config *PageConfig[A], bundle golem.SchemaBundle, bin
 		}
 		return nil, nil
 	}
-	if config == nil || config.Scope == nil || compilation.Contract.DataIncarnation == nil {
+	if config == nil || config.Scope == nil || !prepared.HasDataIncarnation() {
 		return nil, fmt.Errorf("P6_PAGE_CONFIG: keyring, stable scope callback and data incarnation are required")
 	}
 	keys := make([]continuation.Key, len(config.Keys))
@@ -70,7 +74,7 @@ func newPageRuntime[A any](config *PageConfig[A], bundle golem.SchemaBundle, bin
 	if err != nil {
 		return nil, fmt.Errorf("P6_PAGE_CONFIG: %w", err)
 	}
-	registry, err := operationargs.New(compilation)
+	registry, err := prepared.Arguments()
 	if err != nil {
 		return nil, fmt.Errorf("P6_PAGE_CONFIG: %w", err)
 	}

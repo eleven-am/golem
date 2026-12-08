@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.10.1`
+**Go module:** `go/v0.10.2`
 **TypeScript / React client:** `0.3.4`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.10.1
-go get github.com/eleven-am/golem/go@v0.10.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.10.2
+go get github.com/eleven-am/golem/go@v0.10.2
 ```
 
 Add the provider the application opens at the same version: `provider/sqlite`,
@@ -66,11 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.10.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.10.2
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.10.1
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.1
+go get github.com/eleven-am/golem/go@v0.10.2
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.2
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -3456,6 +3456,21 @@ or earlier (formats V1 and V2) are blocked with
 `last_failure_code = 'format-retired'` and the decode error
 `GOLEM_EVENT_FORMAT_RETIRED`, and nothing converts them. Drain on go/v0.8.0
 before upgrading, or retire the blocked delivery and lose its events.
+
+<a id="application-repeated-opens"></a>
+
+#### Repeated Opens in one process
+
+After upgrading the Go library and CLI, run `golem generate` so the generated
+application retains its immutable schema bundle. The first use prepares that
+bundle; subsequent Opens reuse its validated metadata. This also applies to
+tests that repeatedly open applications against copied SQLite databases.
+
+Every Open still verifies its own database and configuration and reads its
+durable data identity. Reusing schema metadata does not reuse an actor's
+permissions or bypass checks on a different database. Older generated sources
+remain functional, but reconstruct their bundle and need regeneration to obtain
+the retained-instance startup improvement.
 
 <a id="application-drift"></a>
 
@@ -7427,6 +7442,26 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+<a id="upgrading-bundle-startup"></a>
+
+### go/v0.10.2
+
+Use matching v0.10.2 core, provider and CLI modules, then regenerate the
+application with `golem generate` using its existing schema and output options.
+Generated registries now retain their schema bundle, allowing repeated Opens
+in one process to reuse validated metadata. Existing generated code remains
+functional but needs regeneration to obtain the retained-instance improvement.
+
+Every Open still validates its own database, reviewed migration history,
+bindings and configuration and reads its durable data identity. Actor permissions
+and query results are not shared by the metadata cache. Physical-schema and
+migration validation remain separate startup costs.
+
+This patch changes no schema or contract formats, schema fingerprints,
+migrations, event storage, handshake requirements or browser package versions.
+The current browser packages remain 0.3.4. No database migration or worker drain
+is required for this optimization.
 
 <a id="upgrading-ordinary-handshake"></a>
 
