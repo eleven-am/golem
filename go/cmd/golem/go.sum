@@ -12,6 +12,14 @@ github.com/coder/websocket v1.8.15/go.mod h1:NX3SzP+inril6yawo5CQXx8+fk145lPDC6p
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dgryski/trifles v0.0.0-20260922202040-4f260e6f130b h1:mk56NEXxlYtqkzZEFZR8RcBk/HEYeF/OKGzDxiliJhA=
 github.com/dgryski/trifles v0.0.0-20260922202040-4f260e6f130b/go.mod h1:if7Fbed8SFyPtHLHbg49SI7NAdJiC5WIA09pe59rfAA=
+github.com/eleven-am/golem/go v0.10.2 h1:O61eVL0RS9FE9KPeQNdtHZ3s1OdzTcAbdW+pj7llbfY=
+github.com/eleven-am/golem/go v0.10.2/go.mod h1:2fzBHsAt2HPTSBnIsfadj0tymz+GjovwR4jEFPNoGx0=
+github.com/eleven-am/golem/go/internal/tooling v0.10.2 h1:C7rNcbnvJ8RF1pkxkHa5mtUm1UYeBfNHdDTwM22Qiow=
+github.com/eleven-am/golem/go/internal/tooling v0.10.2/go.mod h1:Vt/RUcYqxHlFsAWbVlBK+Vq39syhklyYkSt4a6szRrU=
+github.com/eleven-am/golem/go/provider/postgresql v0.10.2 h1:aEwQwnRlq25mXAAgHVTBvETvSea94bZl0WdBHHuxIzs=
+github.com/eleven-am/golem/go/provider/postgresql v0.10.2/go.mod h1:YX2RLj9adALU6jhpdBNUZbdCG2smBGpbUccY0HgRFKI=
+github.com/eleven-am/golem/go/provider/sqlite v0.10.2 h1:SmOGM33AjYQrB4Ul6MAfJCCa3XnPRlad2g0CtTiailA=
+github.com/eleven-am/golem/go/provider/sqlite v0.10.2/go.mod h1:ohGCWBhcFA1jMsnWGAGUH5g2RdHc+/dFmbqVf2b9Nqg=
 github.com/go-sql-driver/mysql v1.8.1/go.mod h1:wEBSXgmK//2ZFJyE+qWnIsVGmvmEKlqwuVSjsCm7DZg=
 github.com/go-sql-driver/mysql v1.11.0 h1:0dFnuu2mR7g+8Smo/rL18y1WnTLgVrHttzSahf20Gb4=
 github.com/go-sql-driver/mysql v1.11.0/go.mod h1:evJsoGjlO/9BFsnfXyjtluDYb3OSGzPNOnUaBl/2Dao=
