@@ -8,6 +8,7 @@ or dated task ledgers. Historical release notes and proposals remain in Git.
 ## Contents
 
 - [Repository and ownership](#repository)
+- [Generated bundle preparation](#bundle-startup)
 - [Verification](#verification)
 - [Query-cost checking](#document-checking)
 - [Release procedure](#releasing)
@@ -185,6 +186,38 @@ helper and CLI; computed/page resolver sentinels must never run. The existing
 generated-consumer harness owns its disposable SQLite fixture. This test is
 registered with the existing `writer4-client` tier alongside the three HTTP
 client acceptances; no second verification path is introduced.
+
+<a id="bundle-startup"></a>
+
+## Generated bundle preparation
+
+`golem.SchemaBundle` owns separate active and historical preparation slots.
+Generated registries retain one bundle instance through `sync.OnceValue`.
+`internal/policy/schema` memoizes common bundle admission and lazy runtime
+registry construction for that instance and owns the typed prepared metadata.
+There is no process-global schema cache; preparation is retained only while
+its bundle is reachable.
+
+The runtime bridge carries opaque preparation across the package boundary.
+The schema owner checks the exact bundle instance and admission mode before
+accepting that value. A claimed generation digest cannot establish this
+identity. Cross-bundle, wrong-type and typed-nil substitutions fail closed.
+The bridge is runtime infrastructure, not an application initialization API.
+
+The immutable runtime registry and operation-argument registry are lazy facets.
+Metadata-only GraphQL bundles may omit provider documents; requesting the full
+runtime registry still validates the complete provider inventory. Argument
+validation remains deferred until a consumer requests that facet. Compilation
+and operation accessors return owned copies; mutable compiler IR never escapes
+the preparation as shared application state.
+
+Each Open still validates its own bindings and configuration, verifies its
+provider and database, and reads the durable data incarnation. Actor policies,
+callbacks, page keys, database handles and results are not part of preparation.
+Selected physical-schema decoding and reviewed migration-manifest validation
+also remain separate startup costs; this does not make the entire Open free.
+Existing generated sources remain functional, but must be regenerated to retain
+a bundle instance and obtain the startup reuse.
 
 <a id="verification"></a>
 

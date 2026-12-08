@@ -163,10 +163,7 @@ func TestNonVersionedRegistryEmissionBytesRemainFrozenAcrossConcurrencyBranch(t 
 		t.Fatal(err)
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256(result.Source))
-	// This non-paged baseline includes the common transactional PromoteJob API.
-	// Removing only those two wrappers reproduces the preceding frozen digest;
-	// page declarations must leave this fixture's generated surface unchanged.
-	const want = "60f84518d465d9f0f370ee84c9d6399d47782059208fcd5855ee5e863345ea0c"
+	const want = "166afaade1b642fa205a2bd6f6d718cd085f66df43fa11ff10503b6687fab803"
 	if digest != want {
 		t.Fatalf("non-versioned registry source digest=%s; want %s", digest, want)
 	}

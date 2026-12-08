@@ -18,7 +18,11 @@ import (
 // New validates and decodes a bundle exactly once, then publishes an immutable
 // runtime registry. No partially built registry escapes on failure.
 func New(bundle golem.SchemaBundle) (*Registry, error) {
-	return newRegistry(bundle, false)
+	prepared, err := prepareBundle(bundle, false)
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Registry()
 }
 
 // NewHistorical accepts only explicitly supported historical document
@@ -26,11 +30,19 @@ func New(bundle golem.SchemaBundle) (*Registry, error) {
 // Active generated applications continue to use New and exact current
 // versions; compatibility is never inferred from permissive JSON decoding.
 func NewHistorical(bundle golem.SchemaBundle) (*Registry, error) {
-	return newRegistry(bundle, true)
+	prepared, err := prepareBundle(bundle, true)
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Registry()
 }
 
 func DecodeActive(bundle golem.SchemaBundle) (compilerir.CompilationIR, error) {
-	return decodeBundle(bundle, false)
+	prepared, err := PrepareActive(bundle)
+	if err != nil {
+		return compilerir.CompilationIR{}, err
+	}
+	return prepared.Compilation()
 }
 
 func decodeBundle(bundle golem.SchemaBundle, historical bool) (compilerir.CompilationIR, error) {
@@ -72,11 +84,8 @@ func decodeBundle(bundle golem.SchemaBundle, historical bool) (compilerir.Compil
 	return compilation, nil
 }
 
-func newRegistry(bundle golem.SchemaBundle, historical bool) (*Registry, error) {
-	compilation, err := decodeBundle(bundle, historical)
-	if err != nil {
-		return nil, err
-	}
+func buildRegistry(bundle golem.SchemaBundle, historical bool, compilation compilerir.CompilationIR) (*Registry, error) {
+	var err error
 	model, contract := compilation.Model, compilation.Contract
 	if err := scopecontract.Validate(model, contract); err != nil {
 		return nil, fail(CodeContract, "contract.scopeTemplates", "%v", err)

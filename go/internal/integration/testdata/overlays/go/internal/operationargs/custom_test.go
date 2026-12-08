@@ -1,12 +1,14 @@
-package operationargs
+package operationargs_test
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"testing"
 
 	"github.com/eleven-am/golem/go/golem"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/operationargs"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 )
 
@@ -40,15 +42,16 @@ func TestCustomOperationCannotRequestSystemDBTxRawSQLOrUnknownType(t *testing.T)
 		}},
 		{"forged resolver kind", func(value *compilerir.CustomOperationContractIR) { value.Resolver.Kind = "customSystem" }},
 	}
+	baseRegistry, err := operationargs.New(base)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			compilation := base
-			compilation.Contract.CustomOperations = make([]compilerir.CustomOperationContractIR, len(base.Contract.CustomOperations))
-			for index, operation := range base.Contract.CustomOperations {
-				compilation.Contract.CustomOperations[index] = cloneOperation(operation)
-			}
+			compilation.Contract.CustomOperations = baseRegistry.Operations()
 			test.mutate(&compilation.Contract.CustomOperations[0])
-			if _, err := New(compilation); err == nil {
+			if _, err := operationargs.New(compilation); err == nil {
 				t.Fatal("unsafe custom contract was accepted")
 			}
 		})
@@ -80,7 +83,7 @@ func TestCustomRegistryRejectsVersionedUpdateManyInputNestedInList(t *testing.T)
 	}
 	element := compilerir.GraphQLTypeIR{Kind: compilerir.GraphQLTypeUpdateManyInput, Name: modelName}
 	compilation.Contract.CustomOperations[0].Arguments = []compilerir.GraphQLArgumentContractIR{{Name: "data", Type: compilerir.GraphQLTypeIR{Kind: compilerir.GraphQLTypeList, Element: &element}}}
-	if _, err := New(compilation); err == nil {
+	if _, err := operationargs.New(compilation); err == nil {
 		t.Fatal("versioned update-many custom argument was accepted")
 	}
 }
@@ -91,34 +94,66 @@ func TestFinishRefusesAListAboveItsDeclaredMaximumBeforeReadingItsItems(t *testi
 		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
 	}
 	compilation := *compiled.Compilation
+	baseRegistry, err := operationargs.New(compilation)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var search compilerir.CustomOperationContractIR
-	for _, operation := range compilation.Contract.CustomOperations {
+	for _, operation := range baseRegistry.Operations() {
 		if operation.Name == "searchUsers" {
-			search = cloneOperation(operation)
+			search = operation
 		}
 	}
 	if search.Result.MaxItems != 10 {
 		t.Fatalf("fixture searchUsers maximum = %d, want the declared 10", search.Result.MaxItems)
 	}
-	bulk := cloneOperation(search)
+	bulk, present := baseRegistry.Contract(search.ExtensionID)
+	if !present {
+		t.Fatal("fixture searchUsers contract is missing")
+	}
 	bulk.ExtensionID, bulk.Operation, bulk.Name = "bulk-users", compilerir.CustomOperationMutation, "bulkUsers"
 	bulk.Resolver.Kind = "custom" + string(compilerir.CustomOperationMutation)
 	bulk.Result.MaxItems = 3
 	compilation.Contract.CustomOperations = []compilerir.CustomOperationContractIR{search, bulk}
-	registry, err := New(compilation)
+	registry, err := operationargs.New(compilation)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var modelID golem.ModelID
+	for _, model := range compilation.Contract.Models {
+		if model.GraphQLName != search.Arguments[0].Type.Name {
+			continue
+		}
+		encoded, err := hex.DecodeString(string(model.ModelID))
+		if err != nil || len(encoded) != len(modelID) {
+			t.Fatal("invalid fixture model identity", err)
+		}
+		copy(modelID[:], encoded)
+	}
+	predicate, err := golem.RuntimeFreezePredicate(modelID, golem.RuntimePredicateNode{Kind: golem.FrozenConditionConstant, Truth: true, Operand: golem.RuntimePredicateOperand{Kind: golem.FrozenOperandNone}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	searchRequest, err := registry.Prepare(search.Operation, search.Name, map[string]any{"where": predicate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bulkRequest, err := registry.Prepare(bulk.Operation, bulk.Name, map[string]any{"where": predicate})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, test := range []struct {
 		operation               compilerir.CustomOperationContractIR
+		request                 operationargs.Request
 		items                   int
 		operationLabel, message string
 	}{
-		{search, 11, "customQuery", "custom query searchUsers returned more than 10 items"},
-		{bulk, 4, "customMutation", "custom mutation bulkUsers returned more than 3 items"},
+		{search, searchRequest, 11, "customQuery", "custom query searchUsers returned more than 10 items"},
+		{bulk, bulkRequest, 4, "customMutation", "custom mutation bulkUsers returned more than 3 items"},
 	} {
-		_, err := registry.Finish(Request{operation: test.operation}, make([]any, test.items))
+		_, err := registry.Finish(test.request, make([]any, test.items))
 		var public *golem.Error
 		if !errors.As(err, &public) {
 			t.Fatalf("%s: error = %T %v", test.operation.Name, err, err)
@@ -128,12 +163,12 @@ func TestFinishRefusesAListAboveItsDeclaredMaximumBeforeReadingItsItems(t *testi
 		}
 	}
 
-	_, err = registry.Finish(Request{operation: search}, make([]any, 10))
+	_, err = registry.Finish(searchRequest, make([]any, 10))
 	var public *golem.Error
 	if err == nil || errors.As(err, &public) {
 		t.Fatalf("a list of exactly the maximum must pass the bound and then fail item validation, got %v", err)
 	}
-	if result, err := registry.Finish(Request{operation: search}, []any{}); err != nil || len(result.Value().([]any)) != 0 {
+	if result, err := registry.Finish(searchRequest, []any{}); err != nil || len(result.Value().([]any)) != 0 {
 		t.Fatalf("an empty list must be accepted: %v", err)
 	}
 }

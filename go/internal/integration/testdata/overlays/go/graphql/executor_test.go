@@ -134,7 +134,7 @@ func generatedTestCompilation(t *testing.T) (compilerir.CompilationIR, golem.Sch
 	return *result.Compilation, generatedTestBundle(t, *result.Compilation)
 }
 
-func generatedTestBundle(t *testing.T, compilation compilerir.CompilationIR) golem.SchemaBundle {
+func generatedTestBundle(t testing.TB, compilation compilerir.CompilationIR) golem.SchemaBundle {
 	t.Helper()
 	modelBytes, err := compilerir.CanonicalModel(compilation.Model)
 	if err != nil {
@@ -157,7 +157,7 @@ func generatedTestBundle(t *testing.T, compilation compilerir.CompilationIR) gol
 	return golem.GeneratedSchemaBundle(golem.SchemaDigest{1}, "test", "test", modelDocument, contractDocument)
 }
 
-func generatedTestDigest(t *testing.T, value compilerir.Fingerprint) (result golem.SchemaDigest) {
+func generatedTestDigest(t testing.TB, value compilerir.Fingerprint) (result golem.SchemaDigest) {
 	t.Helper()
 	decoded, err := hex.DecodeString(string(value))
 	if err != nil || len(decoded) != len(result) {
@@ -178,7 +178,7 @@ func generatedTestContract(t *testing.T, contract compilerir.ContractIR, name st
 	return compilerir.ModelContractIR{}
 }
 
-func generatedTestModel(t *testing.T, model compilerir.ModelIR, id compilerir.ModelID) compilerir.ModelDeclIR {
+func generatedTestModel(t testing.TB, model compilerir.ModelIR, id compilerir.ModelID) compilerir.ModelDeclIR {
 	t.Helper()
 	for _, value := range model.Models {
 		if value.ID == id {
@@ -200,7 +200,7 @@ func generatedTestField(t *testing.T, model compilerir.ModelDeclIR, goName strin
 	return compilerir.FieldIR{}
 }
 
-func generatedTestFieldByID(t *testing.T, model compilerir.ModelDeclIR, id compilerir.FieldID) compilerir.FieldIR {
+func generatedTestFieldByID(t testing.TB, model compilerir.ModelDeclIR, id compilerir.FieldID) compilerir.FieldIR {
 	t.Helper()
 	for _, field := range model.Fields {
 		if field.ID == id {
@@ -211,17 +211,17 @@ func generatedTestFieldByID(t *testing.T, model compilerir.ModelDeclIR, id compi
 	return compilerir.FieldIR{}
 }
 
-func generatedTestModelID(t *testing.T, value compilerir.ModelID) (result golem.ModelID) {
+func generatedTestModelID(t testing.TB, value compilerir.ModelID) (result golem.ModelID) {
 	t.Helper()
 	generatedTestFixedID(t, string(value), result[:])
 	return result
 }
-func generatedTestFieldID(t *testing.T, value compilerir.FieldID) (result golem.FieldID) {
+func generatedTestFieldID(t testing.TB, value compilerir.FieldID) (result golem.FieldID) {
 	t.Helper()
 	generatedTestFixedID(t, string(value), result[:])
 	return result
 }
-func generatedTestFixedID(t *testing.T, value string, destination []byte) {
+func generatedTestFixedID(t testing.TB, value string, destination []byte) {
 	t.Helper()
 	decoded, err := hex.DecodeString(value)
 	if err != nil || len(decoded) != len(destination) {

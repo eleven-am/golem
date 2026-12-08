@@ -170,6 +170,10 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 	queueAlias := imports.qualify(queuePath, "queue")
 	contextAlias := imports.qualify("context", "context")
 	fmtAlias := imports.qualify("fmt", "fmt")
+	syncAlias := ""
+	if bundle != nil {
+		syncAlias = imports.qualify("sync", "sync")
+	}
 	models := append([]ir.ModelDeclIR(nil), request.Schema.Model.Models...)
 	sort.Slice(models, func(i, j int) bool {
 		if models[i].Go.PackagePath != models[j].Go.PackagePath {
@@ -336,7 +340,7 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 		}
 	}
 	source.WriteString("}\n")
-	fmt.Fprintf(&source, "\nfunc GolemGeneratedSchemaBundle() %s.SchemaBundle {\n", golem)
+	fmt.Fprintf(&source, "\nvar golemGeneratedBundle = %s.OnceValue(func() %s.SchemaBundle {\n", syncAlias, golem)
 	fmt.Fprintf(&source, "\treturn %s.GeneratedSchemaBundle(\n", golem)
 	source.WriteString("\t\tgolemGeneratedGenerationDigest(),\n")
 	fmt.Fprintf(&source, "\t\t%q,\n\t\t%q,\n", request.GeneratorVersion, request.TemplateABIVersion)
@@ -349,7 +353,8 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 			fmt.Fprintf(&source, "\t\t%s.GeneratedProviderSchemaDocumentWithMigration(%s, %s, %s, %s.GeneratedMigrationManifestDocument(golemGeneratedGenerationDigest(), %s, []byte(%q))),\n", golem, providerLiteral(golem, provider.provider), digestLiteral(golem, provider.systemFingerprint), documentLiteral(golem, provider.document), golem, providerLiteral(golem, provider.provider), string(provider.migrationManifest))
 		}
 	}
-	source.WriteString("\t)\n}\n")
+	source.WriteString("\t)\n})\n")
+	fmt.Fprintf(&source, "\nfunc GolemGeneratedSchemaBundle() %s.SchemaBundle { return golemGeneratedBundle() }\n", golem)
 	fmt.Fprintf(&source, "\nfunc GolemGeneratedApplicationDescriptors() (%s.ApplicationDescriptors, error) {\n", golem)
 	fmt.Fprintf(&source, "\treturn %s.GeneratedApplicationDescriptors(golemGeneratedGenerationDigest(),\n", golem)
 	for _, alias := range aliases {

@@ -1,6 +1,10 @@
 package graphql
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/eleven-am/golem/go/internal/invalidationcontract"
+)
 
 func TestPreparedTypedContainersDetachAtSharedDecoderBoundary(t *testing.T) {
 	source := map[string]any{"lists": [][]int32{{1, 2}}, "bytes": []byte{3, 4}}
@@ -26,5 +30,37 @@ func TestPreparedTypedContainersDetachAtSharedDecoderBoundary(t *testing.T) {
 	mapCopy, err := coercePrepared[map[string]int32](nilMap)
 	if err != nil || mapCopy != nil {
 		t.Fatalf("nil map changed: %#v %v", mapCopy, err)
+	}
+}
+
+func TestPreparedInvalidationContractsRemainCopyIsolated(t *testing.T) {
+	_, bundle, spec, descriptor := invalidationCompilation(t)
+	first, err := invalidationBindingContract(bundle, spec, fmtID(descriptor.Metadata().ModelID()), invalidationcontract.ReadableRows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Invalidation.Dependencies[0].Binder.Name = "changed"
+	first.Arguments[0].Name = "changed"
+	second, err := invalidationBindingContract(bundle, spec, fmtID(descriptor.Metadata().ModelID()), invalidationcontract.ReadableRows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Arguments[0].Name == "changed" || second.Invalidation.Dependencies[0].Binder.Name == "changed" {
+		t.Fatal("binding contract leaked mutable preparation state")
+	}
+}
+
+func BenchmarkInvalidationBindingContract(b *testing.B) {
+	_, bundle, spec, descriptor := invalidationCompilation(b)
+	model := fmtID(descriptor.Metadata().ModelID())
+	if _, err := invalidationBindingContract(bundle, spec, model, invalidationcontract.ReadableRows); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		if _, err := invalidationBindingContract(bundle, spec, model, invalidationcontract.ReadableRows); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

@@ -21,11 +21,11 @@ func (app *App[P, A]) DataIncarnation() golem.DataIncarnation {
 }
 
 func loadDataIncarnation(ctx context.Context, database *sqlx.DB, backend providerhandle.Operations, system physical.SystemSchema, bundle golem.SchemaBundle) (golem.DataIncarnation, error) {
-	compilation, err := schema.DecodeActive(bundle)
+	prepared, err := schema.PrepareActive(bundle)
 	if err != nil {
 		return golem.DataIncarnation{}, err
 	}
-	if compilation.Contract.DataIncarnation == nil {
+	if !prepared.HasDataIncarnation() {
 		return golem.DataIncarnation{}, nil
 	}
 	value, err := backend.ReadDataIncarnation(ctx, database, system)

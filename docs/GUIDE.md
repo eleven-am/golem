@@ -3457,6 +3457,21 @@ or earlier (formats V1 and V2) are blocked with
 `GOLEM_EVENT_FORMAT_RETIRED`, and nothing converts them. Drain on go/v0.8.0
 before upgrading, or retire the blocked delivery and lose its events.
 
+<a id="application-repeated-opens"></a>
+
+#### Repeated Opens in one process
+
+After upgrading the Go library and CLI, run `golem generate` so the generated
+application retains its immutable schema bundle. The first use prepares that
+bundle; subsequent Opens reuse its validated metadata. This also applies to
+tests that repeatedly open applications against copied SQLite databases.
+
+Every Open still verifies its own database and configuration and reads its
+durable data identity. Reusing schema metadata does not reuse an actor's
+permissions or bypass checks on a different database. Older generated sources
+remain functional, but reconstruct their bundle and need regeneration to obtain
+the retained-instance startup improvement.
+
 <a id="application-drift"></a>
 
 #### Drift

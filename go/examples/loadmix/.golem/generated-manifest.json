@@ -71,7 +71,7 @@
     {
       "path": "loadmix/zz_golem_registry.gen.go",
       "kind": "registry_go",
-      "contentSha256": "b7f5400a369e27e1f58f9b4ef4bdb2f95e7ba44a3735b0208bb19b11b3a1b108",
+      "contentSha256": "0ddb418688dcefddaf9b7907021197a358466cf1e4b7ccc264608eaf5ed3f407",
       "modelFingerprint": "27b9a195558f3d51748349b62fcd6bbd4effd9f1115ada56c5fc0673b00853b1",
       "generationDigest": "5dcb5235844835ec4ac134bb5bf5368605a14fc2aea25462e39e7df1a8eb847d",
       "generatorVersion": "p1-v1",

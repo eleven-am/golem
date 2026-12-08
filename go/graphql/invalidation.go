@@ -68,14 +68,15 @@ func BindGeneratedInvalidationFacts[M, A, Args any](bundle golem.SchemaBundle, s
 }
 
 func invalidationBindingContract(bundle golem.SchemaBundle, spec GeneratedInvalidationBindingSpec, model, kind string) (compilerir.CustomOperationContractIR, error) {
-	compilation, err := policyschema.DecodeActive(bundle)
+	prepared, err := policyschema.PrepareActive(bundle)
 	if err != nil {
 		return compilerir.CustomOperationContractIR{}, err
 	}
-	for _, operation := range compilation.Contract.CustomOperations {
-		if string(operation.ExtensionID) != spec.OperationID || operation.Invalidation == nil {
-			continue
-		}
+	operation, present, err := prepared.Operation(compilerir.ExtensionID(spec.OperationID))
+	if err != nil {
+		return compilerir.CustomOperationContractIR{}, err
+	}
+	if present && operation.Invalidation != nil {
 		for _, dependency := range operation.Invalidation.Dependencies {
 			if string(dependency.ID) == spec.DependencyID && string(dependency.Kind) == kind && string(dependency.ModelID) == model && dependency.Binder.PackagePath == spec.BinderPackage && dependency.Binder.Name == spec.BinderName && dependency.Binder.Kind == "invalidation" {
 				return operation, nil
