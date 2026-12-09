@@ -27,6 +27,10 @@ func RunCallerTxOperation[P, A, T, Args, R any](ctx context.Context, transaction
 		if !ok {
 			return result, fmt.Errorf("P5_CUSTOM_OPERATION: operation is not a generated transaction operation")
 		}
+		invoke, err := ResolveCallerExtension(caller, operation)
+		if err != nil {
+			return result, err
+		}
 		// The admitted transaction owns actor authority. An ambient resolver
 		// context may belong to another caller, or carry no actor at all.
 		ctx = CallerOperationContext(ctx, caller)
@@ -46,7 +50,7 @@ func RunCallerTxOperation[P, A, T, Args, R any](ctx context.Context, transaction
 			}
 			finishObservation(observation, errTxOperationPanicked)
 		}()
-		result, err = operation(ctx, wrap(scoped), arguments)
+		result, err = invoke(ctx, wrap(scoped), arguments)
 		finished = true
 		return result, err
 	})

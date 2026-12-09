@@ -54,6 +54,9 @@ func CanonicalContract(input ContractIR) ([]byte, error) {
 		return nil, err
 	}
 	normalizeContract(&copy)
+	if _, err := InstanceExtensionMethods(copy); err != nil {
+		return nil, err
+	}
 	if err := ValidateGraphQLTypeDefinitions(copy); err != nil {
 		return nil, err
 	}
@@ -725,6 +728,12 @@ func normalizeContract(contract *ContractIR) {
 			return contract.TxOperations[i].Name < contract.TxOperations[j].Name
 		}
 		return contract.TxOperations[i].ExtensionID < contract.TxOperations[j].ExtensionID
+	})
+	sort.Slice(contract.ExtensionReceivers, func(i, j int) bool {
+		if contract.ExtensionReceivers[i].PackagePath != contract.ExtensionReceivers[j].PackagePath {
+			return contract.ExtensionReceivers[i].PackagePath < contract.ExtensionReceivers[j].PackagePath
+		}
+		return contract.ExtensionReceivers[i].Name < contract.ExtensionReceivers[j].Name
 	})
 	sort.Slice(contract.Methods, func(i, j int) bool {
 		left, right := contract.Methods[i], contract.Methods[j]

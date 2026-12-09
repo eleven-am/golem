@@ -150,6 +150,9 @@ func (executor *generatedExecutor[P]) Execute(ctx context.Context, principal P, 
 		return Response{Errors: []Error{PresentError(ctx, err, nil, executor.report)}}
 	}
 	defer computed.close()
+	if err := computed.bindCaller(ctx, caller); err != nil {
+		return Response{Errors: []Error{PresentError(ctx, err, nil, executor.report)}}
+	}
 	hydrator := executor.newHydrator(caller)
 	computed.hydrator = hydrator
 	var customCaller *CallerCustomExecution

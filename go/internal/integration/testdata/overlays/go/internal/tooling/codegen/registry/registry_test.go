@@ -80,7 +80,13 @@ func TestEmitShellMatchesFinalCallerABI(t *testing.T) {
 	if fmt.Sprint(gotSystem) != fmt.Sprint(wantSystem) {
 		t.Fatalf("registry bootstrap system-escape ABI differs from final registry\nbootstrap: %v\nfinal:     %v\n\n%s", gotSystem, wantSystem, shell.Source)
 	}
-	wantExports := []string{"func SystemEscape", "type Caller", "type CallerAuditLogClient", "type CallerTx", "type CallerTxAuditLogClient", "type CallerTxUserClient", "type CallerUserClient", "type SystemTx", "type SystemTxAuditLogClient", "type SystemTxUserClient"}
+	readScopeType := func(name string) bool { return strings.HasPrefix(name, "ReadScope") }
+	wantReadScope := registryABI(t, final.Source, readScopeType, func(string) bool { return false })
+	gotReadScope := registryABI(t, shell.Source, readScopeType, func(string) bool { return false })
+	if fmt.Sprint(gotReadScope) != fmt.Sprint(wantReadScope) {
+		t.Fatalf("registry bootstrap read scope ABI differs from final registry\nbootstrap: %v\nfinal: %v", gotReadScope, wantReadScope)
+	}
+	wantExports := []string{"func SystemEscape", "type Caller", "type CallerAuditLogClient", "type CallerTx", "type CallerTxAuditLogClient", "type CallerTxUserClient", "type CallerUserClient", "type ReadScope", "type ReadScopeAuditLogClient", "type ReadScopeUserClient", "type SystemTx", "type SystemTxAuditLogClient", "type SystemTxUserClient"}
 	if gotExports := registryTopLevelExports(t, shell.Source); fmt.Sprint(gotExports) != fmt.Sprint(wantExports) {
 		t.Fatalf("registry bootstrap exposed unexpected top-level declarations\ngot:  %v\nwant: %v\n\n%s", gotExports, wantExports, shell.Source)
 	}
@@ -119,7 +125,7 @@ func assertRegistryShellClosed(t *testing.T, source []byte, wantImports []string
 				if !ok {
 					continue
 				}
-				if !callerTypeName(typeSpec.Name.Name) && !systemTxTypeName(typeSpec.Name.Name) {
+				if !callerTypeName(typeSpec.Name.Name) && !systemTxTypeName(typeSpec.Name.Name) && !strings.HasPrefix(typeSpec.Name.Name, "ReadScope") {
 					t.Fatalf("registry bootstrap contains type %s outside the caller and system-escape surfaces", typeSpec.Name.Name)
 				}
 				structure, ok := typeSpec.Type.(*ast.StructType)
@@ -149,7 +155,7 @@ func assertRegistryShellClosed(t *testing.T, source []byte, wantImports []string
 }
 
 func registryShellStanceRoot(name string) bool {
-	return name == "Caller" || name == "CallerTx" || name == "SystemTx"
+	return name == "Caller" || name == "CallerTx" || name == "SystemTx" || name == "ReadScope"
 }
 
 func callerABI(t *testing.T, source []byte) []string {
@@ -352,7 +358,7 @@ func TestEmitSemanticIndexesAsTypedCallerAndSystemMethods(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := string(file.Source)
-	for _, client := range []string{"CallerPostClient", "SystemPostClient", "CallerTxPostClient", "SystemTxPostClient"} {
+	for _, client := range []string{"CallerPostClient", "SystemPostClient", "CallerTxPostClient", "SystemTxPostClient", "ReadScopePostClient"} {
 		if !strings.Contains(source, "func (client "+client+"[P]) SearchByVectorRelatedPosts(") {
 			t.Fatalf("semantic generated vector search missing for %s", client)
 		}
@@ -365,7 +371,7 @@ func TestEmitSemanticIndexesAsTypedCallerAndSystemMethods(t *testing.T) {
 			t.Fatalf("semantic generated surface missing %q:\n%s", fragment, source)
 		}
 	}
-	if strings.Count(source, "SearchRelatedPosts(") != 4 || strings.Count(source, "SimilarRelatedPosts(") != 4 {
+	if strings.Count(source, "SearchRelatedPosts(") != 5 || strings.Count(source, "SimilarRelatedPosts(") != 5 {
 		t.Fatalf("provider definitions duplicated semantic methods:\n%s", source)
 	}
 }
@@ -393,7 +399,7 @@ func TestEmitFullTextIndexesAsTypedCallerAndSystemMethods(t *testing.T) {
 			t.Fatalf("full-text generated surface missing %q:\n%s", fragment, source)
 		}
 	}
-	if strings.Count(source, "TextSearchMailContent(") != 4 {
+	if strings.Count(source, "TextSearchMailContent(") != 5 {
 		t.Fatalf("provider definitions duplicated full-text methods:\n%s", source)
 	}
 	compileRegistry(t, map[string]string{

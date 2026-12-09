@@ -10,15 +10,16 @@ import (
 )
 
 type Prepared struct {
-	bundle          golem.SchemaBundle
-	historical      bool
-	compilationJSON []byte
-	operationsJSON  []byte
-	operationJSON   map[compilerir.ExtensionID][]byte
-	incarnation     bool
-	registry        func() (*Registry, error)
-	arguments       func() (*operationargs.Registry, error)
-	invalidations   func() error
+	bundle             golem.SchemaBundle
+	historical         bool
+	compilationJSON    []byte
+	operationsJSON     []byte
+	operationJSON      map[compilerir.ExtensionID][]byte
+	incarnation        bool
+	registry           func() (*Registry, error)
+	arguments          func() (*operationargs.Registry, error)
+	invalidations      func() error
+	extensionReceivers []golem.RuntimeExtensionDeclaration
 }
 
 func PrepareActive(bundle golem.SchemaBundle) (*Prepared, error) {
@@ -52,9 +53,14 @@ func newPreparation(bundle golem.SchemaBundle, historical bool) (*Prepared, erro
 	if err != nil {
 		return nil, fail(CodeContract, "contract.customOperations", "%v", err)
 	}
+	receivers, err := extensionReceiverInventory(compilation.Contract)
+	if err != nil {
+		return nil, fail(CodeContract, "contract.extensionReceivers", "%v", err)
+	}
 	prepared := &Prepared{bundle: bundle, historical: historical, compilationJSON: encoded,
 		operationsJSON: operations, operationJSON: make(map[compilerir.ExtensionID][]byte, len(compilation.Contract.CustomOperations)),
-		incarnation: compilation.Contract.DataIncarnation != nil,
+		incarnation:        compilation.Contract.DataIncarnation != nil,
+		extensionReceivers: receivers,
 	}
 	for _, operation := range compilation.Contract.CustomOperations {
 		if _, present := prepared.operationJSON[operation.ExtensionID]; present {
@@ -70,6 +76,22 @@ func newPreparation(bundle golem.SchemaBundle, historical bool) (*Prepared, erro
 	prepared.arguments = sync.OnceValues(func() (*operationargs.Registry, error) { return operationargs.New(compilation) })
 	prepared.invalidations = sync.OnceValue(func() error { return compilerir.ValidateGraphQLInvalidations(compilation.Contract) })
 	return prepared, nil
+}
+
+func extensionReceiverInventory(contract compilerir.ContractIR) ([]golem.RuntimeExtensionDeclaration, error) {
+	methods, err := compilerir.InstanceExtensionMethods(contract)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]golem.RuntimeExtensionDeclaration, len(methods))
+	for index, method := range methods {
+		result[index] = golem.RuntimeExtensionDeclaration{PackagePath: method.PackagePath, Receiver: method.Receiver.Name, Method: method.Name}
+	}
+	return result, nil
+}
+
+func (prepared *Prepared) ExtensionReceivers() []golem.RuntimeExtensionDeclaration {
+	return append([]golem.RuntimeExtensionDeclaration(nil), prepared.extensionReceivers...)
 }
 
 func preparationError(err error) error {

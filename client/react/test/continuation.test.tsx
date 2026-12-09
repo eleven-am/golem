@@ -1,10 +1,10 @@
-import { QueryClient, QueryClientProvider, type InfiniteData } from '@tanstack/react-query'
+import { QueryCache, QueryClient, QueryClientProvider, type InfiniteData, type QueryPersister } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { buildSchema, parse, validate } from 'graphql'
 import { initGraphQLTada, type ResultOf, type VariablesOf } from 'gql.tada'
 import { expect, expectTypeOf, it, vi } from 'vitest'
-import { CONTINUATION_RESPONSE_KEY, GolemClient, GolemError, OPERATION_INVALIDATION_CAPABILITY, type StreamHandlers, type ContinuationPageParam } from '@eleven-am/golem-client'
-import { GolemProvider, useGolemContinuationQuery, useGolemStaticContinuationQuery, type ResultFor, type VariablesFor } from '../src/index.js'
+import { classifyGolemError, CONTINUATION_RESPONSE_KEY, GolemClient, GolemError, OPERATION_INVALIDATION_CAPABILITY, type StreamHandlers, type ContinuationPageParam } from '@eleven-am/golem-client'
+import { GolemProvider, useGolemContinuationQuery, useGolemStaticContinuationQuery, type GolemContinuationQueryOptions, type ResultFor, type VariablesFor } from '../src/index.js'
 import { continuationManifest as manifest, continuationSDL } from '../../core/test/fixtures/continuation.js'
 import { until } from './harness.js'
 
@@ -193,3 +193,62 @@ it('keeps the mounted live list and scroll position while refreshing loaded page
     root.unmount(); options.mockRestore(); client.dispose(); subscribe.mockRestore(); queryClient.clear(); container.remove()
   }
 })
+
+const PERSISTED_FEED = 'query Feed($seed: Int!, $take: Int!) { feed: homeFeed(seed: $seed, take: $take) { items { kind index } } }'
+type PagePersister = NonNullable<GolemContinuationQueryOptions<unknown>['persister']>
+
+function PersistedStaticFeed({ persister }: { persister: PagePersister | undefined }) {
+  const query = useGolemStaticContinuationQuery(PERSISTED_FEED, { seed: 7, take: 25 }, { persister, select: (data) => data.pages.length })
+  return <p data-result>{query.isError ? classifyGolemError(query.error).kind : query.data}</p>
+}
+
+function PersistedLiveFeed({ persister }: { persister: PagePersister | undefined }) {
+  const query = useGolemContinuationQuery(PERSISTED_FEED, { seed: 7, take: 25 }, { persister, select: (data) => data.pages.length })
+  return <p data-result>{query.isError ? classifyGolemError(query.error).kind : query.data}</p>
+}
+
+for (const mode of ['live', 'static'] as const) {
+  it.each(['global', 'caller'] as const)(`preserves the %s persister and managed ${mode} continuation failure handling`, async (scope) => {
+    const failures: unknown[] = []
+    const globalPersister = vi.fn<QueryPersister>(async (queryFn, context) => queryFn(context))
+    const queryClient = new QueryClient({ queryCache: new QueryCache({ onError: (error) => failures.push(error) }), defaultOptions: { queries: { retry: false, staleTime: Infinity, persister: globalPersister } } })
+    const callerPersister = vi.fn<PagePersister>(async (queryFn, context, query) => {
+      expect(context.client).toBe(queryClient)
+      expect(queryClient.getQueryCache().find({ queryKey: context.queryKey, exact: true })).toBe(query)
+      return queryFn({ ...context, pageParam: null, direction: 'forward' })
+    })
+    const opted = { ...manifest, requiredCapabilities: [OPERATION_INVALIDATION_CAPABILITY], roots: {
+      homeFeed: { ...manifest.roots.homeFeed, invalidation: { kind: 'operation' as const, subscriptionField: 'homeFeedChanges' } },
+    } }
+    let refused = false
+    const sent = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(refused
+      ? { errors: [{ message: 'refused', extensions: { code: 'FORBIDDEN' } }] }
+      : { data: { feed: { items: [{ kind: 'accepted', index: 0 }], [CONTINUATION_RESPONSE_KEY]: null } } }), { status: refused ? 403 : 200 }))
+    const client = new GolemClient({ queryClient, url: 'http://persister-page-hook.test/graphql', manifest: opted, fetch: sent })
+    const streams: StreamHandlers[] = []
+    const subscribe = vi.spyOn(client.transport, 'subscribe').mockImplementation((_request, handlers) => {
+      streams.push(handlers)
+      return () => undefined
+    })
+    const Page = mode === 'live' ? PersistedLiveFeed : PersistedStaticFeed
+    const container = document.createElement('div'); document.body.appendChild(container)
+    const root = createRoot(container)
+    try {
+      root.render(<QueryClientProvider client={queryClient}><GolemProvider client={client}><Page persister={scope === 'caller' ? callerPersister : undefined} /></GolemProvider></QueryClientProvider>)
+      if (mode === 'live') {
+        await until(() => streams.length === 1, 5_000, 'managed persister subscription')
+        streams[0]!.onAck()
+      }
+      await until(() => container.querySelector('[data-result]')?.textContent === '1', 5_000, 'managed persister page')
+      expect(globalPersister).toHaveBeenCalledTimes(scope === 'global' ? 1 : 0)
+      expect(callerPersister).toHaveBeenCalledTimes(scope === 'caller' ? 1 : 0)
+      refused = true
+      await expect(queryClient.refetchQueries({}, { throwOnError: true })).rejects.toBeInstanceOf(GolemError)
+      await until(() => container.querySelector('[data-result]')?.textContent === 'forbidden', 5_000, 'original managed failure')
+      expect(queryClient.getQueryCache().getAll()[0]!.state.data).toBeUndefined()
+      expect(failures).toHaveLength(1)
+    } finally {
+      root.unmount(); client.dispose(); subscribe.mockRestore(); queryClient.clear(); container.remove()
+    }
+  })
+}

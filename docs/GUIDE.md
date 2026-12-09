@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.10.2`
+**Go module:** `go/v0.11.0`
 **TypeScript / React client:** `0.3.5`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.10.2
-go get github.com/eleven-am/golem/go@v0.10.2
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
+go get github.com/eleven-am/golem/go@v0.11.0
 ```
 
 Add the provider the application opens at the same version: `provider/sqlite`,
@@ -66,11 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.10.2
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.10.2
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.2
+go get github.com/eleven-am/golem/go@v0.11.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.0
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -1170,6 +1170,41 @@ everything the policy already permits. `Where` requires a predicate — there is
 no argument-free form, because "no filter" and "everything I may see" are
 different statements and golem makes you write the second one.
 
+<a id="application-value-keyset-pagination"></a>
+
+#### Value-based keyset pagination
+
+Use `golem.SeekAfter` when a checkpoint contains the ordered values themselves.
+It selects rows strictly after that boundary without looking up an anchor row:
+
+```go
+rows, err := caller.Notes.FindMany(ctx,
+    notes.Notes.OrderBy(notes.Notes.ID.Asc()),
+    golem.SeekAfter(golem.SeekValue(notes.Notes.ID, lastID)),
+    notes.Notes.Take(pageSize),
+)
+```
+
+Supply exactly one component for every effective order field, including the
+primary-key tie breakers Golem adds. For an order of `date DESC, id ASC`, pass
+both the date and ID values; the declared order determines each comparison.
+Use `golem.SeekNull(field)` for an explicitly null nullable component. Ascending
+order puts nulls first; descending order puts them last. Use values read back
+from Golem so datetime precision and provider encoding match stored values.
+
+`SeekAfter` works with `FindMany` and `FindFirst`, including relation reads. It
+retains row policy, field-ordering permissions, hooks and read limits. An anchor
+that was deleted or left the current filter does not stop traversal. The
+checkpoint is application data: validate it and retain a stable ordering and
+population boundary for the traversal. This option does not freeze changing
+rows or create an authenticated continuation token.
+
+Do not combine a seek with `Cursor`, `Skip` (including zero), `Distinct`, a
+negative `Take`, counts or semantic search. Existing selector-based `Cursor`
+keeps its inclusive semantics and still resolves its anchor row. A custom
+`PageQuery` can use `SeekAfter` internally; its public token and candidate-budget
+contracts remain unchanged.
+
 <a id="application-large-scalar-sets-and-relation-existence"></a>
 
 #### Large scalar sets and relation existence
@@ -1995,6 +2030,73 @@ queue storage requires an explicit offline upgrade after stopping all
 producers and workers. See [priority and promotion](#queue-priority-and-promotion-gov090-p11)
 and [storage inspection and upgrade](#queue-explicit-storage-upgrade-gov090-p11)
 for exact commands, supported shapes and the limits of old-worker refusal.
+
+<a id="application-extension-handler-instances"></a>
+
+##### Application-owned handler instances
+
+Register a concrete pointer receiver when extension methods need application
+services or configuration. Add its registration and roots to the schema's
+existing `DefineGraphQL` function:
+
+```go
+type Handlers struct { Prefix string }
+type GreetingArgs struct { Name string `golem:"graphql=name"` }
+
+func DefineGraphQL(graphql *golem.GraphQLSchema) {
+    golem.ExtensionReceiver[*Handlers](graphql)
+    golem.Query(graphql, "greeting", (*Handlers)(nil).Greeting)
+}
+
+func (handlers *Handlers) Greeting(_ context.Context, _ *Caller[Principal], args GreetingArgs) (string, error) {
+    return handlers.Prefix + args.Name, nil
+}
+```
+
+Regenerate, then supply the instance through the generated configuration:
+
+```go
+config.Extensions = ExtensionReceivers{
+    Handlers: &Handlers{Prefix: "Hello, "},
+}
+app, err := Open(ctx, config)
+```
+
+Every application keeps its own bindings; opening a second application does
+not replace the first application's handlers. Missing required instances fail
+startup. The application owns the supplied services' concurrency and cleanup.
+Package functions and existing model methods remain supported.
+
+Use the canonical declaration, `(*Handlers)(nil).Method`, when registering an
+operation, calling generated `Query`, `Mutate` or `Run`, or naming it in
+`golem.Within`. Golem resolves the configured instance after operation admission;
+the bound invocation does not change the grant's identity. Calling a handler
+method directly does not install Golem's operation grants or actor context.
+
+<a id="application-computed-read-scopes"></a>
+
+##### Policy-bound reads in computed fields
+
+Computed handlers can accept the generated `*ReadScope[Principal]` between
+`context.Context` and their parent argument. An ordinary computed handler then
+receives `golem.Row[Model]`; a batched handler receives `[]golem.Row[Model]` and
+returns the existing map keyed by its declared batch key. Declare the parent
+fields with `golem.Requires` as usual. These are authorized, masked rows:
+withheld or unselected fields remain unavailable through `golem.Value`.
+
+Read-scope clients expose native reads, counts, analytics and declared indexed
+search methods. They use the current caller's policies, hooks and limits. They
+do not expose writes, `Caller`, `System`, transactions, raw SQL or queue methods.
+The capability expires with its GraphQL execution and refuses retained use;
+subscription responses get a fresh execution. Finish its reads before the
+handler returns instead of keeping the scope for later background work.
+
+The subscription keeps its original audience, and native revalidation or resync
+rules still apply when authorization changes.
+
+The existing three-argument computed and key-only batch signatures remain
+supported. Batching, argument-aware request caching and invalidation after a
+write keep their existing execution scope.
 
 <a id="application-what-a-custom-operation-returns"></a>
 
@@ -6669,7 +6771,11 @@ session.set(nextSession) // a new principal/profile, or logout
 await golem.resetSession()
 ```
 
-Reset clears all cached Golem rows and page chains immediately, including inactive queries and static/continuation pages. It cancels outstanding reads, fences late responses even if an HTTP implementation ignores abort, renews transport credentials and reopens active live streams. Live refetches wait for the new acknowledgements; active static queries refetch from their initial page. Unrelated TanStack cache entries are preserved. Reset does not detect changes to arbitrary state captured by your credentials callback: call it explicitly for every principal/profile switch and logout. Raw `transport` requests share the same readiness and session fence; they do not write query-cache data. Detaching live sync closes live streams without changing the principal or cancelling independent static reads. Disposal fences all outstanding Golem reads. Core consumers must retain the returned `queryFn` and `structuralSharing` options: together they own the request and cache-commit fences. Overriding either leaves the supported recovery boundary. React hooks reserve both options.
+Reset clears all cached Golem rows and page chains immediately, including inactive queries and static/continuation pages. It cancels outstanding reads, fences late responses even if an HTTP implementation ignores abort, renews transport credentials and reopens active live streams. Live refetches wait for the new acknowledgements; active static queries refetch from their initial page. Unrelated TanStack cache entries are preserved. Reset does not detect changes to arbitrary state captured by your credentials callback: call it explicitly for every principal/profile switch and logout. Raw `transport` requests share the same readiness and session fence; they do not write query-cache data. Detaching live sync closes live streams without changing the principal or cancelling independent static reads. Disposal fences all outstanding Golem reads. Core consumers must retain the returned `queryFn`, `persister` and `structuralSharing` options: together they own managed execution, request and cache-commit fences. Pass a custom persister as the third factory argument, for example `client.queryOptions(document, variables, { persister })`; QueryClient default persisters are composed automatically. React hooks reserve these owners and accept a custom persister through their ordinary hook options.
+
+A persister may call its supplied Native query callback only during that persister invocation. Retained or concurrent callback use is cancelled; initiate later background work through `Query.fetch`. This lifetime restriction does not apply to the independently callable factory `queryFn`. Live persister cache hits still revalidate against the server after subscription acknowledgement before the result becomes current. When a live persister has already started that request, Golem awaits and uses its admitted current result without invoking the stateful Native callback again. Static reads retain TanStack’s cached-return behavior.
+
+Calling a returned `queryFn` directly performs an independent read. Its promise is session- and generation-fenced, but it does not commit its result or publish managed live-query state. Use TanStack observers or QueryClient fetch methods when the request should own the cached query lifecycle.
 
 Mutations capture their session and JSON arguments at invocation. A mutation
 queued before reset or disposal fails before dispatch. If it was already sent,
@@ -7459,6 +7565,44 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+<a id="upgrading-api-hardening"></a>
+
+### go/v0.11.0
+
+Upgrade the core, selected providers and CLI together, then regenerate using
+those matching builds and the application's existing schema/output options:
+
+```sh
+go get github.com/eleven-am/golem/go@v0.11.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
+```
+
+The example selects SQLite. Replace `provider/sqlite` with `provider/postgresql`
+for PostgreSQL, or require both when the application opens both databases.
+
+This minor release adds [value-keyset pagination](#application-value-keyset-pagination),
+[application-owned extension receivers](#application-extension-handler-instances)
+and [computed read scopes](#application-computed-read-scopes). Regeneration
+produces the typed receiver configuration and read-only clients. Existing
+package-function extensions and three-argument computed handlers remain supported.
+Supply every required handler instance through generated `Config.Extensions`;
+missing bindings fail startup. Each application owns its handlers' concurrency
+and cleanup. Computed read scopes expire with their execution, and subscription
+frames resolve current caller state while retaining native audience rules.
+
+Low-level integrations using positional struct literals must switch to keyed
+fields for `runtime.Config[P, A]` and `golem.RuntimeReadRequestInput`: this
+release adds extension bindings and a seek boundary respectively. The public
+`graphql.ComputedRequest` retains its existing two-field shape.
+
+For unchanged schema declarations, these changes require no database migration.
+Existing fixture migration files and schema/provider identities remain unchanged.
+Event and queue storage, writer defaults, restore guards and ordinary/live
+handshake requirements are unchanged. New declarations still require their
+normal generation and contract review; ship the matching generated manifest.
+Browser packages are released separately after the Go modules are verified.
 
 <a id="upgrading-bundle-startup"></a>
 

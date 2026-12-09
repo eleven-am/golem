@@ -130,6 +130,31 @@ func request(frozen golem.FrozenReadRequest, registry *schema.Registry, provider
 		}
 		input.Where = &where
 	}
+	if boundary, present := frozen.Seek(); present {
+		predicate, err := policybind.ExactPredicate(boundary, registry, providers)
+		if err != nil {
+			return readir.Request{}, fail(CodeInput, model, golem.FieldID{}, "seek boundary did not bind", err)
+		}
+		seek, err := readir.NewSeek(predicate)
+		if err != nil {
+			return readir.Request{}, fail(CodeInput, model, golem.FieldID{}, "seek boundary is invalid", err)
+		}
+		for _, component := range seek.Components() {
+			field, err := scalarField(registry, model, golem.FieldID(component.FieldID()))
+			if err != nil {
+				return readir.Request{}, err
+			}
+			if _, present := component.Value(); !present && !field.Nullable() {
+				return readir.Request{}, fail(CodeInput, model, field.ID(), "seek null requires a nullable field", nil)
+			}
+			switch field.LogicalType().Kind {
+			case compilerir.TypeBool, compilerir.TypeInt16, compilerir.TypeInt32, compilerir.TypeInt64, compilerir.TypeFloat32, compilerir.TypeFloat64, compilerir.TypeDecimal, compilerir.TypeString, compilerir.TypeUUID, compilerir.TypeDate, compilerir.TypeTime, compilerir.TypeDateTime, compilerir.TypeEnum:
+			default:
+				return readir.Request{}, fail(CodeField, model, field.ID(), "seek field has no supported scalar ordering", nil)
+			}
+		}
+		input.Seek = &seek
+	}
 	for _, publicOrder := range frozen.OrderBy() {
 		field, err := scalarField(registry, model, publicOrder.FieldID())
 		if err != nil {

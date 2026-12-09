@@ -225,6 +225,7 @@ type RequestInput struct {
 	Omit       []policyir.FieldID
 	Selector   *Selector
 	Cursor     *Cursor
+	Seek       *Seek
 	Unordered  bool
 	Hydration  *IdentityHydration
 }
@@ -242,6 +243,7 @@ type Request struct {
 	omit       []policyir.FieldID
 	selector   *Selector
 	cursor     *Cursor
+	seek       *Seek
 	unordered  bool
 	hydration  *IdentityHydration
 }
@@ -265,11 +267,14 @@ func NewRequest(input RequestInput) (Request, error) {
 	if projection < ProjectionDefault || projection > ProjectionInclude {
 		return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: projection mode is invalid")
 	}
-	if input.Unordered && (input.Operation != FindMany || len(input.OrderBy) != 0 || input.Take != nil || input.Skip != nil || len(input.Distinct) != 0 || input.Cursor != nil) {
+	if input.Unordered && (input.Operation != FindMany || len(input.OrderBy) != 0 || input.Take != nil || input.Skip != nil || len(input.Distinct) != 0 || input.Cursor != nil || input.Seek != nil) {
 		return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: an unordered request is a findMany without order, window, distinct, or cursor")
 	}
 	result := Request{operation: input.Operation, model: input.Model, projection: projection, unordered: input.Unordered}
 	if input.Hydration != nil {
+		if input.Seek != nil {
+			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: identity hydration cannot carry a seek boundary")
+		}
 		value := input.Hydration.clone()
 		if input.Operation != FindMany || value.count < 1 || value.condition.ModelID() != input.Model || input.Take == nil || *input.Take != value.count || len(input.OrderBy) != 0 || input.Skip != nil || len(input.Distinct) != 0 || input.Cursor != nil || input.Selector != nil || input.Unordered {
 			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: identity hydration requires an exact bounded lookup without ordering, skip, distinct, or cursor")
@@ -299,6 +304,16 @@ func NewRequest(input RequestInput) (Request, error) {
 		}
 		value := Cursor{selector: input.Cursor.Selector(), predicate: input.Cursor.Predicate()}
 		result.cursor = &value
+	}
+	if input.Seek != nil {
+		if input.Operation != FindFirst && input.Operation != FindMany || input.Cursor != nil || input.Skip != nil || len(input.Distinct) != 0 || input.Take != nil && *input.Take < 0 {
+			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: seek requires findFirst/findMany without cursor, skip, distinct or negative take")
+		}
+		value, err := NewSeek(input.Seek.Predicate())
+		if err != nil || value.Predicate().ModelID() != input.Model {
+			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: seek boundary does not match request model")
+		}
+		result.seek = &value
 	}
 	result.orders = append([]Order(nil), input.OrderBy...)
 	result.distinct = append([]policyir.FieldID(nil), input.Distinct...)
@@ -419,8 +434,14 @@ func (request Request) Cursor() (Cursor, bool) {
 	}
 	return Cursor{selector: request.cursor.Selector(), predicate: request.cursor.Predicate()}, true
 }
+func (request Request) Seek() (Seek, bool) {
+	if request.seek == nil {
+		return Seek{}, false
+	}
+	return *request.seek, true
+}
 func (request Request) clone() Request {
-	input := RequestInput{Operation: request.operation, Model: request.model, Where: request.where, OrderBy: request.orders, Take: request.take, Skip: request.skip, Distinct: request.distinct, Selection: request.selection, Projection: request.projection, Omit: request.omit, Selector: request.selector, Cursor: request.cursor, Unordered: request.unordered, Hydration: request.hydration}
+	input := RequestInput{Operation: request.operation, Model: request.model, Where: request.where, OrderBy: request.orders, Take: request.take, Skip: request.skip, Distinct: request.distinct, Selection: request.selection, Projection: request.projection, Omit: request.omit, Selector: request.selector, Cursor: request.cursor, Seek: request.seek, Unordered: request.unordered, Hydration: request.hydration}
 	result, _ := NewRequest(input)
 	return result
 }

@@ -172,6 +172,7 @@ func Render(plan readplan.Plan, registry *schema.Registry, provider policyir.Pro
 	from := dialect.Table(model) + " AS " + dialect.Quote(rootAlias)
 	rootWhere := fragment.SQL()
 	var cursorArgs []any
+	var paginationBoundary string
 	if cursor, present := plan.Cursor(); present {
 		cursorPrefix, cursorJoin, boundary, values, cursorPlanMap, cursorErr := renderCursor(plan, cursor, registry, provider, capabilities, dialect, model, rootAlias, physicalColumns, orders, reverse, policyir.RelationID{}, PlanAliasPhysicalAccess, policyAliases)
 		if cursorErr != nil {
@@ -181,7 +182,14 @@ func Render(plan readplan.Plan, registry *schema.Registry, provider policyir.Pro
 		cursorArgs = values
 		planMap.merge(cursorPlanMap)
 		from += cursorJoin
-		rootWhere = "(" + rootWhere + ") AND (" + boundary + ")"
+		paginationBoundary = boundary
+	}
+	if seek, present := plan.Seek(); present {
+		boundary, values, seekErr := renderValueSeek(plan, seek, registry, dialect, physicalColumns, 0)
+		if seekErr != nil {
+			return Statement{}, seekErr
+		}
+		paginationBoundary, cursorArgs = boundary, values
 	}
 	countExpressions := make([]string, len(renderedCounts))
 	countColumns := make([]CountColumn, len(renderedCounts))
@@ -200,6 +208,9 @@ func Render(plan readplan.Plan, registry *schema.Registry, provider policyir.Pro
 		relationArgs = append(relationArgs, relation.args...)
 	}
 	rootWhere = policysql.RebasePlaceholders(rootWhere, len(cursorArgs)+len(countArgs)+len(relationArgs), provider)
+	if paginationBoundary != "" {
+		rootWhere = "(" + rootWhere + ") AND (" + paginationBoundary + ")"
+	}
 	args := make([]any, 0, len(cursorArgs)+len(countArgs)+len(relationArgs)+len(rootArgs)+2)
 	args = append(args, cursorArgs...)
 	args = append(args, countArgs...)
@@ -392,41 +403,12 @@ func orderFieldIDs(orders []readir.Order) []policyir.FieldID {
 	return fields
 }
 
-func cursorBoundary(orders []readir.Order, roots map[policyir.FieldID]string, cursors []string, provider policyir.Provider, logicalTypes map[policyir.FieldID]compilerir.LogicalTypeIR, reverse bool) string {
-	terms := make([]string, 0, len(orders)+1)
-	equalPrefix := make([]string, 0, len(orders))
-	for index, order := range orders {
-		rawRoot, rawCursor := roots[order.FieldID()], cursors[index]
-		root := portableOrderOperand(provider, logicalTypes[order.FieldID()], rawRoot)
-		cursor := portableOrderOperand(provider, logicalTypes[order.FieldID()], rawCursor)
-		if rawRoot == "" || rawCursor == "" {
-			return ""
-		}
-		direction := order.Direction()
-		if reverse {
-			if direction == readir.Ascending {
-				direction = readir.Descending
-			} else {
-				direction = readir.Ascending
-			}
-		}
-		equal := "((" + root + " IS NULL AND " + cursor + " IS NULL) OR " + root + " = " + cursor + ")"
-		greater := ""
-		if direction == readir.Ascending {
-			// Ascending uses NULLS FIRST, matching renderOrders.
-			greater = "((" + cursor + " IS NULL AND " + root + " IS NOT NULL) OR (" + cursor + " IS NOT NULL AND " + root + " IS NOT NULL AND " + root + " > " + cursor + "))"
-		} else {
-			// Descending uses NULLS LAST, matching renderOrders.
-			greater = "(" + cursor + " IS NOT NULL AND (" + root + " IS NULL OR (" + root + " IS NOT NULL AND " + root + " < " + cursor + ")))"
-		}
-		parts := append(append([]string(nil), equalPrefix...), greater)
-		terms = append(terms, "("+strings.Join(parts, " AND ")+")")
-		equalPrefix = append(equalPrefix, equal)
-	}
-	// Cursor semantics are inclusive. Callers use Skip(1) to exclude the
-	// cursor row, matching the TypeScript/Prisma contract.
-	terms = append(terms, "("+strings.Join(equalPrefix, " AND ")+")")
-	return strings.Join(terms, " OR ")
+func hasNonNullOrderValue(field readplan.Field) bool {
+	_, masked := field.Mask()
+	_, sqlMasked := field.SQLMask()
+	unmasked := !field.Conditional() && !masked && !sqlMasked
+	discharged := field.Conditional() && field.DischargedByConstraint()
+	return !field.Nullable() && (unmasked || discharged)
 }
 
 func renderOrders(orders []readir.Order, fields []readplan.Field, columns map[policyir.FieldID]string, dialect policysql.Dialect, provider policyir.Provider, reverse bool) (string, string, error) {
@@ -436,13 +418,7 @@ func renderOrders(orders []readir.Order, fields []readplan.Field, columns map[po
 	for index, field := range fields {
 		aliases[field.FieldID()] = fmt.Sprintf("golem_c%d", index)
 		logicalTypes[field.FieldID()] = field.LogicalType()
-		_, masked := field.Mask()
-		_, sqlMasked := field.SQLMask()
-		unmasked := !field.Conditional() && !masked && !sqlMasked
-		// The planner's discharging constraint proves this conditional field
-		// visible throughout the authorized candidate set.
-		discharged := field.Conditional() && field.DischargedByConstraint()
-		required[field.FieldID()] = !field.Nullable() && (unmasked || discharged)
+		required[field.FieldID()] = hasNonNullOrderValue(field)
 	}
 	rootParts, outerParts := make([]string, 0, len(orders)*2), make([]string, 0, len(orders)*2)
 	for _, order := range orders {

@@ -185,6 +185,7 @@ type Plan struct {
 	skip        *int
 	distinct    []policyir.FieldID
 	cursor      *readir.Cursor
+	seek        *readir.Seek
 	fields      []Field
 	relations   []Relation
 	counts      []RelationCount
@@ -229,6 +230,12 @@ func (plan Plan) Cursor() (readir.Cursor, bool) {
 	}
 	value, err := readir.NewCursor(plan.cursor.Selector(), plan.cursor.Predicate())
 	return value, err == nil
+}
+func (plan Plan) Seek() (readir.Seek, bool) {
+	if plan.seek == nil {
+		return readir.Seek{}, false
+	}
+	return *plan.seek, true
 }
 func (plan Plan) Fields() []Field       { return cloneFields(plan.fields) }
 func (plan Plan) Relations() []Relation { return cloneRelations(plan.relations) }
@@ -426,6 +433,11 @@ func build(request readir.Request, registry *schema.Registry, policies PolicySet
 		}
 	}
 
+	if seek, present := request.Seek(); present {
+		if err := validateSeekOrder(request.ModelID(), seek, orders); err != nil {
+			return Plan{}, err
+		}
+	}
 	cursorAnchor := row
 	if !system {
 		if callerWhere, ok := request.Where(); ok {
@@ -490,6 +502,9 @@ func build(request readir.Request, registry *schema.Registry, policies PolicySet
 	}
 
 	result := Plan{operation: request.Operation(), model: model, where: authorizedWhere, anchor: cursorAnchor, orders: orders, distinct: request.Distinct(), system: system, limits: limits}
+	if seek, present := request.Seek(); present {
+		result.seek = &seek
+	}
 	if cursor, ok := request.Cursor(); ok {
 		value, cursorErr := readir.NewCursor(cursor.Selector(), cursor.Predicate())
 		if cursorErr != nil {
@@ -888,6 +903,10 @@ func failLimit(limit golem.Limit, maximum int, model policyir.ModelID, detail st
 
 func (plan Plan) clone() Plan {
 	result := plan
+	if plan.seek != nil {
+		value := *plan.seek
+		result.seek = &value
+	}
 	result.orders = plan.OrderBy()
 	result.distinct = plan.Distinct()
 	result.fields = cloneFields(plan.fields)

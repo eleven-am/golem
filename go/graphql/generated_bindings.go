@@ -27,7 +27,13 @@ func BindGeneratedComputed[M, A, R any](extensionID string, descriptor golem.Mod
 	if resolver == nil {
 		return ComputedBinding{}, fmt.Errorf("GraphQL generated computed resolver is nil")
 	}
-	return BindComputed(extensionID, func(ctx context.Context, request ComputedRequest) (any, error) {
+	return bindGeneratedComputedRow(extensionID, descriptor, false, func(ctx context.Context, _ any, parent golem.Row[M], arguments A) (R, error) {
+		return resolver(ctx, parent, arguments)
+	})
+}
+
+func bindGeneratedComputedRow[M, A, R any](extensionID string, descriptor golem.ModelDescriptor[M], scoped bool, resolver func(context.Context, any, golem.Row[M], A) (R, error)) (ComputedBinding, error) {
+	binding, err := BindComputed(extensionID, func(ctx context.Context, request ComputedRequest) (any, error) {
 		parent, err := golem.RuntimeTypedReadRow(descriptor, request.Parent)
 		if err != nil {
 			return nil, err
@@ -36,18 +42,61 @@ func BindGeneratedComputed[M, A, R any](extensionID string, descriptor golem.Mod
 		if err != nil {
 			return nil, err
 		}
-		value, err := resolver(ctx, parent, arguments)
+		value, err := resolver(ctx, ctx.Value(computedReadScopeContextKey{}), parent, arguments)
 		if err != nil {
 			return nil, err
 		}
 		return eraseGeneratedRows(value), nil
 	})
+	binding.readScope = scoped
+	return binding, err
 }
 
 // BindGeneratedBatchedComputed performs one typed loader invocation per
 // runtime batch and erases only the Row model witness from object results.
 func BindGeneratedBatchedComputed[M any, K comparable, A, R any](extensionID string, descriptor golem.ModelDescriptor[M], key golem.ScalarColumn[M, K], loader func(context.Context, []K, A) (map[K]R, error), codec func(K) (string, error)) (ComputedBinding, error) {
-	if key == nil || loader == nil {
+	if loader == nil {
+		return ComputedBinding{}, fmt.Errorf("GraphQL generated batched computed binding is incomplete")
+	}
+	return bindGeneratedComputedBatch(extensionID, descriptor, key, codec, false, func(ctx context.Context, batch generatedComputedBatch[M, K], arguments A) (map[K]R, error) {
+		return loader(ctx, batch.keys, arguments)
+	})
+}
+
+func BindGeneratedScopedComputed[M, S, A, R any](extensionID string, descriptor golem.ModelDescriptor[M], resolver func(context.Context, S, golem.Row[M], A) (R, error)) (ComputedBinding, error) {
+	if resolver == nil {
+		return ComputedBinding{}, fmt.Errorf("GraphQL generated computed resolver is nil")
+	}
+	return bindGeneratedComputedRow(extensionID, descriptor, true, func(ctx context.Context, rawScope any, parent golem.Row[M], arguments A) (R, error) {
+		scope, valid := rawScope.(S)
+		if !valid {
+			var zero R
+			return zero, fmt.Errorf("GraphQL computed read scope does not match the generated resolver")
+		}
+		return resolver(ctx, scope, parent, arguments)
+	})
+}
+
+func BindGeneratedScopedBatchedComputed[M any, K comparable, S, A, R any](extensionID string, descriptor golem.ModelDescriptor[M], key golem.ScalarColumn[M, K], loader func(context.Context, S, []golem.Row[M], A) (map[K]R, error), codec func(K) (string, error)) (ComputedBinding, error) {
+	if loader == nil {
+		return ComputedBinding{}, fmt.Errorf("GraphQL generated batched computed binding is incomplete")
+	}
+	return bindGeneratedComputedBatch(extensionID, descriptor, key, codec, true, func(ctx context.Context, batch generatedComputedBatch[M, K], arguments A) (map[K]R, error) {
+		scope, valid := ctx.Value(computedReadScopeContextKey{}).(S)
+		if !valid {
+			return nil, fmt.Errorf("GraphQL computed read scope does not match the generated loader")
+		}
+		return loader(ctx, scope, batch.parents, arguments)
+	})
+}
+
+type generatedComputedBatch[M any, K comparable] struct {
+	parents []golem.Row[M]
+	keys    []K
+}
+
+func bindGeneratedComputedBatch[M any, K comparable, A, R any](extensionID string, descriptor golem.ModelDescriptor[M], key golem.ScalarColumn[M, K], codec func(K) (string, error), scoped bool, loader func(context.Context, generatedComputedBatch[M, K], A) (map[K]R, error)) (ComputedBinding, error) {
+	if key == nil {
 		return ComputedBinding{}, fmt.Errorf("GraphQL generated batched computed binding is incomplete")
 	}
 	keyFor := func(parent golem.RuntimeModelRow) (K, string, bool, error) {
@@ -74,7 +123,7 @@ func BindGeneratedBatchedComputed[M any, K comparable, A, R any](extensionID str
 		}
 		return value, encoded, true, nil
 	}
-	return BindBatchedComputed(extensionID,
+	binding, err := BindBatchedComputed(extensionID,
 		func(_ context.Context, request ComputedRequest) (string, bool, error) {
 			_, encoded, present, err := keyFor(request.Parent)
 			return encoded, present, err
@@ -85,6 +134,7 @@ func BindGeneratedBatchedComputed[M any, K comparable, A, R any](extensionID str
 				return nil, err
 			}
 			keys := make([]K, len(parents))
+			rows := make([]golem.Row[M], len(parents))
 			encoded := make([]string, len(parents))
 			for index, parent := range parents {
 				value, cacheKey, present, keyErr := keyFor(parent.Parent())
@@ -95,8 +145,13 @@ func BindGeneratedBatchedComputed[M any, K comparable, A, R any](extensionID str
 					return nil, keyErr
 				}
 				keys[index], encoded[index] = value, cacheKey
+				row, rowErr := golem.RuntimeTypedReadRow(descriptor, parent.Parent())
+				if rowErr != nil {
+					return nil, rowErr
+				}
+				rows[index] = row
 			}
-			loaded, err := loader(ctx, keys, typedArguments)
+			loaded, err := loader(ctx, generatedComputedBatch[M, K]{parents: rows, keys: keys}, typedArguments)
 			if err != nil {
 				return nil, err
 			}
@@ -110,6 +165,8 @@ func BindGeneratedBatchedComputed[M any, K comparable, A, R any](extensionID str
 			}
 			return result, nil
 		})
+	binding.readScope = scoped
+	return binding, err
 }
 
 func generatedArguments[A any](arguments []ComputedArgument) (A, error) {
@@ -188,17 +245,22 @@ func bindGeneratedCustomContract[M, C, A, R any](bundle golem.SchemaBundle, oper
 		return CustomBinding{}, err
 	}
 	var resultType compilerir.GraphQLTypeIR
+	var attached compilerir.AttachedMethodIR
 	var operationName string
 	found := false
 	for _, contract := range compilation.Contract.CustomOperations {
 		if string(contract.ExtensionID) == spec.ExtensionID && contract.Operation == compilerir.CustomOperationKind(operation) {
 			resultType, found = contract.Result, true
+			attached = contract.Resolver
 			operationName = contract.Name
 			break
 		}
 	}
 	if !found {
 		return CustomBinding{}, fmt.Errorf("GraphQL custom result contract %s is absent", spec.ExtensionID)
+	}
+	if attached.PackagePath != spec.ResolverPackage || attached.Name != spec.ResolverName {
+		return CustomBinding{}, fmt.Errorf("GraphQL custom binding differs from its attached resolver")
 	}
 	leaf := resultType
 	for leaf.Kind == compilerir.GraphQLTypeList && leaf.Element != nil {
@@ -220,10 +282,12 @@ func bindGeneratedCustomContract[M, C, A, R any](bundle golem.SchemaBundle, oper
 		}
 		return normalizeGeneratedResult[M](compilation, resultType, any(value), modelResult)
 	}
-	if operation == CustomQuery {
-		return BindCustomQuery(spec, decode, resolver, encode)
+	binding, err := bindCustom(operation, spec, decode, resolver, encode, attached.Instance)
+	if err != nil {
+		return CustomBinding{}, err
 	}
-	return BindCustomMutation(spec, decode, resolver, encode)
+	binding.resolver = attached
+	return binding, nil
 }
 
 func normalizeGeneratedResult[M any](compilation compilerir.CompilationIR, typ compilerir.GraphQLTypeIR, value any, modelResult bool) (any, error) {

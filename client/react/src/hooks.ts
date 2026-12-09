@@ -16,11 +16,15 @@ import {
   type UseQueryOptions,
   type UseQueryResult,
 } from '@tanstack/react-query'
-import type { ContinuationPageParam, Cursor } from '@eleven-am/golem-client'
+import type { ContinuationPageParam, Cursor, GolemReadExecutionOptions } from '@eleven-am/golem-client'
 import { useGolemClient } from './context.js'
 import type { GolemDocument, ResultFor, VariablesFor } from './types.js'
 
 type Variables = Readonly<Record<string, unknown>>
+
+function readExecution(persister: unknown): GolemReadExecutionOptions {
+  return { persister: persister as GolemReadExecutionOptions['persister'] }
+}
 
 export type GolemQueryOptions<TData, TSelected = TData> = Omit<UseQueryOptions<TData, Error, TSelected, readonly unknown[]>, 'queryKey' | 'queryFn' | 'meta' | 'structuralSharing'>
 
@@ -43,7 +47,8 @@ export function useGolemQuery<TDocument extends GolemDocument, TSelected = Resul
 ): UseQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
-  const base = useMemo(() => client.queryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
+  const persister = options?.persister
+  const base = useMemo(() => client.queryOptions(document, (variables ?? {}) as Variables, readExecution(persister)), [client, document, variablesHash, persister])
   return useQuery({ ...options, ...base } as UseQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[]>)
 }
 
@@ -54,7 +59,8 @@ export function useGolemStaticQuery<TDocument extends GolemDocument, TSelected =
 ): UseQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
-  const base = useMemo(() => client.staticQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
+  const persister = options?.persister
+  const base = useMemo(() => client.staticQueryOptions(document, (variables ?? {}) as Variables, readExecution(persister)), [client, document, variablesHash, persister])
   return useQuery({ ...options, ...base } as UseQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[]>)
 }
 
@@ -65,7 +71,8 @@ export function useGolemInfiniteQuery<TDocument extends GolemDocument, TSelected
 ): UseInfiniteQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
-  const base = useMemo(() => client.infiniteQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
+  const persister = options?.persister
+  const base = useMemo(() => client.infiniteQueryOptions(document, (variables ?? {}) as Variables, readExecution(persister)), [client, document, variablesHash, persister])
   return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[], Cursor | null>)
 }
 
@@ -76,7 +83,8 @@ export function useGolemStaticInfiniteQuery<TDocument extends GolemDocument, TSe
 ): UseInfiniteQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
-  const base = useMemo(() => client.staticInfiniteQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
+  const persister = options?.persister
+  const base = useMemo(() => client.staticInfiniteQueryOptions(document, (variables ?? {}) as Variables, readExecution(persister)), [client, document, variablesHash, persister])
   return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[], Cursor | null>)
 }
 
@@ -87,7 +95,8 @@ export function useGolemContinuationQuery<TDocument extends GolemDocument, TSele
 ): UseInfiniteQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
-  const base = useMemo(() => client.continuationQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
+  const persister = options?.persister
+  const base = useMemo(() => client.continuationQueryOptions(document, (variables ?? {}) as Variables, readExecution(persister)), [client, document, variablesHash, persister])
   return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[], ContinuationPageParam>)
 }
 
@@ -98,7 +107,8 @@ export function useGolemStaticContinuationQuery<TDocument extends GolemDocument,
 ): UseInfiniteQueryResult<TSelected, Error> {
   const client = useGolemClient()
   const variablesHash = hashKey([variables ?? {}])
-  const base = useMemo(() => client.staticContinuationQueryOptions(document, (variables ?? {}) as Variables), [client, document, variablesHash])
+  const persister = options?.persister
+  const base = useMemo(() => client.staticContinuationQueryOptions(document, (variables ?? {}) as Variables, readExecution(persister)), [client, document, variablesHash, persister])
   return useInfiniteQuery({ ...options, ...base } as unknown as UseInfiniteQueryOptions<ResultFor<TDocument>, Error, TSelected, readonly unknown[], ContinuationPageParam>)
 }
 

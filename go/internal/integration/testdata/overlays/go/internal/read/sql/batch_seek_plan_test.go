@@ -118,7 +118,7 @@ func openBatchSeekSQLite(tb testing.TB, fixture schematest.Fixture) *sqlx.DB {
 
 func openBatchSeekPostgreSQL(tb testing.TB, fixture schematest.Fixture) *sqlx.DB {
 	tb.Helper()
-	database, err := sqlx.Open("pgx", testenv.DisposablePostgreSQL(tb, testenv.PostgreSQLDSNVariable))
+	database, err := testproviders.PostgreSQL().Open(context.Background(), testenv.DisposablePostgreSQL(tb, testenv.PostgreSQLDSNVariable))
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -204,10 +204,14 @@ func TestPostgreSQLBatchRelationReadsOnlyEachParentsPage(t *testing.T) {
 }
 
 type batchSeekPGNode struct {
-	RelationName string            `json:"Relation Name"`
-	ActualRows   float64           `json:"Actual Rows"`
-	ActualLoops  float64           `json:"Actual Loops"`
-	Plans        []batchSeekPGNode `json:"Plans"`
+	RelationName              string            `json:"Relation Name"`
+	IndexName                 string            `json:"Index Name"`
+	IndexCondition            string            `json:"Index Cond"`
+	RowsRemovedByFilter       float64           `json:"Rows Removed by Filter"`
+	RowsRemovedByIndexRecheck float64           `json:"Rows Removed by Index Recheck"`
+	ActualRows                float64           `json:"Actual Rows"`
+	ActualLoops               float64           `json:"Actual Loops"`
+	Plans                     []batchSeekPGNode `json:"Plans"`
 }
 
 func (node batchSeekPGNode) walk(visit func(batchSeekPGNode)) {

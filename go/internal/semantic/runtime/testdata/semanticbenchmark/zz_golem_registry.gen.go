@@ -48,6 +48,51 @@ func GolemGeneratedApplicationDescriptors() (golem.ApplicationDescriptors, error
 	)
 }
 
+type ReadScope[P any] struct {
+	Documents ReadScopeDocumentClient[P]
+}
+
+func golemGeneratedReadScope[P any](inner *golemruntime.ReadScope[P, Actor]) *ReadScope[P] {
+	result := &ReadScope[P]{}
+	result.Documents = ReadScopeDocumentClient[P]{runtime: inner}
+	return result
+}
+
+type ReadScopeDocumentClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeDocumentClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Document]) ([]golem.Row[Document], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedDocumentDescriptor, options...)
+}
+func (client ReadScopeDocumentClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Document]) (golem.Row[Document], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedDocumentDescriptor, options...)
+}
+func (client ReadScopeDocumentClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Document], options ...golem.ReadOption[Document]) (golem.Row[Document], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedDocumentDescriptor, selector, options...)
+}
+func (client ReadScopeDocumentClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Document]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedDocumentDescriptor, options...)
+}
+func (client ReadScopeDocumentClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Document]) (golem.AggregateResult[Document], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedDocumentDescriptor, request)
+}
+func (client ReadScopeDocumentClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Document]) ([]golem.GroupRow[Document], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedDocumentDescriptor, request)
+}
+func (client ReadScopeDocumentClient[P]) SearchContent(ctx context.Context, query string, take int, where ...golem.Predicate[Document]) ([]golem.SemanticResult[Document], error) {
+	return golemruntime.ReadScopeSearch(ctx, client.runtime, GolemGeneratedDocumentDescriptor, "content", query, take, where...)
+}
+func (client ReadScopeDocumentClient[P]) SimilarContent(ctx context.Context, source golem.UniqueSelectorValue[Document], take int, where ...golem.Predicate[Document]) ([]golem.SemanticResult[Document], error) {
+	return golemruntime.ReadScopeSimilar(ctx, client.runtime, GolemGeneratedDocumentDescriptor, "content", source, take, where...)
+}
+func (client ReadScopeDocumentClient[P]) SearchByVectorContent(ctx context.Context, query embedding.QueryVector, take int, where ...golem.Predicate[Document]) ([]golem.SemanticResult[Document], error) {
+	return golemruntime.ReadScopeSearchByVector(ctx, client.runtime, GolemGeneratedDocumentDescriptor, "content", query, take, where...)
+}
+func (client ReadScopeDocumentClient[P]) VectorsContent(ctx context.Context, sources ...golem.UniqueSelectorValue[Document]) ([]golem.ReadValue[embedding.QueryVector], error) {
+	return golemruntime.ReadScopeVectors(ctx, client.runtime, GolemGeneratedDocumentDescriptor, "content", sources...)
+}
+
 type Config[P any] struct {
 	Database                 *provider.Database
 	Embeddings               embedding.Registry
@@ -82,6 +127,20 @@ type Caller[P any] struct {
 	runtime   *golemruntime.Caller[P, Actor]
 	Documents CallerDocumentClient[P]
 }
+
+func (caller *Caller[P]) GolemGraphQLResolveExtension(declaration any) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.ResolveCallerExtension(caller.runtime, declaration)
+}
+func (caller *Caller[P]) GolemGraphQLCustomContext(ctx context.Context) context.Context {
+	if caller == nil {
+		return ctx
+	}
+	return golemruntime.CallerOperationContext(ctx, caller.runtime)
+}
+
 type System[P any] struct {
 	runtime   golemruntime.System[P, Actor]
 	Documents SystemDocumentClient[P]
@@ -441,9 +500,13 @@ func (app *App[P]) ForPrincipal(ctx context.Context, principal P) (*Caller[P], e
 	if err != nil {
 		return nil, err
 	}
+	return golemGeneratedCaller(inner), nil
+}
+
+func golemGeneratedCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
 	result := &Caller[P]{runtime: inner}
 	result.Documents = CallerDocumentClient[P]{runtime: inner}
-	return result, nil
+	return result
 }
 
 func Query[P, Args, R any](ctx context.Context, caller *Caller[P], resolver func(context.Context, *Caller[P], Args) (R, error), arguments Args) (R, error) {
@@ -451,7 +514,11 @@ func Query[P, Args, R any](ctx context.Context, caller *Caller[P], resolver func
 	if caller == nil || resolver == nil {
 		return zero, fmt.Errorf("P5_CUSTOM_OPERATION: caller and resolver are required")
 	}
-	return resolver(golemruntime.CallerOperationContext(ctx, caller.runtime), caller, arguments)
+	invoke, err := golemruntime.ResolveCallerExtension(caller.runtime, resolver)
+	if err != nil {
+		return zero, err
+	}
+	return invoke(golemruntime.CallerOperationContext(ctx, caller.runtime), caller, arguments)
 }
 
 func (app *App[P]) System() System[P] {

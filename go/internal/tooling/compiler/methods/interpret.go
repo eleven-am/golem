@@ -95,6 +95,18 @@ func interpret(ctx context.Context, config Config) (result Result) {
 	// Named transport registrations are shared by schema roots and model
 	// computed declarations, regardless of source or model traversal order.
 	objectTypes := make(map[string]ir.GraphQLTypeIR)
+	var receiverDiagnostics []ir.Diagnostic
+	config.extensionReceivers, receiverDiagnostics = collectExtensionReceivers(config, loaded)
+	result.Diagnostics = append(result.Diagnostics, receiverDiagnostics...)
+	for receiver := range config.extensionReceivers {
+		result.ExtensionReceivers = append(result.ExtensionReceivers, receiver)
+	}
+	sort.Slice(result.ExtensionReceivers, func(i, j int) bool {
+		if result.ExtensionReceivers[i].PackagePath != result.ExtensionReceivers[j].PackagePath {
+			return result.ExtensionReceivers[i].PackagePath < result.ExtensionReceivers[j].PackagePath
+		}
+		return result.ExtensionReceivers[i].Name < result.ExtensionReceivers[j].Name
+	})
 	if !typeErrored {
 		custom, definitions, customDiagnostics := interpretGraphQLSchema(config, loaded)
 		result.GraphQLCustom = append(result.GraphQLCustom, custom...)
@@ -213,7 +225,7 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 	if function, ok := scope.Lookup("FactTemplate").(*types.Func); ok {
 		result.functions[function] = "FactTemplate"
 	}
-	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "Subscriptions", "DeleteSnapshot", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
+	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "Subscriptions", "DeleteSnapshot", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
 		if fn, ok := scope.Lookup(name).(*types.Func); ok {
 			result.functions[fn] = name
 		}

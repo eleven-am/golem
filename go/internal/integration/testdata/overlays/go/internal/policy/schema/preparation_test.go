@@ -6,7 +6,43 @@ import (
 	"testing"
 
 	"github.com/eleven-am/golem/go/golem"
+	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 )
+
+func TestPreparedExtensionReceiversAreCompleteDeduplicatedAndOwned(t *testing.T) {
+	method := func(name string) compilerir.AttachedMethodIR {
+		return compilerir.AttachedMethodIR{Instance: true, PackagePath: "example.test/app", Receiver: compilerir.GoNamedTypeIR{PackagePath: "example.test/app", Name: "Handlers"}, Name: name}
+	}
+	codec := method("CacheKey")
+	contract := compilerir.ContractIR{
+		ExtensionReceivers: []compilerir.GoNamedTypeIR{{PackagePath: "example.test/app", Name: "Handlers"}},
+		CustomOperations:   []compilerir.CustomOperationContractIR{{Resolver: method("Query")}, {Resolver: method("Mutation")}, {Resolver: compilerir.AttachedMethodIR{PackagePath: "example.test/app", Name: "Legacy"}}},
+		TxOperations:       []compilerir.TxOperationContractIR{{Operation: method("Run")}},
+		Models:             []compilerir.ModelContractIR{{Computed: []compilerir.ComputedFieldContractIR{{Resolver: method("Computed")}, {Resolver: method("Batch"), Batch: &compilerir.ComputedBatchContractIR{Loader: method("Batch"), CacheKey: &codec}}}}},
+	}
+	receivers, err := extensionReceiverInventory(contract)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared := &Prepared{extensionReceivers: receivers}
+	first := prepared.ExtensionReceivers()
+	if len(first) != 6 {
+		t.Fatalf("required instance methods = %d, want 6", len(first))
+	}
+	for index, name := range []string{"Batch", "CacheKey", "Computed", "Mutation", "Query", "Run"} {
+		if first[index] != (golem.RuntimeExtensionDeclaration{PackagePath: "example.test/app", Receiver: "Handlers", Method: name}) {
+			t.Fatalf("instance declaration %d = %#v", index, first[index])
+		}
+	}
+	first[0].Method = "corrupted"
+	if prepared.ExtensionReceivers()[0].Method != "Batch" {
+		t.Fatal("returned inventory mutated prepared metadata")
+	}
+	contract.CustomOperations[0].Resolver.Receiver = compilerir.GoNamedTypeIR{}
+	if _, err := extensionReceiverInventory(contract); err == nil {
+		t.Fatal("malformed instance receiver was admitted")
+	}
+}
 
 func TestBundlePreparationReusesImmutableRegistry(t *testing.T) {
 	bundle, _ := testBundle(t)

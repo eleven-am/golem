@@ -22,15 +22,16 @@ import (
 // Config contains the resolved model graph and the package locations needed
 // to type-check the registered model packages on a clean checkout.
 type Config struct {
-	Dir             string
-	ModulePath      string
-	Env             []string
-	Compilation     ir.CompilationIR
-	Packages        []modelcodegen.PackageSpec
-	Bootstrap       modelcodegen.Result
-	Registry        *schemaexpr.Registry
-	IDRegistry      *ir.IDRegistry
-	GolemImportPath string
+	extensionReceivers map[ir.GoNamedTypeIR]bool
+	Dir                string
+	ModulePath         string
+	Env                []string
+	Compilation        ir.CompilationIR
+	Packages           []modelcodegen.PackageSpec
+	Bootstrap          modelcodegen.Result
+	Registry           *schemaexpr.Registry
+	IDRegistry         *ir.IDRegistry
+	GolemImportPath    string
 	// TolerateTypeErrors continues past P1_METHOD_TYPECHECK diagnostics so a
 	// caller can recover the declared model surface while the supplied
 	// bootstrap is still incomplete. The diagnostics are still returned, and
@@ -53,6 +54,7 @@ type RelationOptionDeclaration struct {
 }
 
 type Result struct {
+	ExtensionReceivers    []ir.GoNamedTypeIR
 	Advanced              []keyindex.AdvancedModelDeclarations
 	RelationOptions       []RelationOptionDeclaration
 	OptimisticConcurrency []compilerconcurrency.Declaration

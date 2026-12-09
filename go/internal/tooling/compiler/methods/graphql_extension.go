@@ -139,7 +139,7 @@ func interpretGraphQLSchema(config Config, loaded loaded) ([]graphqlextension.Cu
 		}
 		kind := ir.CustomOperationKind("")
 		switch entry.callOperation(call) {
-		case "Output", "Input":
+		case "Output", "Input", "ExtensionReceiver":
 			continue
 		case "PageQuery":
 			if operation, definition, valid := entry.evalPageOperation(call, parameter, definitions); valid {
@@ -195,15 +195,16 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 		if !valid {
 			return
 		}
-		if !validComputedCallable(signature, model, resultWitness, in.config.GolemImportPath) {
-			in.errorAt("P5_COMPUTED_SIGNATURE", "computed resolver must be func(context.Context, golem.Row[Model], Args) (Result, error)", call.Args[resolverIndex])
+		callable.ReadScope = validScopedComputedCallable(signature, model, resultWitness, in.config.GolemImportPath, in.config.Compilation.Model.Schema.PackagePath)
+		if !callable.ReadScope && !validComputedCallable(signature, model, resultWitness, in.config.GolemImportPath) {
+			in.errorAt("P5_COMPUTED_SIGNATURE", "computed resolver must accept context, an optional generated ReadScope, Row[Model], and Args and return (Result, error)", call.Args[resolverIndex])
 			return
 		}
-		arguments, valid = in.graphQLArguments(signature.Params().At(2).Type(), false, call.Args[resolverIndex])
+		arguments, valid = in.graphQLArguments(signature.Params().At(signature.Params().Len()-1).Type(), false, call.Args[resolverIndex])
 		if !valid {
 			return
 		}
-		if callable.Receiver != in.model.Go {
+		if callable.Receiver != in.model.Go && !callable.Instance {
 			in.errorAt("P5_COMPUTED_RECEIVER", "computed resolver must be an exact method on the extended model", call.Args[resolverIndex])
 			return
 		}
@@ -219,11 +220,12 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 			return
 		}
 		keyType := in.modelFieldType(model, keySymbol.Name)
-		if keyType == nil || !validBatchCallable(signature, keyType, resultWitness, in.config.GolemImportPath) {
-			in.errorAt("P5_COMPUTED_BATCH_SIGNATURE", "batch loader must be func(context.Context, []Key, Args) (map[Key]Result, error)", call.Args[4])
+		callable.ReadScope = validScopedBatchCallable(signature, model, keyType, resultWitness, in.config.GolemImportPath, in.config.Compilation.Model.Schema.PackagePath)
+		if keyType == nil || (!callable.ReadScope && !validBatchCallable(signature, keyType, resultWitness, in.config.GolemImportPath)) {
+			in.errorAt("P5_COMPUTED_BATCH_SIGNATURE", "batch loader must accept (context, []Key, Args) or (context, *ReadScope[Principal], []Row[Model], Args), returning (map[Key]Result, error)", call.Args[4])
 			return
 		}
-		arguments, valid = in.graphQLArguments(signature.Params().At(2).Type(), false, call.Args[4])
+		arguments, valid = in.graphQLArguments(signature.Params().At(signature.Params().Len()-1).Type(), false, call.Args[4])
 		if !valid {
 			return
 		}
@@ -277,8 +279,8 @@ func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.
 	if !valid {
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}
-	if callable.Receiver != (ir.GoNamedTypeIR{}) || callable.PackagePath != in.pkg.PkgPath {
-		in.errorAt("P5_CUSTOM_RESOLVER", "custom operation resolver must be a package function in the schema package", call.Args[2])
+	if (callable.Receiver != (ir.GoNamedTypeIR{}) && !callable.Instance) || callable.PackagePath != in.pkg.PkgPath {
+		in.errorAt("P5_CUSTOM_RESOLVER", "custom operation resolver must be a schema function or a declared extension receiver method", call.Args[2])
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}
 	if !validCustomCallable(signature, in.pkg.PkgPath) {
@@ -676,7 +678,21 @@ func (in *interpreter) graphQLModelName(value types.Type) (string, bool) {
 	return "", false
 }
 
+type callableReference struct {
+	method    ir.AttachedMethodIR
+	signature *types.Signature
+	function  *types.Func
+}
+
 func (in *interpreter) callable(expression ast.Expr, kind string) (ir.AttachedMethodIR, *types.Signature, bool) {
+	reference, valid := in.resolveCallable(expression, kind)
+	if !valid {
+		in.errorAt("P5_EXTENSION_RESOLVER", "resolver must be a direct named function or method value", unparen(expression))
+	}
+	return reference.method, reference.signature, valid
+}
+
+func (in *interpreter) resolveCallable(expression ast.Expr, kind string) (callableReference, bool) {
 	expression = unparen(expression)
 	var function *types.Func
 	var receiver ir.GoNamedTypeIR
@@ -696,10 +712,10 @@ func (in *interpreter) callable(expression ast.Expr, kind string) (ir.AttachedMe
 	}
 	signature, _ := in.pkg.TypesInfo.TypeOf(expression).(*types.Signature)
 	if function == nil || signature == nil || function.Pkg() == nil {
-		in.errorAt("P5_EXTENSION_RESOLVER", "resolver must be a direct named function or method value", expression)
-		return ir.AttachedMethodIR{}, nil, false
+		return callableReference{}, false
 	}
-	return ir.AttachedMethodIR{PackagePath: function.Pkg().Path(), Receiver: receiver, Name: function.Name(), Kind: kind}, signature, true
+	method := ir.AttachedMethodIR{PackagePath: function.Pkg().Path(), Receiver: receiver, Name: function.Name(), Kind: kind, Instance: in.config.extensionReceivers[receiver]}
+	return callableReference{method: method, signature: signature, function: function}, true
 }
 
 func (in *interpreter) isParameter(expression ast.Expr, parameter *types.Var) bool {
@@ -760,6 +776,25 @@ func pointerElem(pointer *types.Pointer) types.Type {
 
 func validComputedCallable(signature *types.Signature, model *types.Named, result types.Type, golemPath string) bool {
 	return signature != nil && signature.Params().Len() == 3 && signature.Results().Len() == 2 && isContext(signature.Params().At(0).Type()) && isRowOf(signature.Params().At(1).Type(), model, golemPath) && types.Identical(signature.Results().At(0).Type(), result) && isError(signature.Results().At(1).Type())
+}
+
+func isReadScopePointer(value types.Type, schemaPackage string) bool {
+	pointer, _ := types.Unalias(value).(*types.Pointer)
+	named, _ := pointerElem(pointer).(*types.Named)
+	return named != nil && named.Origin().Obj().Pkg() != nil && named.Origin().Obj().Pkg().Path() == schemaPackage && named.Origin().Obj().Name() == "ReadScope" && named.TypeArgs().Len() == 1
+}
+
+func validScopedComputedCallable(signature *types.Signature, model *types.Named, result types.Type, golemPath, schemaPackage string) bool {
+	return signature != nil && !signature.Variadic() && signature.Params().Len() == 4 && signature.Results().Len() == 2 && isContext(signature.Params().At(0).Type()) && isReadScopePointer(signature.Params().At(1).Type(), schemaPackage) && isRowOf(signature.Params().At(2).Type(), model, golemPath) && types.Identical(signature.Results().At(0).Type(), result) && isError(signature.Results().At(1).Type())
+}
+
+func validScopedBatchCallable(signature *types.Signature, model *types.Named, key, result types.Type, golemPath, schemaPackage string) bool {
+	if key == nil || signature == nil || signature.Variadic() || signature.Params().Len() != 4 || signature.Results().Len() != 2 || !isContext(signature.Params().At(0).Type()) || !isReadScopePointer(signature.Params().At(1).Type(), schemaPackage) || !isError(signature.Results().At(1).Type()) {
+		return false
+	}
+	parents, _ := signature.Params().At(2).Type().(*types.Slice)
+	values, _ := signature.Results().At(0).Type().(*types.Map)
+	return parents != nil && values != nil && isRowOf(parents.Elem(), model, golemPath) && types.Identical(values.Key(), key) && types.Identical(values.Elem(), result)
 }
 
 func validBatchCallable(signature *types.Signature, key, result types.Type, golemPath string) bool {

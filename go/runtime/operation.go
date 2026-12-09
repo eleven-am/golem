@@ -23,7 +23,11 @@ func RunCallerOperation[P, A, C, Args, R any](ctx context.Context, caller *Calle
 		return zero, fmt.Errorf("P5_CUSTOM_OPERATION: resolver and caller wrapper are required")
 	}
 	return runCallerOperation(ctx, caller, resolver, func(ctx context.Context, scoped *Caller[P, A]) (R, error) {
-		return resolver(ctx, wrap(scoped), arguments)
+		invoke, err := ResolveCallerExtension(scoped, resolver)
+		if err != nil {
+			return zero, err
+		}
+		return invoke(ctx, wrap(scoped), arguments)
 	})
 }
 

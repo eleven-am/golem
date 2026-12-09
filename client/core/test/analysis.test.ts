@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/query-core'
 import { Kind, getOperationAST, parse, parseValue, print, type DocumentNode } from 'graphql'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { DocumentAnalyzer, GolemClient, GolemDocumentError, GolemMultipleOperationsError, analyzeMutation, GolemNotLiveError, assertLive, streamRequest, type MutateOptions } from '../src/index.js'
+import { DocumentAnalyzer, GolemClient, GolemDocumentError, GolemMultipleOperationsError, analyzeMutation, GolemNotLiveError, assertLive, streamRequest, type GolemReadExecutionOptions, type MutateOptions } from '../src/index.js'
 import {
   socialHiddenCommentInverse,
   socialManifest,
@@ -383,9 +383,9 @@ describe('document handling', () => {
     const client = new GolemClient({ queryClient: new QueryClient(), url: 'ws://unused/graphql', manifest: socialManifest })
     type Document = DocumentNode | string
     type Variables = Readonly<Record<string, unknown>>
-    expectTypeOf(client.queryOptions).parameters.toEqualTypeOf<[Document, Variables?]>()
-    expectTypeOf(client.infiniteQueryOptions).parameters.toEqualTypeOf<[Document, Variables?]>()
-    expectTypeOf(client.staticQueryOptions).parameters.toEqualTypeOf<[Document, Variables?]>()
+    expectTypeOf(client.queryOptions).parameters.toEqualTypeOf<[Document, Variables?, GolemReadExecutionOptions?]>()
+    expectTypeOf(client.infiniteQueryOptions).parameters.toEqualTypeOf<[Document, Variables?, GolemReadExecutionOptions?]>()
+    expectTypeOf(client.staticQueryOptions).parameters.toEqualTypeOf<[Document, Variables?, GolemReadExecutionOptions?]>()
     expectTypeOf(client.mutate).parameters.toEqualTypeOf<[Document, Variables?, (AbortSignal | MutateOptions)?]>()
     expectTypeOf(DocumentAnalyzer.prototype.analyze).parameters.toEqualTypeOf<[Document]>()
     client.dispose()

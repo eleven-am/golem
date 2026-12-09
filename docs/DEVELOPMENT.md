@@ -99,6 +99,56 @@ Keep application adoption work outside Golem's task list. Consumer fixtures in
 this repository test Golem's compatibility boundaries; they do not certify an
 application migration or production deployment.
 
+## Instance extensions and computed read scopes
+
+Explicit receiver declarations belong to compiler IR. They survive initial
+bootstrap discovery so same-package application setup can reference generated
+configuration types. Used instance methods have a canonical declaration identity
+separate from the configured invocation. The shared IR inventory feeds both
+registry generation and the existing prepared-schema cache. Runtime startup
+validates the application's opaque binding catalog against that cached inventory;
+it must not decode the full compilation on every Open.
+
+Generated `Config.Extensions` carries typed application-owned receivers. Their
+bound methods stay outside immutable schema preparation and belong to one App.
+Direct operations, public custom registries, HTTP roots and page dispatch retain
+canonical admission/grant identities while resolving invocation through that App.
+Computed resolver, batch-loader and cache-codec bindings follow the same catalog.
+
+The runtime read scope wraps a caller without exposing it. Its lease reuses the
+existing usage gate, cancels and drains admitted calls on close, and refuses
+retained use. Generated read-scope clients are distinct concrete types; exposing
+an interface backed by the full caller would permit a type assertion back to
+write capability. Native read, analytics and indexed-search owners retain policy,
+actor, hook and limit enforcement. Typed parent rows come from the existing
+masked `Requires` projection and share the existing argument-aware batch cache.
+
+Scoped computed subscriptions resolve a fresh caller for each delivered frame
+through the existing `App.ForPrincipal` owner. The event caller factory owns the
+subscriber's principal snapshot and context; frame cancellation does not replace
+that authority. The scope and hydrator use the fresh caller and expire together.
+This adds one principal resolution/policy-cache lookup per scoped frame. Legacy
+subscriptions without scoped computed handlers retain their existing path.
+The native stream retains its original audience judge; fresh frame scopes use
+the already-admitted entity and preserve native revalidation and resync behavior.
+
+## Value-keyset read boundaries
+
+`golem.SeekAfter` freezes an owned tuple of exact scalar values or explicit nulls.
+The ordinary read binder validates model/generation identities, scalar types and
+nullability. The planner requires the complete effective order after adding
+primary-key tie breakers and retains the existing ordering-permission checks.
+Seek predicates are pagination boundaries, separate from caller filters and
+selector-based cursors; they do not require an anchor lookup.
+
+The SQL read owner uses one lexicographic comparison implementation for strict
+value seeks and inclusive selector cursors. Both use the existing portable
+ordering and operand encoders. Root, correlated and batched reads retain their
+own parameter ordering while delegating boundary rendering to that owner.
+Frozen-request cloning, hook replay and runtime read reconstruction must retain
+the boundary. Identity hydration, semantic reads and ambiguous pagination forms
+reject it rather than silently dropping it.
+
 ## Client read and failure ownership
 
 The core client owns terminal live-query transitions, HTTP/GraphQL failure
@@ -106,7 +156,7 @@ classification, and read invalidation. React hooks retain raw query identity
 and delegate result selection to TanStack observers; selected view shapes never
 replace the shared raw cache. A terminal failure fences pending work and closes
 sibling streams before publishing query error and FAILED status. Ordinary late
-failures retain accepted data; authorization/session boundaries and malformed protocol packets clear it.
+failures retain accepted data; authorization/session boundaries and malformed protocol packets clear it. A native persister callback identifies the actual managed query execution. Independent query-function calls retain promise fences but never own entry transitions. Delegated persister results and failures pass the same execution owner, including synchronous clearing before error publication and outer/page provenance transfer.
 
 `errors.ts` owns safe classification and response status context. Transport
 response parsing retains status and retry metadata without discarding commit
@@ -411,7 +461,7 @@ public Go modules and the installed CLI, then merge the browser version bump.
 The client workflow publishes automatically on client changes reaching `main`;
 its package-version commit must remain separate until the Go release is ready.
 
-Current documented releases are Go 0.10.2 and browser client 0.3.4. The Go release
+Current documented releases are Go 0.11.0 and browser client 0.3.5. The Go release
 requires Go 1.26.11 or later. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. After a V4 commit, rollback must
 retain V4 readers. NAS measurements and production rollout remain unverified.

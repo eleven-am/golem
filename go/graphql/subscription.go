@@ -45,6 +45,33 @@ type generatedEventStream[E any] struct {
 	adapt  func(E) (GeneratedEvent, error)
 }
 
+type generatedEventCallerStream struct {
+	EventStream
+	begin func(context.Context) (CallerExecution, error)
+}
+
+func AdaptGeneratedEventStreamWithCaller[E any](source golem.EventStream[E], adapt func(E) (GeneratedEvent, error), begin func(context.Context) (CallerExecution, error)) (EventStream, error) {
+	if begin == nil {
+		return nil, fmt.Errorf("GOLEM_SUBSCRIPTION_INVALID: generated event caller adapter is incomplete")
+	}
+	stream, err := AdaptGeneratedEventStream(source, adapt)
+	if err != nil {
+		return nil, err
+	}
+	return &generatedEventCallerStream{EventStream: stream, begin: begin}, nil
+}
+
+func (stream *generatedEventCallerStream) BeginEventCaller(ctx context.Context) (CallerExecution, error) {
+	if stream == nil || stream.begin == nil {
+		return nil, fmt.Errorf("GOLEM_SUBSCRIPTION_INVALID: event caller is unavailable")
+	}
+	return stream.begin(ctx)
+}
+
+type eventCallerSource interface {
+	BeginEventCaller(context.Context) (CallerExecution, error)
+}
+
 func AdaptGeneratedEventStream[E any](source golem.EventStream[E], adapt func(E) (GeneratedEvent, error)) (EventStream, error) {
 	if source == nil || adapt == nil {
 		return nil, fmt.Errorf("GOLEM_SUBSCRIPTION_INVALID: generated event stream adapter is incomplete")
@@ -145,7 +172,24 @@ func (stream *generatedResponseStream[P]) Recv(ctx context.Context) (Response, e
 		return Response{}, err
 	}
 	defer computed.close()
-	computed.hydrator = stream.executor.newHydrator(stream.caller)
+	caller := stream.caller
+	if computed.requiresReadScope() {
+		source, capable := stream.source.(eventCallerSource)
+		if !capable {
+			return Response{}, fmt.Errorf("GOLEM_SUBSCRIPTION_INVALID: scoped computed event requires a current caller")
+		}
+		caller, err = source.BeginEventCaller(ctx)
+		if err != nil {
+			return Response{}, err
+		}
+		if caller == nil {
+			return Response{}, fmt.Errorf("GOLEM_SUBSCRIPTION_INVALID: event caller is unavailable")
+		}
+	}
+	if err := computed.bindCaller(ctx, caller); err != nil {
+		return Response{}, err
+	}
+	computed.hydrator = stream.executor.newHydrator(caller)
 	var entity *golem.RuntimeModelRow
 	if event.entityPresent {
 		entity = &event.entity

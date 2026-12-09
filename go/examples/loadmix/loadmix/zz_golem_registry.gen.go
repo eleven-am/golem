@@ -60,6 +60,164 @@ func GolemGeneratedApplicationEventFactories() (golemruntime.EventFactoryRegistr
 	)
 }
 
+type ReadScope[P any] struct {
+	ReadingSessions ReadScopeReadingSessionClient[P]
+	Users           ReadScopeUserClient[P]
+	Articles        ReadScopeArticleClient[P]
+	ChatMessages    ReadScopeChatMessageClient[P]
+	ArticleAudios   ReadScopeArticleAudioClient[P]
+	ChatThreads     ReadScopeChatThreadClient[P]
+}
+
+func golemGeneratedReadScope[P any](inner *golemruntime.ReadScope[P, Actor]) *ReadScope[P] {
+	result := &ReadScope[P]{}
+	result.ReadingSessions = ReadScopeReadingSessionClient[P]{runtime: inner}
+	result.Users = ReadScopeUserClient[P]{runtime: inner}
+	result.Articles = ReadScopeArticleClient[P]{runtime: inner}
+	result.ChatMessages = ReadScopeChatMessageClient[P]{runtime: inner}
+	result.ArticleAudios = ReadScopeArticleAudioClient[P]{runtime: inner}
+	result.ChatThreads = ReadScopeChatThreadClient[P]{runtime: inner}
+	return result
+}
+
+type ReadScopeReadingSessionClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeReadingSessionClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[ReadingSession]) ([]golem.Row[ReadingSession], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedReadingSessionDescriptor, options...)
+}
+func (client ReadScopeReadingSessionClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[ReadingSession]) (golem.Row[ReadingSession], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedReadingSessionDescriptor, options...)
+}
+func (client ReadScopeReadingSessionClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[ReadingSession], options ...golem.ReadOption[ReadingSession]) (golem.Row[ReadingSession], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedReadingSessionDescriptor, selector, options...)
+}
+func (client ReadScopeReadingSessionClient[P]) Count(ctx context.Context, options ...golem.ReadOption[ReadingSession]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedReadingSessionDescriptor, options...)
+}
+func (client ReadScopeReadingSessionClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[ReadingSession]) (golem.AggregateResult[ReadingSession], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedReadingSessionDescriptor, request)
+}
+func (client ReadScopeReadingSessionClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[ReadingSession]) ([]golem.GroupRow[ReadingSession], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedReadingSessionDescriptor, request)
+}
+
+type ReadScopeUserClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeUserClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[User]) ([]golem.Row[User], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedUserDescriptor, options...)
+}
+func (client ReadScopeUserClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[User]) (golem.Row[User], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedUserDescriptor, options...)
+}
+func (client ReadScopeUserClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[User], options ...golem.ReadOption[User]) (golem.Row[User], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedUserDescriptor, selector, options...)
+}
+func (client ReadScopeUserClient[P]) Count(ctx context.Context, options ...golem.ReadOption[User]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedUserDescriptor, options...)
+}
+func (client ReadScopeUserClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[User]) (golem.AggregateResult[User], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedUserDescriptor, request)
+}
+func (client ReadScopeUserClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[User]) ([]golem.GroupRow[User], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedUserDescriptor, request)
+}
+
+type ReadScopeArticleClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeArticleClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Article]) ([]golem.Row[Article], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedArticleDescriptor, options...)
+}
+func (client ReadScopeArticleClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Article]) (golem.Row[Article], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedArticleDescriptor, options...)
+}
+func (client ReadScopeArticleClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Article], options ...golem.ReadOption[Article]) (golem.Row[Article], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedArticleDescriptor, selector, options...)
+}
+func (client ReadScopeArticleClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Article]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedArticleDescriptor, options...)
+}
+func (client ReadScopeArticleClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Article]) (golem.AggregateResult[Article], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedArticleDescriptor, request)
+}
+func (client ReadScopeArticleClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Article]) ([]golem.GroupRow[Article], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedArticleDescriptor, request)
+}
+
+type ReadScopeChatMessageClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeChatMessageClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[ChatMessage]) ([]golem.Row[ChatMessage], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedChatMessageDescriptor, options...)
+}
+func (client ReadScopeChatMessageClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[ChatMessage]) (golem.Row[ChatMessage], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedChatMessageDescriptor, options...)
+}
+func (client ReadScopeChatMessageClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[ChatMessage], options ...golem.ReadOption[ChatMessage]) (golem.Row[ChatMessage], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedChatMessageDescriptor, selector, options...)
+}
+func (client ReadScopeChatMessageClient[P]) Count(ctx context.Context, options ...golem.ReadOption[ChatMessage]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedChatMessageDescriptor, options...)
+}
+func (client ReadScopeChatMessageClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[ChatMessage]) (golem.AggregateResult[ChatMessage], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedChatMessageDescriptor, request)
+}
+func (client ReadScopeChatMessageClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[ChatMessage]) ([]golem.GroupRow[ChatMessage], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedChatMessageDescriptor, request)
+}
+
+type ReadScopeArticleAudioClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeArticleAudioClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[ArticleAudio]) ([]golem.Row[ArticleAudio], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedArticleAudioDescriptor, options...)
+}
+func (client ReadScopeArticleAudioClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[ArticleAudio]) (golem.Row[ArticleAudio], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedArticleAudioDescriptor, options...)
+}
+func (client ReadScopeArticleAudioClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[ArticleAudio], options ...golem.ReadOption[ArticleAudio]) (golem.Row[ArticleAudio], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedArticleAudioDescriptor, selector, options...)
+}
+func (client ReadScopeArticleAudioClient[P]) Count(ctx context.Context, options ...golem.ReadOption[ArticleAudio]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedArticleAudioDescriptor, options...)
+}
+func (client ReadScopeArticleAudioClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[ArticleAudio]) (golem.AggregateResult[ArticleAudio], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedArticleAudioDescriptor, request)
+}
+func (client ReadScopeArticleAudioClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[ArticleAudio]) ([]golem.GroupRow[ArticleAudio], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedArticleAudioDescriptor, request)
+}
+
+type ReadScopeChatThreadClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeChatThreadClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[ChatThread]) ([]golem.Row[ChatThread], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedChatThreadDescriptor, options...)
+}
+func (client ReadScopeChatThreadClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[ChatThread]) (golem.Row[ChatThread], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedChatThreadDescriptor, options...)
+}
+func (client ReadScopeChatThreadClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[ChatThread], options ...golem.ReadOption[ChatThread]) (golem.Row[ChatThread], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedChatThreadDescriptor, selector, options...)
+}
+func (client ReadScopeChatThreadClient[P]) Count(ctx context.Context, options ...golem.ReadOption[ChatThread]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedChatThreadDescriptor, options...)
+}
+func (client ReadScopeChatThreadClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[ChatThread]) (golem.AggregateResult[ChatThread], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedChatThreadDescriptor, request)
+}
+func (client ReadScopeChatThreadClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[ChatThread]) ([]golem.GroupRow[ChatThread], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedChatThreadDescriptor, request)
+}
+
 type Config[P any] struct {
 	Database                 *provider.Database
 	Embeddings               embedding.Registry
@@ -99,6 +257,20 @@ type Caller[P any] struct {
 	ArticleAudios   CallerArticleAudioClient[P]
 	ChatThreads     CallerChatThreadClient[P]
 }
+
+func (caller *Caller[P]) GolemGraphQLResolveExtension(declaration any) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.ResolveCallerExtension(caller.runtime, declaration)
+}
+func (caller *Caller[P]) GolemGraphQLCustomContext(ctx context.Context) context.Context {
+	if caller == nil {
+		return ctx
+	}
+	return golemruntime.CallerOperationContext(ctx, caller.runtime)
+}
+
 type System[P any] struct {
 	runtime         golemruntime.System[P, Actor]
 	ReadingSessions SystemReadingSessionClient[P]
@@ -1343,6 +1515,10 @@ func (app *App[P]) ForPrincipal(ctx context.Context, principal P) (*Caller[P], e
 	if err != nil {
 		return nil, err
 	}
+	return golemGeneratedCaller(inner), nil
+}
+
+func golemGeneratedCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
 	result := &Caller[P]{runtime: inner}
 	result.ReadingSessions = CallerReadingSessionClient[P]{runtime: inner}
 	result.Users = CallerUserClient[P]{runtime: inner}
@@ -1350,7 +1526,7 @@ func (app *App[P]) ForPrincipal(ctx context.Context, principal P) (*Caller[P], e
 	result.ChatMessages = CallerChatMessageClient[P]{runtime: inner}
 	result.ArticleAudios = CallerArticleAudioClient[P]{runtime: inner}
 	result.ChatThreads = CallerChatThreadClient[P]{runtime: inner}
-	return result, nil
+	return result
 }
 
 func (app *App[P]) System() System[P] {

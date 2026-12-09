@@ -55,6 +55,39 @@ func GolemGeneratedApplicationDescriptors() (golem.ApplicationDescriptors, error
 	)
 }
 
+type ReadScope[P any] struct {
+	Users ReadScopeUserClient[P]
+}
+
+func golemGeneratedReadScope[P any](inner *golemruntime.ReadScope[P, Actor]) *ReadScope[P] {
+	result := &ReadScope[P]{}
+	result.Users = ReadScopeUserClient[P]{runtime: inner}
+	return result
+}
+
+type ReadScopeUserClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeUserClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[User]) ([]golem.Row[User], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedUserDescriptor, options...)
+}
+func (client ReadScopeUserClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[User]) (golem.Row[User], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedUserDescriptor, options...)
+}
+func (client ReadScopeUserClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[User], options ...golem.ReadOption[User]) (golem.Row[User], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedUserDescriptor, selector, options...)
+}
+func (client ReadScopeUserClient[P]) Count(ctx context.Context, options ...golem.ReadOption[User]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedUserDescriptor, options...)
+}
+func (client ReadScopeUserClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[User]) (golem.AggregateResult[User], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedUserDescriptor, request)
+}
+func (client ReadScopeUserClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[User]) ([]golem.GroupRow[User], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedUserDescriptor, request)
+}
+
 type Config[P any] struct {
 	Database                 *provider.Database
 	Embeddings               embedding.Registry
@@ -89,6 +122,28 @@ type Caller[P any] struct {
 	runtime *golemruntime.Caller[P, Actor]
 	Users   CallerUserClient[P]
 }
+
+func (caller *Caller[P]) GolemGraphQLResolveExtension(declaration any) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.ResolveCallerExtension(caller.runtime, declaration)
+}
+func (caller *Caller[P]) GolemGraphQLCustomContext(ctx context.Context) context.Context {
+	if caller == nil {
+		return ctx
+	}
+	return golemruntime.CallerOperationContext(ctx, caller.runtime)
+}
+func (caller *Caller[P]) GolemGraphQLDispatchCustomMutation(ctx context.Context, declaration any, run func(context.Context, any) (any, error)) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.DispatchCallerOperation(ctx, caller.runtime, declaration, func(ctx context.Context, inner *golemruntime.Caller[P, Actor]) (any, error) {
+		return run(ctx, golemGeneratedCaller[P](inner))
+	})
+}
+
 type System[P any] struct {
 	runtime golemruntime.System[P, Actor]
 	Users   SystemUserClient[P]
@@ -400,12 +455,10 @@ func (app *App[P]) ForPrincipal(ctx context.Context, principal P) (*Caller[P], e
 	if err != nil {
 		return nil, err
 	}
-	result := &Caller[P]{runtime: inner}
-	result.Users = CallerUserClient[P]{runtime: inner}
-	return result, nil
+	return golemGeneratedCaller(inner), nil
 }
 
-func golemGeneratedOperationCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
+func golemGeneratedCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
 	result := &Caller[P]{runtime: inner}
 	result.Users = CallerUserClient[P]{runtime: inner}
 	return result
@@ -421,7 +474,7 @@ func Mutate[P, Args, R any](ctx context.Context, caller *Caller[P], resolver fun
 	if caller != nil {
 		inner = caller.runtime
 	}
-	return golemruntime.RunCallerOperation(ctx, inner, resolver, golemGeneratedOperationCaller[P], arguments)
+	return golemruntime.RunCallerOperation(ctx, inner, resolver, golemGeneratedCaller[P], arguments)
 }
 
 func Query[P, Args, R any](ctx context.Context, caller *Caller[P], resolver func(context.Context, *Caller[P], Args) (R, error), arguments Args) (R, error) {
@@ -429,7 +482,11 @@ func Query[P, Args, R any](ctx context.Context, caller *Caller[P], resolver func
 	if caller == nil || resolver == nil {
 		return zero, fmt.Errorf("P5_CUSTOM_OPERATION: caller and resolver are required")
 	}
-	return resolver(golemruntime.CallerOperationContext(ctx, caller.runtime), caller, arguments)
+	invoke, err := golemruntime.ResolveCallerExtension(caller.runtime, resolver)
+	if err != nil {
+		return zero, err
+	}
+	return invoke(golemruntime.CallerOperationContext(ctx, caller.runtime), caller, arguments)
 }
 
 func (app *App[P]) System() System[P] {

@@ -83,6 +83,13 @@ func EmitShell(request ShellRequest) (File, error) {
 		fmt.Fprintf(&source, "\t%s Caller%sClient[P]\n", pluralName(model.LogicalName), model.Go.Name)
 	}
 	source.WriteString("}\n")
+	source.WriteString("func (*Caller[P]) GolemGraphQLResolveExtension(_ any) (any, error) { return nil, nil }\n")
+	fmt.Fprintf(&source, "func (*Caller[P]) GolemGraphQLCustomContext(ctx %s.Context) %s.Context { return ctx }\n", contextAlias, contextAlias)
+	source.WriteString("type ReadScope[P any] struct {\n")
+	for _, model := range models {
+		fmt.Fprintf(&source, "\t%s ReadScope%sClient[P]\n", pluralName(model.LogicalName), model.Go.Name)
+	}
+	source.WriteString("}\n")
 	source.WriteString("type CallerTx[P any] struct {\n")
 	for _, model := range models {
 		fmt.Fprintf(&source, "\t%s CallerTx%sClient[P]\n", pluralName(model.LogicalName), model.Go.Name)
@@ -96,6 +103,7 @@ func EmitShell(request ShellRequest) (File, error) {
 	for _, model := range models {
 		contract := contracts[model.ID]
 		emitShellClient(&source, "Caller", model, aliases[model.Go.PackagePath], contextAlias, golemAlias, queryplanAlias, contract, request.DeclarationDiscovery)
+		emitShellClient(&source, "ReadScope", model, aliases[model.Go.PackagePath], contextAlias, golemAlias, queryplanAlias, contract, request.DeclarationDiscovery)
 		emitShellClient(&source, "CallerTx", model, aliases[model.Go.PackagePath], contextAlias, golemAlias, queryplanAlias, contract, request.DeclarationDiscovery)
 		emitShellClient(&source, "SystemTx", model, aliases[model.Go.PackagePath], contextAlias, golemAlias, queryplanAlias, contract, request.DeclarationDiscovery)
 	}
@@ -148,6 +156,9 @@ func emitShellClient(source *bytes.Buffer, prefix string, model ir.ModelDeclIR, 
 	}
 	if declarationDiscovery || contract.ScopedReads {
 		fmt.Fprintf(source, "func (%s[P]) Scoped(_ %s.Context, _ %s.ScopedQuery[%s]) ([]%s.ScopedRow, error) { return nil, nil }\n", client, contextAlias, golemAlias, modelType, golemAlias)
+	}
+	if prefix == "ReadScope" {
+		return
 	}
 	fmt.Fprintf(source, "func (%s[P]) Create(_ %s.Context, _ %s, _ ...%s.Projection[%s]) (%s.Row[%s], error) { var row %s.Row[%s]; return row, nil }\n", client, contextAlias, createInput, golemAlias, modelType, golemAlias, modelType, golemAlias, modelType)
 	if declarationDiscovery {

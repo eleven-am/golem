@@ -60,6 +60,64 @@ func GolemGeneratedApplicationEventFactories() (golemruntime.EventFactoryRegistr
 	)
 }
 
+type ReadScope[P any] struct {
+	Childs  ReadScopeChildClient[P]
+	Parents ReadScopeParentClient[P]
+}
+
+func golemGeneratedReadScope[P any](inner *golemruntime.ReadScope[P, Actor]) *ReadScope[P] {
+	result := &ReadScope[P]{}
+	result.Childs = ReadScopeChildClient[P]{runtime: inner}
+	result.Parents = ReadScopeParentClient[P]{runtime: inner}
+	return result
+}
+
+type ReadScopeChildClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeChildClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Child]) ([]golem.Row[Child], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedChildDescriptor, options...)
+}
+func (client ReadScopeChildClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Child]) (golem.Row[Child], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedChildDescriptor, options...)
+}
+func (client ReadScopeChildClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Child], options ...golem.ReadOption[Child]) (golem.Row[Child], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedChildDescriptor, selector, options...)
+}
+func (client ReadScopeChildClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Child]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedChildDescriptor, options...)
+}
+func (client ReadScopeChildClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Child]) (golem.AggregateResult[Child], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedChildDescriptor, request)
+}
+func (client ReadScopeChildClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Child]) ([]golem.GroupRow[Child], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedChildDescriptor, request)
+}
+
+type ReadScopeParentClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeParentClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Parent]) ([]golem.Row[Parent], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedParentDescriptor, options...)
+}
+func (client ReadScopeParentClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Parent]) (golem.Row[Parent], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedParentDescriptor, options...)
+}
+func (client ReadScopeParentClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Parent], options ...golem.ReadOption[Parent]) (golem.Row[Parent], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedParentDescriptor, selector, options...)
+}
+func (client ReadScopeParentClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Parent]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedParentDescriptor, options...)
+}
+func (client ReadScopeParentClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Parent]) (golem.AggregateResult[Parent], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedParentDescriptor, request)
+}
+func (client ReadScopeParentClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Parent]) ([]golem.GroupRow[Parent], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedParentDescriptor, request)
+}
+
 type Config[P any] struct {
 	Database                 *provider.Database
 	Embeddings               embedding.Registry
@@ -95,6 +153,20 @@ type Caller[P any] struct {
 	Childs  CallerChildClient[P]
 	Parents CallerParentClient[P]
 }
+
+func (caller *Caller[P]) GolemGraphQLResolveExtension(declaration any) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.ResolveCallerExtension(caller.runtime, declaration)
+}
+func (caller *Caller[P]) GolemGraphQLCustomContext(ctx context.Context) context.Context {
+	if caller == nil {
+		return ctx
+	}
+	return golemruntime.CallerOperationContext(ctx, caller.runtime)
+}
+
 type System[P any] struct {
 	runtime golemruntime.System[P, Actor]
 	Childs  SystemChildClient[P]
@@ -598,10 +670,14 @@ func (app *App[P]) ForPrincipal(ctx context.Context, principal P) (*Caller[P], e
 	if err != nil {
 		return nil, err
 	}
+	return golemGeneratedCaller(inner), nil
+}
+
+func golemGeneratedCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
 	result := &Caller[P]{runtime: inner}
 	result.Childs = CallerChildClient[P]{runtime: inner}
 	result.Parents = CallerParentClient[P]{runtime: inner}
-	return result, nil
+	return result
 }
 
 func (app *App[P]) System() System[P] {

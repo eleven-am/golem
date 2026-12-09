@@ -47,6 +47,7 @@ import (
 // application's authenticated principal type; A is the actor type consumed by
 // model policy methods.
 type Config[P, A any] struct {
+	ExtensionBindings      golem.RuntimeExtensionBindings
 	Database               *providerapi.Database
 	Embeddings             embedding.Registry
 	Bundle                 golem.SchemaBundle
@@ -82,9 +83,8 @@ type Config[P, A any] struct {
 	Pages                    *PageConfig[A]
 }
 
-// App contains immutable process-wide metadata and the actor-keyed policy
-// cache. No loader, request context, or decoded row is retained here.
 type App[P, A any] struct {
+	extensionBindings         golem.RuntimeExtensionBindings
 	dataIncarnation           golem.DataIncarnation
 	databaseHandle            *providerapi.Database
 	backend                   providerhandle.Operations
@@ -259,6 +259,13 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 	if err != nil {
 		return nil, fmt.Errorf("P3_RUNTIME_SCHEMA: %w", err)
 	}
+	prepared, err := schema.PrepareActive(config.Bundle)
+	if err != nil {
+		return nil, err
+	}
+	if err := golem.RuntimeValidateExtensionBindings(config.ExtensionBindings, prepared.ExtensionReceivers()); err != nil {
+		return nil, fmt.Errorf("P5_EXTENSION_BINDING: %w", err)
+	}
 	pages, err := newPageRuntime(config.Pages, config.Bundle, config.Bindings)
 	if err != nil {
 		return nil, err
@@ -344,7 +351,7 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 		}
 		pages.incarnation = incarnation.String()
 	}
-	app := &App[P, A]{backend: backend, databaseHandle: databaseHandle, database: database, provider: provider, registry: registry, providers: providers, capabilities: proof, bindings: config.Bindings, descriptors: config.Descriptors, resolvePrincipal: config.ResolvePrincipal, snapshotActor: config.SnapshotActor, policyCache: cache, policyCacheKey: config.PolicyCacheKey, readLimits: readLimits, mutationLimits: mutationLimits, analyticsLimits: analyticsLimits, eventRegistry: config.EventRegistry, eventFactories: config.EventFactories, eventLimits: eventLimits, eventTransport: config.EventTransport, observer: config.Observer, eventSchemas: eventSchemas, eventProvider: providerIdentity, snapshotPrincipal: config.SnapshotPrincipal, subscriptionPrincipalKey: config.SubscriptionPrincipalKey, eventHubs: make(map[golem.ModelID]*subscription.ModelHub[any]), afterCommitError: config.AfterCommitError, auditPrincipal: config.AuditPrincipal, reportScopedQuery: config.ReportScopedQuery, semantic: semanticManager, fulltext: fullTextManager, reviewedUnmanaged: expected.Unmanaged}
+	app := &App[P, A]{extensionBindings: config.ExtensionBindings, backend: backend, databaseHandle: databaseHandle, database: database, provider: provider, registry: registry, providers: providers, capabilities: proof, bindings: config.Bindings, descriptors: config.Descriptors, resolvePrincipal: config.ResolvePrincipal, snapshotActor: config.SnapshotActor, policyCache: cache, policyCacheKey: config.PolicyCacheKey, readLimits: readLimits, mutationLimits: mutationLimits, analyticsLimits: analyticsLimits, eventRegistry: config.EventRegistry, eventFactories: config.EventFactories, eventLimits: eventLimits, eventTransport: config.EventTransport, observer: config.Observer, eventSchemas: eventSchemas, eventProvider: providerIdentity, snapshotPrincipal: config.SnapshotPrincipal, subscriptionPrincipalKey: config.SubscriptionPrincipalKey, eventHubs: make(map[golem.ModelID]*subscription.ModelHub[any]), afterCommitError: config.AfterCommitError, auditPrincipal: config.AuditPrincipal, reportScopedQuery: config.ReportScopedQuery, semantic: semanticManager, fulltext: fullTextManager, reviewedUnmanaged: expected.Unmanaged}
 	app.eventObserver = adaptEventObserver(config.Observer, providerIdentity)
 	app.dataIncarnation = incarnation
 	app.pages = pages

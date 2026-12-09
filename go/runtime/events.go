@@ -746,6 +746,9 @@ func eventRequestWithOriginalWhere(request readir.Request, original *policyir.Co
 	if cursor, present := request.Cursor(); present {
 		input.Cursor = &cursor
 	}
+	if seek, present := request.Seek(); present {
+		input.Seek = &seek
+	}
 	return readir.NewRequest(input)
 }
 

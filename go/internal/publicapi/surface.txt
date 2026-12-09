@@ -560,6 +560,7 @@ golem.(*FrozenReadRequest).Operation func() ReadOperation
 golem.(*FrozenReadRequest).OrderBy func() []FrozenReadOrder
 golem.(*FrozenReadRequest).ProjectionMode func() ReadProjectionMode
 golem.(*FrozenReadRequest).RuntimeIdentityCorrelation func() (FrozenPredicate, []FieldID, bool)
+golem.(*FrozenReadRequest).Seek func() (FrozenPredicate, bool)
 golem.(*FrozenReadRequest).Selection func() []FrozenReadSelection
 golem.(*FrozenReadRequest).Selector func() (FrozenUniqueSelector, bool)
 golem.(*FrozenReadRequest).Skip func() (int, bool)
@@ -1332,6 +1333,7 @@ golem.(FrozenReadRequest).Operation func() ReadOperation
 golem.(FrozenReadRequest).OrderBy func() []FrozenReadOrder
 golem.(FrozenReadRequest).ProjectionMode func() ReadProjectionMode
 golem.(FrozenReadRequest).RuntimeIdentityCorrelation func() (FrozenPredicate, []FieldID, bool)
+golem.(FrozenReadRequest).Seek func() (FrozenPredicate, bool)
 golem.(FrozenReadRequest).Selection func() []FrozenReadSelection
 golem.(FrozenReadRequest).Selector func() (FrozenUniqueSelector, bool)
 golem.(FrozenReadRequest).Skip func() (int, bool)
@@ -2097,6 +2099,7 @@ golem.ExistingVersion type struct
 golem.ExpectAbsent func() ConcurrencyExpectation
 golem.ExpectExisting func(int64) ConcurrencyExpectation
 golem.ExpectVersion func(int64) ExistingVersion
+golem.ExtensionReceiver func[R any](*GraphQLSchema)
 golem.FactTemplate func[M any, A any](string, string, func(A) Predicate[M]) SubscriptionOption[M]
 golem.FieldGenerationDigest func[M any](Field[M]) (SchemaDigest, bool)
 golem.FieldID comparable
@@ -2968,6 +2971,7 @@ golem.RuntimeAnalyticsRequestInput.Take field *int
 golem.RuntimeAnalyticsRequestInput.Where field *FrozenPredicate
 golem.RuntimeAnalyticsTermKey func(FrozenAnalyticsTerm) string
 golem.RuntimeBatchResult func(int64) BatchResult
+golem.RuntimeBindExtension func[F any](F, F) (RuntimeExtensionBinding, error)
 golem.RuntimeCDCModelRow func(ModelID, ...RuntimeReadCell) (RuntimeModelRow, error)
 golem.RuntimeCDCModelRowInventory func(RuntimeModelRow) ([]FieldID, bool)
 golem.RuntimeCommittedResultError func(string, Reason, int, Limit, int, string, error) error
@@ -2993,6 +2997,16 @@ golem.RuntimeDeleteManyMutationHookResult func(ModelID, int64) RuntimeMutationHo
 golem.RuntimeDeleteMutationHookRequest func(ModelID, FrozenMutationTarget) RuntimeMutationHookRequest
 golem.RuntimeDeleteMutationHookResult func(ModelID, RuntimeModelRow) RuntimeMutationHookResult
 golem.RuntimeEraseRows func(any) (any, bool)
+golem.RuntimeExtensionBinding comparable
+golem.RuntimeExtensionBinding type struct
+golem.RuntimeExtensionBindings type struct
+golem.RuntimeExtensionBindingsOf func([]any, ...RuntimeExtensionBinding) (RuntimeExtensionBindings, error)
+golem.RuntimeExtensionDeclaration comparable
+golem.RuntimeExtensionDeclaration type struct
+golem.RuntimeExtensionDeclaration unkeyed literal {PackagePath, Receiver, Method}
+golem.RuntimeExtensionDeclaration.Method field string
+golem.RuntimeExtensionDeclaration.PackagePath field string
+golem.RuntimeExtensionDeclaration.Receiver field string
 golem.RuntimeFindFirstHookRequest func[M any]([]ReadOption[M]) *FindFirstHookRequest[M]
 golem.RuntimeFindFirstHookResult func[M any](Row[M], bool) FindFirstHookResult[M]
 golem.RuntimeFindManyHookRequest func[M any]([]ReadOption[M]) *FindManyHookRequest[M]
@@ -3211,7 +3225,7 @@ golem.RuntimeReadOrderInput.Field field FieldID
 golem.RuntimeReadRelation const RuntimeReadSelectionKind = 2
 golem.RuntimeReadRelationCount const RuntimeReadSelectionKind = 3
 golem.RuntimeReadRequestInput type struct
-golem.RuntimeReadRequestInput unkeyed literal {Operation, Model, Where, OrderBy, Take, Skip, Distinct, Selection, Projection, Omit, Selector, Cursor}
+golem.RuntimeReadRequestInput unkeyed literal {Operation, Model, Where, OrderBy, Take, Skip, Distinct, Selection, Projection, Omit, Selector, Cursor, Seek}
 golem.RuntimeReadRequestInput.Cursor field *RuntimeReadCursorInput
 golem.RuntimeReadRequestInput.Distinct field []FieldID
 golem.RuntimeReadRequestInput.Model field ModelID
@@ -3219,6 +3233,7 @@ golem.RuntimeReadRequestInput.Omit field []FieldID
 golem.RuntimeReadRequestInput.Operation field ReadOperation
 golem.RuntimeReadRequestInput.OrderBy field []RuntimeReadOrderInput
 golem.RuntimeReadRequestInput.Projection field ReadProjectionMode
+golem.RuntimeReadRequestInput.Seek field *FrozenPredicate
 golem.RuntimeReadRequestInput.Selection field []RuntimeReadSelectionInput
 golem.RuntimeReadRequestInput.Selector field *RuntimeReadSelectorInput
 golem.RuntimeReadRequestInput.Skip field *int
@@ -3244,6 +3259,7 @@ golem.RuntimeReadSelectorInput.Key field KeyID
 golem.RuntimeReadSelectorInput.Model field ModelID
 golem.RuntimeRelationCountCell type struct
 golem.RuntimeRelationGroupRow func[M any](ModelID, ...RuntimeAnalyticsCell) RelationGroupRow[M]
+golem.RuntimeResolveExtension func[F any](RuntimeExtensionBindings, F) (F, error)
 golem.RuntimeRowIdentity comparable
 golem.RuntimeRowIdentity type struct
 golem.RuntimeSameSchemaBundle func(SchemaBundle, SchemaBundle) bool
@@ -3292,6 +3308,7 @@ golem.RuntimeUpdateManyMutationHookRequest func(ModelID, FrozenPredicate, Frozen
 golem.RuntimeUpdateManyMutationHookResult func(ModelID, int64) RuntimeMutationHookResult
 golem.RuntimeUpdateMutationHookRequest func(ModelID, FrozenMutationTarget, FrozenMutationInput) RuntimeMutationHookRequest
 golem.RuntimeUpdateMutationHookResult func(ModelID, RuntimeModelRow, RuntimeModelRow) RuntimeMutationHookResult
+golem.RuntimeValidateExtensionBindings func(RuntimeExtensionBindings, []RuntimeExtensionDeclaration) error
 golem.RuntimeValidatedEventMetadata func(internal/event/metadatavalue.Value) (EventMetadata, error)
 golem.RuntimeVersionedMutationRequestInput comparable
 golem.RuntimeVersionedMutationRequestInput type struct
@@ -3421,6 +3438,10 @@ golem.ScopedTextField.ScopedEqualField promoted field ScopedEqualField[V]
 golem.ScopedTextField.ScopedOrderedField field ScopedOrderedField[V] embedded
 golem.ScopedTextField[V ~string] type struct
 golem.ScopedValue func[V any](ScopedRow, ScopedResult[V]) ReadValue[V]
+golem.SeekAfter func[M any](...SeekComponent[M]) ReadOption[M]
+golem.SeekComponent[M any] type struct
+golem.SeekNull func[M any, V EqualValue](ScalarColumn[M, V]) SeekComponent[M]
+golem.SeekValue func[M any, V EqualValue](ScalarColumn[M, V], V) SeekComponent[M]
 golem.Select func[M any](...Selection[M]) Projection[M]
 golem.Selection[M any] type interface {} sealed
 golem.SemanticIndex func[M any](string, string, ...Column[M]) ModelOption[M]
@@ -3617,6 +3638,7 @@ graphql.(DocumentCheckProfile).MarshalJSON func() ([]uint8, error)
 graphql.(DocumentCheckReport).OK func() bool
 graphql.(DocumentCheckResult).OK func() bool
 graphql.AdaptGeneratedEventStream func[E any](golem.EventStream[E], func(E) (GeneratedEvent, error)) (EventStream, error)
+graphql.AdaptGeneratedEventStreamWithCaller func[E any](golem.EventStream[E], func(E) (GeneratedEvent, error), func(context.Context) (CallerExecution, error)) (EventStream, error)
 graphql.AuthenticatePrincipal[P any] type func(context.Context, P) error
 graphql.BeginCaller[P any] type func(context.Context, P) (CallerExecution, error)
 graphql.BindBatchedComputed func(string, ComputedCacheKeyFunc, ComputedBatchFunc) (ComputedBinding, error)
@@ -3632,6 +3654,8 @@ graphql.BindGeneratedCustomQueryModelContract func[M any, C any, A any, R any](g
 graphql.BindGeneratedInvalidationFacts func[M any, A any, Args any](golem.SchemaBundle, GeneratedInvalidationBindingSpec, golem.ModelDescriptor[M], func(context.Context, A, Args) (golem.BoundFactScope[M], error)) (golem.GeneratedInvalidationBinding[A], error)
 graphql.BindGeneratedInvalidationRows func[M any, A any, Args any](golem.SchemaBundle, GeneratedInvalidationBindingSpec, golem.ModelDescriptor[M], func(context.Context, A, Args) (golem.Predicate[M], error)) (golem.GeneratedInvalidationBinding[A], error)
 graphql.BindGeneratedPageQueryContract func[C any, A any, I any](golem.SchemaBundle, CustomBindingSpec, func(context.Context, C, golem.PageRequest[A]) (golem.PageBatch[I], error)) (CustomBinding, error)
+graphql.BindGeneratedScopedBatchedComputed func[M any, K comparable, S any, A any, R any](string, golem.ModelDescriptor[M], golem.ScalarColumn[M, K], func(context.Context, S, []golem.Row[M], A) (map[K]R, error), func(K) (string, error)) (ComputedBinding, error)
+graphql.BindGeneratedScopedComputed func[M any, S any, A any, R any](string, golem.ModelDescriptor[M], func(context.Context, S, golem.Row[M], A) (R, error)) (ComputedBinding, error)
 graphql.CallerAnalyticsExecution type interface {ExecuteFrozenAnalytics}
 graphql.CallerAnalyticsExecution.ExecuteFrozenAnalytics func(context.Context, golem.FrozenAnalyticsRequest) ([][]golem.RuntimeAnalyticsCell, error)
 graphql.CallerCustomExecution comparable
@@ -4654,11 +4678,14 @@ runtime.(*Caller).GolemGraphQLCallerCapability func()
 runtime.(*Caller).Prepare func(golem.FrozenReadRequest) (PreparedRead, error)
 runtime.(*CallerMutationExecution).ExecuteFrozenMutation func(context.Context, golem.RuntimeMutationRequest) (golem.RuntimeMutationResult, error)
 runtime.(*CallerMutationExecution).ExecuteFrozenRead func(context.Context, golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error)
+runtime.(*EventCallerFactory).ForEvent func(context.Context) (*Caller[P, A], error)
 runtime.(*EventFactoryRegistry).GenerationDigest func() golem.SchemaDigest
 runtime.(*PreparedRead).IsSystem func() bool
 runtime.(*PreparedRead).ModelID func() golem.ModelID
 runtime.(*PreparedRead).Operation func() golem.ReadOperation
+runtime.(*ReadScope).Close func()
 runtime.(*System).Prepare func(golem.FrozenReadRequest) (PreparedRead, error)
+runtime.(EventCallerFactory).ForEvent func(context.Context) (*Caller[P, A], error)
 runtime.(EventFactoryRegistry).GenerationDigest func() golem.SchemaDigest
 runtime.(PreparedRead).IsSystem func() bool
 runtime.(PreparedRead).ModelID func() golem.ModelID
@@ -4752,7 +4779,7 @@ runtime.CallerUpsert func[P any, A any, M any](context.Context, *Caller[P, A], g
 runtime.CallerUpsertVersioned func[P any, A any, M any](context.Context, *Caller[P, A], golem.ModelDescriptor[M], golem.MutationTarget[M], golem.ConcurrencyExpectation, golem.CreateInput[M], golem.UpdateInput[M], ...golem.Projection[M]) (golem.Row[M], error)
 runtime.CallerVectors func[P any, A any, M any](context.Context, *Caller[P, A], golem.ModelDescriptor[M], string, ...golem.UniqueSelectorValue[M]) ([]golem.ReadValue[embedding.QueryVector], error)
 runtime.Caller[P any, A any] type struct
-runtime.Config unkeyed literal {Database, Embeddings, Bundle, Bindings, Descriptors, ReadLimits, MutationLimits, AnalyticsLimits, EventRegistry, EventFactories, EventLimits, EventTransport, Observer, CDCAdapters, ReportEventOperator, HistoricalEventBundles, AfterCommitError, AuditPrincipal, ReportScopedQuery, ResolvePrincipal, SnapshotPrincipal, SnapshotActor, Queue, QueueFailed, PolicyCache, PolicyCacheKey, SubscriptionPrincipalKey, Pages}
+runtime.Config unkeyed literal {ExtensionBindings, Database, Embeddings, Bundle, Bindings, Descriptors, ReadLimits, MutationLimits, AnalyticsLimits, EventRegistry, EventFactories, EventLimits, EventTransport, Observer, CDCAdapters, ReportEventOperator, HistoricalEventBundles, AfterCommitError, AuditPrincipal, ReportScopedQuery, ResolvePrincipal, SnapshotPrincipal, SnapshotActor, Queue, QueueFailed, PolicyCache, PolicyCacheKey, SubscriptionPrincipalKey, Pages}
 runtime.Config.AfterCommitError field func(context.Context, golem.AfterCommitFailure)
 runtime.Config.AnalyticsLimits field AnalyticsLimits
 runtime.Config.AuditPrincipal field func(P) string
@@ -4766,6 +4793,7 @@ runtime.Config.EventFactories field EventFactoryRegistry
 runtime.Config.EventLimits field events.Limits
 runtime.Config.EventRegistry field golem.EventRegistry
 runtime.Config.EventTransport field events.EventTransport
+runtime.Config.ExtensionBindings field golem.RuntimeExtensionBindings
 runtime.Config.HistoricalEventBundles field []golem.SchemaBundle
 runtime.Config.MutationLimits field MutationLimits
 runtime.Config.Observer field observe.Observer
@@ -4785,6 +4813,7 @@ runtime.Config[P any, A any] type struct
 runtime.DefaultMutationDeleteSnapshotBytes const untyped int = 65536
 runtime.DispatchCallerOperation func[P any, A any](context.Context, *Caller[P, A], any, func(context.Context, *Caller[P, A]) (any, error)) (any, error)
 runtime.DispatchCallerPage func[P any, A any](context.Context, *Caller[P, A], string, any, map[string]any, golem.PageInput, func(context.Context, golem.RuntimePageState, map[string]any) (golem.PageBatch[any], error)) (golem.RuntimePageResult, error)
+runtime.EventCallerFactory[P any, A any] type struct
 runtime.EventFactory type interface {Build, EventSchemaDigest, ModelID}
 runtime.EventFactory.Build func(internal/event/typedvalue.ValidatedEvent) (any, error)
 runtime.EventFactory.EventSchemaDigest func() golem.EventSchemaDigest
@@ -4812,6 +4841,8 @@ runtime.MutationLimits.MaxStatementParameters field int
 runtime.MutationLimits.MaxTouchedRows field int
 runtime.MutationLimits.MaxUpsertAttempts field int
 runtime.NewCallerMutationExecution func[P any, A any](*Caller[P, A], ...CallerMutationModelAdapter[P, A]) (*CallerMutationExecution[P, A], error)
+runtime.NewEventCallerFactory func[P any, A any](context.Context, *Caller[P, A]) (EventCallerFactory[P, A], error)
+runtime.NewReadScope func[P any, A any](context.Context, *Caller[P, A]) (*ReadScope[P, A], error)
 runtime.OnJobFailed func[P any, A any, T any](queue.Type[T], func(context.Context, *SystemTx[P, A], queue.Failure[T]) error) JobFailed[P, A]
 runtime.Open func[P any, A any](context.Context, Config[P, A]) (*App[P, A], error)
 runtime.PackageEventFactories type struct
@@ -4845,6 +4876,24 @@ runtime.ReadLimits.MaxStatementAliases field int
 runtime.ReadLimits.MaxStatementBytes field int
 runtime.ReadLimits.MaxStatementParameters field int
 runtime.ReadLimits.MaxTake field int
+runtime.ReadScopeAggregate func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], golem.AggregateRequest[M]) (golem.AggregateResult[M], error)
+runtime.ReadScopeCount func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], ...golem.ReadOption[M]) (int64, error)
+runtime.ReadScopeFindFirst func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], ...golem.ReadOption[M]) (golem.Row[M], bool, error)
+runtime.ReadScopeFindMany func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], ...golem.ReadOption[M]) ([]golem.Row[M], error)
+runtime.ReadScopeFindUnique func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], golem.UniqueSelectorValue[M], ...golem.ReadOption[M]) (golem.Row[M], error)
+runtime.ReadScopeGroupBy func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], golem.GroupRequest[M]) ([]golem.GroupRow[M], error)
+runtime.ReadScopeRelationGroupBy func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], golem.RelationGroupRequest[M]) ([]golem.RelationGroupRow[M], error)
+runtime.ReadScopeScoped func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], golem.ScopedQuery[M]) ([]golem.ScopedRow, error)
+runtime.ReadScopeSearch func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], string, string, int, ...golem.Predicate[M]) ([]golem.SemanticResult[M], error)
+runtime.ReadScopeSearchByVector func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], string, embedding.QueryVector, int, ...golem.Predicate[M]) ([]golem.SemanticResult[M], error)
+runtime.ReadScopeSimilar func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], string, golem.UniqueSelectorValue[M], int, ...golem.Predicate[M]) ([]golem.SemanticResult[M], error)
+runtime.ReadScopeTextSearch func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], string, string, int, ...golem.Predicate[M]) ([]golem.FullTextResult[M], error)
+runtime.ReadScopeTextSearchSelect func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], string, string, int, golem.Projection[M], ...golem.Predicate[M]) ([]golem.FullTextResult[M], error)
+runtime.ReadScopeTextSearchWith func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], string, string, int, golem.TextSearchOptions[M]) ([]golem.FullTextResult[M], error)
+runtime.ReadScopeVectors func[P any, A any, M any](context.Context, *ReadScope[P, A], golem.ModelDescriptor[M], string, ...golem.UniqueSelectorValue[M]) ([]golem.ReadValue[embedding.QueryVector], error)
+runtime.ReadScope[P any, A any] type struct
+runtime.ResolveAppExtension func[P any, A any, F any](*App[P, A], F) (F, error)
+runtime.ResolveCallerExtension func[P any, A any, F any](*Caller[P, A], F) (F, error)
 runtime.RunCallerOperation func[P any, A any, C any, Args any, R any](context.Context, *Caller[P, A], func(context.Context, C, Args) (R, error), func(*Caller[P, A]) C, Args) (R, error)
 runtime.RunCallerTxOperation func[P any, A any, T any, Args any, R any](context.Context, *CallerTx[P, A], func(context.Context, T, Args) (R, error), func(*CallerTx[P, A]) T, Args) (R, error)
 runtime.RuntimeBuildValidatedEvent func(EventFactoryRegistry, internal/event/typedvalue.ValidatedEvent) (any, error)

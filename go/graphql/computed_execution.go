@@ -20,13 +20,16 @@ import (
 )
 
 type computedExecution struct {
-	compilation compilerir.CompilationIR
-	scope       *graphqlextension.Execution
-	bindings    map[compilerir.ExtensionID]ComputedBinding
-	loaders     map[string]*computedLoader
-	maxBatch    uint32
-	hydrator    *resultHydrator
-	owners      map[compilerir.ExtensionID]string
+	compilation    compilerir.CompilationIR
+	scope          *graphqlextension.Execution
+	bindings       map[compilerir.ExtensionID]ComputedBinding
+	loaders        map[string]*computedLoader
+	maxBatch       uint32
+	hydrator       *resultHydrator
+	owners         map[compilerir.ExtensionID]string
+	readScope      any
+	closeReadScope func()
+	readContext    func(context.Context) context.Context
 }
 
 type computedLoader struct {
@@ -78,6 +81,9 @@ func newComputedExecution(compilation compilerir.CompilationIR, supplied []Compu
 			if (field.Batch != nil) != binding.batched() {
 				return nil, fmt.Errorf("GraphQL computed field %s.%s binding mode does not match its contract", contract.GraphQLName, field.Name)
 			}
+			if field.Resolver.ReadScope != binding.readScope {
+				return nil, fmt.Errorf("GraphQL computed field %s.%s read scope differs from its contract", contract.GraphQLName, field.Name)
+			}
 		}
 	}
 	for id := range bindings {
@@ -92,9 +98,58 @@ func newComputedExecution(compilation compilerir.CompilationIR, supplied []Compu
 }
 
 func (execution *computedExecution) close() {
+	if execution != nil && execution.closeReadScope != nil {
+		execution.closeReadScope()
+		execution.closeReadScope = nil
+	}
 	if execution != nil && execution.scope != nil {
 		execution.scope.Close()
 	}
+}
+
+type computedReadScopeOwner interface {
+	GolemGraphQLBeginReadScope(context.Context) (any, func(), error)
+	GolemGraphQLComputedContext(context.Context) context.Context
+}
+
+type computedReadScopeContextKey struct{}
+
+func (execution *computedExecution) invocationContext(ctx context.Context, binding ComputedBinding) context.Context {
+	if !binding.readScope {
+		return ctx
+	}
+	if execution.readContext != nil {
+		ctx = execution.readContext(ctx)
+	}
+	return context.WithValue(ctx, computedReadScopeContextKey{}, execution.readScope)
+}
+
+func (execution *computedExecution) bindCaller(ctx context.Context, caller CallerExecution) error {
+	if !execution.requiresReadScope() {
+		return nil
+	}
+	owner, valid := caller.(computedReadScopeOwner)
+	if !valid {
+		return fmt.Errorf("GraphQL computed execution requires its generated read scope")
+	}
+	scope, closeScope, err := owner.GolemGraphQLBeginReadScope(ctx)
+	if err != nil {
+		return err
+	}
+	if scope == nil || closeScope == nil {
+		return fmt.Errorf("GraphQL computed read scope is unavailable")
+	}
+	execution.readScope, execution.closeReadScope, execution.readContext = scope, closeScope, owner.GolemGraphQLComputedContext
+	return nil
+}
+
+func (execution *computedExecution) requiresReadScope() bool {
+	for _, binding := range execution.bindings {
+		if binding.readScope {
+			return true
+		}
+	}
+	return false
 }
 
 func (execution *computedExecution) invalidateAfterWrite() {
@@ -255,6 +310,7 @@ func (execution *computedExecution) resolveValues(ctx context.Context, rows []go
 				return nil, err
 			}
 			computedContext, observation := observeexec.BeginChild(ctx, parent.ModelID(), observe.KindGraphQL, observe.OperationGraphQLComputed, observe.PhaseFinish)
+			computedContext = execution.invocationContext(computedContext, binding)
 			value, err := binding.resolve(computedContext, ComputedRequest{Parent: parent, Arguments: cloneComputedArguments(arguments)})
 			if observation != nil {
 				observation.SetAggregateCount(1)
@@ -305,6 +361,7 @@ func (execution *computedExecution) resolveBatch(ctx context.Context, slot selec
 				model = parents[0].Parent().ModelID()
 			}
 			batchCtx, observation := observeexec.BeginChild(batchCtx, model, observe.KindGraphQL, observe.OperationGraphQLBatchedComputed, observe.PhaseFinish)
+			batchCtx = execution.invocationContext(batchCtx, binding)
 			defer func() {
 				if observation != nil {
 					observation.SetAggregateCount(int64(len(keys)))
