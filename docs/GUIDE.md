@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.10.2`
+**Go module:** `go/v0.11.0`
 **TypeScript / React client:** `0.3.5`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.10.2
-go get github.com/eleven-am/golem/go@v0.10.2
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
+go get github.com/eleven-am/golem/go@v0.11.0
 ```
 
 Add the provider the application opens at the same version: `provider/sqlite`,
@@ -66,11 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.10.2
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.10.2
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.10.2
+go get github.com/eleven-am/golem/go@v0.11.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.0
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -7565,6 +7565,44 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+<a id="upgrading-api-hardening"></a>
+
+### go/v0.11.0
+
+Upgrade the core, selected providers and CLI together, then regenerate using
+those matching builds and the application's existing schema/output options:
+
+```sh
+go get github.com/eleven-am/golem/go@v0.11.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
+```
+
+The example selects SQLite. Replace `provider/sqlite` with `provider/postgresql`
+for PostgreSQL, or require both when the application opens both databases.
+
+This minor release adds [value-keyset pagination](#application-value-keyset-pagination),
+[application-owned extension receivers](#application-extension-handler-instances)
+and [computed read scopes](#application-computed-read-scopes). Regeneration
+produces the typed receiver configuration and read-only clients. Existing
+package-function extensions and three-argument computed handlers remain supported.
+Supply every required handler instance through generated `Config.Extensions`;
+missing bindings fail startup. Each application owns its handlers' concurrency
+and cleanup. Computed read scopes expire with their execution, and subscription
+frames resolve current caller state while retaining native audience rules.
+
+Low-level integrations using positional struct literals must switch to keyed
+fields for `runtime.Config[P, A]` and `golem.RuntimeReadRequestInput`: this
+release adds extension bindings and a seek boundary respectively. The public
+`graphql.ComputedRequest` retains its existing two-field shape.
+
+For unchanged schema declarations, these changes require no database migration.
+Existing fixture migration files and schema/provider identities remain unchanged.
+Event and queue storage, writer defaults, restore guards and ordinary/live
+handshake requirements are unchanged. New declarations still require their
+normal generation and contract review; ship the matching generated manifest.
+Browser packages are released separately after the Go modules are verified.
 
 <a id="upgrading-bundle-startup"></a>
 
