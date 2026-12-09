@@ -34,7 +34,7 @@ describe.skipIf(url === undefined || generatedFixture !== 'invalidation')('fresh
     }
   })
 
-  it('isolates readable and hidden-fact authority and resets two independent live continuation chains', async () => {
+  it('isolates readable and hidden-fact authority and refreshes two independent live continuation chains in place', async () => {
     const manifest = generatedManifest()
     expect(manifest.requiredCapabilities).toEqual(['data-incarnation-v1', 'operation-invalidation-v1'])
     const stats = async () => (await (await fetch(`${url}/test/stats`)).json()) as { resolvers: number; binders: number; reports: number }
@@ -134,14 +134,21 @@ describe.skipIf(url === undefined || generatedFixture !== 'invalidation')('fresh
         expect(tab.getCurrentResult().data?.pages).toHaveLength(3)
       }
       expect(observer.getCurrentResult().data).not.toBe(secondObserver.getCurrentResult().data)
+      const populations: unknown[] = []
+      const stopPopulation = observer.subscribe((result) => populations.push(result.data))
+      const stopSecondPopulation = secondObserver.subscribe((result) => populations.push(result.data))
       await change({ kind: 'owner', account: 'a', ready: false, revision: 4 })
       await until(() => [observer, secondObserver].every((tab) => {
         const data = tab.getCurrentResult().data
-        return data?.pages.length === 1 && (data.pages[0] as { feed: { items: Array<{ revision: number }> } }).feed.items[0]?.revision === 4
-      }), 8000, 'both independent live chains restart after hidden owner change')
+        return data?.pages.length === 3 && (data.pages[0] as { feed: { items: Array<{ revision: number }> } }).feed.items[0]?.revision === 4
+      }), 8000, 'both independent live chains refresh after hidden owner change')
+      stopPopulation()
+      stopSecondPopulation()
+      expect(populations.length).toBeGreaterThan(0)
+      expect(populations.every((population) => population !== undefined)).toBe(true)
       for (const tab of [observer, secondObserver]) {
-        expect(tab.getCurrentResult().data?.pages).toHaveLength(1)
-        expect(tab.getCurrentResult().data?.pageParams).toEqual([null])
+        expect(tab.getCurrentResult().data?.pages).toHaveLength(3)
+        expect(tab.getCurrentResult().data?.pageParams[0]).toBeNull()
       }
       expect(observer.getCurrentResult().data).not.toBe(secondObserver.getCurrentResult().data)
       const scope = await subscribe('feedChanges')

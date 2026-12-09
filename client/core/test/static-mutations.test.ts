@@ -136,7 +136,7 @@ describe('own-write invalidation of SDK static reads', () => {
     expect(view.socket).not.toHaveBeenCalled()
   })
 
-  it.each(['success', 'PARTIAL', 'UNKNOWN'] as const)('discards an opaque static continuation chain after a scoped %s write and restarts at null', async (outcome) => {
+  it.each(['success', 'PARTIAL', 'UNKNOWN'] as const)('refreshes both pages of an opaque static continuation chain after a scoped %s write', async (outcome) => {
     const view = world(); const page = pageObserver(view)
     await page.observer.refetch(); await page.observer.fetchNextPage()
     expect(page.observer.getCurrentResult().data?.pageParams).toEqual([null, '0:next'])
@@ -145,8 +145,11 @@ describe('own-write invalidation of SDK static reads', () => {
     if (outcome === 'success') await pending
     else await expect(pending).rejects.toBeInstanceOf(outcome === 'PARTIAL' ? GolemPartialCommitError : GolemCommitUnknownError)
     await vi.waitFor(() => {
-      expect(page.observer.getCurrentResult().data?.pageParams).toEqual([null])
-      expect(page.observer.getCurrentResult().data?.pages).toEqual([{ homeFeed: { items: [{ kind: 'revision-1', index: 1 }], [CONTINUATION_RESPONSE_KEY]: '1:next' } }])
+      expect(page.observer.getCurrentResult().data?.pageParams).toEqual([null, '1:next'])
+      expect(page.observer.getCurrentResult().data?.pages).toEqual([
+        { homeFeed: { items: [{ kind: 'revision-1', index: 1 }], [CONTINUATION_RESPONSE_KEY]: '1:next' } },
+        { homeFeed: { items: [{ kind: 'revision-1', index: 2 }], [CONTINUATION_RESPONSE_KEY]: null } },
+      ])
     })
     expect(view.socket).not.toHaveBeenCalled()
   })
@@ -179,6 +182,7 @@ describe('own-write invalidation of SDK static reads', () => {
     const observer = new InfiniteQueryObserver(view.queryClient, options)
     await observer.refetch(); await observer.fetchNextPage()
     const query = view.queryClient.getQueryCache().find({ queryKey: options.queryKey, exact: true })!
+    const displayed = query.state.data
     let invalidating: Promise<void> | undefined
     let tooLate = false
     query.setOptions({ ...query.options, structuralSharing: (previous, next) => {
@@ -191,7 +195,7 @@ describe('own-write invalidation of SDK static reads', () => {
     await view.queryClient.refetchQueries({ queryKey: options.queryKey, exact: true, type: 'all' })
     await invalidating
     expect(tooLate).toBe(true)
-    expect(query.state.data).toBeUndefined()
+    expect(query.state.data).toBe(displayed)
     expect(query.state.fetchStatus).toBe('idle')
     expect(view.socket).not.toHaveBeenCalled()
   })

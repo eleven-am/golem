@@ -5,7 +5,7 @@ import { GolemNotFoundError, GolemProtocolError, GolemError, classifyGolemError 
 import type { ClientManifest } from './manifest.js'
 import { applyRemoval, decideUpdate, EMPTY_MERGE_STATE, noteChange, parseVersion, resolveResponse, type MergeState } from './merge.js'
 import { backoffDelay } from './protocol.js'
-import { golemContinuationQuery, golemInfiniteQuery, golemLiveContinuationQuery, type ContinuationPageParam, type Cursor, type PageSpec } from './pagination.js'
+import { golemContinuationQuery, golemInfiniteQuery, golemLiveContinuationQuery, type ContinuationPageParam, type ContinuationQueryPlan, type Cursor, type PageSpec } from './pagination.js'
 import { Patcher, type EventIdentity, type RowKey } from './patcher.js'
 import type { StreamEnd, StreamHandlers, SubscriptionRequest } from './session.js'
 import { sessionState, type SessionState } from './session-state.js'
@@ -42,6 +42,7 @@ export type LiveStatus =
 
 export interface GolemQueryMeta {
   readonly mode?: never
+  readonly observesCommit?: (query: Query) => boolean
   readonly invalidate: (query: Query) => void
   readonly analysis: DocumentAnalysis
   readonly variables: Readonly<Record<string, unknown>>
@@ -250,7 +251,9 @@ export class LiveSync {
     // Read invalidation exists without live observation: static APIs and direct
     // Mutations must use the same recovery/commit fence even while detached.
     this.stopInvalidations = this.client.getQueryCache().subscribe((event) => {
-      if (event.type === 'updated' && event.action.type === 'invalidate' && readGolemMeta(event.query) !== undefined) this.invalidateRead(event.query)
+      if (event.type !== 'updated' || readGolemMeta(event.query) === undefined) return
+      if (event.action.type === 'invalidate') this.invalidateRead(event.query)
+      if (event.action.type === 'success' && !event.action.manual) this.resumeContinuationRefresh(event.query)
     })
     this.state.onReset((adopting) => {
       this.resetWork = Promise.resolve()
@@ -372,34 +375,82 @@ export class LiveSync {
     void this.state.ready().catch(() => undefined)
   }
 
-  private readonly invalidateRead = (query: Query): void => {
-    if (this.state.disposed) return
-    const generation = this.authGeneration
-    const meta = readGolemMeta(query)
-    if (meta === undefined) return
+  private readonly observesCommit = (query: Query): boolean => {
     const entry = this.entries.get(query.queryHash)
-    if (meta.continuation && entry !== undefined) { this.invalidate(entry); return }
+    if (this.client.getQueryCache().find({ queryKey: query.queryKey, exact: true }) !== query) return false
+    if (entry === undefined || entry.query !== query || !query.isActive() || entry.closed || entry.outage || !entry.everLive || entry.failure !== undefined || entry.notFound !== undefined) return false
+    if (entry.streams.length === 0 || !entry.streams.every((stream) => stream.acked && stream.phase === 'live')) return false
+    return !entry.meta.analysis.dependencies.opaque || entry.streams.every((stream) => stream.plan.kind === 'invalidation')
+  }
+
+  private readonly invalidateRead = (query: Query): void => {
+    if (this.state.disposed || readGolemMeta(query) === undefined) return
+    if (this.client.getQueryCache().find({ queryKey: query.queryKey, exact: true }) !== query) return
+    const generation = this.authGeneration
+    const entry = this.entries.get(query.queryHash)
     if (entry !== undefined) {
       this.advanceGeneration(entry)
-      entry.outage = true
       entry.coalescer.cancel()
-      this.publish(entry)
     } else this.queryRecovery(query).generation++
-    if (generation !== this.authGeneration) return
-    if (meta.continuation) { void this.clearQuery(query); return }
     void query.cancel({ silent: true, revert: false })
     if (generation !== this.authGeneration) return
     query.setState({ isInvalidated: true, fetchStatus: 'idle' })
+  }
+
+  private currentContinuationPage(queryKey: readonly unknown[], page: unknown): boolean {
+    const query = this.client.getQueryCache().find({ queryKey, exact: true })
+    if (query === undefined) return true
+    const recovery = this.queryRecovery(query)
+    if (typeof page !== 'object' || page === null) return recovery.generation === 0
+    const stamp = this.reads.get(page)
+    if (stamp === undefined) return recovery.generation === 0
+    return stamp.auth === this.authGeneration && stamp.recovery === recovery && stamp.generation === recovery.generation
+  }
+
+  private nextContinuationPage(queryKey: readonly unknown[], plan: ContinuationQueryPlan, lastPage: unknown, allPages: readonly unknown[], lastPageParam: ContinuationPageParam, allPageParams: readonly ContinuationPageParam[]): string | undefined {
+    if (!this.currentContinuationPage(queryKey, lastPage)) return undefined
+    return plan.getNextPageParam(lastPage, allPages, lastPageParam, allPageParams)
+  }
+
+  private resumeContinuationRefresh(query: Query): void {
+    if (this.state.disposed || !readGolemMeta(query)?.continuation || query.state.fetchMeta?.fetchMore === undefined) return
+    const data = query.state.data as { pages?: unknown[] } | undefined
+    if (data?.pages === undefined || data.pages.length === 0 || this.currentContinuationPage(query.queryKey, data.pages.at(-1))) return
+    const stamp = this.state.capture()
+    const recovery = this.queryRecovery(query)
+    const generation = recovery.generation
+    queueMicrotask(() => {
+      if (!this.state.current(stamp) || recovery.generation !== generation || this.client.getQueryCache().find({ queryKey: query.queryKey, exact: true }) !== query) return
+      void this.client.refetchQueries({ queryKey: query.queryKey, exact: true, type: 'all' }, { cancelRefetch: false, throwOnError: false })
+    })
+  }
+
+  private handleReadFailure(query: Query | undefined, error: unknown, attempt: { readonly recovery?: QueryRecovery; readonly generation?: number; readonly signal?: AbortSignal }): void {
+    if (query === undefined || this.state.disposed || attempt.signal?.aborted || attempt.generation !== attempt.recovery?.generation) return
+    if (this.client.getQueryCache().find({ queryKey: query.queryKey, exact: true }) !== query) return
+    const entry = this.entries.get(query.queryHash)
+    if (error instanceof Error && this.requiresReadClear(error)) {
+      if (entry !== undefined) this.fail(entry, error, 'read')
+      else {
+        this.queryRecovery(query).generation++
+        void this.clearQuery(query, false)
+      }
+    } else if (entry !== undefined) this.clearNotFound(entry)
   }
 
   private async fetchStatic(queryKey: readonly unknown[], request: ExecuteRequest): Promise<unknown> {
     const query = this.client.getQueryCache().find({ queryKey, exact: true })
     const recovery = query === undefined ? undefined : this.queryRecovery(query)
     const generation = recovery?.generation
-    const data = await this.execute(request)
-    if (generation !== recovery?.generation || request.signal?.aborted) throw new CancelledError({ silent: true })
-    this.stampRead(data, recovery)
-    return data
+    try {
+      const data = await this.execute(request)
+      if (generation !== recovery?.generation || request.signal?.aborted) throw new CancelledError({ silent: true })
+      this.stampRead(data, recovery)
+      return data
+    } catch (error) {
+      this.handleReadFailure(query, error, { recovery, generation, signal: request.signal })
+      throw error
+    }
   }
 
   staticOptions(analysis: StaticDocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
@@ -425,12 +476,12 @@ export class LiveSync {
     return { queryKey, meta: { golem: meta }, structuralSharing: this.structuralSharing,
       queryFn: (context: Pick<QueryFunctionContext<readonly unknown[], ContinuationPageParam>, 'signal' | 'pageParam'>) => this.fetchStatic(queryKey, { ...plan.requestFor(context.pageParam), signal: context.signal }),
       initialPageParam: plan.initialPageParam,
-      getNextPageParam: (lastPage: unknown, allPages: unknown[], lastPageParam: ContinuationPageParam, allPageParams: ContinuationPageParam[]) => plan.getNextPageParam(lastPage, allPages, lastPageParam, allPageParams) }
+      getNextPageParam: (lastPage: unknown, allPages: unknown[], lastPageParam: ContinuationPageParam, allPageParams: ContinuationPageParam[]) => this.nextContinuationPage(queryKey, plan, lastPage, allPages, lastPageParam, allPageParams) }
   }
 
   options(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
     assertLive(analysis)
-    const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead }
+    const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, observesCommit: this.observesCommit }
     return {
       queryKey: ['golem', analysis.query, variables] as const,
       queryFn: (context: QueryFunctionContext) => this.fetch(context, meta),
@@ -442,7 +493,7 @@ export class LiveSync {
   infiniteOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
     assertLive(analysis)
     const plan = golemInfiniteQuery(analysis, variables, this.manifest)
-    const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, pagination: plan.spec }
+    const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, observesCommit: this.observesCommit, pagination: plan.spec }
     return {
       queryKey: ['golem', analysis.query, variables, 'infinite'] as const,
       queryFn: (context: QueryFunctionContext<readonly unknown[], Cursor | null>) => this.fetch(context, meta, plan.requestFor(context.pageParam)),
@@ -455,12 +506,13 @@ export class LiveSync {
 
   continuationOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
     const plan = golemLiveContinuationQuery(analysis, variables, this.manifest)
-    const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, continuation: true }
+    const queryKey = ['golem', analysis.query, variables, 'continuation'] as const
+    const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, observesCommit: this.observesCommit, continuation: true }
     return {
-      queryKey: ['golem', analysis.query, variables, 'continuation'] as const,
+      queryKey,
       queryFn: (context: QueryFunctionContext<readonly unknown[], ContinuationPageParam>) => this.fetch(context, meta, plan.requestFor(context.pageParam)),
       initialPageParam: plan.initialPageParam,
-      getNextPageParam: (lastPage: unknown, allPages: unknown[], lastPageParam: ContinuationPageParam, allPageParams: ContinuationPageParam[]) => plan.getNextPageParam(lastPage, allPages, lastPageParam, allPageParams),
+      getNextPageParam: (lastPage: unknown, allPages: unknown[], lastPageParam: ContinuationPageParam, allPageParams: ContinuationPageParam[]) => this.nextContinuationPage(queryKey, plan, lastPage, allPages, lastPageParam, allPageParams),
       meta: { golem: meta },
       structuralSharing: this.structuralSharing,
     }
@@ -491,14 +543,14 @@ export class LiveSync {
         return
       case 'removed': {
         const entry = this.entries.get(event.query.queryHash)
-        if (entry !== undefined) {
+        if (entry !== undefined && entry.query === event.query) {
           this.closeEntry(entry)
         }
         return
       }
       case 'updated': {
         const entry = this.entries.get(event.query.queryHash)
-        if (entry !== undefined && event.action.type === 'success' && !event.action.manual && entry.acceptedGeneration === entry.recovery.generation) {
+        if (entry !== undefined && entry.query === event.query && event.action.type === 'success' && !event.action.manual && entry.acceptedGeneration === entry.recovery.generation) {
           entry.acceptedGeneration = undefined
           if (entry.streams.every((stream) => stream.acked)) entry.outage = false
           this.publish(entry)
@@ -510,6 +562,7 @@ export class LiveSync {
   }
 
   private reconcileHold(query: Query): void {
+    if (this.client.getQueryCache().find({ queryKey: query.queryKey, exact: true }) !== query) return
     const meta = readMeta(query)
     if (this.resetWork !== undefined || meta === undefined || !meta.analysis.live) {
       return
@@ -625,7 +678,7 @@ export class LiveSync {
       onInterrupted: () => {
         if (current()) {
           stream.acked = false
-          this.invalidate(entry)
+          this.resetEntry(entry)
         }
       },
       onEnd: (end) => {
@@ -645,16 +698,20 @@ export class LiveSync {
     }
   }
 
-  private fail(entry: Entry, error: Error): void {
+  private requiresReadClear(error: Error): boolean {
+    const kind = classifyGolemError(error).kind
+    return error instanceof GolemProtocolError || kind === 'unauthenticated' || kind === 'forbidden'
+  }
+
+  private fail(entry: Entry, error: Error, origin: 'stream' | 'read' = 'stream'): void {
     if (entry.closed) return
     const generation = this.authGeneration
     this.advanceGeneration(entry)
     entry.outage = true
     entry.notFound = undefined
     entry.coalescer.cancel()
-    const kind = classifyGolemError(error).kind
-    if (error instanceof GolemProtocolError || kind === 'unauthenticated' || kind === 'forbidden') void this.clearQuery(entry.query)
-    else void entry.query.cancel({ silent: true, revert: false })
+    if (this.requiresReadClear(error)) void this.clearQuery(entry.query, origin === 'stream')
+    else if (origin === 'stream') void entry.query.cancel({ silent: true, revert: false })
     if (entry.closed || generation !== this.authGeneration) return
     entry.failure = error
     for (const stream of entry.streams) {
@@ -662,7 +719,7 @@ export class LiveSync {
       stream.phase = 'failed'
     }
     if (entry.closed || generation !== this.authGeneration) return
-    entry.query.setState({ error, errorUpdatedAt: Date.now(), errorUpdateCount: entry.query.state.errorUpdateCount + 1, status: 'error', fetchStatus: 'idle', fetchFailureCount: 1, fetchFailureReason: error })
+    if (origin === 'stream') entry.query.setState({ error, errorUpdatedAt: Date.now(), errorUpdateCount: entry.query.state.errorUpdateCount + 1, status: 'error', fetchStatus: 'idle', fetchFailureCount: 1, fetchFailureReason: error })
     if (entry.closed || generation !== this.authGeneration) return
     this.publish(entry)
     this.releaseWaiters(entry)
@@ -721,9 +778,11 @@ export class LiveSync {
   private onStreamError(entry: Entry, stream: StreamState, errors: ReadonlyArray<GolemError>): void {
     const first = errors[0]
     switch (first?.code) {
-      case SubscriptionCode.Resync:
-        this.reopen(entry, stream, 0)
+      case SubscriptionCode.Resync: {
+        const ordinaryDependencyChange = stream.plan.kind === 'invalidation' && errors.length === 1 && first.extensions.reason === REASON_DEPENDENCY_CHANGED
+        this.reopen(entry, stream, 0, ordinaryDependencyChange ? 'refresh' : 'recovery')
         return
+      }
       case SubscriptionCode.Overflow:
       case SubscriptionCode.SourceClosed:
       case SubscriptionCode.Cancelled:
@@ -733,7 +792,7 @@ export class LiveSync {
         this.expireCredentials()
         return
       case SubscriptionCode.Forbidden:
-        this.invalidate(entry)
+        this.resetEntry(entry)
         this.endStream(entry, stream, 'forbidden')
         return
       case SubscriptionCode.Limit:
@@ -775,7 +834,7 @@ export class LiveSync {
     entry.derivedStale = false
   }
 
-  private invalidate(entry: Entry): void {
+  private resetEntry(entry: Entry): void {
     this.advanceGeneration(entry)
     entry.outage = true
     entry.notFound = undefined
@@ -784,10 +843,14 @@ export class LiveSync {
     this.publish(entry)
   }
 
-  private reopen(entry: Entry, stream: StreamState, delay: number): void {
+  private reopen(entry: Entry, stream: StreamState, delay: number, cause: 'refresh' | 'recovery' = 'recovery'): void {
     this.stopStream(stream)
     stream.phase = 'opening'
-    this.invalidate(entry)
+    if (cause === 'refresh') {
+      this.invalidateRead(entry.query)
+      entry.outage = true
+      this.publish(entry)
+    } else this.resetEntry(entry)
     const now = this.clock()
     if (entry.recoveryAt <= now) {
       entry.recoveryAt = now + RECOVERY_COOLDOWN_MS + Math.floor(this.random() * RECOVERY_JITTER_MS)
@@ -852,7 +915,7 @@ export class LiveSync {
       if (frame.type === 'EXITED' || frame.type === 'DELETED') {
         // A derived result cannot prove which slots remain authorized. Hide
         // uncertain data immediately; these still-live streams need no reopen.
-        this.invalidate(entry)
+        this.resetEntry(entry)
       } else {
         entry.derivedStale = entry.inFlight > 0
       }
@@ -1003,9 +1066,7 @@ export class LiveSync {
       live.acceptedGeneration = generation
       return reconciled
     } catch (error) {
-      if (live !== undefined && generation === live.recovery.generation && !context.signal.aborted) {
-        this.clearNotFound(live)
-      }
+      this.handleReadFailure(query, error, { recovery, generation, signal: context.signal })
       throw error
     } finally {
       if (live !== undefined && generation === live.recovery.generation) {

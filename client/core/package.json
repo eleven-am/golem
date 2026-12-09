@@ -1,6 +1,6 @@
 {
   "name": "@eleven-am/golem-client",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Live GraphQL client for golem backends",
   "type": "module",
   "main": "dist/index.js",

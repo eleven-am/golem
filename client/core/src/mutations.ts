@@ -102,13 +102,13 @@ export class Mutations {
           if (error instanceof GolemSessionError && !error.dispatched) throw error
           throw this.unknownSession()
         }
-        if (error instanceof GolemPartialCommitError || error instanceof GolemCommitUnknownError) this.invalidateCommitted(analysis, stamp)
+        if (error instanceof GolemPartialCommitError || error instanceof GolemCommitUnknownError) this.invalidateCommitted(analysis, stamp, 'uncertain')
         throw error
       }
       // A reset can run after Transport resolves but before this continuation.
       // No old success or invalidation may cross into the replacement session.
       if (!this.state.current(stamp)) throw this.unknownSession()
-      this.invalidateCommitted(analysis, stamp)
+      this.invalidateCommitted(analysis, stamp, 'confirmed')
       if (!this.state.current(stamp)) throw this.unknownSession()
       return data
     }
@@ -119,9 +119,9 @@ export class Mutations {
     return new GolemCommitUnknownError(failure, [failure], undefined)
   }
 
-  private invalidateCommitted(analysis: MutationAnalysis, stamp: SessionStamp): void {
+  private invalidateCommitted(analysis: MutationAnalysis, stamp: SessionStamp, outcome: 'confirmed' | 'uncertain'): void {
     const unscoped = analysis.roots.some((root) => root.mutationScope.kind === 'unscoped')
     const models = new Set(analysis.roots.flatMap((root) => root.mutationScope.kind === 'models' ? root.mutationScope.models : []))
-    void invalidateGolemReads({ queryClient: this.client, session: this.state, stamp, manifest: this.manifest }, { models: unscoped ? undefined : [...models] })
+    void invalidateGolemReads({ queryClient: this.client, session: this.state, stamp, manifest: this.manifest, confirmedUnscopedCommit: unscoped && outcome === 'confirmed' }, { models: unscoped ? undefined : [...models] })
   }
 }

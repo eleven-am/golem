@@ -261,7 +261,7 @@ describe('patches scoped to the emitting stream', () => {
 })
 
 describe('mutation overlays and aliases', () => {
-  it('does not advance the version of an occurrence whose aliased field the mutation did not return, and refetches', async () => {
+  it('waits for the stream to advance an aliased field that the mutation did not return', async () => {
     let title = 'old'
     const view = await mount(socialManifest, '{ posts { heading: title } }', () => ({ posts: [{ __typename: 'Post', id: 'a', _version: '1', heading: title }] }))
     const mutations = new Mutations({
@@ -273,7 +273,8 @@ describe('mutation overlays and aliases', () => {
     await mutations.execute('mutation { updatePost(where: { ID: "a" }, data: { title: { set: "new" } }) { title } }')
     expect((view.query.state.data as { posts: Array<{ _version: string }> }).posts[0]?._version).not.toBe('2')
     view.emit('postEvents', { version: '2', type: 'UPDATED', id: 'a', entity: { __typename: 'Post', id: 'a', _version: '2', heading: 'new' } })
-    await until(() => view.transport.executes === 2)
     await until(() => (view.query.state.data as { posts: Array<{ heading: string }> }).posts[0]?.heading === 'new')
+    expect((view.query.state.data as {posts:Array<{_version:string}>}).posts[0]?._version).toBe('2')
+    expect(view.transport.executes).toBe(1)
   })
 })

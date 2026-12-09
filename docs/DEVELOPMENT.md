@@ -116,6 +116,26 @@ invalidation sequence for both public refresh and committed mutations. Document
 normalization uses the existing analyzer; unknown model filters reject before
 side effects. Opaque and variable-dependent reads remain conservative.
 
+In client 0.3.5, LiveSync separates ordinary refresh from loss of trust. Manual
+and commit refresh advance the existing read generation and cancel obsolete
+requests without clearing displayed data. Continuation planning refuses an
+append from an older population. If a load-more action cancels a replacement
+refetch, the read owner resumes that refetch after the no-op append settles;
+a captured session and generation prevent it crossing a reset. TanStack owns
+page traversal, including the first retained maxPages anchor. Structural sharing
+transfers fresh page provenance even when response values are unchanged.
+
+Only a declared operation-invalidation stream's single DEPENDENCY_CHANGED
+terminal permits retained-data resubscription. Row-stream dependency resync,
+network gaps, unknown terminals, authorization and session/incarnation changes
+retain hard clearing. Valid typed protocol/contract mismatch refusals retain
+the previously accepted snapshot while surfacing their error, as before; they
+do not admit the refused response. A confirmed unscoped commit may rely on fully ACKed active
+live coverage: public generated dependencies or exclusively declared-operation
+streams. Legacy opaque and mixed inferred coverage cannot certify hidden facts;
+partial/unknown commits also retain conservative refresh. Mutation response
+models never substitute for write scope or dependency coverage.
+
 GraphQL handshake admission is owned by `go/graphql/protocol.go`. Ordinary
 HTTP queries and mutations may omit the Golem block regardless of schema
 capabilities. Explicit full handshakes retain complete validation. An
