@@ -28,15 +28,14 @@ function readExecution(persister: unknown): GolemReadExecutionOptions {
 
 export type GolemQueryOptions<TData, TSelected = TData> = Omit<UseQueryOptions<TData, Error, TSelected, readonly unknown[]>, 'queryKey' | 'queryFn' | 'meta' | 'structuralSharing'>
 
-export type GolemInfiniteQueryOptions<TPage, TSelected = InfiniteData<TPage, Cursor | null>> = Omit<
-  UseInfiniteQueryOptions<TPage, Error, TSelected, readonly unknown[], Cursor | null>,
+type GolemPagedQueryOptions<TPage, TSelected, TPageParam> = Omit<
+  Parameters<typeof useInfiniteQuery<TPage, Error, TSelected, readonly unknown[], TPageParam>>[0],
   'queryKey' | 'queryFn' | 'meta' | 'structuralSharing' | 'initialPageParam' | 'getNextPageParam'
 >
 
-export type GolemContinuationQueryOptions<TPage, TSelected = InfiniteData<TPage, ContinuationPageParam>> = Omit<
-  UseInfiniteQueryOptions<TPage, Error, TSelected, readonly unknown[], ContinuationPageParam>,
-  'queryKey' | 'queryFn' | 'meta' | 'structuralSharing' | 'initialPageParam' | 'getNextPageParam'
->
+export type GolemInfiniteQueryOptions<TPage, TSelected = InfiniteData<TPage, Cursor | null>> = GolemPagedQueryOptions<TPage, TSelected, Cursor | null>
+
+export type GolemContinuationQueryOptions<TPage, TSelected = InfiniteData<TPage, ContinuationPageParam>> = GolemPagedQueryOptions<TPage, TSelected, ContinuationPageParam>
 
 export type GolemMutationOptions<TData, TVariables, TContext = unknown> = Omit<UseMutationOptions<TData, Error, TVariables, TContext>, 'mutationFn'> & { readonly keepalive?: boolean }
 

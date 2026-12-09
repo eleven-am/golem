@@ -1,7 +1,7 @@
 # Golem user guide
 
 **Go module:** `go/v0.11.0`
-**TypeScript / React client:** `0.3.5`
+**TypeScript / React client:** `0.3.6`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
@@ -7602,7 +7602,14 @@ Existing fixture migration files and schema/provider identities remain unchanged
 Event and queue storage, writer defaults, restore guards and ordinary/live
 handshake requirements are unchanged. New declarations still require their
 normal generation and contract review; ship the matching generated manifest.
-Browser packages are released separately after the Go modules are verified.
+Browser packages 0.3.6 separate independent query-function calls from managed
+TanStack cache/live execution. Direct `queryFn` calls remain session- and
+generation-fenced but do not change managed query state. Retain the returned
+`queryFn`, `persister` and `structuralSharing` options. Supply custom persisters
+through the third factory argument or ordinary React hook options; QueryClient
+defaults are composed automatically. Borrowed persister callbacks expire when
+the delegate settles. Start later managed work through `Query.fetch`.
+Authorization/session loss and unsafe recovery continue to clear cached data.
 
 <a id="upgrading-bundle-startup"></a>
 
