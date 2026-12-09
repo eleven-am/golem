@@ -45,6 +45,7 @@ type ComputedBinding struct {
 	resolve     ComputedResolveFunc
 	cacheKey    ComputedCacheKeyFunc
 	batch       ComputedBatchFunc
+	readScope   bool
 }
 
 func BindComputed(extensionID string, resolve ComputedResolveFunc) (ComputedBinding, error) {

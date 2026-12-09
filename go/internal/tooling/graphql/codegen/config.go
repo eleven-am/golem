@@ -234,6 +234,15 @@ func Emit(request Request) (Result, error) {
 	body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLCustomCallerValue() any {\n")
 	body.WriteString("\tif caller == nil { return nil }; return caller.public\n")
 	body.WriteString("}\n\n")
+	body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLResolveExtension(resolver any) (any, error) {\n")
+	body.WriteString("\tif caller == nil || caller.public == nil { return nil, fmt.Errorf(\"GraphQL caller is unavailable\") }\n")
+	body.WriteString("\treturn caller.public.GolemGraphQLResolveExtension(resolver)\n}\n\n")
+	body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLBeginReadScope(ctx context.Context) (any, func(), error) {\n")
+	body.WriteString("\tif caller == nil || caller.public == nil { return nil, nil, fmt.Errorf(\"GraphQL caller is unavailable\") }\n")
+	body.WriteString("\tinner, err := golemruntime.NewReadScope(ctx, caller.public.runtime)\n\tif err != nil { return nil, nil, err }\n")
+	body.WriteString("\treturn golemGeneratedReadScope(inner), inner.Close, nil\n}\n\n")
+	body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLComputedContext(ctx context.Context) context.Context {\n")
+	body.WriteString("\tif caller == nil || caller.public == nil { return ctx }\n\treturn golemruntime.CallerOperationContext(ctx, caller.public.runtime)\n}\n\n")
 	if hasCustomOperation(request.Compilation, ir.CustomOperationQuery) {
 		body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLCustomContext(ctx context.Context) context.Context {\n")
 		body.WriteString("\tif caller == nil || caller.public == nil { return ctx }\n")
@@ -243,14 +252,12 @@ func Emit(request Request) (Result, error) {
 	if hasCustomOperation(request.Compilation, ir.CustomOperationMutation) {
 		body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLDispatchCustomMutation(ctx context.Context, resolver any, run func(context.Context, any) (any, error)) (any, error) {\n")
 		body.WriteString("\tif caller == nil || caller.public == nil { return nil, fmt.Errorf(\"GraphQL caller is unavailable\") }\n")
-		fmt.Fprintf(&body, "\treturn golemruntime.DispatchCallerOperation(ctx, caller.public.runtime, resolver, func(ctx context.Context, inner *golemruntime.Caller[P, %s]) (any, error) {\n", actorType)
-		body.WriteString("\t\treturn run(ctx, golemGeneratedOperationCaller[P](inner))\n")
-		body.WriteString("\t})\n}\n\n")
+		body.WriteString("\treturn caller.public.GolemGraphQLDispatchCustomMutation(ctx, resolver, run)\n}\n\n")
 	}
 	if hasPageOperation(request.Compilation) {
 		body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLDispatchPage(ctx context.Context, extensionID string, resolver any, arguments map[string]any, input golem.PageInput, run func(context.Context, golem.RuntimePageState, map[string]any) (golem.PageBatch[any], error)) (golem.RuntimePageResult, error) {\n")
 		body.WriteString("\tif caller == nil || caller.public == nil { return golem.RuntimePageResult{}, fmt.Errorf(\"GraphQL caller is unavailable\") }\n")
-		body.WriteString("\treturn golemruntime.DispatchCallerPage(ctx, caller.public.runtime, extensionID, resolver, arguments, input, run)\n}\n\n")
+		body.WriteString("\treturn caller.public.GolemGraphQLDispatchPage(ctx, extensionID, resolver, arguments, input, run)\n}\n\n")
 	}
 	if request.Compilation != nil && len(request.Compilation.Contract.RequiredClientCapabilities()) != 0 {
 		body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLSubscribeInvalidation(ctx context.Context, operationID string, arguments map[string]any) (golem.InvalidationStream, error) {\n")
@@ -268,19 +275,31 @@ func Emit(request Request) (Result, error) {
 	body.WriteString("\treturn caller.execution.ExecuteFrozenMutation(ctx, request)\n")
 	body.WriteString("}\n\n")
 	if len(eventBindings) != 0 {
+		scoped := hasScopedComputed(request.Compilation)
 		body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) SubscribeFrozenEvents(ctx context.Context, request golem.FrozenReadRequest, entitySelected bool) (golemgraphql.EventStream, error) {\n")
 		body.WriteString("\tif caller == nil || caller.public == nil { return nil, fmt.Errorf(\"GraphQL caller is unavailable\") }\n")
+		if scoped {
+			body.WriteString("\tfactory, err := golemruntime.NewEventCallerFactory(ctx, caller.public.runtime)\n\tif err != nil { return nil, err }\n")
+		}
 		body.WriteString("\tswitch request.ModelID() {\n")
 		for _, binding := range eventBindings {
 			fmt.Fprintf(&body, "\tcase %s.Metadata().ModelID():\n", binding.descriptor)
 			fmt.Fprintf(&body, "\t\tstream, err := golemruntime.CallerFrozenReadEvents[P, %s, %s](ctx, caller.public.runtime, request, entitySelected)\n", actorType, binding.eventType)
 			body.WriteString("\t\tif err != nil { return nil, err }\n")
-			fmt.Fprintf(&body, "\t\treturn golemgraphql.AdaptGeneratedEventStream(stream, func(event %s) (golemgraphql.GeneratedEvent, error) {\n", binding.eventType)
+			constructor := "AdaptGeneratedEventStream"
+			if scoped {
+				constructor = "AdaptGeneratedEventStreamWithCaller"
+			}
+			fmt.Fprintf(&body, "\t\treturn golemgraphql.%s(stream, func(event %s) (golemgraphql.GeneratedEvent, error) {\n", constructor, binding.eventType)
 			body.WriteString("\t\t\tidentity := event.ID()\n")
 			body.WriteString("\t\t\tvar entity *golem.RuntimeModelRow\n")
 			body.WriteString("\t\t\tif typed, present := event.Entity(); present { runtimeEntity := golem.RuntimeModelRowFromTyped(typed); entity = &runtimeEntity }\n")
 			fmt.Fprintf(&body, "\t\t\treturn golemgraphql.NewGeneratedEvent(event.Metadata(), []any{%s}, entity)\n", strings.Join(binding.identity, ", "))
-			body.WriteString("\t\t})\n")
+			if scoped {
+				body.WriteString("\t\t}, func(ctx context.Context) (golemgraphql.CallerExecution, error) {\n\t\t\tinner, err := factory.ForEvent(ctx)\n\t\t\tif err != nil { return nil, err }\n\t\t\treturn golemGeneratedGraphQLExecution(golemGeneratedCaller(inner))\n\t\t})\n")
+			} else {
+				body.WriteString("\t\t})\n")
+			}
 		}
 		body.WriteString("\tdefault:\n\t\treturn nil, fmt.Errorf(\"GraphQL subscription model is unavailable\")\n\t}\n}\n\n")
 	}
@@ -292,6 +311,9 @@ func Emit(request Request) (Result, error) {
 	body.WriteString("\tif app == nil || app.runtime == nil { return nil, fmt.Errorf(\"GraphQL application is unavailable\") }\n")
 	body.WriteString("\tcaller, err := app.ForPrincipal(ctx, principal)\n")
 	body.WriteString("\tif err != nil { return nil, err }\n")
+	body.WriteString("\treturn golemGeneratedGraphQLExecution(caller)\n}\n\n")
+	body.WriteString("func golemGeneratedGraphQLExecution[P any](caller *Caller[P]) (golemgraphql.CallerExecution, error) {\n")
+	body.WriteString("\tif caller == nil { return nil, fmt.Errorf(\"GraphQL caller is unavailable\") }\n")
 	body.WriteString("\texecution, err := golemruntime.NewCallerMutationExecution(caller.runtime")
 	for _, descriptor := range descriptors {
 		fmt.Fprintf(&body, ",\n\t\tgolemruntime.CallerMutationModel[P, %s](%s)", actorType, descriptor)
@@ -305,7 +327,10 @@ func Emit(request Request) (Result, error) {
 	body.WriteString("\tbundle := GolemGeneratedSchemaBundle()\n")
 	body.WriteString("\tgolemGeneratedExecutable := golemgqlgen.NewExecutableSchema(golemgqlgen.Config{Resolvers: &golemgqlgen.Resolver{}})\n")
 	for index, binding := range computedBindings {
-		fmt.Fprintf(&body, "\tgolemGeneratedComputedBinding%d, err := %s\n", index, binding)
+		for _, setup := range binding.setup {
+			fmt.Fprintf(&body, "\t%s\n", setup)
+		}
+		fmt.Fprintf(&body, "\tgolemGeneratedComputedBinding%d, err := %s\n", index, binding.expression)
 		body.WriteString("\tif err != nil { return nil, err }\n")
 	}
 	for index, binding := range customBindings {
@@ -351,7 +376,34 @@ func Emit(request Request) (Result, error) {
 	return Result{Filename: GoFilename, Source: source, Files: executableFiles, SDLFingerprint: sdlFingerprint}, nil
 }
 
-func renderComputedBindings(compilation *ir.CompilationIR, qualify func(string, string) string) ([]string, error) {
+type computedBindingSource struct {
+	setup      []string
+	expression string
+}
+
+func hasScopedComputed(compilation *ir.CompilationIR) bool {
+	if compilation == nil {
+		return false
+	}
+	for _, model := range compilation.Contract.Models {
+		for _, field := range model.Computed {
+			if field.Resolver.ReadScope {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func computedInvocationSource(method ir.AttachedMethodIR, name string, qualify func(string, string) string) (string, []string, error) {
+	canonical, err := renderCallable(method, qualify)
+	if err != nil || !method.Instance {
+		return canonical, nil, err
+	}
+	return name, []string{fmt.Sprintf("%s, err := golemruntime.ResolveAppExtension(app.runtime, %s)", name, canonical), "if err != nil { return nil, err }"}, nil
+}
+
+func renderComputedBindings(compilation *ir.CompilationIR, qualify func(string, string) string) ([]computedBindingSource, error) {
 	if compilation == nil {
 		return nil, nil
 	}
@@ -359,7 +411,7 @@ func renderComputedBindings(compilation *ir.CompilationIR, qualify func(string, 
 	for _, model := range compilation.Model.Models {
 		models[model.ID] = model
 	}
-	var bindings []string
+	var bindings []computedBindingSource
 	contracts := append([]ir.ModelContractIR(nil), compilation.Contract.Models...)
 	sort.Slice(contracts, func(i, j int) bool { return contracts[i].ModelID < contracts[j].ModelID })
 	for _, contract := range contracts {
@@ -379,31 +431,42 @@ func renderComputedBindings(compilation *ir.CompilationIR, qualify func(string, 
 		computed := append([]ir.ComputedFieldContractIR(nil), contract.Computed...)
 		sort.Slice(computed, func(i, j int) bool { return computed[i].ExtensionID < computed[j].ExtensionID })
 		for _, field := range computed {
+			name := fmt.Sprintf("golemGeneratedComputedResolver%d", len(bindings))
 			descriptor := prefix + "GolemGenerated" + model.Go.Name + "Descriptor"
 			if field.Batch == nil {
-				resolver, err := renderCallable(field.Resolver, qualify)
+				resolver, setup, err := computedInvocationSource(field.Resolver, name, qualify)
 				if err != nil {
 					return nil, err
 				}
-				bindings = append(bindings, fmt.Sprintf("golemgraphql.BindGeneratedComputed(%s, %s, %s)", strconv.Quote(string(field.ExtensionID)), descriptor, resolver))
+				constructor := "BindGeneratedComputed"
+				if field.Resolver.ReadScope {
+					constructor = "BindGeneratedScopedComputed"
+				}
+				bindings = append(bindings, computedBindingSource{setup: setup, expression: fmt.Sprintf("golemgraphql.%s(%s, %s, %s)", constructor, strconv.Quote(string(field.ExtensionID)), descriptor, resolver)})
 				continue
 			}
 			key, ok := fields[field.Batch.KeyField]
 			if !ok || key.Scalar == nil {
 				return nil, fmt.Errorf("GraphQL computed batch key %s is absent", field.Batch.KeyField)
 			}
-			loader, err := renderCallable(field.Batch.Loader, qualify)
+			loader, setup, err := computedInvocationSource(field.Batch.Loader, name, qualify)
 			if err != nil {
 				return nil, err
 			}
 			codec := "nil"
 			if field.Batch.CacheKey != nil {
-				codec, err = renderCallable(*field.Batch.CacheKey, qualify)
+				var codecSetup []string
+				codec, codecSetup, err = computedInvocationSource(*field.Batch.CacheKey, name+"CacheKey", qualify)
+				setup = append(setup, codecSetup...)
 				if err != nil {
 					return nil, err
 				}
 			}
-			bindings = append(bindings, fmt.Sprintf("golemgraphql.BindGeneratedBatchedComputed(%s, %s, %s%s.%s, %s, %s)", strconv.Quote(string(field.ExtensionID)), descriptor, prefix, plural(model.LogicalName), key.GoName, loader, codec))
+			constructor := "BindGeneratedBatchedComputed"
+			if field.Batch.Loader.ReadScope {
+				constructor = "BindGeneratedScopedBatchedComputed"
+			}
+			bindings = append(bindings, computedBindingSource{setup: setup, expression: fmt.Sprintf("golemgraphql.%s(%s, %s, %s%s.%s, %s, %s)", constructor, strconv.Quote(string(field.ExtensionID)), descriptor, prefix, plural(model.LogicalName), key.GoName, loader, codec)})
 		}
 	}
 	return bindings, nil

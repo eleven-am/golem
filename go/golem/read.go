@@ -818,6 +818,7 @@ const (
 	readOptionCursor
 	readOptionInclude
 	readOptionOmit
+	readOptionSeek
 )
 
 type readOptionNode struct {
@@ -1278,6 +1279,7 @@ type FrozenReadRequest struct {
 	omit       []FieldID
 	selector   *FrozenUniqueSelector
 	cursor     *FrozenReadCursor
+	seek       *FrozenPredicate
 	hydration  *frozenIdentityHydration
 }
 
@@ -1360,6 +1362,12 @@ func (request FrozenReadRequest) Cursor() (FrozenReadCursor, bool) {
 	value.selector.fields = value.selector.Fields()
 	return value, true
 }
+func (request FrozenReadRequest) Seek() (FrozenPredicate, bool) {
+	if request.seek == nil {
+		return FrozenPredicate{}, false
+	}
+	return cloneFrozenPredicate(*request.seek), true
+}
 func (request FrozenReadRequest) Selector() (FrozenUniqueSelector, bool) {
 	if request.selector == nil {
 		return FrozenUniqueSelector{}, false
@@ -1375,6 +1383,10 @@ func (request FrozenReadRequest) clone() FrozenReadRequest {
 		result.hydration = &frozenIdentityHydration{predicate: request.hydration.predicate, fields: append([]FieldID(nil), request.hydration.fields...)}
 	}
 	result.orders = request.OrderBy()
+	if request.seek != nil {
+		value := cloneFrozenPredicate(*request.seek)
+		result.seek = &value
+	}
 	result.distinct = request.Distinct()
 	result.selection = request.Selection()
 	result.omit = request.Omitted()
@@ -1488,7 +1500,7 @@ func freezeReadNodes(operation ReadOperation, model ModelID, nodes []readOptionN
 	result := FrozenReadRequest{operation: operation, model: model, projection: ProjectionDefault}
 	seen := make(map[readOptionKind]bool)
 	for index, node := range nodes {
-		if node.kind < readOptionWhere || node.kind > readOptionOmit {
+		if node.kind < readOptionWhere || node.kind > readOptionSeek {
 			return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, fmt.Sprintf("option %d has an invalid kind", index))
 		}
 		if seen[node.kind] {
@@ -1496,6 +1508,21 @@ func freezeReadNodes(operation ReadOperation, model ModelID, nodes []readOptionN
 		}
 		seen[node.kind] = true
 		switch node.kind {
+		case readOptionSeek:
+			if node.freezePredicate == nil {
+				return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "seek boundary is absent")
+			}
+			boundary, err := node.freezePredicate(model)
+			if err != nil {
+				return FrozenReadRequest{}, invalidReadCause(operation, model, FieldID{}, "seek boundary is invalid", err)
+			}
+			if boundary.rootModel != model {
+				return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "seek boundary model does not match request model")
+			}
+			if err := validateFrozenSeek(boundary); err != nil {
+				return FrozenReadRequest{}, invalidReadCause(operation, model, FieldID{}, "seek boundary is invalid", err)
+			}
+			result.seek = &boundary
 		case readOptionWhere:
 			if node.freezePredicate == nil {
 				return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "where has no predicate")
@@ -1594,6 +1621,9 @@ func freezeReadNodes(operation ReadOperation, model ModelID, nodes []readOptionN
 		if len(result.orders) != 0 || result.take != nil || result.skip != nil || len(result.distinct) != 0 || len(result.selection) != 0 || len(result.omit) != 0 || result.cursor != nil {
 			return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "count accepts only where")
 		}
+	}
+	if result.seek != nil && (operation != ReadFindMany && operation != ReadFindFirst || result.cursor != nil || result.skip != nil || len(result.distinct) != 0 || result.take != nil && *result.take < 0) {
+		return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "seek requires findFirst/findMany without cursor, skip, distinct or negative take")
 	}
 	if operation == ReadFindUnique && (len(result.orders) != 0 || result.take != nil || result.skip != nil || len(result.distinct) != 0 || result.cursor != nil) {
 		return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "findUnique accepts only its selector and projection")

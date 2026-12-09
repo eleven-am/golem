@@ -325,43 +325,8 @@ func batchSeekBound(plan readplan.Plan) (int, bool) {
 	return skip + take, true
 }
 
-func batchSeekOrder(plan readplan.Plan, context batchContext) (string, error) {
-	parts := make([]string, 0, len(plan.OrderBy())*2)
-	logicalTypes := logicalTypesByField(context.fields)
-	for _, order := range plan.OrderBy() {
-		column := context.physical[order.FieldID()]
-		resolved, ok := context.resolver.Field(context.provider, plan.ModelID(), order.FieldID())
-		if column == "" || !ok {
-			return "", fail(CodeSchema, plan.ModelID(), order.FieldID(), "batch seek order field is absent", nil)
-		}
-		direction := order.Direction()
-		if context.reverse {
-			if direction == readir.Ascending {
-				direction = readir.Descending
-			} else {
-				direction = readir.Ascending
-			}
-		}
-		word, null := "ASC", column+" IS NOT NULL ASC"
-		if direction == readir.Descending {
-			word, null = "DESC", column+" IS NULL ASC"
-		}
-		if resolved.Nullable {
-			parts = append(parts, null)
-		}
-		parts = append(parts, portableOrderOperand(context.provider, logicalTypes[order.FieldID()], column)+" "+word)
-	}
-	if len(parts) == 0 {
-		return "", fail(CodeSchema, plan.ModelID(), policyir.FieldID{}, "batch relation requires deterministic order", nil)
-	}
-	return strings.Join(parts, ", "), nil
-}
-
 func renderBatchSeekBase(plan readplan.Plan, context batchContext, selects []string, whereSQL string, keyPlaceholders [][]string, bound int) (string, error) {
-	order, err := batchSeekOrder(plan, context)
-	if err != nil {
-		return "", err
-	}
+	order := context.orderSQL
 	quote := context.dialect.Quote
 	driver := physical.PhysicalName("golem_bk0")
 	rows := make([]string, 0, len(keyPlaceholders)+1)
@@ -475,6 +440,7 @@ func prepareBatchContext(plan readplan.Plan, endpoint schema.RelationEndpoint, r
 	prefix := ""
 	from := dialect.Table(model) + " AS " + dialect.Quote(alias)
 	whereSQL := fragment.SQL()
+	whereArgs := fragment.Args()
 	var cursorArgs []any
 	if cursor, present := plan.Cursor(); present {
 		cursorPrefix, cursorJoin, boundary, values, cursorPlanMap, cursorErr := renderCursor(plan, cursor, registry, provider, capabilities, dialect, model, alias, physicalColumns, plan.OrderBy(), reverse, policyir.RelationID(endpoint.RelationID()), PlanAliasPhysicalAccess, policyAliases)
@@ -484,6 +450,14 @@ func prepareBatchContext(plan readplan.Plan, endpoint schema.RelationEndpoint, r
 		prefix, cursorArgs = cursorPrefix, values
 		planMap.merge(cursorPlanMap)
 		from += cursorJoin
+		whereSQL = "(" + whereSQL + ") AND (" + boundary + ")"
+	}
+	if seek, present := plan.Seek(); present {
+		boundary, values, seekErr := renderValueSeek(plan, seek, registry, dialect, physicalColumns, len(whereArgs))
+		if seekErr != nil {
+			return batchContext{}, seekErr
+		}
+		whereArgs = append(whereArgs, values...)
 		whereSQL = "(" + whereSQL + ") AND (" + boundary + ")"
 	}
 	pairs := endpoint.Correlation()
@@ -500,7 +474,7 @@ func prepareBatchContext(plan readplan.Plan, endpoint schema.RelationEndpoint, r
 		}
 		keyFields[index], keyIDs[index] = resolved, id
 	}
-	return batchContext{dialect: dialect, resolver: resolver, model: model, alias: alias, fields: fields, physical: physicalColumns, keyFields: keyFields, keyIDs: keyIDs, whereSQL: whereSQL, whereArgs: fragment.Args(), counts: renderedCounts, countArgs: countArgs, prefix: prefix, from: from, cursorArgs: cursorArgs, orderSQL: rootOrder, reverse: reverse, provider: provider, registry: registry, capabilities: capabilities, planMap: planMap.freeze()}, nil
+	return batchContext{dialect: dialect, resolver: resolver, model: model, alias: alias, fields: fields, physical: physicalColumns, keyFields: keyFields, keyIDs: keyIDs, whereSQL: whereSQL, whereArgs: whereArgs, counts: renderedCounts, countArgs: countArgs, prefix: prefix, from: from, cursorArgs: cursorArgs, orderSQL: rootOrder, reverse: reverse, provider: provider, registry: registry, capabilities: capabilities, planMap: planMap.freeze()}, nil
 }
 
 func endpointChildFieldIDs(endpoint schema.RelationEndpoint) []policyir.FieldID {

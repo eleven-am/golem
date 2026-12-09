@@ -233,6 +233,9 @@ func publicReadRenderError(operation string, model golem.ModelID, message string
 }
 
 func requestMentionsField(request readir.Request, field policyir.FieldID) bool {
+	if seek, ok := request.Seek(); ok && conditionMentionsField(seek.Predicate(), field) {
+		return true
+	}
 	if where, ok := request.Where(); ok && conditionMentionsField(where, field) {
 		return true
 	}

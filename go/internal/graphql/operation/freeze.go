@@ -68,6 +68,13 @@ func (c *Compiler) freezeRequest(request readir.Request) (golem.FrozenReadReques
 		}
 		input.Cursor = &golem.RuntimeReadCursorInput{Selector: *runtimeSelector(golem.ModelID(request.ModelID()), cursor.Selector()), Where: where}
 	}
+	if seek, ok := request.Seek(); ok {
+		boundary, freezeErr := c.binder.FreezePredicate(seek.Predicate())
+		if freezeErr != nil {
+			return golem.FrozenReadRequest{}, freezeErr
+		}
+		input.Seek = &boundary
+	}
 	frozen, err := golem.RuntimeFreezeReadRequest(input)
 	if err != nil {
 		return golem.FrozenReadRequest{}, compileerr.Ensure(err)

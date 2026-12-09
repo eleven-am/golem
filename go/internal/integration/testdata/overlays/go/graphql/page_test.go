@@ -26,6 +26,67 @@ type pageBindingArgs struct {
 type pageBindingTypedCaller struct{ marker string }
 type pageBindingModel struct{}
 
+type instancePageReceiver struct{ value int32 }
+
+func (receiver *instancePageReceiver) Paged(context.Context, *pageBindingTypedCaller, golem.PageRequest[pageBindingArgs]) (golem.PageBatch[int32], error) {
+	return golem.PageItems([]int32{receiver.value}, 1, nil), nil
+}
+
+type instancePageCaller struct {
+	*pageBindingCaller
+	invoke any
+}
+
+func (caller *instancePageCaller) GolemGraphQLResolveExtension(declaration any) (any, error) {
+	if reflect.ValueOf(declaration).Pointer() != reflect.ValueOf(caller.registered).Pointer() {
+		return nil, errors.New("wrong canonical page declaration")
+	}
+	return caller.invoke, nil
+}
+
+func TestInstancePageBindingKeepsCanonicalDispatchAndConfiguredInvocation(t *testing.T) {
+	integer := compilerir.GraphQLTypeIR{Kind: compilerir.GraphQLTypeScalar, Name: "Int"}
+	compilation, _, operation := pageBindingCompilation(t, integer)
+	operation.Resolver.Instance = true
+	operation.Resolver.Receiver = compilerir.GoNamedTypeIR{PackagePath: operation.Resolver.PackagePath, Name: "PageReceiver"}
+	compilation.Contract.ExtensionReceivers = []compilerir.GoNamedTypeIR{operation.Resolver.Receiver}
+	compilation.Contract.CustomOperations[0] = operation
+	bundle := generatedTestBundle(t, compilation)
+	canonical := (*instancePageReceiver)(nil).Paged
+	binding, err := BindGeneratedPageQueryContract(bundle, customSpec(operation), canonical)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry, err := NewCustomRegistry(bundle, binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := &pageBindingCaller{typed: &pageBindingTypedCaller{}, registered: canonical}
+	caller := &instancePageCaller{pageBindingCaller: base, invoke: (&instancePageReceiver{value: 7}).Paged}
+	execution, err := registry.ForCaller(caller)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := execution.Execute(context.Background(), CustomQuery, operation.Name, map[string]any{"seed": int32(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := result.Value().(map[string]any)["items"]
+	if !reflect.DeepEqual(items, []any{int32(7)}) || base.dispatches != 1 {
+		t.Fatalf("page items=%#v canonical dispatches=%d", items, base.dispatches)
+	}
+	unbound, err := registry.ForCaller(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unbound.Execute(context.Background(), CustomQuery, operation.Name, map[string]any{"seed": int32(1)}); err == nil {
+		t.Fatal("instance page invoked its zero receiver without application binding")
+	}
+	if base.dispatches != 1 {
+		t.Fatal("unbound instance page reached its runtime dispatcher")
+	}
+}
+
 type pageBindingApp struct{ identity golem.DataIncarnation }
 
 func (app pageBindingApp) DataIncarnation() golem.DataIncarnation { return app.identity }

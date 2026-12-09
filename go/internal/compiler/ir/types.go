@@ -650,15 +650,16 @@ type CompilationIR struct {
 }
 
 type ContractIR struct {
-	DataIncarnation   *DataIncarnationContractIR  `json:"dataIncarnation,omitempty"`
-	FormatVersion     uint16                      `json:"formatVersion"`
-	GraphQLABIVersion uint16                      `json:"graphqlAbiVersion"`
-	Models            []ModelContractIR           `json:"models"`
-	Enums             []EnumContractIR            `json:"enums"`
-	Methods           []AttachedMethodIR          `json:"methods"`
-	CustomOperations  []CustomOperationContractIR `json:"customOperations"`
-	TxOperations      []TxOperationContractIR     `json:"txOperations,omitempty"`
-	GraphQLTypes      []GraphQLTypeDefinitionIR   `json:"graphqlTypes,omitempty"`
+	DataIncarnation    *DataIncarnationContractIR  `json:"dataIncarnation,omitempty"`
+	FormatVersion      uint16                      `json:"formatVersion"`
+	GraphQLABIVersion  uint16                      `json:"graphqlAbiVersion"`
+	Models             []ModelContractIR           `json:"models"`
+	Enums              []EnumContractIR            `json:"enums"`
+	Methods            []AttachedMethodIR          `json:"methods"`
+	ExtensionReceivers []GoNamedTypeIR             `json:"extensionReceivers,omitempty"`
+	CustomOperations   []CustomOperationContractIR `json:"customOperations"`
+	TxOperations       []TxOperationContractIR     `json:"txOperations,omitempty"`
+	GraphQLTypes       []GraphQLTypeDefinitionIR   `json:"graphqlTypes,omitempty"`
 }
 
 type ModelContractIR struct {
@@ -964,6 +965,8 @@ type TxOperationContractIR struct {
 }
 
 type AttachedMethodIR struct {
+	Instance    bool           `json:"instance,omitempty"`
+	ReadScope   bool           `json:"readScope,omitempty"`
 	ModelID     *ModelID       `json:"modelId,omitempty"`
 	PackagePath string         `json:"packagePath,omitempty"`
 	Receiver    GoNamedTypeIR  `json:"receiver"`

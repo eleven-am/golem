@@ -39,7 +39,7 @@ func (in *interpreter) evalPageOperation(call *ast.CallExpr, parameter *types.Va
 	if !valid {
 		return zero, empty, false
 	}
-	if callable.Receiver != (ir.GoNamedTypeIR{}) || callable.PackagePath != in.pkg.PkgPath || !validCustomCallable(signature, in.pkg.PkgPath) {
+	if (callable.Receiver != (ir.GoNamedTypeIR{}) && !callable.Instance) || callable.PackagePath != in.pkg.PkgPath || !validCustomCallable(signature, in.pkg.PkgPath) {
 		return fail("P5_PAGE_SIGNATURE", "page resolver must be a schema package function func(context.Context, *Caller[Principal], golem.PageRequest[Args]) (golem.PageBatch[Item], error)")
 	}
 	args, validArgs := in.pageTypeArgument(signature.Params().At(2).Type(), "PageRequest")

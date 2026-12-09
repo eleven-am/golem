@@ -176,7 +176,7 @@ func Normalize(compilation *ir.CompilationIR, computed []ComputedDeclaration, cu
 		if modelExists {
 			resolverValid := validComputedResolver(field.Resolver, model)
 			if field.Batch != nil {
-				resolverValid = validCallable(field.Resolver) && field.Resolver.Name == field.Batch.Loader.Name && field.Resolver.PackagePath == field.Batch.Loader.PackagePath && field.Resolver.Receiver == field.Batch.Loader.Receiver
+				resolverValid = validCallable(field.Resolver) && field.Resolver.Name == field.Batch.Loader.Name && field.Resolver.PackagePath == field.Batch.Loader.PackagePath && field.Resolver.Receiver == field.Batch.Loader.Receiver && field.Resolver.Instance == field.Batch.Loader.Instance && field.Resolver.ReadScope == field.Batch.Loader.ReadScope
 			}
 			if !resolverValid {
 				diagnostics = append(diagnostics, ir.NewError("P5_COMPUTED_RESOLVER", fmt.Sprintf("computed field %s.%s requires a typed resolver bound to its model declaration", model.Go.Name, field.Name), declaration.Span))
@@ -209,7 +209,7 @@ func Normalize(compilation *ir.CompilationIR, computed []ComputedDeclaration, cu
 				diagnostics = append(diagnostics, ir.NewError("P5_COMPUTED_BATCH_LOADER", fmt.Sprintf("computed field %q requires a typed batch loader", field.Name), declaration.Span))
 				valid = false
 			}
-			if batch.CacheKey != nil && !validCallable(*batch.CacheKey) {
+			if batch.CacheKey != nil && (!validCallable(*batch.CacheKey) || batch.CacheKey.ReadScope) {
 				diagnostics = append(diagnostics, ir.NewError("P5_COMPUTED_CACHE_KEY", fmt.Sprintf("computed field %q has an invalid cache-key codec", field.Name), declaration.Span))
 				valid = false
 			}
@@ -247,7 +247,7 @@ func Normalize(compilation *ir.CompilationIR, computed []ComputedDeclaration, cu
 			diagnostics = append(diagnostics, boundDiagnostics...)
 			valid = false
 		}
-		if !validCallable(operation.Resolver) {
+		if !validCallable(operation.Resolver) || operation.Resolver.ReadScope {
 			diagnostics = append(diagnostics, ir.NewError("P5_CUSTOM_RESOLVER", fmt.Sprintf("custom operation %q requires a typed resolver function", operation.Name), declaration.Span))
 			valid = false
 		}
@@ -257,6 +257,16 @@ func Normalize(compilation *ir.CompilationIR, computed []ComputedDeclaration, cu
 	}
 
 	diagnostics = append(diagnostics, validateCollisions(contracts, customOperations)...)
+	prospective := compilation.Contract
+	prospective.Models, prospective.CustomOperations = contracts, customOperations
+	for _, receiver := range prospective.ExtensionReceivers {
+		if receiver.PackagePath != compilation.Model.Schema.PackagePath {
+			diagnostics = append(diagnostics, ir.NewError("P5_EXTENSION_RECEIVER", "extension receiver must belong to the schema package", ir.SourceSpan{}))
+		}
+	}
+	if _, err := ir.InstanceExtensionMethods(prospective); err != nil {
+		diagnostics = append(diagnostics, ir.NewError("P5_EXTENSION_RECEIVER", err.Error(), ir.SourceSpan{}))
+	}
 	ir.SortDiagnostics(diagnostics)
 	if hasErrors(diagnostics) {
 		return diagnostics
@@ -337,7 +347,7 @@ func (context graphQLTypeContext) validateArguments(arguments []ir.GraphQLArgume
 }
 
 func validComputedResolver(resolver ir.AttachedMethodIR, model ir.ModelDeclIR) bool {
-	return resolver.Name != "" && resolver.Receiver == model.Go && resolver.ModelID != nil && *resolver.ModelID == model.ID
+	return validCallable(resolver) && (resolver.Receiver == model.Go || resolver.Instance) && resolver.ModelID != nil && *resolver.ModelID == model.ID
 }
 
 func validCallable(resolver ir.AttachedMethodIR) bool {
@@ -345,7 +355,7 @@ func validCallable(resolver ir.AttachedMethodIR) bool {
 		return false
 	}
 	if resolver.Receiver == (ir.GoNamedTypeIR{}) {
-		return resolver.PackagePath != ""
+		return resolver.PackagePath != "" && !resolver.Instance
 	}
 	return resolver.PackagePath == "" || resolver.PackagePath == resolver.Receiver.PackagePath
 }

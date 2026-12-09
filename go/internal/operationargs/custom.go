@@ -84,6 +84,15 @@ func New(compilation compilerir.CompilationIR) (*Registry, error) {
 	if err := compilerir.ValidateGraphQLTypeDefinitions(compilation.Contract); err != nil {
 		return nil, fmt.Errorf("P5_OBJECT_DEFINITION: %w", err)
 	}
+	compilation.Contract.ExtensionReceivers = append([]compilerir.GoNamedTypeIR(nil), compilation.Contract.ExtensionReceivers...)
+	for _, receiver := range compilation.Contract.ExtensionReceivers {
+		if receiver.PackagePath != compilation.Model.Schema.PackagePath {
+			return nil, fmt.Errorf("P5_CUSTOM_RESOLVER: extension receiver must belong to the schema package")
+		}
+	}
+	if _, err := compilerir.InstanceExtensionMethods(compilation.Contract); err != nil {
+		return nil, fmt.Errorf("P5_CUSTOM_RESOLVER: %w", err)
+	}
 	compilation.Contract.CustomOperations = append([]compilerir.CustomOperationContractIR(nil), compilation.Contract.CustomOperations...)
 	for index := range compilation.Contract.CustomOperations {
 		compilation.Contract.CustomOperations[index] = cloneOperation(compilation.Contract.CustomOperations[index])
@@ -247,7 +256,10 @@ func (registry *Registry) validateOperation(operation compilerir.CustomOperation
 		return fmt.Errorf("P5_CUSTOM_CAPABILITY: %s may request only Caller", operation.Name)
 	}
 	expectedKind := "custom" + string(operation.Operation)
-	if operation.Resolver.PackagePath == "" || operation.Resolver.PackagePath != registry.compilation.Model.Schema.PackagePath || operation.Resolver.Name == "" || operation.Resolver.Kind != expectedKind || operation.Resolver.Receiver != (compilerir.GoNamedTypeIR{}) || operation.Resolver.ModelID != nil || operation.Resolver.Actor != nil {
+	resolver := operation.Resolver
+	static := !resolver.Instance && resolver.Receiver == (compilerir.GoNamedTypeIR{})
+	instance := resolver.Instance && resolver.Receiver.PackagePath == resolver.PackagePath && resolver.Receiver.Name != ""
+	if resolver.PackagePath == "" || resolver.PackagePath != registry.compilation.Model.Schema.PackagePath || resolver.Name == "" || resolver.Kind != expectedKind || (!static && !instance) || resolver.ModelID != nil || resolver.Actor != nil {
 		return fmt.Errorf("P5_CUSTOM_RESOLVER: %s has invalid attached resolver metadata", operation.Name)
 	}
 	seen := map[string]bool{}

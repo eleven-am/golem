@@ -70,6 +70,28 @@ func TestInvalidationIdentityBoundsArgumentsAndCapabilities(t *testing.T) {
 	}
 }
 
+func TestInvalidationBindersRejectInstanceAndComputedScopeFlags(t *testing.T) {
+	if err := ValidateGraphQLInvalidations(invalidationContractFixture()); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name                string
+		instance, readScope bool
+	}{
+		{"instance receiver", true, false},
+		{"computed read scope", false, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			contract := invalidationContractFixture()
+			binder := &contract.CustomOperations[0].Invalidation.Dependencies[0].Binder
+			binder.Instance, binder.ReadScope = test.instance, test.readScope
+			if err := ValidateGraphQLInvalidations(contract); err == nil {
+				t.Fatal("static invalidation binder admitted extension-only capabilities")
+			}
+		})
+	}
+}
+
 func TestInvalidationCanonicalOrderingAndFingerprintOwnDependencyContract(t *testing.T) {
 	left, right := invalidationContractFixture(), invalidationContractFixture()
 	right.CustomOperations[0].Invalidation.Dependencies[0].Fields = []FieldID{"second", "first"}

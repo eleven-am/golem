@@ -73,6 +73,192 @@ func GolemGeneratedApplicationEventFactories() (golemruntime.EventFactoryRegistr
 	)
 }
 
+type ReadScope[P any] struct {
+	Artifacts       ReadScopeArtifactClient[P]
+	Collections     ReadScopeCollectionClient[P]
+	Assets          ReadScopeAssetClient[P]
+	Shares          ReadScopeShareClient[P]
+	Documents       ReadScopeDocumentClient[P]
+	DocumentChanges ReadScopeDocumentChangeClient[P]
+	Invites         ReadScopeInviteClient[P]
+}
+
+func golemGeneratedReadScope[P any](inner *golemruntime.ReadScope[P, Actor]) *ReadScope[P] {
+	result := &ReadScope[P]{}
+	result.Artifacts = ReadScopeArtifactClient[P]{runtime: inner}
+	result.Collections = ReadScopeCollectionClient[P]{runtime: inner}
+	result.Assets = ReadScopeAssetClient[P]{runtime: inner}
+	result.Shares = ReadScopeShareClient[P]{runtime: inner}
+	result.Documents = ReadScopeDocumentClient[P]{runtime: inner}
+	result.DocumentChanges = ReadScopeDocumentChangeClient[P]{runtime: inner}
+	result.Invites = ReadScopeInviteClient[P]{runtime: inner}
+	return result
+}
+
+type ReadScopeArtifactClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeArtifactClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Artifact]) ([]golem.Row[Artifact], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedArtifactDescriptor, options...)
+}
+func (client ReadScopeArtifactClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Artifact]) (golem.Row[Artifact], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedArtifactDescriptor, options...)
+}
+func (client ReadScopeArtifactClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Artifact], options ...golem.ReadOption[Artifact]) (golem.Row[Artifact], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedArtifactDescriptor, selector, options...)
+}
+func (client ReadScopeArtifactClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Artifact]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedArtifactDescriptor, options...)
+}
+func (client ReadScopeArtifactClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Artifact]) (golem.AggregateResult[Artifact], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedArtifactDescriptor, request)
+}
+func (client ReadScopeArtifactClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Artifact]) ([]golem.GroupRow[Artifact], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedArtifactDescriptor, request)
+}
+
+type ReadScopeCollectionClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeCollectionClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Collection]) ([]golem.Row[Collection], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedCollectionDescriptor, options...)
+}
+func (client ReadScopeCollectionClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Collection]) (golem.Row[Collection], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedCollectionDescriptor, options...)
+}
+func (client ReadScopeCollectionClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Collection], options ...golem.ReadOption[Collection]) (golem.Row[Collection], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedCollectionDescriptor, selector, options...)
+}
+func (client ReadScopeCollectionClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Collection]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedCollectionDescriptor, options...)
+}
+func (client ReadScopeCollectionClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Collection]) (golem.AggregateResult[Collection], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedCollectionDescriptor, request)
+}
+func (client ReadScopeCollectionClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Collection]) ([]golem.GroupRow[Collection], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedCollectionDescriptor, request)
+}
+
+type ReadScopeAssetClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeAssetClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Asset]) ([]golem.Row[Asset], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedAssetDescriptor, options...)
+}
+func (client ReadScopeAssetClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Asset]) (golem.Row[Asset], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedAssetDescriptor, options...)
+}
+func (client ReadScopeAssetClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Asset], options ...golem.ReadOption[Asset]) (golem.Row[Asset], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedAssetDescriptor, selector, options...)
+}
+func (client ReadScopeAssetClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Asset]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedAssetDescriptor, options...)
+}
+func (client ReadScopeAssetClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Asset]) (golem.AggregateResult[Asset], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedAssetDescriptor, request)
+}
+func (client ReadScopeAssetClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Asset]) ([]golem.GroupRow[Asset], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedAssetDescriptor, request)
+}
+func (client ReadScopeAssetClient[P]) RelationGroupBy(ctx context.Context, request golem.RelationGroupRequest[Asset]) ([]golem.RelationGroupRow[Asset], error) {
+	return golemruntime.ReadScopeRelationGroupBy(ctx, client.runtime, GolemGeneratedAssetDescriptor, request)
+}
+
+type ReadScopeShareClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeShareClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Share]) ([]golem.Row[Share], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedShareDescriptor, options...)
+}
+func (client ReadScopeShareClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Share]) (golem.Row[Share], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedShareDescriptor, options...)
+}
+func (client ReadScopeShareClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Share], options ...golem.ReadOption[Share]) (golem.Row[Share], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedShareDescriptor, selector, options...)
+}
+func (client ReadScopeShareClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Share]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedShareDescriptor, options...)
+}
+func (client ReadScopeShareClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Share]) (golem.AggregateResult[Share], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedShareDescriptor, request)
+}
+func (client ReadScopeShareClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Share]) ([]golem.GroupRow[Share], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedShareDescriptor, request)
+}
+
+type ReadScopeDocumentClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeDocumentClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Document]) ([]golem.Row[Document], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedDocumentDescriptor, options...)
+}
+func (client ReadScopeDocumentClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Document]) (golem.Row[Document], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedDocumentDescriptor, options...)
+}
+func (client ReadScopeDocumentClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Document], options ...golem.ReadOption[Document]) (golem.Row[Document], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedDocumentDescriptor, selector, options...)
+}
+func (client ReadScopeDocumentClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Document]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedDocumentDescriptor, options...)
+}
+func (client ReadScopeDocumentClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Document]) (golem.AggregateResult[Document], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedDocumentDescriptor, request)
+}
+func (client ReadScopeDocumentClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Document]) ([]golem.GroupRow[Document], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedDocumentDescriptor, request)
+}
+
+type ReadScopeDocumentChangeClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeDocumentChangeClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[DocumentChange]) ([]golem.Row[DocumentChange], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedDocumentChangeDescriptor, options...)
+}
+func (client ReadScopeDocumentChangeClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[DocumentChange]) (golem.Row[DocumentChange], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedDocumentChangeDescriptor, options...)
+}
+func (client ReadScopeDocumentChangeClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[DocumentChange], options ...golem.ReadOption[DocumentChange]) (golem.Row[DocumentChange], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedDocumentChangeDescriptor, selector, options...)
+}
+func (client ReadScopeDocumentChangeClient[P]) Count(ctx context.Context, options ...golem.ReadOption[DocumentChange]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedDocumentChangeDescriptor, options...)
+}
+func (client ReadScopeDocumentChangeClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[DocumentChange]) (golem.AggregateResult[DocumentChange], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedDocumentChangeDescriptor, request)
+}
+func (client ReadScopeDocumentChangeClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[DocumentChange]) ([]golem.GroupRow[DocumentChange], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedDocumentChangeDescriptor, request)
+}
+
+type ReadScopeInviteClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeInviteClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Invite]) ([]golem.Row[Invite], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedInviteDescriptor, options...)
+}
+func (client ReadScopeInviteClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Invite]) (golem.Row[Invite], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedInviteDescriptor, options...)
+}
+func (client ReadScopeInviteClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Invite], options ...golem.ReadOption[Invite]) (golem.Row[Invite], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedInviteDescriptor, selector, options...)
+}
+func (client ReadScopeInviteClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Invite]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedInviteDescriptor, options...)
+}
+func (client ReadScopeInviteClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Invite]) (golem.AggregateResult[Invite], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedInviteDescriptor, request)
+}
+func (client ReadScopeInviteClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Invite]) ([]golem.GroupRow[Invite], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedInviteDescriptor, request)
+}
+
 type Config[P any] struct {
 	Database                 *provider.Database
 	Embeddings               embedding.Registry
@@ -113,6 +299,28 @@ type Caller[P any] struct {
 	DocumentChanges CallerDocumentChangeClient[P]
 	Invites         CallerInviteClient[P]
 }
+
+func (caller *Caller[P]) GolemGraphQLResolveExtension(declaration any) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.ResolveCallerExtension(caller.runtime, declaration)
+}
+func (caller *Caller[P]) GolemGraphQLCustomContext(ctx context.Context) context.Context {
+	if caller == nil {
+		return ctx
+	}
+	return golemruntime.CallerOperationContext(ctx, caller.runtime)
+}
+func (caller *Caller[P]) GolemGraphQLDispatchCustomMutation(ctx context.Context, declaration any, run func(context.Context, any) (any, error)) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.DispatchCallerOperation(ctx, caller.runtime, declaration, func(ctx context.Context, inner *golemruntime.Caller[P, Actor]) (any, error) {
+		return run(ctx, golemGeneratedCaller[P](inner))
+	})
+}
+
 type System[P any] struct {
 	runtime         golemruntime.System[P, Actor]
 	Artifacts       SystemArtifactClient[P]
@@ -1546,18 +1754,10 @@ func (app *App[P]) ForPrincipal(ctx context.Context, principal P) (*Caller[P], e
 	if err != nil {
 		return nil, err
 	}
-	result := &Caller[P]{runtime: inner}
-	result.Artifacts = CallerArtifactClient[P]{runtime: inner}
-	result.Collections = CallerCollectionClient[P]{runtime: inner}
-	result.Assets = CallerAssetClient[P]{runtime: inner}
-	result.Shares = CallerShareClient[P]{runtime: inner}
-	result.Documents = CallerDocumentClient[P]{runtime: inner}
-	result.DocumentChanges = CallerDocumentChangeClient[P]{runtime: inner}
-	result.Invites = CallerInviteClient[P]{runtime: inner}
-	return result, nil
+	return golemGeneratedCaller(inner), nil
 }
 
-func golemGeneratedOperationCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
+func golemGeneratedCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
 	result := &Caller[P]{runtime: inner}
 	result.Artifacts = CallerArtifactClient[P]{runtime: inner}
 	result.Collections = CallerCollectionClient[P]{runtime: inner}
@@ -1579,7 +1779,7 @@ func Mutate[P, Args, R any](ctx context.Context, caller *Caller[P], resolver fun
 	if caller != nil {
 		inner = caller.runtime
 	}
-	return golemruntime.RunCallerOperation(ctx, inner, resolver, golemGeneratedOperationCaller[P], arguments)
+	return golemruntime.RunCallerOperation(ctx, inner, resolver, golemGeneratedCaller[P], arguments)
 }
 
 func golemGeneratedOperationTx[P any](inner *golemruntime.CallerTx[P, Actor]) *CallerTx[P] {

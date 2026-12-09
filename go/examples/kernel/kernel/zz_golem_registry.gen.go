@@ -69,6 +69,64 @@ func GolemGeneratedApplicationEventFactories() (golemruntime.EventFactoryRegistr
 	)
 }
 
+type ReadScope[P any] struct {
+	Notes    ReadScopeNoteClient[P]
+	Accounts ReadScopeAccountClient[P]
+}
+
+func golemGeneratedReadScope[P any](inner *golemruntime.ReadScope[P, Actor]) *ReadScope[P] {
+	result := &ReadScope[P]{}
+	result.Notes = ReadScopeNoteClient[P]{runtime: inner}
+	result.Accounts = ReadScopeAccountClient[P]{runtime: inner}
+	return result
+}
+
+type ReadScopeNoteClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeNoteClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Note]) ([]golem.Row[Note], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedNoteDescriptor, options...)
+}
+func (client ReadScopeNoteClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Note]) (golem.Row[Note], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedNoteDescriptor, options...)
+}
+func (client ReadScopeNoteClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Note], options ...golem.ReadOption[Note]) (golem.Row[Note], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedNoteDescriptor, selector, options...)
+}
+func (client ReadScopeNoteClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Note]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedNoteDescriptor, options...)
+}
+func (client ReadScopeNoteClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Note]) (golem.AggregateResult[Note], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedNoteDescriptor, request)
+}
+func (client ReadScopeNoteClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Note]) ([]golem.GroupRow[Note], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedNoteDescriptor, request)
+}
+
+type ReadScopeAccountClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeAccountClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Account]) ([]golem.Row[Account], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedAccountDescriptor, options...)
+}
+func (client ReadScopeAccountClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Account]) (golem.Row[Account], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedAccountDescriptor, options...)
+}
+func (client ReadScopeAccountClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Account], options ...golem.ReadOption[Account]) (golem.Row[Account], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedAccountDescriptor, selector, options...)
+}
+func (client ReadScopeAccountClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Account]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedAccountDescriptor, options...)
+}
+func (client ReadScopeAccountClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Account]) (golem.AggregateResult[Account], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedAccountDescriptor, request)
+}
+func (client ReadScopeAccountClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Account]) ([]golem.GroupRow[Account], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedAccountDescriptor, request)
+}
+
 type Config[P any] struct {
 	Database                 *provider.Database
 	Embeddings               embedding.Registry
@@ -104,6 +162,28 @@ type Caller[P any] struct {
 	Notes    CallerNoteClient[P]
 	Accounts CallerAccountClient[P]
 }
+
+func (caller *Caller[P]) GolemGraphQLResolveExtension(declaration any) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.ResolveCallerExtension(caller.runtime, declaration)
+}
+func (caller *Caller[P]) GolemGraphQLCustomContext(ctx context.Context) context.Context {
+	if caller == nil {
+		return ctx
+	}
+	return golemruntime.CallerOperationContext(ctx, caller.runtime)
+}
+func (caller *Caller[P]) GolemGraphQLDispatchCustomMutation(ctx context.Context, declaration any, run func(context.Context, any) (any, error)) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.DispatchCallerOperation(ctx, caller.runtime, declaration, func(ctx context.Context, inner *golemruntime.Caller[P, Actor]) (any, error) {
+		return run(ctx, golemGeneratedCaller[P](inner))
+	})
+}
+
 type System[P any] struct {
 	runtime  golemruntime.System[P, Actor]
 	Notes    SystemNoteClient[P]
@@ -607,13 +687,10 @@ func (app *App[P]) ForPrincipal(ctx context.Context, principal P) (*Caller[P], e
 	if err != nil {
 		return nil, err
 	}
-	result := &Caller[P]{runtime: inner}
-	result.Notes = CallerNoteClient[P]{runtime: inner}
-	result.Accounts = CallerAccountClient[P]{runtime: inner}
-	return result, nil
+	return golemGeneratedCaller(inner), nil
 }
 
-func golemGeneratedOperationCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
+func golemGeneratedCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
 	result := &Caller[P]{runtime: inner}
 	result.Notes = CallerNoteClient[P]{runtime: inner}
 	result.Accounts = CallerAccountClient[P]{runtime: inner}
@@ -630,7 +707,7 @@ func Mutate[P, Args, R any](ctx context.Context, caller *Caller[P], resolver fun
 	if caller != nil {
 		inner = caller.runtime
 	}
-	return golemruntime.RunCallerOperation(ctx, inner, resolver, golemGeneratedOperationCaller[P], arguments)
+	return golemruntime.RunCallerOperation(ctx, inner, resolver, golemGeneratedCaller[P], arguments)
 }
 
 func golemGeneratedOperationTx[P any](inner *golemruntime.CallerTx[P, Actor]) *CallerTx[P] {

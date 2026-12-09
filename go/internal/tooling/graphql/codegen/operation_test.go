@@ -43,8 +43,7 @@ func TestEmitDispatchesCustomMutationsThroughTheOperationEntry(t *testing.T) {
 	source := emitOperationAdapter(t, "../../compiler/compile/testdata/graphql_extensions", "graphqlextensions", func(ir.CustomOperationContractIR) bool { return true })
 	for _, fragment := range []string{
 		"func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLDispatchCustomMutation(ctx context.Context, resolver any, run func(context.Context, any) (any, error)) (any, error) {",
-		"return golemruntime.DispatchCallerOperation(ctx, caller.public.runtime, resolver, func(ctx context.Context, inner *golemruntime.Caller[P, Actor]) (any, error) {",
-		"return run(ctx, golemGeneratedOperationCaller[P](inner))",
+		"return caller.public.GolemGraphQLDispatchCustomMutation(ctx, resolver, run)",
 	} {
 		if !strings.Contains(source, fragment) {
 			t.Errorf("generated adapter missing %q", fragment)

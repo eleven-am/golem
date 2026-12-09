@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { InfiniteQueryObserver, QueryClient, type InfiniteData } from '@tanstack/query-core'
 import { buildSchema, parse, validate, type DocumentNode } from 'graphql'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { GolemClient, GolemConfigurationError, GolemNotLiveError, type Cursor } from '../src/index.js'
+import { GolemClient, GolemConfigurationError, GolemNotLiveError, type Cursor, type GolemReadExecutionOptions } from '../src/index.js'
 import { golemClientManifest as manifest } from './fixtures/objects.manifest.js'
 
 const schema = buildSchema(readFileSync(new URL('./fixtures/objects.schema.graphql', import.meta.url), 'utf8'))
@@ -45,7 +45,7 @@ describe('static generated infinite queries', () => {
     expect(options.queryKey).not.toEqual(client.staticQueryOptions(DOCUMENT, variables).queryKey)
     expectTypeOf(options.initialPageParam).toEqualTypeOf<Cursor | null>()
     expectTypeOf(options.getNextPageParam).returns.toEqualTypeOf<Cursor | undefined>()
-    expectTypeOf(client.staticInfiniteQueryOptions).parameters.toEqualTypeOf<[DocumentNode | string, Readonly<Record<string, unknown>>?]>()
+    expectTypeOf(client.staticInfiniteQueryOptions).parameters.toEqualTypeOf<[DocumentNode | string, Readonly<Record<string, unknown>>?, GolemReadExecutionOptions?]>()
     const observer = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, Cursor | null>, readonly unknown[], Cursor | null>(queryClient, options)
     let unsubscribe: () => void = () => undefined
     let release: () => void = () => undefined

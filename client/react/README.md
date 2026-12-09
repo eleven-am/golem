@@ -15,3 +15,5 @@ Ordinary queries and mutations omit the schema handshake. Data-incarnation-enabl
 [Setup and API guide](https://github.com/eleven-am/golem/blob/main/docs/GUIDE.md#react) · [Repository](https://github.com/eleven-am/golem)
 
 Ordinary invalidation refreshes continuation pages in place. Successful unscoped mutations rely on healthy live reads with complete subscription coverage; other reads still refresh conservatively. Session changes, access loss and unsafe stream recovery continue to clear cached data.
+
+Query hooks preserve caller and QueryClient-default persisters while keeping Golem’s managed execution and session fences. Pass a custom persister in the hook options alongside `select` or `enabled`.

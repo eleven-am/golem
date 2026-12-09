@@ -51,6 +51,7 @@ type RuntimeReadRequestInput struct {
 	Omit       []FieldID
 	Selector   *RuntimeReadSelectorInput
 	Cursor     *RuntimeReadCursorInput
+	Seek       *FrozenPredicate
 }
 
 func RuntimeFreezeReadRequest(input RuntimeReadRequestInput) (FrozenReadRequest, error) {
@@ -58,6 +59,15 @@ func RuntimeFreezeReadRequest(input RuntimeReadRequestInput) (FrozenReadRequest,
 		return FrozenReadRequest{}, fmt.Errorf("runtime read request: operation and model are required")
 	}
 	nodes := make([]readOptionNode, 0, 8)
+	if input.Seek != nil {
+		boundary := cloneFrozenPredicate(*input.Seek)
+		nodes = append(nodes, readOptionNode{kind: readOptionSeek, freezePredicate: func(model ModelID) (FrozenPredicate, error) {
+			if boundary.rootModel != model {
+				return FrozenPredicate{}, fmt.Errorf("runtime read request: seek model does not match request model")
+			}
+			return cloneFrozenPredicate(boundary), nil
+		}})
+	}
 	if input.Where != nil {
 		where := cloneFrozenPredicate(*input.Where)
 		nodes = append(nodes, readOptionNode{kind: readOptionWhere, freezePredicate: func(model ModelID) (FrozenPredicate, error) {

@@ -63,7 +63,8 @@ func RenderSemanticCandidates(plan readplan.Plan, registry *schema.Registry, pro
 	// silently rank rows the same request would not return.
 	_, skip := plan.Skip()
 	_, cursor := plan.Cursor()
-	if skip || cursor || len(plan.Distinct()) != 0 {
+	_, seek := plan.Seek()
+	if skip || cursor || seek || len(plan.Distinct()) != 0 {
 		return SemanticCandidates{}, fail(CodeInput, plan.ModelID(), policyir.FieldID{}, "semantic candidate plan carries pagination", nil)
 	}
 	planned := make(map[policyir.FieldID]readplan.Field, len(plan.Fields()))

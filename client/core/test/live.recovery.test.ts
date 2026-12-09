@@ -1,4 +1,4 @@
-import { InfiniteQueryObserver, QueryClient, QueryObserver, type InfiniteData } from '@tanstack/query-core'
+import { InfiniteQueryObserver, QueryClient, QueryObserver, type InfiniteData, type QueryPersister } from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DocumentAnalyzer, GolemClient, GolemError, LiveSync, RECOVERY_COOLDOWN_MS,
@@ -14,6 +14,7 @@ const manifest = {
     User: { primaryKey: ['id'], cursorSelector: 'ID', uniqueInput: 'UserWhereUniqueInput', events: 'userEvents', relations: {}, computed: {} },
   },
   roots: {
+    post: { kind: 'generated', shape: 'row', nullable: false, models: ['Post'] },
     posts: { kind: 'generated', shape: 'rows', nullable: false, models: ['Post'] },
     searchPosts: { kind: 'opaque', shape: 'rows', nullable: false, models: ['Post'] },
     users: { kind: 'generated', shape: 'rows', nullable: false, models: ['User'] },
@@ -90,6 +91,85 @@ async function ready(view: ReturnType<typeof mount>) {
 }
 
 describe('recovery coordinated across replacement streams', () => {
+  it('fences a removed row while a persister delays its completed request result', async () => {
+    const view = mount()
+    await ready(view)
+    const release = deferred<void>()
+    const persister: QueryPersister = async (queryFn, context) => {
+      const result = await queryFn(context)
+      await release.promise
+      return result
+    }
+    const options = view.live.options(analyzer.analyze(LIST), {}, { persister })
+    view.observer.setOptions(options)
+    const seen: unknown[] = []
+    cleanups.push(view.observer.subscribe((result) => seen.push(result.data)))
+    view.transport.value = data('must-not-resurrect')
+    const refreshed = view.observer.refetch({ throwOnError: true }).catch((error: unknown) => error)
+    await flush()
+    view.transport.hold = true
+    view.transport.streams[0]!.handlers.onEvent({ data: { postEvents: { id: 'p', version: '2', type: 'DELETED', entity: null } } })
+    release.resolve()
+    await refreshed
+    await flush()
+
+    expect(view.query.state.data).toEqual({ posts: [], users: [] })
+    expect(JSON.stringify(seen)).not.toContain('must-not-resurrect')
+  })
+
+  it('does not clear managed NOT_FOUND from an uncommitted independent response', async () => {
+    const document = '{ post { title } }'
+    const view = mount(document)
+    const initial = { post: { id: 'p', title: 'initial', __typename: 'Post', _version: '1' } }
+    view.transport.value = initial
+    view.transport.streams[0]!.handlers.onAck()
+    await flush()
+    view.transport.hold = true
+    view.transport.streams[0]!.handlers.onEvent({ data: { postEvents: { id: 'p', version: '2', type: 'DELETED', entity: null } } })
+    await flush()
+    expect(view.transport.pending).toHaveLength(1)
+    expect(view.live.statusOf(view.query)?.state).toBe('NOT_FOUND')
+    view.transport.hold = false
+    view.transport.value = { post: { ...initial.post, title: 'uncommitted', _version: '3' } }
+    const options = view.live.options(analyzer.analyze(document))
+
+    await options.queryFn({ client: view.queryClient, queryKey: options.queryKey, meta: options.meta, signal: new AbortController().signal })
+    const stateBeforeCommit = view.live.statusOf(view.query)?.state
+    view.transport.pending[0]!.resolve({ post: { ...initial.post, title: 'committed', _version: '3' } })
+    await flush()
+
+    expect(stateBeforeCommit).toBe('NOT_FOUND')
+    expect(view.query.state.data).toMatchObject({ post: { title: 'committed' } })
+    expect(view.live.statusOf(view.query)?.state).toBe('LIVE')
+  })
+
+  it('does not mark a managed row missing from an uncommitted independent response', async () => {
+    const document = '{ post { title } }'
+    const view = mount(document)
+    const initial = { post: { id: 'p', title: 'current', __typename: 'Post', _version: '2' } }
+    view.transport.value = initial
+    view.transport.streams[0]!.handlers.onAck()
+    await flush()
+    view.transport.hold = true
+    const refreshed = view.observer.refetch({ throwOnError: true }).catch((error: unknown) => error)
+    await flush()
+    expect(view.transport.pending).toHaveLength(1)
+    view.transport.streams[0]!.handlers.onEvent({ data: { postEvents: { id: 'p', version: '1', type: 'DELETED', entity: null } } })
+    expect(view.live.statusOf(view.query)?.state).toBe('LIVE')
+    view.transport.hold = false
+    view.transport.value = { post: { ...initial.post, title: 'obsolete', _version: '1' } }
+    const options = view.live.options(analyzer.analyze(document))
+
+    await options.queryFn({ client: view.queryClient, queryKey: options.queryKey, meta: options.meta, signal: new AbortController().signal })
+    const beforeCommit = { status: view.live.statusOf(view.query)?.state, data: view.query.state.data }
+    view.transport.pending[0]!.resolve(initial)
+    await refreshed
+    await flush()
+
+    expect(beforeCommit).toEqual({ status: 'LIVE', data: initial })
+    expect(view.query.state.data).toEqual(initial)
+  })
+
   it('bounds 1000 relevant writes, reopens during perpetual writes, and eventually refreshes', async () => {
     const view = mount()
     await ready(view)

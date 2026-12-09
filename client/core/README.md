@@ -17,3 +17,5 @@ Ordinary queries and mutations omit the schema handshake. Data-incarnation-enabl
 Use `prepareDocumentChecks` with the Go v0.9.4 offline query-cost checker to validate concrete client request cases before deployment. See the [query-cost workflow](https://github.com/eleven-am/golem/blob/main/docs/GUIDE.md#application-document-checks).
 
 Ordinary invalidation refreshes continuation pages in place. Successful unscoped mutations rely on healthy live reads with complete subscription coverage; other reads still refresh conservatively. Session changes, access loss and unsafe stream recovery continue to clear cached data.
+
+Retain the returned `queryFn`, `persister` and `structuralSharing` options. Supply a custom persister through the third read-options argument; QueryClient defaults are composed automatically. Direct `queryFn` calls are independent requests; TanStack observers and fetch methods own managed cache updates.

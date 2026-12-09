@@ -97,7 +97,7 @@ func ValidateGraphQLInvalidations(contract ContractIR) error {
 			}
 			ids[dependency.ID], names[dependency.Name] = true, true
 			binder := dependency.Binder
-			if binder.PackagePath == "" || binder.PackagePath != operation.Resolver.PackagePath || !token.IsIdentifier(binder.Name) || binder.Receiver != (GoNamedTypeIR{}) || binder.Kind != "invalidation" || binder.Actor == nil || binder.Actor.PackagePath == "" || !token.IsIdentifier(binder.Actor.Name) || binder.ModelID != nil {
+			if binder.Instance || binder.ReadScope || binder.PackagePath == "" || binder.PackagePath != operation.Resolver.PackagePath || !token.IsIdentifier(binder.Name) || binder.Receiver != (GoNamedTypeIR{}) || binder.Kind != "invalidation" || binder.Actor == nil || binder.Actor.PackagePath == "" || !token.IsIdentifier(binder.Actor.Name) || binder.ModelID != nil {
 				return fmt.Errorf("invalidation %s requires a named schema-package actor-bound binder", dependency.Name)
 			}
 			model, present := models[dependency.ModelID]

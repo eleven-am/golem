@@ -56,6 +56,32 @@ func CustomArgumentValue[T any](arguments []CustomArgument, name string) (T, boo
 type CustomArgumentDecoder[A any] func([]CustomArgument) (A, error)
 type CustomResultEncoder[R any] func(R) (any, error)
 
+type extensionInvocationOwner interface {
+	GolemGraphQLResolveExtension(any) (any, error)
+}
+
+func customInvocation[F any](caller any, declaration F, required bool) (F, error) {
+	owner, bound := caller.(extensionInvocationOwner)
+	if !bound {
+		if required {
+			var zero F
+			return zero, fmt.Errorf("GraphQL extension requires its application receiver")
+		}
+		return declaration, nil
+	}
+	value, err := owner.GolemGraphQLResolveExtension(declaration)
+	if err != nil {
+		var zero F
+		return zero, err
+	}
+	invoke, valid := value.(F)
+	if !valid {
+		var zero F
+		return zero, fmt.Errorf("GraphQL extension binding does not match its declaration")
+	}
+	return invoke, nil
+}
+
 // CustomBinding is opaque generated glue. Its invocation receives exactly the
 // caller object supplied for this execution; no System/DB/Tx/raw-SQL channel is
 // present in the registry API. Explicit transactions remain methods on Caller.
@@ -68,14 +94,14 @@ type CustomBinding struct {
 }
 
 func BindCustomQuery[C, A, R any](spec CustomBindingSpec, decode CustomArgumentDecoder[A], resolver func(context.Context, C, A) (R, error), encode CustomResultEncoder[R]) (CustomBinding, error) {
-	return bindCustom(CustomQuery, spec, decode, resolver, encode)
+	return bindCustom(CustomQuery, spec, decode, resolver, encode, false)
 }
 
 func BindCustomMutation[C, A, R any](spec CustomBindingSpec, decode CustomArgumentDecoder[A], resolver func(context.Context, C, A) (R, error), encode CustomResultEncoder[R]) (CustomBinding, error) {
-	return bindCustom(CustomMutation, spec, decode, resolver, encode)
+	return bindCustom(CustomMutation, spec, decode, resolver, encode, false)
 }
 
-func bindCustom[C, A, R any](operation CustomOperation, spec CustomBindingSpec, decode CustomArgumentDecoder[A], resolver func(context.Context, C, A) (R, error), encode CustomResultEncoder[R]) (CustomBinding, error) {
+func bindCustom[C, A, R any](operation CustomOperation, spec CustomBindingSpec, decode CustomArgumentDecoder[A], resolver func(context.Context, C, A) (R, error), encode CustomResultEncoder[R], instance bool) (CustomBinding, error) {
 	if spec.ExtensionID == "" || spec.ResolverPackage == "" || spec.ResolverName == "" || decode == nil || resolver == nil || encode == nil {
 		return CustomBinding{}, fmt.Errorf("GraphQL custom binding requires static identity, decoder, resolver, and result encoder")
 	}
@@ -85,6 +111,10 @@ func bindCustom[C, A, R any](operation CustomOperation, spec CustomBindingSpec, 
 		operation:   operation,
 		resolver:    compilerir.AttachedMethodIR{PackagePath: spec.ResolverPackage, Name: spec.ResolverName, Kind: kind},
 		invoke: func(ctx context.Context, rawCaller any, arguments []CustomArgument) (any, error) {
+			invoke, err := customInvocation(rawCaller, resolver, instance)
+			if err != nil {
+				return nil, err
+			}
 			if dispatcher, ok := rawCaller.(customMutationDispatcher); ok && operation == CustomMutation {
 				typed, err := decode(cloneCustomArguments(arguments))
 				if err != nil {
@@ -95,7 +125,7 @@ func bindCustom[C, A, R any](operation CustomOperation, spec CustomBindingSpec, 
 					if !ok {
 						return nil, fmt.Errorf("GraphQL custom resolver caller type does not match generated binding")
 					}
-					return resolver(ctx, caller, typed)
+					return invoke(ctx, caller, typed)
 				})
 				if err != nil {
 					return nil, err
@@ -120,7 +150,7 @@ func bindCustom[C, A, R any](operation CustomOperation, spec CustomBindingSpec, 
 			if err != nil {
 				return nil, fmt.Errorf("GraphQL custom arguments: %w", err)
 			}
-			value, err := resolver(ctx, caller, typed)
+			value, err := invoke(ctx, caller, typed)
 			if err != nil {
 				return nil, err
 			}

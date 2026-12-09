@@ -103,6 +103,31 @@ func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLCustomCallerValue() an
 	return caller.public
 }
 
+func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLResolveExtension(resolver any) (any, error) {
+	if caller == nil || caller.public == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return caller.public.GolemGraphQLResolveExtension(resolver)
+}
+
+func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLBeginReadScope(ctx context.Context) (any, func(), error) {
+	if caller == nil || caller.public == nil {
+		return nil, nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	inner, err := golemruntime.NewReadScope(ctx, caller.public.runtime)
+	if err != nil {
+		return nil, nil, err
+	}
+	return golemGeneratedReadScope(inner), inner.Close, nil
+}
+
+func (caller *golemGeneratedGraphQLCaller[P]) GolemGraphQLComputedContext(ctx context.Context) context.Context {
+	if caller == nil || caller.public == nil {
+		return ctx
+	}
+	return golemruntime.CallerOperationContext(ctx, caller.public.runtime)
+}
+
 func (caller *golemGeneratedGraphQLCaller[P]) ExecuteFrozenRead(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
 	return caller.execution.ExecuteFrozenRead(ctx, request)
 }
@@ -156,6 +181,13 @@ func (app *App[P]) golemGeneratedGraphQLBeginCaller(ctx context.Context, princip
 	caller, err := app.ForPrincipal(ctx, principal)
 	if err != nil {
 		return nil, err
+	}
+	return golemGeneratedGraphQLExecution(caller)
+}
+
+func golemGeneratedGraphQLExecution[P any](caller *Caller[P]) (golemgraphql.CallerExecution, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
 	}
 	execution, err := golemruntime.NewCallerMutationExecution(caller.runtime,
 		golemruntime.CallerMutationModel[P, Actor](GolemGeneratedChildDescriptor),

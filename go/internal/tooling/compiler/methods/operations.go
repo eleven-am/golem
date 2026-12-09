@@ -103,9 +103,14 @@ func (in *interpreter) evalTxOperation(call *ast.CallExpr, parameter *types.Var,
 	if identifier, ok := unparen(call.Args[2]).(*ast.Ident); ok {
 		function, _ = in.pkg.TypesInfo.Uses[identifier].(*types.Func)
 	}
-	signature, _ := in.pkg.TypesInfo.TypeOf(call.Args[2]).(*types.Signature)
-	if function == nil || signature == nil || function.Pkg() == nil || function.Pkg().Path() != in.pkg.PkgPath || function.Parent() != function.Pkg().Scope() {
-		in.errorAt("P11_OPERATION_FUNCTION", "transaction operation must name a package-level function of the schema package", call.Args[2])
+	if selector, ok := unparen(call.Args[2]).(*ast.SelectorExpr); ok {
+		if selection := in.pkg.TypesInfo.Selections[selector]; selection != nil {
+			function, _ = selection.Obj().(*types.Func)
+		}
+	}
+	method, signature, callable := in.callable(call.Args[2], "txoperation")
+	if !callable || function == nil || signature == nil || function.Pkg() == nil || function.Pkg().Path() != in.pkg.PkgPath || (function.Parent() != function.Pkg().Scope() && !method.Instance) {
+		in.errorAt("P11_OPERATION_FUNCTION", "transaction operation must name a schema function or a declared extension receiver method", call.Args[2])
 		return TxOperationDeclaration{}, false
 	}
 	if !validTxOperationCallable(signature, in.pkg.PkgPath) {
@@ -129,7 +134,7 @@ func (in *interpreter) evalTxOperation(call *ast.CallExpr, parameter *types.Var,
 	}
 	return TxOperationDeclaration{Span: in.span(call), Operation: ir.TxOperationContractIR{
 		ExtensionID: ir.ExtensionIDFrom(identity), Name: name,
-		Operation: ir.AttachedMethodIR{PackagePath: function.Pkg().Path(), Name: function.Name(), Kind: "txoperation"},
+		Operation: method,
 	}}, true
 }
 

@@ -2,7 +2,7 @@ import type { DocumentNode } from 'graphql'
 import type { QueryClient } from '@tanstack/query-core'
 import { DocumentAnalyzer } from './analysis.js'
 import { GolemConfigurationError } from './errors.js'
-import { LiveSync } from './live.js'
+import { LiveSync, type GolemReadExecutionOptions } from './live.js'
 import { assertClientManifest, type ClientManifest } from './manifest.js'
 import { Mutations, type MutateOptions } from './mutations.js'
 import type { CredentialsGetter, SocketFactory } from './session.js'
@@ -56,28 +56,28 @@ export class GolemClient {
     claimed.set(options.queryClient, this)
   }
 
-  queryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}) {
-    return this.live.options(this.analyzer.analyze(document), variables)
+  queryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
+    return this.live.options(this.analyzer.analyze(document), variables, execution)
   }
 
-  infiniteQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}) {
-    return this.live.infiniteOptions(this.analyzer.analyze(document), variables)
+  infiniteQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
+    return this.live.infiniteOptions(this.analyzer.analyze(document), variables, execution)
   }
 
-  staticQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}) {
-    return this.live.staticOptions(this.analyzer.analyzeStatic(document), variables)
+  staticQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
+    return this.live.staticOptions(this.analyzer.analyzeStatic(document), variables, execution)
   }
 
-  staticInfiniteQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}) {
-    return this.live.staticInfiniteOptions(this.analyzer.analyze(document), variables)
+  staticInfiniteQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
+    return this.live.staticInfiniteOptions(this.analyzer.analyze(document), variables, execution)
   }
 
-  continuationQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}) {
-    return this.live.continuationOptions(this.analyzer.analyze(document), variables)
+  continuationQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
+    return this.live.continuationOptions(this.analyzer.analyze(document), variables, execution)
   }
 
-  staticContinuationQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}) {
-    return this.live.staticContinuationOptions(this.analyzer.analyzeStatic(document), variables)
+  staticContinuationQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
+    return this.live.staticContinuationOptions(this.analyzer.analyzeStatic(document), variables, execution)
   }
 
   async invalidateQueries(filters: GolemInvalidationFilters = {}): Promise<void> {

@@ -233,6 +233,9 @@ func selectorComponentsFromPredicate(predicate FrozenPredicate, fields []FieldID
 
 func thawReadOptions[M any](request FrozenReadRequest, omitSelectorWhere bool) ([]ReadOption[M], error) {
 	options := make([]ReadOption[M], 0, 8)
+	if boundary, ok := request.Seek(); ok {
+		options = append(options, readOptionValue[M]{node: readOptionNode{kind: readOptionSeek, freezePredicate: func(ModelID) (FrozenPredicate, error) { return cloneFrozenPredicate(boundary), nil }}})
+	}
 	if predicate, ok := request.Where(); ok && !omitSelectorWhere {
 		frozen := cloneFrozenPredicate(predicate)
 		options = append(options, readOptionValue[M]{node: readOptionNode{kind: readOptionWhere, freezePredicate: func(ModelID) (FrozenPredicate, error) { return cloneFrozenPredicate(frozen), nil }}})

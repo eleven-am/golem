@@ -181,6 +181,15 @@ func renderCorrelatedRelation(parent readplan.Plan, relation readplan.Relation, 
 		whereSQL += " AND (" + cursorWhere + ") AND (" + boundary + ")"
 	}
 
+	if seek, present := child.Seek(); present {
+		boundary, values, seekErr := renderValueSeek(child, seek, registry, dialect, physicalColumns, len(args))
+		if seekErr != nil {
+			return renderedCorrelated{}, seekErr
+		}
+		args = append(args, values...)
+		whereSQL += " AND (" + boundary + ")"
+	}
+
 	inner := "SELECT " + strings.Join(innerSelects, ", ")
 	if distinct := child.Distinct(); len(distinct) != 0 {
 		partitions := make([]string, len(distinct))

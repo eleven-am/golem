@@ -49,6 +49,70 @@ func GolemGeneratedApplicationDescriptors() (golem.ApplicationDescriptors, error
 	)
 }
 
+type ReadScope[P any] struct {
+	Metrics    ReadScopeMetricClient[P]
+	Categories ReadScopeCategoryClient[P]
+}
+
+func golemGeneratedReadScope[P any](inner *golemruntime.ReadScope[P, Actor]) *ReadScope[P] {
+	result := &ReadScope[P]{}
+	result.Metrics = ReadScopeMetricClient[P]{runtime: inner}
+	result.Categories = ReadScopeCategoryClient[P]{runtime: inner}
+	return result
+}
+
+type ReadScopeMetricClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeMetricClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Metric]) ([]golem.Row[Metric], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedMetricDescriptor, options...)
+}
+func (client ReadScopeMetricClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Metric]) (golem.Row[Metric], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedMetricDescriptor, options...)
+}
+func (client ReadScopeMetricClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Metric], options ...golem.ReadOption[Metric]) (golem.Row[Metric], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedMetricDescriptor, selector, options...)
+}
+func (client ReadScopeMetricClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Metric]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedMetricDescriptor, options...)
+}
+func (client ReadScopeMetricClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Metric]) (golem.AggregateResult[Metric], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedMetricDescriptor, request)
+}
+func (client ReadScopeMetricClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Metric]) ([]golem.GroupRow[Metric], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedMetricDescriptor, request)
+}
+func (client ReadScopeMetricClient[P]) RelationGroupBy(ctx context.Context, request golem.RelationGroupRequest[Metric]) ([]golem.RelationGroupRow[Metric], error) {
+	return golemruntime.ReadScopeRelationGroupBy(ctx, client.runtime, GolemGeneratedMetricDescriptor, request)
+}
+func (client ReadScopeMetricClient[P]) Scoped(ctx context.Context, query golem.ScopedQuery[Metric]) ([]golem.ScopedRow, error) {
+	return golemruntime.ReadScopeScoped(ctx, client.runtime, GolemGeneratedMetricDescriptor, query)
+}
+
+type ReadScopeCategoryClient[P any] struct {
+	runtime *golemruntime.ReadScope[P, Actor]
+}
+
+func (client ReadScopeCategoryClient[P]) FindMany(ctx context.Context, options ...golem.ReadOption[Category]) ([]golem.Row[Category], error) {
+	return golemruntime.ReadScopeFindMany(ctx, client.runtime, GolemGeneratedCategoryDescriptor, options...)
+}
+func (client ReadScopeCategoryClient[P]) FindFirst(ctx context.Context, options ...golem.ReadOption[Category]) (golem.Row[Category], bool, error) {
+	return golemruntime.ReadScopeFindFirst(ctx, client.runtime, GolemGeneratedCategoryDescriptor, options...)
+}
+func (client ReadScopeCategoryClient[P]) FindUnique(ctx context.Context, selector golem.UniqueSelectorValue[Category], options ...golem.ReadOption[Category]) (golem.Row[Category], error) {
+	return golemruntime.ReadScopeFindUnique(ctx, client.runtime, GolemGeneratedCategoryDescriptor, selector, options...)
+}
+func (client ReadScopeCategoryClient[P]) Count(ctx context.Context, options ...golem.ReadOption[Category]) (int64, error) {
+	return golemruntime.ReadScopeCount(ctx, client.runtime, GolemGeneratedCategoryDescriptor, options...)
+}
+func (client ReadScopeCategoryClient[P]) Aggregate(ctx context.Context, request golem.AggregateRequest[Category]) (golem.AggregateResult[Category], error) {
+	return golemruntime.ReadScopeAggregate(ctx, client.runtime, GolemGeneratedCategoryDescriptor, request)
+}
+func (client ReadScopeCategoryClient[P]) GroupBy(ctx context.Context, request golem.GroupRequest[Category]) ([]golem.GroupRow[Category], error) {
+	return golemruntime.ReadScopeGroupBy(ctx, client.runtime, GolemGeneratedCategoryDescriptor, request)
+}
+
 type Config[P any] struct {
 	Database                 *provider.Database
 	Embeddings               embedding.Registry
@@ -84,6 +148,20 @@ type Caller[P any] struct {
 	Metrics    CallerMetricClient[P]
 	Categories CallerCategoryClient[P]
 }
+
+func (caller *Caller[P]) GolemGraphQLResolveExtension(declaration any) (any, error) {
+	if caller == nil {
+		return nil, fmt.Errorf("GraphQL caller is unavailable")
+	}
+	return golemruntime.ResolveCallerExtension(caller.runtime, declaration)
+}
+func (caller *Caller[P]) GolemGraphQLCustomContext(ctx context.Context) context.Context {
+	if caller == nil {
+		return ctx
+	}
+	return golemruntime.CallerOperationContext(ctx, caller.runtime)
+}
+
 type System[P any] struct {
 	runtime    golemruntime.System[P, Actor]
 	Metrics    SystemMetricClient[P]
@@ -608,10 +686,14 @@ func (app *App[P]) ForPrincipal(ctx context.Context, principal P) (*Caller[P], e
 	if err != nil {
 		return nil, err
 	}
+	return golemGeneratedCaller(inner), nil
+}
+
+func golemGeneratedCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {
 	result := &Caller[P]{runtime: inner}
 	result.Metrics = CallerMetricClient[P]{runtime: inner}
 	result.Categories = CallerCategoryClient[P]{runtime: inner}
-	return result, nil
+	return result
 }
 
 func (app *App[P]) System() System[P] {

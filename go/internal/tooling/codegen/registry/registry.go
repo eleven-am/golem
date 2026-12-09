@@ -191,15 +191,13 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 		queryplanAlias = imports.qualify(queryplanPath, "queryplan")
 	}
 	mutations := customMutations(request.Schema.Contract)
+	extensions, err := collectExtensionInvocations(request.Schema.Contract, imports.qualify)
+	if err != nil {
+		return File{}, fmt.Errorf("registry codegen: %w", err)
+	}
 	resolvers := make([]string, len(mutations))
 	for index, mutation := range mutations {
-		resolvers[index] = mutation.Resolver.Name
-		if bundle == nil {
-			continue
-		}
-		if alias := imports.qualify(mutation.Resolver.PackagePath, "resolvers"); alias != "" {
-			resolvers[index] = alias + "." + mutation.Resolver.Name
-		}
+		resolvers[index] = renderRegistryCallable(mutation.Resolver, imports.qualify)
 	}
 	pages := pageQueries(request.Schema.Contract)
 	invalidations := invalidationQueries(request.Schema.Contract)
@@ -219,23 +217,12 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 	}
 	pageResolvers := make([]string, len(pages))
 	for index, page := range pages {
-		pageResolvers[index] = page.Resolver.Name
-		if bundle != nil {
-			if alias := imports.qualify(page.Resolver.PackagePath, "resolvers"); alias != "" {
-				pageResolvers[index] = alias + "." + page.Resolver.Name
-			}
-		}
+		pageResolvers[index] = renderRegistryCallable(page.Resolver, imports.qualify)
 	}
 	transactionOperations := txOperations(request.Schema.Contract)
 	transactionFunctions := make([]string, len(transactionOperations))
 	for index, operation := range transactionOperations {
-		transactionFunctions[index] = operation.Operation.Name
-		if bundle == nil {
-			continue
-		}
-		if alias := imports.qualify(operation.Operation.PackagePath, "resolvers"); alias != "" {
-			transactionFunctions[index] = alias + "." + operation.Operation.Name
-		}
+		transactionFunctions[index] = renderRegistryCallable(operation.Operation, imports.qualify)
 	}
 	registered := len(mutations) != 0 || len(transactionOperations) != 0 || len(pages) != 0 || len(invalidations) != 0
 	var source bytes.Buffer
@@ -258,7 +245,7 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 	subscribedPackages := subscriptionPackages(request.Schema.Model, request.Schema.Contract)
 	if bundle == nil {
 		emitSurfaceStubs(&source, golem, golemRuntime, actorType, len(subscribedPackages) != 0)
-		emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil)
+		emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil)
 		return formatRegistry(request, source)
 	}
 	fmt.Fprintf(&source, "func golemGeneratedGenerationDigest() %s.SchemaDigest {\n", golem)
@@ -393,7 +380,7 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 		}
 		source.WriteString("\t)\n}\n")
 	}
-	emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil)
+	emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil)
 	return formatRegistry(request, source)
 }
 
@@ -473,8 +460,13 @@ func emitSurfaceStubs(source *bytes.Buffer, golemAlias, runtimeAlias, actorType 
 	}
 }
 
-func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golemAlias, runtimeAlias, queryplanAlias, eventsAlias, observeAlias string, models []ir.ModelDeclIR, aliases map[string]string, contracts map[ir.ModelID]ir.ModelContractIR, semantic map[ir.ModelID][]semanticcontract.Index, fulltext map[ir.ModelID][]fulltextcontract.Index, mutations, queries, transactionOperations, pages, dataIncarnation bool) {
+func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golemAlias, runtimeAlias, queryplanAlias, eventsAlias, observeAlias string, models []ir.ModelDeclIR, aliases map[string]string, contracts map[ir.ModelID]ir.ModelContractIR, semantic map[ir.ModelID][]semanticcontract.Index, fulltext map[ir.ModelID][]fulltextcontract.Index, extensions extensionReceivers, mutations, queries, transactionOperations, pages, dataIncarnation bool) {
+	emitReadScopeSurface(source, actorType, contextAlias, golemAlias, runtimeAlias, embeddingAlias, models, aliases, contracts, semantic, fulltext)
+	extensions.emitType(source)
 	fmt.Fprintf(source, "\ntype Config[P any] struct {\n")
+	if len(extensions.receivers) != 0 {
+		source.WriteString("\tExtensions ExtensionReceivers\n")
+	}
 	fmt.Fprintf(source, "\tDatabase *%s.Database\n", providerAlias)
 	fmt.Fprintf(source, "\tEmbeddings %s.Registry\n", embeddingAlias)
 	fmt.Fprintf(source, "\tQueue *%s.QueueConfig\n", runtimeAlias)
@@ -500,6 +492,14 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 		fmt.Fprintf(source, "\t%s Caller%sClient[P]\n", pluralName(model.LogicalName), model.Go.Name)
 	}
 	source.WriteString("}\n")
+	fmt.Fprintf(source, "func (caller *Caller[P]) GolemGraphQLResolveExtension(declaration any) (any, error) { if caller == nil { return nil, %s.Errorf(\"GraphQL caller is unavailable\") }; return %s.ResolveCallerExtension(caller.runtime, declaration) }\n", fmtAlias, runtimeAlias)
+	fmt.Fprintf(source, "func (caller *Caller[P]) GolemGraphQLCustomContext(ctx %s.Context) %s.Context { if caller == nil { return ctx }; return %s.CallerOperationContext(ctx, caller.runtime) }\n", contextAlias, contextAlias, runtimeAlias)
+	if mutations {
+		fmt.Fprintf(source, "func (caller *Caller[P]) GolemGraphQLDispatchCustomMutation(ctx %s.Context, declaration any, run func(%s.Context, any) (any, error)) (any, error) { if caller == nil { return nil, %s.Errorf(\"GraphQL caller is unavailable\") }; return %s.DispatchCallerOperation(ctx, caller.runtime, declaration, func(ctx %s.Context, inner *%s.Caller[P, %s]) (any, error) { return run(ctx, golemGeneratedCaller[P](inner)) }) }\n", contextAlias, contextAlias, fmtAlias, runtimeAlias, contextAlias, runtimeAlias, actorType)
+	}
+	if pages {
+		fmt.Fprintf(source, "func (caller *Caller[P]) GolemGraphQLDispatchPage(ctx %s.Context, extensionID string, declaration any, arguments map[string]any, input %s.PageInput, run func(%s.Context, %s.RuntimePageState, map[string]any) (%s.PageBatch[any], error)) (%s.RuntimePageResult, error) { if caller == nil { return %s.RuntimePageResult{}, %s.Errorf(\"GraphQL caller is unavailable\") }; return %s.DispatchCallerPage(ctx, caller.runtime, extensionID, declaration, arguments, input, run) }\n", contextAlias, golemAlias, contextAlias, golemAlias, golemAlias, golemAlias, golemAlias, fmtAlias, runtimeAlias)
+	}
 	fmt.Fprintf(source, "type System[P any] struct {\n\truntime %s.System[P, %s]\n", runtimeAlias, actorType)
 	for _, model := range models {
 		fmt.Fprintf(source, "\t%s System%sClient[P]\n", pluralName(model.LogicalName), model.Go.Name)
@@ -529,18 +529,10 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 		}
 		versioned := model.OptimisticConcurrency != nil
 		fmt.Fprintf(source, "\ntype Caller%sClient[P any] struct { runtime *%s.Caller[P, %s] }\n", model.Go.Name, runtimeAlias, actorType)
-		fmt.Fprintf(source, "func (client Caller%sClient[P]) FindMany(ctx %s.Context, options ...%s.ReadOption[%s]) ([]%s.Row[%s], error) { return %s.CallerFindMany(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client Caller%sClient[P]) FindFirst(ctx %s.Context, options ...%s.ReadOption[%s]) (%s.Row[%s], bool, error) { return %s.CallerFindFirst(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client Caller%sClient[P]) FindUnique(ctx %s.Context, selector %s.UniqueSelectorValue[%s], options ...%s.ReadOption[%s]) (%s.Row[%s], error) { return %s.CallerFindUnique(ctx, client.runtime, %s, selector, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client Caller%sClient[P]) Count(ctx %s.Context, options ...%s.ReadOption[%s]) (int64, error) { return %s.CallerCount(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, runtimeAlias, descriptor)
+		emitReadClientMethods(source, "Caller", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor)
 		emitQueryPlanClientMethods(source, model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, queryplanAlias, descriptor, contractHasRelationDimensions(contract), contract.ScopedReads)
 		emitSemanticClientMethods(source, "Caller", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, embeddingAlias, descriptor, semantic[model.ID])
-		for _, index := range fulltext[model.ID] {
-			method := fullTextSearchMethodName(index.Name)
-			fmt.Fprintf(source, "func (client Caller%sClient[P]) %s(ctx %s.Context, query string, take int, where ...%s.Predicate[%s]) ([]%s.FullTextResult[%s], error) { return %s.CallerTextSearch(ctx, client.runtime, %s, %q, query, take, where...) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-			fmt.Fprintf(source, "func (client Caller%sClient[P]) %sSelect(ctx %s.Context, query string, take int, projection %s.Projection[%s], where ...%s.Predicate[%s]) ([]%s.FullTextResult[%s], error) { return %s.CallerTextSearchSelect(ctx, client.runtime, %s, %q, query, take, projection, where...) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-			fmt.Fprintf(source, "func (client Caller%sClient[P]) %sWith(ctx %s.Context, query string, take int, options %s.TextSearchOptions[%s]) ([]%s.FullTextResult[%s], error) { return %s.CallerTextSearchWith(ctx, client.runtime, %s, %q, query, take, options) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-		}
+		emitFullTextClientMethods(source, "Caller", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, fulltext[model.ID])
 		if contract.Subscriptions {
 			eventType := model.Go.Name + "Event"
 			if alias := aliases[model.Go.PackagePath]; alias != "" {
@@ -554,51 +546,27 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 		}
 		emitMutationClientMethods(source, "Caller", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, createInput, updateInput, updateManyInput, versioned)
 		fmt.Fprintf(source, "\ntype System%sClient[P any] struct { runtime %s.System[P, %s] }\n", model.Go.Name, runtimeAlias, actorType)
-		fmt.Fprintf(source, "func (client System%sClient[P]) FindMany(ctx %s.Context, options ...%s.ReadOption[%s]) ([]%s.Row[%s], error) { return %s.SystemFindMany(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client System%sClient[P]) FindFirst(ctx %s.Context, options ...%s.ReadOption[%s]) (%s.Row[%s], bool, error) { return %s.SystemFindFirst(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client System%sClient[P]) FindUnique(ctx %s.Context, selector %s.UniqueSelectorValue[%s], options ...%s.ReadOption[%s]) (%s.Row[%s], error) { return %s.SystemFindUnique(ctx, client.runtime, %s, selector, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client System%sClient[P]) Count(ctx %s.Context, options ...%s.ReadOption[%s]) (int64, error) { return %s.SystemCount(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, runtimeAlias, descriptor)
+		emitReadClientMethods(source, "System", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor)
 		emitSemanticClientMethods(source, "System", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, embeddingAlias, descriptor, semantic[model.ID])
-		for _, index := range fulltext[model.ID] {
-			method := fullTextSearchMethodName(index.Name)
-			fmt.Fprintf(source, "func (client System%sClient[P]) %s(ctx %s.Context, query string, take int, where ...%s.Predicate[%s]) ([]%s.FullTextResult[%s], error) { return %s.SystemTextSearch(ctx, client.runtime, %s, %q, query, take, where...) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-			fmt.Fprintf(source, "func (client System%sClient[P]) %sSelect(ctx %s.Context, query string, take int, projection %s.Projection[%s], where ...%s.Predicate[%s]) ([]%s.FullTextResult[%s], error) { return %s.SystemTextSearchSelect(ctx, client.runtime, %s, %q, query, take, projection, where...) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-			fmt.Fprintf(source, "func (client System%sClient[P]) %sWith(ctx %s.Context, query string, take int, options %s.TextSearchOptions[%s]) ([]%s.FullTextResult[%s], error) { return %s.SystemTextSearchWith(ctx, client.runtime, %s, %q, query, take, options) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-		}
+		emitFullTextClientMethods(source, "System", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, fulltext[model.ID])
 		emitAnalyticsClientMethods(source, "System", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, contractHasRelationDimensions(contract))
 		if contract.ScopedReads {
 			emitScopedClientMethod(source, "System", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor)
 		}
 		emitMutationClientMethods(source, "System", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, createInput, updateInput, updateManyInput, versioned)
 		fmt.Fprintf(source, "\ntype CallerTx%sClient[P any] struct { runtime *%s.CallerTx[P, %s] }\n", model.Go.Name, runtimeAlias, actorType)
-		fmt.Fprintf(source, "func (client CallerTx%sClient[P]) FindMany(ctx %s.Context, options ...%s.ReadOption[%s]) ([]%s.Row[%s], error) { return %s.CallerTxFindMany(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client CallerTx%sClient[P]) FindFirst(ctx %s.Context, options ...%s.ReadOption[%s]) (%s.Row[%s], bool, error) { return %s.CallerTxFindFirst(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client CallerTx%sClient[P]) FindUnique(ctx %s.Context, selector %s.UniqueSelectorValue[%s], options ...%s.ReadOption[%s]) (%s.Row[%s], error) { return %s.CallerTxFindUnique(ctx, client.runtime, %s, selector, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client CallerTx%sClient[P]) Count(ctx %s.Context, options ...%s.ReadOption[%s]) (int64, error) { return %s.CallerTxCount(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, runtimeAlias, descriptor)
+		emitReadClientMethods(source, "CallerTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor)
 		emitSemanticClientMethods(source, "CallerTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, embeddingAlias, descriptor, semantic[model.ID])
-		for _, index := range fulltext[model.ID] {
-			method := fullTextSearchMethodName(index.Name)
-			fmt.Fprintf(source, "func (client CallerTx%sClient[P]) %s(ctx %s.Context, query string, take int, where ...%s.Predicate[%s]) ([]%s.FullTextResult[%s], error) { return %s.CallerTxTextSearch(ctx, client.runtime, %s, %q, query, take, where...) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-			fmt.Fprintf(source, "func (client CallerTx%sClient[P]) %sSelect(ctx %s.Context, query string, take int, projection %s.Projection[%s], where ...%s.Predicate[%s]) ([]%s.FullTextResult[%s], error) { return %s.CallerTxTextSearchSelect(ctx, client.runtime, %s, %q, query, take, projection, where...) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-			fmt.Fprintf(source, "func (client CallerTx%sClient[P]) %sWith(ctx %s.Context, query string, take int, options %s.TextSearchOptions[%s]) ([]%s.FullTextResult[%s], error) { return %s.CallerTxTextSearchWith(ctx, client.runtime, %s, %q, query, take, options) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-		}
+		emitFullTextClientMethods(source, "CallerTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, fulltext[model.ID])
 		emitAnalyticsClientMethods(source, "CallerTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, contractHasRelationDimensions(contract))
 		if contract.ScopedReads {
 			emitScopedClientMethod(source, "CallerTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor)
 		}
 		emitMutationClientMethods(source, "CallerTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, createInput, updateInput, updateManyInput, versioned)
 		fmt.Fprintf(source, "\ntype SystemTx%sClient[P any] struct { runtime *%s.SystemTx[P, %s] }\n", model.Go.Name, runtimeAlias, actorType)
-		fmt.Fprintf(source, "func (client SystemTx%sClient[P]) FindMany(ctx %s.Context, options ...%s.ReadOption[%s]) ([]%s.Row[%s], error) { return %s.SystemTxFindMany(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client SystemTx%sClient[P]) FindFirst(ctx %s.Context, options ...%s.ReadOption[%s]) (%s.Row[%s], bool, error) { return %s.SystemTxFindFirst(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client SystemTx%sClient[P]) FindUnique(ctx %s.Context, selector %s.UniqueSelectorValue[%s], options ...%s.ReadOption[%s]) (%s.Row[%s], error) { return %s.SystemTxFindUnique(ctx, client.runtime, %s, selector, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor)
-		fmt.Fprintf(source, "func (client SystemTx%sClient[P]) Count(ctx %s.Context, options ...%s.ReadOption[%s]) (int64, error) { return %s.SystemTxCount(ctx, client.runtime, %s, options...) }\n", model.Go.Name, contextAlias, golemAlias, modelType, runtimeAlias, descriptor)
+		emitReadClientMethods(source, "SystemTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor)
 		emitSemanticClientMethods(source, "SystemTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, embeddingAlias, descriptor, semantic[model.ID])
-		for _, index := range fulltext[model.ID] {
-			method := fullTextSearchMethodName(index.Name)
-			fmt.Fprintf(source, "func (client SystemTx%sClient[P]) %s(ctx %s.Context, query string, take int, where ...%s.Predicate[%s]) ([]%s.FullTextResult[%s], error) { return %s.SystemTxTextSearch(ctx, client.runtime, %s, %q, query, take, where...) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-			fmt.Fprintf(source, "func (client SystemTx%sClient[P]) %sSelect(ctx %s.Context, query string, take int, projection %s.Projection[%s], where ...%s.Predicate[%s]) ([]%s.FullTextResult[%s], error) { return %s.SystemTxTextSearchSelect(ctx, client.runtime, %s, %q, query, take, projection, where...) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-			fmt.Fprintf(source, "func (client SystemTx%sClient[P]) %sWith(ctx %s.Context, query string, take int, options %s.TextSearchOptions[%s]) ([]%s.FullTextResult[%s], error) { return %s.SystemTxTextSearchWith(ctx, client.runtime, %s, %q, query, take, options) }\n", model.Go.Name, method, contextAlias, golemAlias, modelType, golemAlias, modelType, runtimeAlias, descriptor, index.Name)
-		}
+		emitFullTextClientMethods(source, "SystemTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, fulltext[model.ID])
 		emitAnalyticsClientMethods(source, "SystemTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, contractHasRelationDimensions(contract))
 		if contract.ScopedReads {
 			emitScopedClientMethod(source, "SystemTx", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor)
@@ -614,6 +582,7 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 	} else {
 		fmt.Fprintf(source, "\teventRegistry := %s.EventRegistry{}\n\teventFactories := %s.EventFactoryRegistry{}\n", golemAlias, runtimeAlias)
 	}
+	extensions.emitBindings(source, golemAlias, fmtAlias)
 	source.WriteString("\tengineConfig.Bundle = GolemGeneratedSchemaBundle()\n\tengineConfig.Bindings = bindings\n\tengineConfig.Descriptors = descriptors\n")
 	source.WriteString("\tengineConfig.Embeddings = config.Embeddings\n")
 	if pages {
@@ -642,17 +611,13 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 	fmt.Fprintf(source, "func (app *App[P]) EventOperator() %s.Operator { if app == nil { return nil }; return app.runtime.EventOperator() }\n", eventsAlias)
 	fmt.Fprintf(source, "func (app *App[P]) EventLimits() %s.Limits { if app == nil { return %s.Limits{} }; return app.runtime.EventLimits() }\n", eventsAlias, eventsAlias)
 	source.WriteString("func (app *App[P]) InvalidatePolicies() { if app == nil { return }; app.runtime.InvalidatePolicies() }\n")
-	fmt.Fprintf(source, "\nfunc (app *App[P]) ForPrincipal(ctx %s.Context, principal P) (*Caller[P], error) {\n\tinner, err := app.runtime.ForPrincipal(ctx, principal)\n\tif err != nil { return nil, err }\n\tresult := &Caller[P]{runtime: inner}\n", contextAlias)
+	fmt.Fprintf(source, "\nfunc (app *App[P]) ForPrincipal(ctx %s.Context, principal P) (*Caller[P], error) {\n\tinner, err := app.runtime.ForPrincipal(ctx, principal)\n\tif err != nil { return nil, err }\n\treturn golemGeneratedCaller(inner), nil\n}\n", contextAlias)
+	fmt.Fprintf(source, "\nfunc golemGeneratedCaller[P any](inner *%s.Caller[P, %s]) *Caller[P] {\n\tresult := &Caller[P]{runtime: inner}\n", runtimeAlias, actorType)
 	for _, model := range models {
 		fmt.Fprintf(source, "\tresult.%s = Caller%sClient[P]{runtime: inner}\n", pluralName(model.LogicalName), model.Go.Name)
 	}
-	source.WriteString("\treturn result, nil\n}\n")
+	source.WriteString("\treturn result\n}\n")
 	if mutations {
-		fmt.Fprintf(source, "\nfunc golemGeneratedOperationCaller[P any](inner *%s.Caller[P, %s]) *Caller[P] {\n\tresult := &Caller[P]{runtime: inner}\n", runtimeAlias, actorType)
-		for _, model := range models {
-			fmt.Fprintf(source, "\tresult.%s = Caller%sClient[P]{runtime: inner}\n", pluralName(model.LogicalName), model.Go.Name)
-		}
-		source.WriteString("\treturn result\n}\n")
 		source.WriteString("\n// Mutate runs resolver, a custom mutation declared with golem.Mutation,\n")
 		source.WriteString("// exactly as GraphQL dispatch runs it: resolver receives a caller carrying\n")
 		source.WriteString("// the Within grants of that operation, observed as mutation.custom, and\n")
@@ -660,12 +625,12 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 		source.WriteString("// custom mutation is refused with P5_CUSTOM_OPERATION before anything runs.\n")
 		fmt.Fprintf(source, "func Mutate[P, Args, R any](ctx %s.Context, caller *Caller[P], resolver func(%s.Context, *Caller[P], Args) (R, error), arguments Args) (R, error) {\n", contextAlias, contextAlias)
 		fmt.Fprintf(source, "\tvar inner *%s.Caller[P, %s]\n\tif caller != nil { inner = caller.runtime }\n", runtimeAlias, actorType)
-		fmt.Fprintf(source, "\treturn %s.RunCallerOperation(ctx, inner, resolver, golemGeneratedOperationCaller[P], arguments)\n}\n", runtimeAlias)
+		fmt.Fprintf(source, "\treturn %s.RunCallerOperation(ctx, inner, resolver, golemGeneratedCaller[P], arguments)\n}\n", runtimeAlias)
 	}
 	if queries {
 		fmt.Fprintf(source, "\nfunc Query[P, Args, R any](ctx %s.Context, caller *Caller[P], resolver func(%s.Context, *Caller[P], Args) (R, error), arguments Args) (R, error) {\n", contextAlias, contextAlias)
 		fmt.Fprintf(source, "\tvar zero R\n\tif caller == nil || resolver == nil { return zero, %s.Errorf(\"P5_CUSTOM_OPERATION: caller and resolver are required\") }\n", fmtAlias)
-		fmt.Fprintf(source, "\treturn resolver(%s.CallerOperationContext(ctx, caller.runtime), caller, arguments)\n}\n", runtimeAlias)
+		fmt.Fprintf(source, "\tinvoke, err := %s.ResolveCallerExtension(caller.runtime, resolver)\n\tif err != nil { return zero, err }\n\treturn invoke(%s.CallerOperationContext(ctx, caller.runtime), caller, arguments)\n}\n", runtimeAlias, runtimeAlias)
 	}
 	if transactionOperations {
 		fmt.Fprintf(source, "\nfunc golemGeneratedOperationTx[P any](inner *%s.CallerTx[P, %s]) *CallerTx[P] {\n\tresult := &CallerTx[P]{runtime: inner}\n", runtimeAlias, actorType)

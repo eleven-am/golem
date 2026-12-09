@@ -53,8 +53,8 @@ func TestRegistryRegistersEveryCustomMutationAndOnlyMutations(t *testing.T) {
 		"return golem.GeneratedApplicationOperations(bindings,",
 		`golem.GeneratedCustomMutationOperation("` + operationMutationExtension + `", CreateInvite),`,
 		"func Mutate[P, Args, R any](ctx context.Context, caller *Caller[P], resolver func(context.Context, *Caller[P], Args) (R, error), arguments Args) (R, error) {",
-		"return golemruntime.RunCallerOperation(ctx, inner, resolver, golemGeneratedOperationCaller[P], arguments)",
-		"func golemGeneratedOperationCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {",
+		"return golemruntime.RunCallerOperation(ctx, inner, resolver, golemGeneratedCaller[P], arguments)",
+		"func golemGeneratedCaller[P any](inner *golemruntime.Caller[P, Actor]) *Caller[P] {",
 		"// Mutate runs resolver, a custom mutation declared with golem.Mutation,",
 	} {
 		if !strings.Contains(source, fragment) {
@@ -124,7 +124,7 @@ func TestRegistrySurfaceDeclaresMutateWithoutAnOperationsTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := string(file.Source)
-	if !strings.Contains(source, "func Mutate[P, Args, R any](") || !strings.Contains(source, "func golemGeneratedOperationCaller[P any](") {
+	if !strings.Contains(source, "func Mutate[P, Args, R any](") || !strings.Contains(source, "func golemGeneratedCaller[P any](") {
 		t.Fatalf("surface lacks the published Mutate declaration:\n%s", source)
 	}
 	if strings.Contains(source, "GeneratedCustomMutationOperation") {

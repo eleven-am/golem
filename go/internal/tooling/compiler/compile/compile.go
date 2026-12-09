@@ -144,6 +144,7 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 		}
 		beforeInterpretation = append([]ir.Diagnostic(nil), diagnostics...)
 		interpreted = interpretMethods(ctx, methods.Config{Dir: dir, ModulePath: modulePath, Compilation: resolved.Compilation, Packages: specs, Bootstrap: bootstrap, Registry: schemaexpr.NewRegistry(), IDRegistry: resolved.IDs, TolerateTypeErrors: surfaceFrom == nil, BuildFlags: buildFlags})
+		resolved.Compilation.Contract.ExtensionReceivers = append([]ir.GoNamedTypeIR(nil), interpreted.ExtensionReceivers...)
 		declared := interpreted.Diagnostics
 		if surfaceFrom == nil {
 			declared = nil

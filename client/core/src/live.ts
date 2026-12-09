@@ -1,14 +1,14 @@
-import { CancelledError, replaceEqualDeep, type Query, type QueryCacheNotifyEvent, type QueryClient, type QueryFunctionContext } from '@tanstack/query-core'
+import { CancelledError, replaceEqualDeep, type Query, type QueryCacheNotifyEvent, type QueryClient, type QueryFunction, type QueryFunctionContext, type QueryKey, type QueryPersister } from '@tanstack/query-core'
 import { assertLive, streamRequest, type DocumentAnalysis, type StaticDocumentAnalysis, type LivePlan, type StreamPlan } from './analysis.js'
 import { Coalescer, COALESCE_MAX_WAIT_MS, COALESCE_WINDOW_MS } from './coalescer.js'
-import { GolemNotFoundError, GolemProtocolError, GolemError, classifyGolemError } from './errors.js'
+import { GolemConfigurationError, GolemNotFoundError, GolemProtocolError, GolemError, classifyGolemError } from './errors.js'
 import type { ClientManifest } from './manifest.js'
 import { applyRemoval, decideUpdate, EMPTY_MERGE_STATE, noteChange, parseVersion, resolveResponse, type MergeState } from './merge.js'
 import { backoffDelay } from './protocol.js'
 import { golemContinuationQuery, golemInfiniteQuery, golemLiveContinuationQuery, type ContinuationPageParam, type ContinuationQueryPlan, type Cursor, type PageSpec } from './pagination.js'
 import { Patcher, type EventIdentity, type RowKey } from './patcher.js'
 import type { StreamEnd, StreamHandlers, SubscriptionRequest } from './session.js'
-import { sessionState, type SessionState } from './session-state.js'
+import { sessionState, type SessionStamp, type SessionState } from './session-state.js'
 import type { ExecuteRequest } from './transport.js'
 
 export const CLOSE_GRACE_MS = 1000
@@ -75,6 +75,14 @@ export interface LiveSyncOptions {
   readonly random?: () => number
 }
 
+export interface GolemReadExecutionOptions {
+  readonly persister?: QueryPersister
+}
+
+export interface GolemReadPersister<TPageParam = never> {
+  <TQueryKey extends QueryKey>(queryFn: QueryFunction<unknown, TQueryKey, TPageParam>, context: QueryFunctionContext<TQueryKey>, query: Query): Promise<unknown>
+}
+
 type StreamPhase = 'opening' | 'live' | 'limit' | 'forbidden' | 'failed' | 'closed'
 
 interface StreamState {
@@ -89,6 +97,21 @@ interface StreamState {
 }
 
 interface QueryRecovery { generation: number }
+
+interface ManagedRead {
+  readonly query: Query
+  readonly session: SessionStamp
+  readonly recovery: QueryRecovery
+  readonly generation: number
+  readonly live?: { readonly entry: Entry | undefined; response: unknown }
+  failure?: { readonly error: Error; readonly generation: number }
+}
+
+interface BorrowedQueryFunction {
+  readonly queryFn: QueryFunction
+  retire(): Promise<unknown> | undefined
+  release(): void
+}
 
 interface Entry {
   readonly query: Query
@@ -168,6 +191,8 @@ export class LiveSync {
   private resetWork: Promise<void> | undefined
   private readonly reads = new WeakMap<object, ReadStamp>()
   private readonly queryRecoveries = new WeakMap<Query, QueryRecovery>()
+  private readonly managedReads = new WeakMap<AbortSignal, ManagedRead>()
+  private readonly readDelegates = new WeakMap<QueryPersister, QueryPersister | undefined>()
 
   private queryRecovery(query: Query): QueryRecovery {
     let recovery = this.queryRecoveries.get(query)
@@ -178,7 +203,7 @@ export class LiveSync {
   // TanStack invokes structuralSharing immediately before its success dispatch.
   // This also fences the gap after retryer resolution, when cancel() can no
   // longer prevent a queued success. Untagged manual cache writes remain valid.
-  readonly structuralSharing = (previous: unknown, next: unknown): unknown => {
+  readonly structuralSharing = <T>(previous: unknown, next: T): T => {
     this.assertCurrentRead(next, previous)
     const shared = replaceEqualDeep(previous, next)
     this.transferReadStamp(next, shared)
@@ -211,21 +236,21 @@ export class LiveSync {
   }
 
   private transferReadStamp(next: unknown, shared: unknown): void {
-    const transfer = (source: unknown, target: unknown): boolean => {
-      if (typeof source !== 'object' || source === null || typeof target !== 'object' || target === null) return false
+    const transfer = (source: unknown, target: unknown): void => {
+      if (typeof source !== 'object' || source === null || typeof target !== 'object' || target === null) return
       const stamp = this.reads.get(source)
       if (stamp === undefined) {
         // An equal manual cache write has no coordinator provenance; it must
         // not inherit a stale stamp solely through structural sharing either.
         this.reads.delete(target)
-        return false
+        return
       }
       // replaceEqualDeep proves the returned value equals this validated input.
       // Reusing the old container must not reuse its old authorization stamp.
       this.reads.set(target, stamp)
-      return true
     }
-    if (transfer(next, shared) || typeof next !== 'object' || next === null || typeof shared !== 'object' || shared === null) return
+    transfer(next, shared)
+    if (typeof next !== 'object' || next === null || typeof shared !== 'object' || shared === null) return
     if ('pages' in next && Array.isArray(next.pages) && 'pageParams' in next && Array.isArray(next.pageParams) && 'pages' in shared && Array.isArray(shared.pages)) {
       for (let index = 0; index < next.pages.length; index++) transfer(next.pages[index], shared.pages[index])
     }
@@ -316,13 +341,23 @@ export class LiveSync {
 
   // Every Golem read, including static pages, shares this session fence.
   async execute<T = unknown>(request: ExecuteRequest): Promise<T> {
+    const owner = request.signal === undefined ? undefined : this.managedReads.get(request.signal)
     const entry = this.state.capture()
     const stamp = await this.state.read(entry)
     await this.resetWork
-    if (!this.state.current(stamp) || request.signal?.aborted) throw new CancelledError({ silent: true })
-    const data = await this.transport.execute<T>(request)
+    if (!this.state.current(stamp)) throw new CancelledError({ silent: true })
+    this.assertReadSignal(request.signal, owner)
+    let data: T
+    try {
+      data = await this.transport.execute<T>(request)
+    } catch (error) {
+      if (!this.state.current(stamp)) throw new CancelledError({ silent: true })
+      this.assertReadSignal(request.signal, owner)
+      throw error
+    }
+    if (!this.state.current(stamp)) throw new CancelledError({ silent: true })
+    this.assertReadSignal(request.signal, owner)
     if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new GolemProtocolError('a Golem query must return a GraphQL result object')
-    if (!this.state.current(stamp) || request.signal?.aborted) throw new CancelledError({ silent: true })
     this.stampRead(data)
     return data
   }
@@ -425,14 +460,16 @@ export class LiveSync {
     })
   }
 
-  private handleReadFailure(query: Query | undefined, error: unknown, attempt: { readonly recovery?: QueryRecovery; readonly generation?: number; readonly signal?: AbortSignal }): void {
-    if (query === undefined || this.state.disposed || attempt.signal?.aborted || attempt.generation !== attempt.recovery?.generation) return
-    if (this.client.getQueryCache().find({ queryKey: query.queryKey, exact: true }) !== query) return
+  private handleReadFailure(owner: ManagedRead | undefined, error: unknown, signal: AbortSignal | undefined): void {
+    if (owner === undefined) return
+    this.assertManagedRead(owner, signal)
+    const query = owner.query
     const entry = this.entries.get(query.queryHash)
     if (error instanceof Error && this.requiresReadClear(error)) {
-      if (entry !== undefined) this.fail(entry, error, 'read')
+      if (entry !== undefined) this.fail(entry, error, owner)
       else {
-        this.queryRecovery(query).generation++
+        owner.recovery.generation++
+        owner.failure = { error, generation: owner.recovery.generation }
         void this.clearQuery(query, false)
       }
     } else if (entry !== undefined) this.clearNotFound(entry)
@@ -440,71 +477,242 @@ export class LiveSync {
 
   private async fetchStatic(queryKey: readonly unknown[], request: ExecuteRequest): Promise<unknown> {
     const query = this.client.getQueryCache().find({ queryKey, exact: true })
+    const owner = this.readOwner(query, request.signal)
+    if (owner !== undefined) this.assertManagedRead(owner, request.signal)
     const recovery = query === undefined ? undefined : this.queryRecovery(query)
     const generation = recovery?.generation
     try {
       const data = await this.execute(request)
-      if (generation !== recovery?.generation || request.signal?.aborted) throw new CancelledError({ silent: true })
+      this.assertCurrentQueryRead(query, recovery, generation, request.signal, owner)
+      if (owner !== undefined) this.assertManagedRead(owner, request.signal)
       this.stampRead(data, recovery)
       return data
     } catch (error) {
-      this.handleReadFailure(query, error, { recovery, generation, signal: request.signal })
+      this.assertCurrentQueryRead(query, recovery, generation, request.signal, owner)
+      this.handleReadFailure(owner, error, request.signal)
       throw error
     }
   }
 
-  staticOptions(analysis: StaticDocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
+  private assertReadSignal(signal: AbortSignal | undefined, owner: ManagedRead | undefined): void {
+    if (!signal?.aborted) return
+    if (owner !== undefined) throw new CancelledError({ silent: true })
+    throw signal.reason
+  }
+
+  private assertCurrentQueryRead(query: Query | undefined, recovery: QueryRecovery | undefined, generation: number | undefined, signal: AbortSignal | undefined, owner?: ManagedRead): void {
+    if (this.state.disposed || generation !== recovery?.generation) throw new CancelledError({ silent: true })
+    if (query !== undefined && this.client.getQueryCache().find({ queryKey: query.queryKey, exact: true }) !== query) throw new CancelledError({ silent: true })
+    this.assertReadSignal(signal, owner)
+  }
+
+  private readOwner(query: Query | undefined, signal: AbortSignal | undefined): ManagedRead | undefined {
+    const owner = signal === undefined ? undefined : this.managedReads.get(signal)
+    return owner?.query === query ? owner : undefined
+  }
+
+  private assertManagedRead(owner: ManagedRead, signal: AbortSignal | undefined): void {
+    if (!this.state.current(owner.session) || this.readOwner(owner.query, signal) !== owner) throw new CancelledError({ silent: true })
+    this.assertCurrentQueryRead(owner.query, owner.recovery, owner.failure?.generation ?? owner.generation, signal, owner)
+    if (owner.failure !== undefined) throw owner.failure.error
+  }
+
+  private stampManagedRead(owner: ManagedRead, data: unknown): void {
+    this.assertCurrentRead(data, owner.query.state.data)
+    this.stampRead(data, owner.recovery)
+    if (typeof data === 'object' && data !== null && 'pages' in data && Array.isArray(data.pages) && 'pageParams' in data && Array.isArray(data.pageParams)) {
+      for (const page of data.pages) {
+        if (typeof page === 'object' && page !== null && !this.reads.has(page)) this.stampRead(page, owner.recovery)
+      }
+    }
+  }
+
+  private async admitManagedRead(owner: ManagedRead, signal: AbortSignal): Promise<void> {
+    const entry = owner.live?.entry
+    if (entry !== undefined) await this.gate(entry, signal)
+    this.assertManagedRead(owner, signal)
+    if (entry?.closed) throw new CancelledError({ silent: true })
+    if (entry?.streams.some((stream) => stream.phase === 'forbidden')) throw new GolemError({ message: 'the live query is forbidden', extensions: { code: SubscriptionCode.Forbidden } }, false)
+    if (entry?.failure !== undefined) throw entry.failure
+  }
+
+  private containsManagedResponse(owner: ManagedRead, data: unknown): boolean {
+    const response = owner.live?.response
+    if (response === undefined) return false
+    if (data === response) return true
+    return typeof data === 'object' && data !== null && 'pages' in data && Array.isArray(data.pages) && 'pageParams' in data && Array.isArray(data.pageParams) && data.pages.includes(response)
+  }
+
+  private retainedManagedResult(owner: ManagedRead, data: unknown): unknown {
+    const retained = owner.query.state.data
+    const samePages = typeof data === 'object' && data !== null && 'pages' in data && 'pageParams' in data
+      && typeof retained === 'object' && retained !== null && 'pages' in retained && 'pageParams' in retained
+      && Array.isArray(data.pages) && Array.isArray(data.pageParams)
+      && data.pages === retained.pages && data.pageParams === retained.pageParams
+    if (retained === undefined || data !== retained && !samePages) throw new GolemProtocolError('a live persister did not produce a current query result')
+    this.assertCurrentRead(retained, retained)
+    return retained
+  }
+
+  private async revalidateManagedResult(owner: ManagedRead, data: unknown, admitted: Promise<unknown> | undefined, queryFn: QueryFunction, context: QueryFunctionContext): Promise<unknown> {
+    this.assertManagedRead(owner, context.signal)
+    if (owner.live !== undefined) {
+      data = await (admitted ?? queryFn(context))
+      this.assertManagedRead(owner, context.signal)
+      if (!this.containsManagedResponse(owner, data)) {
+        return this.retainedManagedResult(owner, data)
+      }
+    }
+    this.stampManagedRead(owner, data)
+    return data
+  }
+
+  private recordManagedResponse(owner: ManagedRead | undefined, data: unknown): void {
+    if (owner?.live === undefined) return
+    owner.live.response = data
+    if (owner.live.entry !== undefined) owner.live.entry.acceptedGeneration = owner.generation
+  }
+
+  private forwardManagedContext(owner: ManagedRead, nativeSignal: AbortSignal, context: QueryFunctionContext): { readonly context: QueryFunctionContext; readonly release?: () => void } {
+    this.assertManagedRead(owner, nativeSignal)
+    if (this.client.getQueryCache().find({ queryKey: context.queryKey, exact: true }) !== owner.query) {
+      throw new GolemConfigurationError('a persister query must target its managed query')
+    }
+    if (context.signal === nativeSignal) return { context }
+    const signal = AbortSignal.any([nativeSignal, context.signal])
+    this.managedReads.set(signal, owner)
+    const abort = () => {
+      if (!nativeSignal.aborted && this.state.current(owner.session) && this.readOwner(owner.query, signal) === owner
+        && this.client.getQueryCache().find({ queryKey: owner.query.queryKey, exact: true }) === owner.query) this.invalidateRead(owner.query)
+    }
+    context.signal.addEventListener('abort', abort, { once: true })
+    if (context.signal.aborted) abort()
+    return {
+      context: { ...context, signal },
+      release: () => {
+        context.signal.removeEventListener('abort', abort)
+        if (this.managedReads.get(signal) === owner) this.managedReads.delete(signal)
+      },
+    }
+  }
+
+  private borrowQueryFunction(owner: ManagedRead, nativeSignal: AbortSignal, queryFn: QueryFunction): BorrowedQueryFunction {
+    let active = true
+    let admitted: Promise<unknown> | undefined
+    let releaseForwarded: (() => void) | undefined
+    this.managedReads.set(nativeSignal, owner)
+    return {
+      queryFn: (context) => {
+        if (!active || admitted !== undefined) return Promise.reject(new CancelledError())
+        const forwarded = this.forwardManagedContext(owner, nativeSignal, context)
+        releaseForwarded = forwarded.release
+        admitted = forwarded.context.signal.aborted ? Promise.reject(new CancelledError({ silent: true }))
+          : Promise.resolve(queryFn(forwarded.context))
+        void admitted.catch(() => undefined)
+        return admitted
+      },
+      retire: () => { active = false; return admitted },
+      release: () => {
+        active = false
+        releaseForwarded?.()
+        if (this.managedReads.get(nativeSignal) === owner) this.managedReads.delete(nativeSignal)
+      },
+    }
+  }
+
+  private readDelegate(persister: QueryPersister | undefined): QueryPersister | undefined {
+    return persister !== undefined && this.readDelegates.has(persister) ? this.readDelegates.get(persister) : persister
+  }
+
+  private readPersister<TPageParam = never>(queryKey: QueryKey, execution: GolemReadExecutionOptions): GolemReadPersister<TPageParam> {
+    const inherited = this.readDelegate(execution.persister ?? this.client.defaultQueryOptions({ queryKey }).persister)
+    const managed = async <TQueryKey extends QueryKey>(queryFn: QueryFunction<unknown, TQueryKey, TPageParam>, context: QueryFunctionContext<TQueryKey>, query: Query): Promise<unknown> => {
+      if (this.client.getQueryCache().find({ queryKey, exact: true }) !== query) throw new CancelledError({ silent: true })
+      const session = await this.state.read(this.state.capture())
+      await this.resetWork
+      if (!this.state.current(session)) throw new CancelledError({ silent: true })
+      const meta = readMeta(query)
+      if (meta !== undefined && this.started) this.reconcileHold(query)
+      const recovery = this.queryRecovery(query)
+      const owner: ManagedRead = { query, session, recovery, generation: recovery.generation, live: meta === undefined ? undefined : { entry: this.entries.get(query.queryHash), response: undefined } }
+      const signal = context.signal
+      const fetch = queryFn as unknown as QueryFunction
+      const borrowed = this.borrowQueryFunction(owner, signal, fetch)
+      try {
+        this.assertManagedRead(owner, signal)
+        const delegated = this.readDelegate(execution.persister ?? this.client.defaultQueryOptions({ queryKey }).persister)
+        const data = delegated === undefined ? await borrowed.queryFn(context) : await delegated(borrowed.queryFn, context, query)
+        const admitted = borrowed.retire()
+        return await this.revalidateManagedResult(owner, data, admitted, fetch, context)
+      } catch (error) {
+        this.assertManagedRead(owner, signal)
+        this.handleReadFailure(owner, error, signal)
+        this.assertManagedRead(owner, signal)
+        throw error
+      } finally {
+        borrowed.release()
+      }
+    }
+    this.readDelegates.set(managed, inherited)
+    return managed
+  }
+
+  staticOptions(analysis: StaticDocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
     const queryKey = ['golem', 'static', analysis.query, variables] as const
     const meta: GolemStaticQueryMeta = { mode: 'static', analysis, variables, invalidate: this.invalidateRead }
-    return { queryKey, meta: { golem: meta }, structuralSharing: this.structuralSharing,
+    return { queryKey, meta: { golem: meta }, structuralSharing: this.structuralSharing, persister: this.readPersister(queryKey, execution),
       queryFn: (context: Pick<QueryFunctionContext, 'signal'>) => this.fetchStatic(queryKey, { query: analysis.query, variables, signal: context.signal }) }
   }
 
-  staticInfiniteOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
+  staticInfiniteOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
     const plan = golemInfiniteQuery(analysis, variables, this.manifest)
     const queryKey = ['golem', 'static', analysis.query, variables, 'infinite'] as const
     const meta: GolemStaticQueryMeta = { mode: 'static', analysis, variables, invalidate: this.invalidateRead }
-    return { queryKey, meta: { golem: meta }, structuralSharing: this.structuralSharing,
+    return { queryKey, meta: { golem: meta }, structuralSharing: this.structuralSharing, persister: this.readPersister<Cursor | null>(queryKey, execution),
       queryFn: (context: Pick<QueryFunctionContext<readonly unknown[], Cursor | null>, 'signal' | 'pageParam'>) => this.fetchStatic(queryKey, { ...plan.requestFor(context.pageParam), signal: context.signal }),
       initialPageParam: plan.initialPageParam, getNextPageParam: (lastPage: unknown) => plan.getNextPageParam(lastPage) }
   }
 
-  staticContinuationOptions(analysis: StaticDocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
+  staticContinuationOptions(analysis: StaticDocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
     const plan = golemContinuationQuery(analysis, variables, this.manifest)
     const queryKey = ['golem', 'static', analysis.query, variables, 'continuation'] as const
     const meta: GolemStaticQueryMeta = { mode: 'static', analysis, variables, continuation: true, invalidate: this.invalidateRead }
-    return { queryKey, meta: { golem: meta }, structuralSharing: this.structuralSharing,
+    return { queryKey, meta: { golem: meta }, structuralSharing: this.structuralSharing, persister: this.readPersister<ContinuationPageParam>(queryKey, execution),
       queryFn: (context: Pick<QueryFunctionContext<readonly unknown[], ContinuationPageParam>, 'signal' | 'pageParam'>) => this.fetchStatic(queryKey, { ...plan.requestFor(context.pageParam), signal: context.signal }),
       initialPageParam: plan.initialPageParam,
       getNextPageParam: (lastPage: unknown, allPages: unknown[], lastPageParam: ContinuationPageParam, allPageParams: ContinuationPageParam[]) => this.nextContinuationPage(queryKey, plan, lastPage, allPages, lastPageParam, allPageParams) }
   }
 
-  options(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
+  options(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
     assertLive(analysis)
+    const queryKey = ['golem', analysis.query, variables] as const
     const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, observesCommit: this.observesCommit }
     return {
-      queryKey: ['golem', analysis.query, variables] as const,
+      queryKey,
       queryFn: (context: QueryFunctionContext) => this.fetch(context, meta),
       meta: { golem: meta },
       structuralSharing: this.structuralSharing,
+      persister: this.readPersister(queryKey, execution),
     }
   }
 
-  infiniteOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
+  infiniteOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
     assertLive(analysis)
     const plan = golemInfiniteQuery(analysis, variables, this.manifest)
+    const queryKey = ['golem', analysis.query, variables, 'infinite'] as const
     const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, observesCommit: this.observesCommit, pagination: plan.spec }
     return {
-      queryKey: ['golem', analysis.query, variables, 'infinite'] as const,
+      queryKey,
       queryFn: (context: QueryFunctionContext<readonly unknown[], Cursor | null>) => this.fetch(context, meta, plan.requestFor(context.pageParam)),
       initialPageParam: plan.initialPageParam,
       getNextPageParam: (lastPage: unknown) => plan.getNextPageParam(lastPage),
       meta: { golem: meta },
       structuralSharing: this.structuralSharing,
+      persister: this.readPersister<Cursor | null>(queryKey, execution),
     }
   }
 
-  continuationOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}) {
+  continuationOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
     const plan = golemLiveContinuationQuery(analysis, variables, this.manifest)
     const queryKey = ['golem', analysis.query, variables, 'continuation'] as const
     const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, observesCommit: this.observesCommit, continuation: true }
@@ -515,6 +723,7 @@ export class LiveSync {
       getNextPageParam: (lastPage: unknown, allPages: unknown[], lastPageParam: ContinuationPageParam, allPageParams: ContinuationPageParam[]) => this.nextContinuationPage(queryKey, plan, lastPage, allPages, lastPageParam, allPageParams),
       meta: { golem: meta },
       structuralSharing: this.structuralSharing,
+      persister: this.readPersister<ContinuationPageParam>(queryKey, execution),
     }
   }
 
@@ -703,10 +912,11 @@ export class LiveSync {
     return error instanceof GolemProtocolError || kind === 'unauthenticated' || kind === 'forbidden'
   }
 
-  private fail(entry: Entry, error: Error, origin: 'stream' | 'read' = 'stream'): void {
+  private fail(entry: Entry, error: Error, origin: 'stream' | ManagedRead = 'stream'): void {
     if (entry.closed) return
     const generation = this.authGeneration
     this.advanceGeneration(entry)
+    if (origin !== 'stream') origin.failure = { error, generation: entry.recovery.generation }
     entry.outage = true
     entry.notFound = undefined
     entry.coalescer.cancel()
@@ -1036,19 +1246,16 @@ export class LiveSync {
   }
 
   private async fetch(context: Pick<QueryFunctionContext, 'queryKey' | 'signal'>, meta: GolemQueryMeta, request: Pick<ExecuteRequest, 'query' | 'variables'> = { query: meta.analysis.query, variables: meta.variables }): Promise<unknown> {
+    const query = this.client.getQueryCache().find({ queryKey: context.queryKey, exact: true })
+    const owner = this.readOwner(query, context.signal)
     const stamp = await this.state.read(this.state.capture())
     await this.resetWork
     this.state.assert(stamp)
-    const query = this.client.getQueryCache().find({ queryKey: context.queryKey, exact: true })
-    if (query !== undefined && this.started) this.reconcileHold(query)
-    const entry = query === undefined ? undefined : this.entries.get(query.queryHash)
-    if (entry !== undefined) {
-      await this.gate(entry, context.signal)
-    }
+    if (owner !== undefined) this.assertManagedRead(owner, context.signal)
+    if (owner !== undefined) await this.admitManagedRead(owner, context.signal)
+    const entry = owner?.live?.entry
     this.state.assert(stamp)
-    if (entry?.closed || context.signal.aborted) throw new CancelledError({ silent: true })
-    if (entry?.streams.some((stream) => stream.phase === 'forbidden')) throw new GolemError({ message: 'the live query is forbidden', extensions: { code: SubscriptionCode.Forbidden } }, false)
-    if (entry?.failure !== undefined) throw entry.failure
+    this.assertReadSignal(context.signal, owner)
     const live = entry
     const recovery = query === undefined ? undefined : this.queryRecovery(query)
     const generation = recovery?.generation
@@ -1059,14 +1266,15 @@ export class LiveSync {
     }
     try {
       const data = await this.execute({ ...request, signal: context.signal })
-      if (generation !== recovery?.generation || live?.closed || context.signal.aborted) throw new CancelledError({ silent: true })
+      this.assertCurrentQueryRead(query, recovery, generation, context.signal, owner)
+      if (owner !== undefined) this.assertManagedRead(owner, context.signal)
       const reconciled = live === undefined ? data : this.reconcile(live, issuedAt, data)
       this.stampRead(reconciled, recovery)
-      if (live === undefined) return reconciled
-      live.acceptedGeneration = generation
+      this.recordManagedResponse(owner, reconciled)
       return reconciled
     } catch (error) {
-      this.handleReadFailure(query, error, { recovery, generation, signal: context.signal })
+      this.assertCurrentQueryRead(query, recovery, generation, context.signal, owner)
+      this.handleReadFailure(owner, error, context.signal)
       throw error
     } finally {
       if (live !== undefined && generation === live.recovery.generation) {

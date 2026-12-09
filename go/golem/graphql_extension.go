@@ -14,6 +14,9 @@ type GraphQLModel[M any] struct{ _ func() M }
 // and mutation roots. Its closed declaration functions deliberately provide no
 // database, transaction, System, or raw-SQL capability.
 type GraphQLSchema struct{ _ graphqlSchemaMarker }
+
+func ExtensionReceiver[R any](_ *GraphQLSchema) {}
+
 type graphqlSchemaMarker struct{}
 
 // Output explicitly publishes a named Go struct as a GraphQL output type.

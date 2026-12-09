@@ -47,6 +47,10 @@ func BindGeneratedPageQueryContract[C, A, I any](bundle golem.SchemaBundle, spec
 	itemList := compilerir.GraphQLTypeIR{Kind: compilerir.GraphQLTypeList, Element: &page.Item, MaxItems: page.MaxTake}
 	return CustomBinding{extensionID: spec.ExtensionID, operation: CustomQuery, resolver: operation.Resolver, page: true,
 		invoke: func(ctx context.Context, rawCaller any, arguments []CustomArgument) (any, error) {
+			invoke, err := customInvocation(rawCaller, resolver, operation.Resolver.Instance)
+			if err != nil {
+				return nil, err
+			}
 			dispatcher, ok := rawCaller.(pageDispatcher)
 			if !ok {
 				return nil, fmt.Errorf("GraphQL page execution requires its registered runtime dispatcher")
@@ -83,7 +87,7 @@ func BindGeneratedPageQueryContract[C, A, I any](bundle golem.SchemaBundle, spec
 					return zero, fmt.Errorf("GraphQL page resolver caller type does not match generated binding")
 				}
 				request := golem.RuntimePageRequestValue(typed, state)
-				batch, err := resolver(ctx, caller, request)
+				batch, err := invoke(ctx, caller, request)
 				if err != nil {
 					return zero, err
 				}
