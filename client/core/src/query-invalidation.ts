@@ -17,6 +17,7 @@ interface ReadInvalidationContext {
   readonly session: SessionState
   readonly stamp: SessionStamp
   readonly manifest: ClientManifest
+  readonly confirmedUnscopedCommit?: boolean
 }
 
 function matchesRead(meta: GolemQueryMeta | GolemStaticQueryMeta, filters: GolemInvalidationFilters, analyzer: DocumentAnalyzer | undefined): boolean {
@@ -48,7 +49,10 @@ export function invalidateGolemReads(context: ReadInvalidationContext, filters: 
   const pending: Array<Promise<void>> = []
   for (const query of selected) {
     if (!session.current(stamp)) break
-    readGolemMeta(query)?.invalidate(query)
+    if (queryClient.getQueryCache().find({ queryKey: query.queryKey, exact: true }) !== query) continue
+    const meta = readGolemMeta(query)
+    if (context.confirmedUnscopedCommit && meta?.mode !== 'static' && meta?.observesCommit?.(query)) continue
+    meta?.invalidate(query)
     if (!session.current(stamp)) break
     pending.push(queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true, predicate: (candidate) => candidate === query && session.current(stamp) }))
   }

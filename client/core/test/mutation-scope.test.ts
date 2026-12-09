@@ -54,6 +54,7 @@ class ScopeTransport implements LiveTransport {
   revision = 0
   failure: GolemPartialCommitError | GolemCommitUnknownError | undefined
   readonly streams: SubscriptionRequest[] = []
+  readonly handlers: StreamHandlers[] = []
   async execute<T>(request: ExecuteRequest): Promise<T> {
     const operation = getOperationAST(parse(request.query))!
     const selected = operation.selectionSet.selections[0]!
@@ -69,6 +70,7 @@ class ScopeTransport implements LiveTransport {
   }
   subscribe(request: SubscriptionRequest, handlers: StreamHandlers): () => void {
     this.streams.push(request)
+    this.handlers.push(handlers)
     let stopped = false
     queueMicrotask(() => { if (!stopped) handlers.onAck() })
     return () => { stopped = true }
@@ -120,6 +122,10 @@ describe.each(['static', 'live'] as const)('mutation scope invalidation through 
       const pending = view.mutations.execute(document)
       if (outcome === 'success') await expect(pending).resolves.toEqual({ [root]: { id: 'invite' } })
       else await expect(pending).rejects.toBe(view.transport.failure)
+      if (mode === 'live' && unscoped && outcome === 'success') {
+        expect(view.observer.getCurrentResult().data).toMatchObject({ teams: [{ name: 'teams-0' }] })
+        view.transport.handlers[0]!.onEvent({ data: { teamEvents: { type: 'UPDATED', id: 'teams', version: '2', entity: { id: 'teams', name: 'teams-1', __typename: 'Team', _version: '2' } } } })
+      }
       await vi.waitFor(() => expect(view.observer.getCurrentResult().data).toMatchObject({ teams: [{ name: 'teams-1' }] }))
       expect(view.queryClient.getQueryState(inactive.queryKey)?.isInvalidated).toBe(true)
       expect(view.queryClient.getQueryState(returned.queryKey)?.isInvalidated).toBe(true)

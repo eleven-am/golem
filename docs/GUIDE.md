@@ -1,7 +1,7 @@
 # Golem user guide
 
 **Go module:** `go/v0.10.2`
-**TypeScript / React client:** `0.3.4`
+**TypeScript / React client:** `0.3.5`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
@@ -2411,8 +2411,9 @@ Generation adds a Boolean subscription named `<queryName>Changes` with ordinary
 query arguments. It sends acknowledgement and terminal control signals, never
 Boolean data, rows or IDs. Authorized activity ends it with
 `GOLEM_SUBSCRIPTION_RESYNC` / `DEPENDENCY_CHANGED`. The client subscribes again,
-waits for acknowledgement, then refetches. Live continuation pages discard the
-entire accumulated chain and restart at `after: null`. Use `queryOptions` /
+waits for acknowledgement, then refetches. Declared-operation dependency changes
+retain displayed continuation pages while their chain refreshes. Unsafe gaps,
+access loss and session changes still clear the chain and restart at `after: null`. Use `queryOptions` /
 `useGolemQuery` for declared ordinary queries, and `continuationQueryOptions` /
 `useGolemContinuationQuery` for declared pages. Static query and continuation
 APIs open no subscriptions and remain available when observation is unsupported.
@@ -6579,7 +6580,7 @@ const unsubscribe = observer.subscribe((result) => render(result.data))
 - `golem.queryOptions(document, variables?)` returns TanStack options for a live query. It throws `GolemNotLiveError` for a document that cannot be live.
 - `golem.infiniteQueryOptions(document, variables?)` returns options for `InfiniteQueryObserver` over a list query with a `take`. Give `take` a variable with a default, or a literal; never write `cursor` or `skip`.
 - `golem.staticInfiniteQueryOptions(document, variables?)` uses the same generated-list cursor planner without live sync or subscriptions. It works for models without events, forwards cancellation to HTTP, and uses a separate static cache entry. Normal TanStack refetch options still apply. Call `resetSession()` after changing the authenticated principal or selected profile; it clears cached pages and starts a new chain. Custom DTO continuation pages require a separate page contract; this method currently accepts generated list roots.
-- `golem.continuationQueryOptions(document, variables?)` is the live counterpart for a custom page root with generated `invalidation` metadata. Its operation subscription acknowledges before the first fetch and emits no row/data packets. A terminal invalidation clears the whole chain, waits for replacement acknowledgement and restarts at `null`; old in-flight pages cannot append. TanStack invalidation (including committed generic mutations) also resets the chain. `refetchType: 'none'` clears without making a request; explicit ordinary refetch retains the current traversal semantics. A quick remount can reuse open coverage, but reopening after a subscription gap starts a fresh population.
+- `golem.continuationQueryOptions(document, variables?)` is the live counterpart for a custom page root with generated `invalidation` metadata. Its operation subscription acknowledges before the first fetch and emits no row/data packets. A declared operation's `DEPENDENCY_CHANGED` invalidation retains the displayed chain, waits for replacement acknowledgement and refreshes the loaded pages in place. Ordinary TanStack invalidation also retains pages; `refetchType: 'none'` marks them stale without making a request. Old in-flight pages cannot append, and loading another page waits until the replacement chain is current. A quick remount can reuse open coverage, but reopening after a subscription gap starts a fresh population.
 - `golem.staticContinuationQueryOptions(document, variables?)` pages a registered custom `PageQuery` from a format 3 manifest. It uses opaque `string | null` page parameters and adds the continuation selection automatically. Select one pageable root directly and leave `after` to the client. Empty or short pages continue when the server supplies `next`; only `next: null` ends traversal. Expiry and invalid tokens remain errors: discard accumulated pages before starting a new chain. Call `resetSession()` on principal/profile changes too.
 - `golem.staticQueryOptions(document, variables?)` returns ordinary TanStack query options without event streams, including for a model without events or a custom root with no model rows. Static queries and continuation pages preserve authored model field selections and carry SDK read metadata for own-write invalidation without creating live entries. Normal TanStack refetch options still apply. Counts, aggregates, group-by and custom roots with model rows can be live through `golem.queryOptions`: any event on a model they come from refetches the document through the coalescer, and they are never patched.
 - `golem.mutate(document, variables?)` runs a mutation over HTTP and returns its data. A document holds exactly one operation; one with several is refused with `GolemMultipleOperationsError`.
@@ -6684,26 +6685,34 @@ identity adoption and disposal and returns an unsubscribe function. `golem.mutat
 the same invocation capture for an external scheduler and returns a single-use
 operation. Preparing requires readiness too.
 
-Recovery uses a query generation that survives stream replacement. Resyncs and loss of network coverage clear uncertain data immediately; an older response cannot restore it. Replacement opens share a fixed 250 ms cooldown plus 0–50 ms jitter within each query. The deadline does not move when more invalidations arrive. After all replacement acknowledgements, recovery refetches immediately; the ordinary event coalescer cannot delay it. Client cooldown scheduling adds at most 300 ms before reopening, excluding acknowledgements and network time. Ordinary event refetches retain their configured coalescing window and maximum wait. Ordinary connection failures retain exponential backoff up to 30 seconds. Permission and credential invalidation never wait to hide data. These cooldown values are provisional; bounded fake-clock tests exercise the coordination, while real workload latency measurements remain required.
+Recovery uses a query generation that survives stream replacement. Row-stream resyncs and loss of network coverage clear uncertain data immediately; an older response cannot restore it. Replacement opens share a fixed 250 ms cooldown plus 0–50 ms jitter within each query. The deadline does not move when more invalidations arrive. After all replacement acknowledgements, recovery refetches immediately; the ordinary event coalescer cannot delay it. Client cooldown scheduling adds at most 300 ms before reopening, excluding acknowledgements and network time. Ordinary event refetches retain their configured coalescing window and maximum wait. Ordinary connection failures retain exponential backoff up to 30 seconds. Permission and credential invalidation never wait to hide data. These cooldown values are provisional; bounded fake-clock tests exercise the coordination, while real workload latency measurements remain required.
 
 Own successful mutations and explicit PARTIAL/UNKNOWN commit errors invalidate
 SDK reads in the same session, including static reads and models without event
 streams. Generated reads use their public model dependencies, including selected
 nested rows and public relation filters. Opaque/custom roots and computed
 results conservatively depend on every own write; the browser does not infer
-hidden policy dependencies. Unscoped mutations invalidate all SDK reads.
+hidden policy dependencies. Unscoped mutations conservatively select all SDK reads, but a confirmed successful write leaves a healthy, actively observed live read to its subscriptions when those subscriptions cover the complete read. Returned-model streams alone do not establish coverage for opaque custom roots. Static, inactive, disconnected and incompletely covered reads still refresh; PARTIAL/UNKNOWN outcomes always retain conservative refresh.
 Write reach comes only from generated `mutationScope` metadata, separately from
 the root's response `models`. Generated nested writes include their conservative
 model reach; custom writes are unscoped. Older manifests without the additive
-hint remain supported and conservatively invalidate all SDK reads. The hint
+hint remain supported and use the same unscoped selection and live-coverage rules. The hint
 requires no new manifest version or protocol capability.
 Inactive matching reads become stale; active ones refetch under normal TanStack
 policy. Unrelated generated-model reads and application cache entries stay
 unchanged. Static mode opens no subscriptions.
 
-Invalidating a custom continuation query, static or live, discards its pages and
-restarts at `null`. A held or already-settled obsolete result cannot refill the
-chain. Ordinary explicit refetch retains the current traversal semantics.
+Ordinary invalidation of a custom continuation query, static or live, keeps
+its displayed pages and success state while refreshing. Replacement pages use
+the refreshed preceding page's token. With `maxPages`, refetch starts from the
+first retained page anchor and preserves the bounded window, following normal
+TanStack traversal. Loading another page cannot append from an obsolete chain;
+repeat that action once the refresh completes. Held or already-settled obsolete
+responses remain fenced. An access refusal, session/restore change, unknown
+resync or real coverage gap still clears the chain and restarts at `null`. A
+`DEPENDENCY_CHANGED` terminal is a retained refresh only for declared operation
+invalidation streams; ordinary row-stream dependency resync can signal access
+loss and still clears immediately.
 Generated cursor pagination retains its normal refetch traversal.
 
 <a id="client-declared-operation-invalidation"></a>
@@ -6916,7 +6925,7 @@ are untouched; a QueryClient with no active GolemClient is a no-op.
 Dependency matching is conservative. Variable filters/orderings can depend on
 related models, and opaque/computed resolvers can have undeclared dependencies.
 Those reads may also refresh when a model filter is supplied. The SDK preserves
-session fences and page-chain reset behavior while invalidating.
+session fences while refreshing ordinary page chains in place; security and unsafe-recovery boundaries still reset them.
 
 A computed DTO selection without declared invalidation support can still be
 non-live. `golem.Requires` for parent field loading does not by itself establish
@@ -7147,18 +7156,26 @@ SDK reads in the same session, including static reads and models without event
 streams. Generated reads use their public model dependencies, including selected
 nested rows and public relation filters. Opaque/custom roots and computed
 results conservatively depend on every own write; the browser does not infer
-hidden policy dependencies. Unscoped mutations invalidate all SDK reads.
+hidden policy dependencies. Unscoped mutations conservatively select all SDK reads, but a confirmed successful write leaves a healthy, actively observed live read to its subscriptions when those subscriptions cover the complete read. Returned-model streams alone do not establish coverage for opaque custom roots. Static, inactive, disconnected and incompletely covered reads still refresh; PARTIAL/UNKNOWN outcomes always retain conservative refresh.
 Write reach uses the generated manifest's `mutationScope`, independently of
 response models. Custom mutations and older manifests without this metadata
-conservatively invalidate all SDK reads; generated nested writes use the
+use conservative selection and the live-coverage rules above; generated nested writes use the
 server's conservative model scope.
 Inactive matching reads become stale; active ones refetch under normal TanStack
 policy. Unrelated generated-model reads and application cache entries stay
 unchanged. Static mode opens no subscriptions.
 
-Invalidating a custom continuation query, static or live, discards its pages and
-restarts at `null`. A held or already-settled obsolete result cannot refill the
-chain. Ordinary explicit refetch retains the current traversal semantics.
+Ordinary invalidation of a custom continuation query, static or live, keeps
+its displayed pages and success state while refreshing. Replacement pages use
+the refreshed preceding page's token. With `maxPages`, refetch starts from the
+first retained page anchor and preserves the bounded window, following normal
+TanStack traversal. Loading another page cannot append from an obsolete chain;
+repeat that action once the refresh completes. Held or already-settled obsolete
+responses remain fenced. An access refusal, session/restore change, unknown
+resync or real coverage gap still clears the chain and restarts at `null`. A
+`DEPENDENCY_CHANGED` terminal is a retained refresh only for declared operation
+invalidation streams; ordinary row-stream dependency resync can signal access
+loss and still clears immediately.
 Generated cursor pagination retains its normal refetch traversal.
 
 <a id="react-usegoleminfinitequery"></a>
@@ -7229,7 +7246,7 @@ selected profile changes. Normal TanStack refetch options still apply.
 
 #### useGolemContinuationQuery
 
-`useGolemContinuationQuery(document, variables, options)` exposes the same generated result and `string | null` page types as the static continuation hook. It requires a generated operation invalidation subscription; it never infers observability from the returned rows. Invalidations discard accumulated pages and restart after replacement acknowledgement. Use `useGolemStaticContinuationQuery` when the root has no invalidation declaration. Query functions, continuation parameters and structural sharing remain coordinator-owned options.
+`useGolemContinuationQuery(document, variables, options)` exposes the same generated result and `string | null` page types as the static continuation hook. It requires a generated operation invalidation subscription; it never infers observability from the returned rows. Ordinary invalidation retains displayed pages and refreshes their chain after replacement acknowledgement; unsafe recovery and security boundaries still clear accumulated pages. Use `useGolemStaticContinuationQuery` when the root has no invalidation declaration. Query functions, continuation parameters and structural sharing remain coordinator-owned options.
 
 The server may refuse live admission when the declared source lacks snapshot coverage or uses unsupported ordinary relation paths. `useGolemStaticContinuationQuery` remains available without subscribing; it does not bypass query authorization or validation of a supplied handshake. Ordinary HTTP queries and mutations may omit the handshake; live subscriptions still require it. See [the server's supported invalidation contract](#application-declared-operation-invalidation).
 
@@ -7460,7 +7477,7 @@ migration validation remain separate startup costs.
 
 This patch changes no schema or contract formats, schema fingerprints,
 migrations, event storage, handshake requirements or browser package versions.
-The current browser packages remain 0.3.4. No database migration or worker drain
+Browser packages are versioned separately. No database migration or worker drain
 is required for this optimization.
 
 <a id="upgrading-ordinary-handshake"></a>

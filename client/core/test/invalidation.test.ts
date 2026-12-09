@@ -1,8 +1,8 @@
-import { InfiniteQueryObserver, QueryClient, QueryObserver, type InfiniteData } from '@tanstack/query-core'
+import { InfiniteQueryObserver, QueryCache, QueryClient, QueryObserver, type InfiniteData } from '@tanstack/query-core'
 import { buildSchema, Kind, parse, print, validate } from 'graphql'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  DocumentAnalyzer, GolemClient, GolemConfigurationError, GolemError, GolemNotLiveError,
+  DocumentAnalyzer, GolemClient, GolemCommitUnknownError, GolemConfigurationError, GolemContractMismatchError, GolemError, GolemNotLiveError, GolemPartialCommitError, GolemProtocolMismatchError, readGolemMeta,
   GolemProtocolError, LiveSync, Mutations, OPERATION_INVALIDATION_CAPABILITY,
   Transport, golemBlock, streamRequest,
   type ClientManifest, type ContinuationPageParam, type ExecuteRequest, type LiveTransport, type StreamHandlers, type SubscriptionRequest,
@@ -19,6 +19,7 @@ const manifest = {
     movies: { kind: 'generated', shape: 'rows', models: ['Movie'], nullable: false },
     updateMovie: { kind: 'generated', shape: 'row', models: ['Movie'], nullable: false, mutationScope: { kind: 'models', models: ['Movie'] } },
     changeState: { kind: 'opaque', shape: 'value', models: [], nullable: false },
+    legacyMovies: { kind: 'opaque', shape: 'rows', models: ['Movie'], nullable: false },
   },
   types: { ...continuationManifest.types, HomeFeedPage: { kind: 'object', fields: {
     items: { kind: 'list', nullable: false, maxItems: 100, element: { kind: 'model', name: 'Movie', nullable: false } },
@@ -26,9 +27,10 @@ const manifest = {
   } } },
 } as const satisfies ClientManifest
 const schema = buildSchema(`
- type Query { homeFeed(seed:Int!,take:Int,after:String):HomeFeedPage! staticFeed(seed:Int!,take:Int,after:String):HomeFeedPage! state(seed:Int!,take:Int,after:String):HomeSegment! movies:[Movie!]! }
+ type Query { homeFeed(seed:Int!,take:Int,after:String):HomeFeedPage! staticFeed(seed:Int!,take:Int,after:String):HomeFeedPage! state(seed:Int!,take:Int,after:String):HomeSegment! movies:[Movie!]! legacyMovies:[Movie!]! }
  type Mutation { changeState:Boolean! updateMovie:Movie! }
- type Subscription { homeFeedChanges(seed:Int!):Boolean! stateChanges(seed:Int!,take:Int,after:String):Boolean! }
+ type Subscription { homeFeedChanges(seed:Int!):Boolean! stateChanges(seed:Int!,take:Int,after:String):Boolean! movieEvents:MovieFrame! }
+ type MovieFrame {version:String! type:String! id:ID! entity:Movie}
  type HomeFeedPage {items:[Movie!]!,next:String}
  type HomeSegment {kind:String!,index:Int!}
  type Movie {id:ID!,title:String!,_version:String!}
@@ -44,8 +46,11 @@ class OperationTransport implements LiveTransport {
   pending: Array<ReturnType<typeof deferred<unknown>>> = []
   revision = 0
   hold = false
+  failure: Error | undefined
+  readFailure: Error | undefined
   response(request:ExecuteRequest): unknown {
     if (request.query.includes('mutation')) return request.query.includes('updateMovie') ? {updateMovie:{title:`revision-${this.revision}`}} : {changeState:true}
+    if (request.query.includes('legacyMovies')) return {state:{index:this.revision},legacyMovies:[{id:'m',title:`revision-${this.revision}`,__typename:'Movie',_version:String(this.revision+1)}]}
     if (!request.query.includes('homeFeed')) return {state:{index:this.revision}}
     const token = request.variables?.golemAfter
     const index = typeof token === 'string' ? Number(token.split(':')[1]) : 0
@@ -53,6 +58,8 @@ class OperationTransport implements LiveTransport {
   }
   async execute<T>(request:ExecuteRequest):Promise<T> {
     this.calls.push(request)
+    if (request.query.includes('mutation') && this.failure !== undefined) throw this.failure
+    if (!request.query.includes('mutation') && this.readFailure !== undefined) throw this.readFailure
     if (!this.hold) return this.response(request) as T
     const pending=deferred<unknown>();this.pending.push(pending);return await pending.promise as T
   }
@@ -65,16 +72,16 @@ const cleanup:Array<()=>void>=[]
 beforeEach(()=>{vi.useFakeTimers()})
 afterEach(()=>{for(const close of cleanup.splice(0).reverse())close();vi.useRealTimers()})
 const flush=()=>vi.advanceTimersByTimeAsync(0)
-function setup(){
-  const queryClient=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity,gcTime:Infinity}}})
+function setup(described: ClientManifest = manifest, onError?: (error: unknown) => void){
+  const queryClient=new QueryClient({queryCache:new QueryCache({onError}),defaultOptions:{queries:{retry:false,staleTime:Infinity,gcTime:Infinity}}})
   const transport=new OperationTransport()
-  const live=new LiveSync({queryClient,transport,manifest,clock:()=>Date.now(),random:()=>0})
+  const live=new LiveSync({queryClient,transport,manifest:described,clock:()=>Date.now(),random:()=>0})
   live.start();cleanup.push(()=>queryClient.clear(),()=>live.dispose())
   return {queryClient,transport,live}
 }
-function pages(){
-  const base=setup();const options=base.live.continuationOptions(analyzer.analyze(PAGE),{seed:7})
-  const observer=new InfiniteQueryObserver<unknown,Error,InfiniteData<unknown,ContinuationPageParam>,readonly unknown[],ContinuationPageParam>(base.queryClient,options)
+function pages(limits: { maxPages?: number } = {}, mode: 'live' | 'static' = 'live', onError?: (error: unknown) => void){
+  const base=setup(manifest,onError);const options=mode === 'live' ? base.live.continuationOptions(analyzer.analyze(PAGE),{seed:7}) : base.live.staticContinuationOptions(analyzer.analyzeStatic(PAGE),{seed:7})
+  const observer=new InfiniteQueryObserver<unknown,Error,InfiniteData<unknown,ContinuationPageParam>,readonly unknown[],ContinuationPageParam>(base.queryClient,{ ...options, ...limits })
   const stop=observer.subscribe(()=>undefined);cleanup.push(stop)
   const query=base.queryClient.getQueryCache().find({queryKey:options.queryKey,exact:true})!
   return {...base,options,observer,stop,query}
@@ -139,6 +146,187 @@ describe('declared operation invalidation plans and capability negotiation',()=>
 })
 
 describe('terminal-only invalidation lifecycle',()=>{
+  it('keeps three displayed pages during an ordinary refetch and follows replacement tokens', async () => {
+    const view = pages(); await threePages(view)
+    const displayed = view.query.state.data
+    view.transport.revision = 1
+    view.transport.hold = true
+    const refreshing = view.queryClient.invalidateQueries({ queryKey: view.query.queryKey, exact: true })
+    await flush()
+    expect(view.query.state.data).toBe(displayed)
+    expect(view.query.state.status).toBe('success')
+    expect(view.live.statusOf(view.query)?.state).toBe('LIVE')
+    expect(view.transport.pending).toHaveLength(1)
+    view.transport.hold = false
+    view.transport.pending[0]!.resolve(view.transport.response(view.transport.calls.at(-1)!))
+    await refreshing
+    expect(view.observer.getCurrentResult().data?.pages).toHaveLength(3)
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null, '1:1', '1:2'])
+    expect(JSON.stringify(view.query.state.data)).toContain('revision-1-2')
+  })
+
+  it('leaves a fully observed feed to its stream after an unscoped commit while refreshing static reads', async () => {
+    const view = pages(); await threePages(view)
+    const options = view.live.staticOptions(analyzer.analyzeStatic(STATE), { seed: 7 })
+    const observer = new QueryObserver(view.queryClient, options)
+    cleanup.push(observer.subscribe(() => undefined))
+    await observer.refetch()
+    const displayed = view.query.state.data
+    const reads = view.transport.calls.filter((request) => request.query.includes('homeFeed')).length
+    const mutations = new Mutations({ queryClient: view.queryClient, transport: view.transport, manifest })
+    view.transport.revision = 1
+    await mutations.execute('mutation{changeState}'); await flush()
+    expect(view.query.state.data).toBe(displayed)
+    expect(view.live.statusOf(view.query)?.state).toBe('LIVE')
+    expect(view.transport.calls.filter((request) => request.query.includes('homeFeed'))).toHaveLength(reads)
+    expect(observer.getCurrentResult().data).toEqual({ state: { index: 1 } })
+  })
+
+  it('retains the loaded chain while an ordinary dependency change resubscribes and refreshes', async () => {
+    const view = pages(); await threePages(view)
+    const displayed = view.query.state.data
+    view.transport.revision = 1
+    view.transport.streams[0]!.handlers.onEnd(terminated())
+    expect(view.query.state.data).toBe(displayed)
+    expect(view.query.state.status).toBe('success')
+    await vi.advanceTimersByTimeAsync(250)
+    view.transport.streams[1]!.handlers.onAck(); await flush()
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null, '1:1', '1:2'])
+    expect(view.observer.getCurrentResult().data?.pages).toHaveLength(3)
+  })
+
+  it('prevents an append from the old population while a replacement acknowledgement is pending', async () => {
+    const view = pages(); await threePages(view)
+    view.transport.revision = 1
+    view.transport.streams[0]!.handlers.onEnd(terminated())
+    const before = view.transport.calls.length
+    await view.observer.fetchNextPage(); await flush()
+    expect(view.transport.calls).toHaveLength(before)
+    expect(view.observer.getCurrentResult().data?.pages).toHaveLength(3)
+    await vi.advanceTimersByTimeAsync(250)
+    view.transport.streams[1]!.handlers.onAck(); await flush()
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null, '1:1', '1:2'])
+    expect(view.transport.calls.slice(before).map((request) => request.variables?.golemAfter)).toEqual([undefined, '1:1', '1:2'])
+  })
+
+  it('resumes a held replacement refetch if load more cancels it without appending an old token', async () => {
+    const view = pages(); await threePages(view)
+    view.transport.revision = 1
+    view.transport.hold = true
+    const refreshing = view.queryClient.invalidateQueries({ queryKey: view.query.queryKey, exact: true })
+    await flush()
+    await view.observer.fetchNextPage(); await flush()
+    expect(view.transport.pending).toHaveLength(2)
+    expect(view.transport.calls.slice(3).map((request) => request.variables?.golemAfter)).toEqual([undefined, undefined])
+    view.transport.pending[0]!.resolve({homeFeed:{items:[{title:'obsolete-rebuild'}],_golemNext:'old'}})
+    view.transport.hold = false
+    view.transport.pending[1]!.resolve(view.transport.response(view.transport.calls.at(-1)!))
+    await refreshing; await flush()
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null, '1:1', '1:2'])
+    expect(JSON.stringify(view.query.state.data)).not.toContain('obsolete-rebuild')
+  })
+
+  it('preserves a maxPages window from its retained anchor and rebuilds the following token', async () => {
+    const view = pages({ maxPages: 2 })
+    view.transport.streams[0]!.handlers.onAck(); await flush()
+    await view.observer.fetchNextPage(); await view.observer.fetchNextPage()
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual(['0:1', '0:2'])
+    const displayed = view.query.state.data
+    view.transport.revision = 1
+    const refreshing = view.queryClient.invalidateQueries({ queryKey: view.query.queryKey, exact: true })
+    expect(view.query.state.data).toBe(displayed)
+    await refreshing
+    expect(view.observer.getCurrentResult().data?.pages).toHaveLength(2)
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual(['0:1', '1:2'])
+  })
+
+  it('retains valid page provenance when structural sharing reuses unchanged data', async () => {
+    const view = pages(); await threePages(view)
+    const displayed = view.query.state.data
+    await view.queryClient.invalidateQueries({ queryKey: view.query.queryKey, exact: true })
+    expect(view.query.state.data).toBe(displayed)
+    expect(view.observer.getCurrentResult().hasNextPage).toBe(true)
+    await view.observer.fetchNextPage()
+    expect(view.observer.getCurrentResult().data?.pages).toHaveLength(4)
+  })
+
+  it.each(['PARTIAL', 'UNKNOWN'] as const)('conservatively refreshes an observed feed for a %s commit', async (outcome) => {
+    const view = pages(); await threePages(view)
+    const cause = new GolemError({ message: 'commit evidence' })
+    view.transport.failure = outcome === 'PARTIAL' ? new GolemPartialCommitError(cause, [cause], undefined) : new GolemCommitUnknownError(cause, [cause], undefined)
+    const mutations = new Mutations({ queryClient:view.queryClient, transport:view.transport, manifest })
+    view.transport.revision = 1
+    await expect(mutations.execute('mutation{changeState}')).rejects.toBe(view.transport.failure)
+    await flush()
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null, '1:1', '1:2'])
+  })
+
+  it('refreshes an opaque inferred root even when the same document also has declared invalidation', async () => {
+    const described = { ...manifest, models: { Movie: { ...manifest.models.Movie, events: 'movieEvents' } } }
+    const view = setup(described)
+    const options = view.live.options(new DocumentAnalyzer(described).analyze('{state(seed:7){index}legacyMovies{title}}'))
+    const observer = new QueryObserver(view.queryClient, options)
+    cleanup.push(observer.subscribe(() => undefined))
+    expect(view.transport.streams).toHaveLength(2)
+    for (const stream of view.transport.streams) stream.handlers.onAck()
+    await flush()
+    view.transport.revision = 1
+    const mutations = new Mutations({ queryClient:view.queryClient, transport:view.transport, manifest:described })
+    await mutations.execute('mutation{changeState}'); await flush()
+    expect(observer.getCurrentResult().data).toMatchObject({state:{index:1},legacyMovies:[{title:'revision-1'}]})
+  })
+
+  it('clears retained pages immediately if replacement authorization is refused', async () => {
+    const view = pages(); await threePages(view)
+    view.transport.streams[0]!.handlers.onEnd(terminated())
+    expect(view.query.state.data).toBeDefined()
+    await vi.advanceTimersByTimeAsync(250)
+    view.transport.streams[1]!.handlers.onEnd({kind:'error',errors:[new GolemError({message:'refused',extensions:{code:'GOLEM_SUBSCRIPTION_FORBIDDEN'}})]})
+    expect(view.query.state.data).toBeUndefined()
+    expect(view.live.statusOf(view.query)?.state).toBe('FORBIDDEN')
+  })
+
+  const refusals = [
+    {label:'forbidden',clear:true,error:new GolemError({message:'refused',extensions:{code:'FORBIDDEN'}})},
+    {label:'unauthenticated',clear:true,error:new GolemError({message:'expired',extensions:{code:'UNAUTHENTICATED'}})},
+    {label:'protocol mismatch',clear:false,error:new GolemProtocolMismatchError({message:'protocol changed',extensions:{code:'GOLEM_PROTOCOL_MISMATCH'}})},
+    {label:'contract mismatch',clear:false,error:new GolemContractMismatchError({message:'contract changed',extensions:{code:'GOLEM_CONTRACT_MISMATCH'}})},
+    {label:'malformed protocol',clear:true,error:new GolemProtocolError('invalid result')},
+  ]
+  for (const mode of ['live','static'] as const) {
+    it.each(refusals)(`handles retained ${mode} pages and reports $label from a replacement read`, async ({error,clear}) => {
+      const failures: unknown[] = []
+      const view = pages({}, mode, (failure) => failures.push(failure))
+      if (mode === 'live') view.transport.streams[0]!.handlers.onAck()
+      await flush(); await view.observer.refetch()
+      await view.observer.fetchNextPage(); await view.observer.fetchNextPage()
+      const displayed = view.query.state.data
+      expect(displayed).toBeDefined()
+      view.transport.readFailure = error
+      await expect(view.observer.refetch({throwOnError:true})).rejects.toBe(error)
+      await flush()
+      expect(view.query.state.data).toBe(clear ? undefined : displayed)
+      expect(view.query.state.status).toBe('error')
+      expect(failures).toEqual([error])
+    })
+  }
+
+  it('ignores a retired invalidation callback after a same-key successor has loaded', async () => {
+    const view = pages(); await threePages(view)
+    const retired = view.query
+    const callback = readGolemMeta(retired)!.invalidate
+    view.stop()
+    view.queryClient.removeQueries({queryKey:retired.queryKey,exact:true})
+    const successor = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>(view.queryClient, view.options)
+    cleanup.push(successor.subscribe(() => undefined))
+    view.transport.streams[1]!.handlers.onAck(); await flush()
+    await successor.fetchNextPage(); await successor.fetchNextPage()
+    callback(retired)
+    await successor.fetchNextPage(); await flush()
+    expect(successor.getCurrentResult().data?.pages).toHaveLength(4)
+    expect(view.transport.streams).toHaveLength(2)
+  })
+
   it('waits for ack, then refetches a scalar-only result on terminal invalidation without row packets',async()=>{
     const view=setup();const options=view.live.options(analyzer.analyze(STATE),{seed:7})
     const observer=new QueryObserver(view.queryClient,options);cleanup.push(observer.subscribe(()=>undefined))
@@ -146,7 +334,7 @@ describe('terminal-only invalidation lifecycle',()=>{
     expect(view.transport.calls).toHaveLength(0);expect(view.transport.streams).toHaveLength(1)
     view.transport.streams[0]!.handlers.onAck();await flush();expect(query.state.data).toEqual({state:{index:0}})
     view.transport.revision=1;view.transport.streams[0]!.handlers.onEnd(terminated())
-    expect(query.state.data).toBeUndefined();expect(view.live.statusOf(query)?.state).toBe('RECOVERING')
+    expect(query.state.data).toEqual({state:{index:0}});expect(view.live.statusOf(query)?.state).toBe('RECOVERING')
     await vi.advanceTimersByTimeAsync(250);expect(view.transport.calls).toHaveLength(1)
     view.transport.streams[1]!.handlers.onAck();await flush()
     expect(query.state.data).toEqual({state:{index:1}});expect(view.transport.calls).toHaveLength(2)
@@ -161,59 +349,56 @@ describe('terminal-only invalidation lifecycle',()=>{
     expect(view.live.statusOf(query)?.error).toBeInstanceOf(GolemProtocolError)
     expect(view.live.statusOf(query)?.error?.message).toContain('unexpected data packet')
   })
-  it('restarts a live continuation at null and prevents an old in-flight page from appending',async()=>{
+  it('refreshes a live continuation chain and prevents an old in-flight page from appending',async()=>{
     const view=pages();await threePages(view)
     view.transport.hold=true;void view.observer.fetchNextPage();await flush()
     expect(view.transport.pending).toHaveLength(1)
-    view.transport.streams[0]!.handlers.onEnd(terminated());expect(view.query.state.data).toBeUndefined()
+    const displayed=view.query.state.data
+    view.transport.streams[0]!.handlers.onEnd(terminated());expect(view.query.state.data).toBe(displayed)
     view.transport.revision=1;view.transport.hold=false
     await vi.advanceTimersByTimeAsync(250);view.transport.streams[1]!.handlers.onAck();await flush()
-    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null])
-    expect(view.transport.calls.at(-1)!.variables).toEqual({seed:7})
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null,'1:1','1:2'])
+    expect(view.transport.calls.at(-1)!.variables).toEqual({seed:7,golemAfter:'1:2'})
     view.transport.pending[0]!.resolve({homeFeed:{items:[{title:'stale-page'}],_golemNext:null}});await flush()
-    expect(view.observer.getCurrentResult().data?.pages).toHaveLength(1)
+    expect(view.observer.getCurrentResult().data?.pages).toHaveLength(3)
     expect(JSON.stringify(view.query.state.data)).not.toContain('stale-page')
   })
-  it('honors refetchType:none while clearing three pages, then resets automatic and own mutation invalidations',async()=>{
+  it('honors refetchType:none while retaining pages and fencing an old append', async () => {
     const view=pages();await threePages(view)
+    const displayed=view.query.state.data
     view.transport.hold=true;void view.observer.fetchNextPage();await flush()
     const before=view.transport.calls.length
     await view.queryClient.invalidateQueries({queryKey:view.query.queryKey,exact:true,refetchType:'none'})
-    expect(view.query.state.data).toBeUndefined();expect(view.live.statusOf(view.query)?.state).toBe('RECOVERING')
+    expect(view.query.state.data).toBe(displayed);expect(view.live.statusOf(view.query)?.state).toBe('LIVE')
     await vi.advanceTimersByTimeAsync(1000);expect(view.transport.calls).toHaveLength(before)
     view.transport.hold=false;view.transport.revision=1;await view.observer.refetch()
-    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null])
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null,'1:1','1:2'])
     view.transport.pending[0]!.resolve({homeFeed:{items:[{title:'obsolete'}],_golemNext:null}});await flush()
     expect(JSON.stringify(view.query.state.data)).not.toContain('obsolete')
-    await view.observer.fetchNextPage();await view.observer.fetchNextPage()
     view.transport.revision=2;await view.queryClient.invalidateQueries({queryKey:view.query.queryKey,exact:true})
-    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null])
-    await view.observer.fetchNextPage();await view.observer.fetchNextPage()
-    const mutations=new Mutations({queryClient:view.queryClient,transport:view.transport,manifest})
-    view.transport.revision=3;await mutations.execute('mutation{changeState}');await flush()
-    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null])
-    expect(view.transport.calls.at(-1)!.variables).toEqual({seed:7})
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null,'2:1','2:2'])
   })
-  it('conservatively resets an opaque live page after an own scoped model write', async () => {
+  it('conservatively refreshes an opaque live page after an own scoped model write', async () => {
     const view = pages(); await threePages(view)
     const mutations = new Mutations({ queryClient: view.queryClient, transport: view.transport, manifest })
     view.transport.revision = 1
     await mutations.execute('mutation{updateMovie{title}}'); await flush()
-    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null])
-    expect(view.observer.getCurrentResult().data?.pages).toHaveLength(1)
-    expect(view.transport.calls.at(-1)!.variables).toEqual({ seed: 7 })
+    expect(view.observer.getCurrentResult().data?.pageParams).toEqual([null,'1:1','1:2'])
+    expect(view.observer.getCurrentResult().data?.pages).toHaveLength(3)
+    expect(view.transport.calls.at(-1)!.variables).toEqual({ seed: 7, golemAfter:'1:2' })
   })
   it('fences an inactive cached continuation invalidate and starts a new population after a subscription gap',async()=>{
     const view=pages();await threePages(view)
+    const displayed=view.query.state.data
     view.stop();await vi.advanceTimersByTimeAsync(1000)
     expect(view.live.statusOf(view.query)).toBeUndefined()
     view.transport.hold=true
     void view.queryClient.refetchQueries({queryKey:view.query.queryKey,exact:true,type:'all'});await flush()
     expect(view.transport.pending).toHaveLength(1)
     await view.queryClient.invalidateQueries({queryKey:view.query.queryKey,exact:true,refetchType:'none'})
-    expect(view.query.state.data).toBeUndefined()
+    expect(view.query.state.data).toBe(displayed)
     view.transport.pending[0]!.resolve({homeFeed:{items:[{title:'inactive-obsolete'}],_golemNext:null}});await flush()
-    expect(view.query.state.data).toBeUndefined()
+    expect(view.query.state.data).toBe(displayed)
     view.transport.hold=false;view.transport.revision=1
     cleanup.push(view.observer.subscribe(()=>undefined))
     expect(view.transport.streams).toHaveLength(2)
@@ -224,6 +409,7 @@ describe('terminal-only invalidation lifecycle',()=>{
   it('fences an inactive full-refetch result after retryer resolution but before cache commit', async () => {
     const view = pages()
     await threePages(view)
+    const displayed=view.query.state.data
     view.stop()
     await vi.advanceTimersByTimeAsync(1000)
     expect(view.live.statusOf(view.query)).toBeUndefined()
@@ -243,7 +429,7 @@ describe('terminal-only invalidation lifecycle',()=>{
     await invalidating
     expect(cancellationWasTooLate).toBe(true)
     expect(view.transport.calls).toHaveLength(6)
-    expect(view.query.state.data).toBeUndefined()
+    expect(view.query.state.data).toBe(displayed)
     expect(view.query.state.fetchStatus).toBe('idle')
     expect(view.live.statusOf(view.query)).toBeUndefined()
     expect(view.transport.streams).toHaveLength(1)

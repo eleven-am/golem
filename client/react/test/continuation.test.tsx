@@ -125,6 +125,7 @@ it('renders empty nonterminal pages and stops at null next without row streams',
 function LiveFeed({ revision }: { revision: number }) {
   const query = useGolemContinuationQuery(HOME, { seed: 7, take: 25 }, { staleTime: Infinity })
   expectTypeOf(query.data).toEqualTypeOf<InfiniteData<ResultOf<typeof HOME>, string | null> | undefined>()
+  if (query.isPending) return <p data-loading>Loading</p>
   return <main data-revision={revision}>
     {query.isError && <p data-error>{query.error.message}</p>}
     <p data-lengths>{query.data?.pages.map((page) => page.feed.items.length).join('/')}</p>
@@ -133,7 +134,7 @@ function LiveFeed({ revision }: { revision: number }) {
   </main>
 }
 
-it('restarts declared live pages after a terminal-only invalidation and new ack', async () => {
+it('keeps the mounted live list and scroll position while refreshing loaded pages after a dependency change', async () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   const opted = { ...manifest, requiredCapabilities: [OPERATION_INVALIDATION_CAPABILITY], roots: {
     homeFeed: { ...manifest.roots.homeFeed, invalidation: { kind: 'operation' as const, subscriptionField: 'homeFeedChanges' } },
@@ -165,16 +166,25 @@ it('restarts declared live pages after a terminal-only invalidation and new ack'
     container.querySelector<HTMLButtonElement>('button')!.click()
     await until(() => container.querySelector('[data-lengths]')?.textContent === '1/1', 5_000, 'second live page')
     const query = queryClient.getQueryCache().getAll()[0]!
+    const displayed = query.state.data
+    const list = container.querySelector('main')!
+    list.scrollTop = 64
     revision = 1
     streams[0]!.onEnd({ kind: 'error', errors: [new GolemError({ message: 'changed', extensions: { code: 'GOLEM_SUBSCRIPTION_RESYNC', reason: 'DEPENDENCY_CHANGED' } })] })
-    expect(query.state.data).toBeUndefined()
+    expect(query.state.data).toBe(displayed)
+    expect(query.state.status).toBe('success')
     expect(client.live.statusOf(query)?.state).toBe('RECOVERING')
     await until(() => streams.length === 2, 5_000, 'replacement invalidation subscribe')
     expect(sent).toHaveBeenCalledTimes(2)
+    expect(container.querySelector('main')).toBe(list)
+    expect(list.scrollTop).toBe(64)
+    expect(container.querySelector('[data-loading]')).toBeNull()
     streams[1]!.onAck()
-    await until(() => container.querySelector('[data-kinds]')?.textContent === 'revision-1', 5_000, 'fresh population')
-    expect(container.querySelector('[data-lengths]')?.textContent).toBe('1')
-    expect(JSON.parse(String(sent.mock.calls.at(-1)?.[1]?.body)).variables).toEqual({ seed: 7, take: 25 })
+    await until(() => container.querySelector('[data-kinds]')?.textContent === 'revision-1,revision-1', 5_000, 'fresh population')
+    expect(container.querySelector('[data-lengths]')?.textContent).toBe('1/1')
+    expect(JSON.parse(String(sent.mock.calls.at(-1)?.[1]?.body)).variables).toEqual({ seed: 7, take: 25, golemAfter: 'next-1' })
+    expect(container.querySelector('main')).toBe(list)
+    expect(list.scrollTop).toBe(64)
     render(1)
     await until(() => container.querySelector('main')?.getAttribute('data-revision') === '1', 5_000, 'equal variables rerender')
     expect(options).toHaveBeenCalledTimes(1)
