@@ -151,6 +151,11 @@ reject it rather than silently dropping it.
 
 ## Client read and failure ownership
 
+Paged React hook options derive from the native `useInfiniteQuery` function's
+argument contract. Its generic positions remain stable across supported
+TanStack 5 releases, while the options interface changed arity. The shared
+paged-options owner also reserves Golem's query identity and pagination fields.
+
 The core client owns terminal live-query transitions, HTTP/GraphQL failure
 classification, and read invalidation. React hooks retain raw query identity
 and delegate result selection to TanStack observers; selected view shapes never
@@ -448,7 +453,9 @@ module version is unavailable. The CLI retains both providers.
    migration, outbox, queue-storage or rollback boundary in the upgrade chapter.
 2. Run the checks required by that surface. Go tags require the release gate and
    vulnerability scan; client releases require both workspace builds, type checks
-   and tests. Preserve signing and repository protections.
+   and tests. Check packed declarations against the minimum supported TanStack
+   versions with compatible React and TypeScript peers, strict peer resolution
+   and full declaration checking. Preserve signing and repository protections.
 3. Review the diff and release-check results. Never move an already-published
    tag to include a later documentation change; use a follow-up commit.
 4. Check the corresponding GitHub workflow, Go module resolution and/or npm
