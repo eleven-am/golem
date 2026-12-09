@@ -678,7 +678,21 @@ func (in *interpreter) graphQLModelName(value types.Type) (string, bool) {
 	return "", false
 }
 
+type callableReference struct {
+	method    ir.AttachedMethodIR
+	signature *types.Signature
+	function  *types.Func
+}
+
 func (in *interpreter) callable(expression ast.Expr, kind string) (ir.AttachedMethodIR, *types.Signature, bool) {
+	reference, valid := in.resolveCallable(expression, kind)
+	if !valid {
+		in.errorAt("P5_EXTENSION_RESOLVER", "resolver must be a direct named function or method value", unparen(expression))
+	}
+	return reference.method, reference.signature, valid
+}
+
+func (in *interpreter) resolveCallable(expression ast.Expr, kind string) (callableReference, bool) {
 	expression = unparen(expression)
 	var function *types.Func
 	var receiver ir.GoNamedTypeIR
@@ -698,10 +712,10 @@ func (in *interpreter) callable(expression ast.Expr, kind string) (ir.AttachedMe
 	}
 	signature, _ := in.pkg.TypesInfo.TypeOf(expression).(*types.Signature)
 	if function == nil || signature == nil || function.Pkg() == nil {
-		in.errorAt("P5_EXTENSION_RESOLVER", "resolver must be a direct named function or method value", expression)
-		return ir.AttachedMethodIR{}, nil, false
+		return callableReference{}, false
 	}
-	return ir.AttachedMethodIR{PackagePath: function.Pkg().Path(), Receiver: receiver, Name: function.Name(), Kind: kind, Instance: in.config.extensionReceivers[receiver]}, signature, true
+	method := ir.AttachedMethodIR{PackagePath: function.Pkg().Path(), Receiver: receiver, Name: function.Name(), Kind: kind, Instance: in.config.extensionReceivers[receiver]}
+	return callableReference{method: method, signature: signature, function: function}, true
 }
 
 func (in *interpreter) isParameter(expression ast.Expr, parameter *types.Var) bool {

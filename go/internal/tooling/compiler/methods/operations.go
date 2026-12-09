@@ -99,20 +99,12 @@ func (in *interpreter) evalTxOperation(call *ast.CallExpr, parameter *types.Var,
 		in.errorAt("P11_OPERATION_NAME", fmt.Sprintf("transaction operation name %q must be a Go identifier", name), call.Args[1])
 		return TxOperationDeclaration{}, false
 	}
-	var function *types.Func
-	if identifier, ok := unparen(call.Args[2]).(*ast.Ident); ok {
-		function, _ = in.pkg.TypesInfo.Uses[identifier].(*types.Func)
-	}
-	if selector, ok := unparen(call.Args[2]).(*ast.SelectorExpr); ok {
-		if selection := in.pkg.TypesInfo.Selections[selector]; selection != nil {
-			function, _ = selection.Obj().(*types.Func)
-		}
-	}
-	method, signature, callable := in.callable(call.Args[2], "txoperation")
-	if !callable || function == nil || signature == nil || function.Pkg() == nil || function.Pkg().Path() != in.pkg.PkgPath || (function.Parent() != function.Pkg().Scope() && !method.Instance) {
+	reference, callable := in.resolveCallable(call.Args[2], "txoperation")
+	if !callable || reference.function.Pkg().Path() != in.pkg.PkgPath || (reference.function.Parent() != reference.function.Pkg().Scope() && !reference.method.Instance) {
 		in.errorAt("P11_OPERATION_FUNCTION", "transaction operation must name a schema function or a declared extension receiver method", call.Args[2])
 		return TxOperationDeclaration{}, false
 	}
+	function, signature := reference.function, reference.signature
 	if !validTxOperationCallable(signature, in.pkg.PkgPath) {
 		in.errorAt("P11_OPERATION_SIGNATURE", "transaction operation must be func(context.Context, *CallerTx[Principal], Args) (Result, error)", call.Args[2])
 		return TxOperationDeclaration{}, false
@@ -134,7 +126,7 @@ func (in *interpreter) evalTxOperation(call *ast.CallExpr, parameter *types.Var,
 	}
 	return TxOperationDeclaration{Span: in.span(call), Operation: ir.TxOperationContractIR{
 		ExtensionID: ir.ExtensionIDFrom(identity), Name: name,
-		Operation: method,
+		Operation: reference.method,
 	}}, true
 }
 
