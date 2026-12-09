@@ -312,7 +312,11 @@ func generationHistory(ctx context.Context, moduleDir, migrationRoot string, ana
 	if err != nil {
 		return nil, err
 	}
-	if err := verifyGenerationHistory(analysis.ModelFingerprint(), analysis.Providers(), state); err != nil {
+	storageFingerprint, err := analysis.MigrationModelFingerprint()
+	if err != nil {
+		return nil, err
+	}
+	if err := verifyGenerationHistory(storageFingerprint, analysis.Providers(), state); err != nil {
 		return nil, err
 	}
 	return reviewedPipelineMigrations(state, analysis.Providers()), nil
@@ -322,17 +326,17 @@ func reviewedPipelineMigrations(state workflow.State, providers []pipeline.Provi
 	result := make([]pipeline.ReviewedMigration, 0, len(providers))
 	for _, provider := range providers {
 		history := state.Histories[provider.Provider.Provider]
-		result = append(result, pipeline.ReviewedMigration{Manifest: history.Manifest, Files: history.Files})
+		result = append(result, pipeline.ReviewedMigration{Manifest: history.Manifest, Files: history.Files, ModelSnapshot: state.HeadModelSnapshot})
 	}
 	return result
 }
 
-func verifyGenerationHistory(modelFingerprint ir.Fingerprint, providers []pipeline.ProviderResult, state workflow.State) error {
+func verifyGenerationHistory(storageFingerprint ir.Fingerprint, providers []pipeline.ProviderResult, state workflow.State) error {
 	if state.HeadModel == nil {
 		return errors.New("reviewed migration history has no ModelIR head")
 	}
-	headFingerprint, err := ir.ModelFingerprint(*state.HeadModel)
-	if err != nil || headFingerprint != modelFingerprint {
+	headFingerprint, err := ir.MigrationModelFingerprint(*state.HeadModel)
+	if err != nil || headFingerprint != storageFingerprint {
 		return errors.New("compiled ModelIR differs from the reviewed migration head; create a migration before generating")
 	}
 	for _, provider := range providers {

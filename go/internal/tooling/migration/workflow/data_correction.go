@@ -27,7 +27,9 @@ func PrepareDataCorrection(ctx context.Context, request DataCorrectionRequest) (
 }
 
 func prepareDataCorrectionPreview(preview *PreviewResult, request NewRequest, selector string) error {
-	if preview.HeadLength == 0 || preview.BeforeModelFingerprint != request.ModelFingerprint {
+	before, beforeErr := ir.MigrationModelFingerprint(preview.BeforeModel)
+	after, afterErr := ir.MigrationModelFingerprint(request.Model)
+	if preview.HeadLength == 0 || beforeErr != nil || afterErr != nil || before != after {
 		return fmt.Errorf("data correction requires an existing unchanged reviewed model; apply schema migrations separately")
 	}
 	if len(preview.Providers) != 1 {

@@ -918,6 +918,7 @@ golem.(*SchemaBundle).GeneratorVersion func() string
 golem.(*SchemaBundle).MigrationManifest func(Provider) ([]uint8, error)
 golem.(*SchemaBundle).Model func() SchemaDocument
 golem.(*SchemaBundle).Providers func() []ProviderSchemaDocument
+golem.(*SchemaBundle).ReviewedMigrationModel func(Provider) ([]uint8, error)
 golem.(*SchemaBundle).TemplateABIVersion func() string
 golem.(*SchemaDigest).String func() string
 golem.(*SchemaDocument).Bytes func() []uint8
@@ -1664,6 +1665,7 @@ golem.(SchemaBundle).GeneratorVersion func() string
 golem.(SchemaBundle).MigrationManifest func(Provider) ([]uint8, error)
 golem.(SchemaBundle).Model func() SchemaDocument
 golem.(SchemaBundle).Providers func() []ProviderSchemaDocument
+golem.(SchemaBundle).ReviewedMigrationModel func(Provider) ([]uint8, error)
 golem.(SchemaBundle).TemplateABIVersion func() string
 golem.(SchemaDigest).String func() string
 golem.(SchemaDocument).Bytes func() []uint8
@@ -2414,6 +2416,7 @@ golem.GeneratedJSONField func[M any](FieldID) JSONField[M]
 golem.GeneratedListField func[M any, E ListElement](FieldID) ListField[M, E]
 golem.GeneratedMeasure func[M any, Input any, Output any](ModelID, ScalarColumn[M, Input], AggregateOperator) Measure[M, Output]
 golem.GeneratedMigrationManifestDocument func(SchemaDigest, Provider, []uint8) MigrationManifestDocument
+golem.GeneratedMigrationManifestDocumentWithModel func(SchemaDigest, Provider, []uint8, []uint8) MigrationManifestDocument
 golem.GeneratedModeJSONField func[M any](FieldID) ModeJSONField[M]
 golem.GeneratedModeTextField func[M any, V ~string](FieldID) ModeTextField[M, V]
 golem.GeneratedModelDescriptor func[M any](ModelID, GeneratedModelShape) ModelDescriptor[M]

@@ -68,6 +68,7 @@ type State struct {
 	Histories            map[ir.Provider]History
 	HeadModel            *ir.ModelIR
 	HeadModelFingerprint ir.Fingerprint
+	HeadModelSnapshot    []byte
 }
 
 func PublishedProviders(moduleDir, root string) ([]ir.Provider, error) {
@@ -142,6 +143,16 @@ func prepareNew(ctx context.Context, request NewRequest, correction *DataCorrect
 		return NewResult{}, err
 	}
 	afterModelBytes, _ := modelSnapshotBytes(request.Model)
+	beforeStorage, beforeErr := ir.MigrationModelFingerprint(beforeModel)
+	afterStorage, afterErr := ir.MigrationModelFingerprint(request.Model)
+	if beforeErr != nil || afterErr != nil {
+		return NewResult{}, fmt.Errorf("migration storage model could not be established")
+	}
+	if correction != nil {
+		request.Model = beforeModel
+		request.ModelFingerprint = beforeModelFingerprint
+		afterModelBytes = append([]byte(nil), beforeModelBytes...)
+	}
 	approved := map[migration.OperationID]bool{}
 	for _, operationID := range request.Approvals {
 		if operationID == "" || approved[operationID] {
@@ -180,7 +191,7 @@ func prepareNew(ctx context.Context, request NewRequest, correction *DataCorrect
 		for _, operation := range plan.Operations {
 			risks = append(risks, migration.OperationRisk{OperationID: operation.ID, Risk: operation.Risk})
 			if migration.PlanRequiresApproval(plan, operation) {
-				if pendingRequiredColumn && operation.ObjectID == backfills[0].ObjectID {
+				if pendingRequiredColumn && migration.BackfillOwnsOperation(after, ir.FieldID(backfills[0].ObjectID), operation) {
 					continue
 				}
 				if pendingRequiredColumn {
@@ -285,7 +296,7 @@ func prepareNew(ctx context.Context, request NewRequest, correction *DataCorrect
 		artifactByPath[manifestPath] = codegenmanifest.Artifact{Path: manifestPath, Kind: codegenmanifest.ArtifactMigrationManifest, Content: manifestBytes}
 		changedProviders = append(changedProviders, providerID)
 	}
-	if correction == nil && beforeModelFingerprint == request.ModelFingerprint && !physicalChanged {
+	if correction == nil && beforeStorage == afterStorage && !physicalChanged {
 		return NewResult{}, fmt.Errorf("migration has no logical or physical schema changes; contract-only changes belong to generate")
 	}
 	modelPrefix := path.Join(root, "models", string(id))
@@ -700,6 +711,8 @@ func loadModelHistory(root string, contents map[string][]byte, histories map[ir.
 		copy := previous.Model
 		state.HeadModel = &copy
 		state.HeadModelFingerprint = previous.Fingerprint
+		head := reference[len(reference)-1]
+		state.HeadModelSnapshot = append([]byte(nil), contents[path.Join(root, "models", string(head.ID)+".after.snapshot.json")]...)
 	}
 	return nil
 }

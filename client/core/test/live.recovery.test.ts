@@ -91,6 +91,40 @@ async function ready(view: ReturnType<typeof mount>) {
 }
 
 describe('recovery coordinated across replacement streams', () => {
+  it('retains accepted data while retrying a capacity-limited stream', async () => {
+    const view = mount()
+    await ready(view)
+    const accepted = view.query.state.data
+    const seen: unknown[] = []
+    cleanups.push(view.observer.subscribe((result) => seen.push(result.data)))
+    view.transport.streams[0]!.handlers.onEnd(ended('GOLEM_SUBSCRIPTION_LIMIT'))
+    expect(view.live.statusOf(view.query)?.state).toBe('LIMIT')
+    const holderOptions = view.live.options(analyzer.analyze('{ users { id } }'))
+    const holder = new QueryObserver(view.queryClient, holderOptions)
+    cleanups.push(holder.subscribe(() => undefined))
+    view.queryClient.removeQueries({ queryKey: holderOptions.queryKey, exact: true })
+
+    expect(view.query.state.data).toBe(accepted)
+    expect(view.query.state.status).toBe('success')
+    expect(view.live.statusOf(view.query)?.state).toBe('RECOVERING')
+    await vi.advanceTimersByTimeAsync(RECOVERY_COOLDOWN_MS)
+    const replacement = view.transport.streams.at(-1)!
+    replacement.handlers.onEnd(ended('GOLEM_SUBSCRIPTION_LIMIT'))
+    expect(view.query.state.data).toBe(accepted)
+    expect(view.live.statusOf(view.query)?.state).toBe('LIMIT')
+    const nextHolder = new QueryObserver(view.queryClient, holderOptions)
+    cleanups.push(nextHolder.subscribe(() => undefined))
+    view.queryClient.removeQueries({ queryKey: holderOptions.queryKey, exact: true })
+    await vi.advanceTimersByTimeAsync(RECOVERY_COOLDOWN_MS)
+    view.transport.value = data('refreshed')
+    view.transport.streams.at(-1)!.handlers.onAck()
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(view.query.state.data).toEqual(data('refreshed'))
+    expect(view.live.statusOf(view.query)?.state).toBe('LIVE')
+    expect(seen).not.toContain(undefined)
+  })
+
   it('fences a removed row while a persister delays its completed request result', async () => {
     const view = mount()
     await ready(view)

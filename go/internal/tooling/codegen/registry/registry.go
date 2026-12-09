@@ -50,6 +50,7 @@ type ProviderInput struct {
 	Fingerprint       ir.Fingerprint
 	SystemFingerprint ir.Fingerprint
 	MigrationManifest []byte
+	MigrationModel    []byte
 }
 
 type File struct {
@@ -336,6 +337,8 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 	for _, provider := range bundle.providers {
 		if len(provider.migrationManifest) == 0 {
 			fmt.Fprintf(&source, "\t\t%s.GeneratedProviderSchemaDocument(%s, %s, %s),\n", golem, providerLiteral(golem, provider.provider), digestLiteral(golem, provider.systemFingerprint), documentLiteral(golem, provider.document))
+		} else if len(provider.migrationModel) != 0 {
+			fmt.Fprintf(&source, "\t\t%s.GeneratedProviderSchemaDocumentWithMigration(%s, %s, %s, %s.GeneratedMigrationManifestDocumentWithModel(golemGeneratedGenerationDigest(), %s, []byte(%q), []byte(%q))),\n", golem, providerLiteral(golem, provider.provider), digestLiteral(golem, provider.systemFingerprint), documentLiteral(golem, provider.document), golem, providerLiteral(golem, provider.provider), string(provider.migrationManifest), string(provider.migrationModel))
 		} else {
 			fmt.Fprintf(&source, "\t\t%s.GeneratedProviderSchemaDocumentWithMigration(%s, %s, %s, %s.GeneratedMigrationManifestDocument(golemGeneratedGenerationDigest(), %s, []byte(%q))),\n", golem, providerLiteral(golem, provider.provider), digestLiteral(golem, provider.systemFingerprint), documentLiteral(golem, provider.document), golem, providerLiteral(golem, provider.provider), string(provider.migrationManifest))
 		}
@@ -872,6 +875,7 @@ type preparedProvider struct {
 	systemFingerprint [32]byte
 	document          preparedDocument
 	migrationManifest []byte
+	migrationModel    []byte
 }
 
 type preparedBundle struct {
@@ -975,6 +979,10 @@ func prepareSchemaBundle(request Request) (preparedBundle, error) {
 			return preparedBundle{}, fmt.Errorf("registry codegen: encode provider %s bundle: %w", identity, encodeErr)
 		}
 		migrationBytes := append([]byte(nil), provider.MigrationManifest...)
+		migrationModel := append([]byte(nil), provider.MigrationModel...)
+		if len(migrationBytes) == 0 && len(migrationModel) != 0 {
+			return preparedBundle{}, fmt.Errorf("registry codegen: provider %s reviewed model has no migration manifest", identity)
+		}
 		if len(migrationBytes) != 0 {
 			manifest, migrationErr := migration.ParseManifest(migrationBytes)
 			if migrationErr != nil {
@@ -986,8 +994,18 @@ func prepareSchemaBundle(request Request) (preparedBundle, error) {
 			if len(manifest.Entries) == 0 || manifest.Provider.Provider != identity || !reflect.DeepEqual(manifest.Provider, normalized.Provider) || manifest.Entries[len(manifest.Entries)-1].AfterPhysical != migration.Digest(actual.String()) {
 				return preparedBundle{}, fmt.Errorf("registry codegen: provider %s migration manifest does not match its generated schema", identity)
 			}
+			reviewedFingerprint := request.Schema.ModelFingerprint
+			if len(migrationModel) != 0 {
+				reviewedFingerprint, migrationErr = ir.ReviewedModelFingerprint(request.Schema.Model, migrationModel)
+				if migrationErr != nil {
+					return preparedBundle{}, fmt.Errorf("registry codegen: provider %s reviewed model: %w", identity, migrationErr)
+				}
+			}
+			if manifest.Entries[len(manifest.Entries)-1].AfterModel != migration.Digest(reviewedFingerprint) {
+				return preparedBundle{}, fmt.Errorf("registry codegen: provider %s reviewed model does not match its migration manifest", identity)
+			}
 		}
-		result.providers = append(result.providers, preparedProvider{provider: identity, systemFingerprint: systemFingerprint, document: preparedDocument{formatVersion: normalized.Version, canonicalVersion: normalized.CanonicalVersion, fingerprint: fingerprint, payload: payload}, migrationManifest: migrationBytes})
+		result.providers = append(result.providers, preparedProvider{provider: identity, systemFingerprint: systemFingerprint, document: preparedDocument{formatVersion: normalized.Version, canonicalVersion: normalized.CanonicalVersion, fingerprint: fingerprint, payload: payload}, migrationManifest: migrationBytes, migrationModel: migrationModel})
 	}
 	if len(seen) != len(declared) {
 		var missing []string

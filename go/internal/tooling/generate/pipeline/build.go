@@ -134,7 +134,7 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 	compiled, request, compilation := analysis.compiled, analysis.request, analysis.compilation
 	providers, modelFingerprint, contractFingerprint := analysis.providers, analysis.modelFingerprint, analysis.contractFingerprint
 	generatorVersion, templateABI := analysis.generatorVersion, analysis.templateABI
-	migrationDocuments, err := reviewedMigrationDocuments(reviewed, providers, modelFingerprint)
+	migrationDocuments, err := reviewedMigrationDocuments(reviewed, providers, compilation.Model, modelFingerprint)
 	if err != nil {
 		return Result{}, err
 	}
@@ -375,7 +375,7 @@ func normalizedProviderManifest(provider physical.ProviderManifest, namespace ph
 	return schema.Provider, nil
 }
 
-func emitArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, entries []bindings.Entry, providers []ProviderResult, migrationDocuments map[ir.Provider][]byte, modelFingerprint, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string, graphql bool) ([]manifest.Artifact, error) {
+func emitArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, entries []bindings.Entry, providers []ProviderResult, migrationDocuments map[ir.Provider]reviewedMigrationDocument, modelFingerprint, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string, graphql bool) ([]manifest.Artifact, error) {
 	stamp := &modelcodegen.FinalStamp{GenerationDigest: digest, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI}
 	models, err := modelcodegen.Emit(modelcodegen.Request{Compilation: compilation, Packages: compiled.Packages, GolemImportPath: request.GolemImportPath, FinalStamp: stamp})
 	if err != nil {
@@ -392,7 +392,7 @@ func emitArtifacts(compiled compile.Result, request Request, compilation ir.Comp
 	modelPackages := modelPackageSpecs(compilation, compiled.Packages)
 	providerInputs := make([]registry.ProviderInput, len(providers))
 	for index, provider := range providers {
-		providerInputs[index] = registry.ProviderInput{Schema: provider.Schema, Fingerprint: provider.Fingerprint, SystemFingerprint: provider.SystemFingerprint, MigrationManifest: migrationDocuments[provider.Provider.Provider]}
+		providerInputs[index] = registry.ProviderInput{Schema: provider.Schema, Fingerprint: provider.Fingerprint, SystemFingerprint: provider.SystemFingerprint, MigrationManifest: migrationDocuments[provider.Provider.Provider].manifest, MigrationModel: migrationDocuments[provider.Provider.Provider].modelSnapshot}
 	}
 	application, err := registry.Emit(registry.Request{
 		AppPackage: request.AppPackage, ModelPackages: modelPackages, Actor: compilation.Model.Schema.Actor,
@@ -515,8 +515,8 @@ func emitGraphQLArtifacts(compiled compile.Result, request Request, compilation 
 	return artifacts, nil
 }
 
-func reviewedMigrationDocuments(reviewed []ReviewedMigration, providers []ProviderResult, modelFingerprint ir.Fingerprint) (map[ir.Provider][]byte, error) {
-	result := make(map[ir.Provider][]byte, len(reviewed))
+func reviewedMigrationDocuments(reviewed []ReviewedMigration, providers []ProviderResult, model ir.ModelIR, modelFingerprint ir.Fingerprint) (map[ir.Provider]reviewedMigrationDocument, error) {
+	result := make(map[ir.Provider]reviewedMigrationDocument, len(reviewed))
 	declared := make(map[ir.Provider]ProviderResult, len(providers))
 	for _, provider := range providers {
 		declared[provider.Provider.Provider] = provider
@@ -534,14 +534,26 @@ func reviewedMigrationDocuments(reviewed []ReviewedMigration, providers []Provid
 			return nil, fmt.Errorf("reviewed migration history for provider %s is empty", provider)
 		}
 		head := history.Manifest.Entries[len(history.Manifest.Entries)-1]
-		if head.AfterModel != migration.Digest(modelFingerprint) || head.AfterPhysical != migration.Digest(physicalProvider.Fingerprint) {
+		reviewedFingerprint := modelFingerprint
+		var snapshot []byte
+		if len(history.ModelSnapshot) != 0 {
+			var err error
+			reviewedFingerprint, err = ir.ReviewedModelFingerprint(model, history.ModelSnapshot)
+			if err != nil {
+				return nil, fmt.Errorf("reviewed migration model for provider %s: %w", provider, err)
+			}
+			if reviewedFingerprint != modelFingerprint {
+				snapshot = append([]byte(nil), history.ModelSnapshot...)
+			}
+		}
+		if head.AfterModel != migration.Digest(reviewedFingerprint) || head.AfterPhysical != migration.Digest(physicalProvider.Fingerprint) {
 			return nil, fmt.Errorf("reviewed migration history for provider %s does not match the generated model and physical schema", provider)
 		}
 		encoded, err := migration.EncodeManifest(history.Manifest, history.Files)
 		if err != nil {
 			return nil, fmt.Errorf("encode reviewed migration history for provider %s: %w", provider, err)
 		}
-		result[provider] = encoded
+		result[provider] = reviewedMigrationDocument{manifest: encoded, modelSnapshot: snapshot}
 	}
 	if len(reviewed) != 0 && len(result) != len(declared) {
 		return nil, fmt.Errorf("reviewed migration history must contain exactly one non-empty manifest for every declared provider")
@@ -650,11 +662,11 @@ func moduleRelative(moduleDir, value string) (string, error) {
 	return filepath.ToSlash(relative), nil
 }
 
-func buildManifest(modelFingerprint, contractFingerprint ir.Fingerprint, providers []ProviderResult, migrationDocuments map[ir.Provider][]byte, artifacts []manifest.Artifact, generatorVersion, templateABI string) (manifest.Result, error) {
+func buildManifest(modelFingerprint, contractFingerprint ir.Fingerprint, providers []ProviderResult, migrationDocuments map[ir.Provider]reviewedMigrationDocument, artifacts []manifest.Artifact, generatorVersion, templateABI string) (manifest.Result, error) {
 	fingerprints := make([]manifest.ProviderFingerprint, len(providers))
 	for index, provider := range providers {
 		fingerprints[index] = manifest.ProviderFingerprint{Provider: provider.Provider.Provider, Fingerprint: provider.Fingerprint, SystemFingerprint: provider.SystemFingerprint}
-		if document := migrationDocuments[provider.Provider.Provider]; len(document) != 0 {
+		if document := migrationDocuments[provider.Provider.Provider].manifest; len(document) != 0 {
 			digest := sha256.Sum256(document)
 			fingerprints[index].MigrationFingerprint = ir.Fingerprint(hex.EncodeToString(digest[:]))
 		}

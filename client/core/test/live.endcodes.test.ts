@@ -252,9 +252,18 @@ describe('LIMIT', () => {
     expect(probe.ends).toContain('GOLEM_SUBSCRIPTION_LIMIT')
     await until(() => titles(limited.data()).length === 1)
     const before = limited.fetches()
-    holders[0]?.stop()
-    await until(() => w.live.statusOf(limited.query)?.state === 'LIVE', 10_000)
-    await until(() => limited.fetches() === before + 1)
+    const seen: unknown[] = []
+    const unobserve = w.queryClient.getQueryCache().subscribe((event) => {
+      if (event.query === limited.query) seen.push(event.query.state.data)
+    })
+    try {
+      holders[0]?.stop()
+      await until(() => w.live.statusOf(limited.query)?.state === 'LIVE', 10_000)
+      await until(() => limited.fetches() === before + 1)
+      expect(seen).not.toContain(undefined)
+    } finally {
+      unobserve()
+    }
     await w.createPost(`${mine}-live`)
     await until(() => titles(limited.data()).length === 2)
     for (const one of holders) {

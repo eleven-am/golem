@@ -20,6 +20,7 @@ type Prepared struct {
 	arguments          func() (*operationargs.Registry, error)
 	invalidations      func() error
 	extensionReceivers []golem.RuntimeExtensionDeclaration
+	reviewedModels     map[golem.Provider]compilerir.Fingerprint
 }
 
 func PrepareActive(bundle golem.SchemaBundle) (*Prepared, error) {
@@ -62,6 +63,23 @@ func newPreparation(bundle golem.SchemaBundle, historical bool) (*Prepared, erro
 		incarnation:        compilation.Contract.DataIncarnation != nil,
 		extensionReceivers: receivers,
 	}
+	for _, provider := range bundle.Providers() {
+		snapshot, err := bundle.ReviewedMigrationModel(provider.Provider())
+		if err != nil {
+			return nil, fail(CodeBundle, "migration.model", "%v", err)
+		}
+		if len(snapshot) == 0 {
+			continue
+		}
+		fingerprint, err := compilerir.ReviewedModelFingerprint(compilation.Model, snapshot)
+		if err != nil {
+			return nil, fail(CodeBundle, "migration.model", "%v", err)
+		}
+		if prepared.reviewedModels == nil {
+			prepared.reviewedModels = make(map[golem.Provider]compilerir.Fingerprint)
+		}
+		prepared.reviewedModels[provider.Provider()] = fingerprint
+	}
 	for _, operation := range compilation.Contract.CustomOperations {
 		if _, present := prepared.operationJSON[operation.ExtensionID]; present {
 			continue
@@ -76,6 +94,13 @@ func newPreparation(bundle golem.SchemaBundle, historical bool) (*Prepared, erro
 	prepared.arguments = sync.OnceValues(func() (*operationargs.Registry, error) { return operationargs.New(compilation) })
 	prepared.invalidations = sync.OnceValue(func() error { return compilerir.ValidateGraphQLInvalidations(compilation.Contract) })
 	return prepared, nil
+}
+
+func (prepared *Prepared) ReviewedModelFingerprint(provider golem.Provider) compilerir.Fingerprint {
+	if fingerprint, ok := prepared.reviewedModels[provider]; ok {
+		return fingerprint
+	}
+	return compilerir.Fingerprint(prepared.bundle.Model().Fingerprint().String())
 }
 
 func extensionReceiverInventory(contract compilerir.ContractIR) ([]golem.RuntimeExtensionDeclaration, error) {

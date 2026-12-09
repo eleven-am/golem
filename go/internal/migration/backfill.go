@@ -77,6 +77,36 @@ func BackfillOwner(schema physical.PhysicalSchema, field ir.FieldID) (ir.ModelID
 	return "", false
 }
 
+func BackfillOwnsOperation(schema physical.PhysicalSchema, field ir.FieldID, operation Operation) bool {
+	if operation.ObjectID == string(field) {
+		switch operation.Kind {
+		case AddColumn, BackfillColumn, ValidateConstraint, AlterColumnNullability:
+			return true
+		}
+	}
+	if operation.Kind != AddCheck {
+		return false
+	}
+	for _, table := range schema.Tables {
+		for _, check := range table.Checks {
+			if string(check.ID) != operation.ObjectID {
+				continue
+			}
+			fields := expressionFields(check.Expression)
+			if len(fields) == 0 {
+				return false
+			}
+			for _, referenced := range fields {
+				if referenced != field {
+					return false
+				}
+			}
+			return true
+		}
+	}
+	return false
+}
+
 func (b *diffBuilder) requiredColumnBackfill(column physical.PhysicalColumn) error {
 	id := string(column.ID)
 	if err := b.add(AddColumn, 30, id, nil, column, RiskManual); err != nil {

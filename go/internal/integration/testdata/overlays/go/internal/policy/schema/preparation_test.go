@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"encoding/json"
 	"errors"
 	"sync"
 	"testing"
@@ -8,6 +9,48 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 )
+
+func TestPreparedReviewedModelEvidenceUsesTheBundleLifetime(t *testing.T) {
+	base, _ := testBundle(t)
+	var model compilerir.ModelIR
+	if err := json.Unmarshal(base.Model().Bytes(), &model); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := json.MarshalIndent(model, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot = append(snapshot, '\n')
+	model.Enums = append(model.Enums, compilerir.EnumIR{ID: compilerir.EnumID(testID(201)), Go: compilerir.GoNamedTypeIR{PackagePath: "example.test/app", Name: "DisplayState"}, LogicalName: "DisplayState", Values: []compilerir.EnumValueIR{{ID: compilerir.EnumValueID(testID(202)), GoName: "Ready", WireValue: "ready"}}})
+	payload, err := compilerir.CanonicalModel(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fingerprint, err := compilerir.ModelFingerprint(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modelDocument := golem.GeneratedSchemaDocument(base.Model().FormatVersion(), base.Model().CanonicalVersion(), digest(t, string(fingerprint)), payload)
+	providers := base.Providers()
+	for index, provider := range providers {
+		document := golem.GeneratedMigrationManifestDocumentWithModel(base.GenerationDigest(), provider.Provider(), []byte("{}"), snapshot)
+		providers[index] = golem.GeneratedProviderSchemaDocumentWithMigration(provider.Provider(), provider.SystemFingerprint(), provider.Schema(), document)
+	}
+	bundle := golem.GeneratedSchemaBundle(base.GenerationDigest(), base.GeneratorVersion(), base.TemplateABIVersion(), modelDocument, base.Contract(), providers...)
+	first, err := PrepareActive(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := PrepareActive(bundle)
+	if err != nil || first != second {
+		t.Fatalf("reviewed evidence was not prepared once: %v", err)
+	}
+	for _, provider := range providers {
+		if got := second.ReviewedModelFingerprint(provider.Provider()); got != compilerir.Fingerprint(base.Model().Fingerprint().String()) {
+			t.Fatalf("reviewed fingerprint=%s", got)
+		}
+	}
+}
 
 func TestPreparedExtensionReceiversAreCompleteDeduplicatedAndOwned(t *testing.T) {
 	method := func(name string) compilerir.AttachedMethodIR {

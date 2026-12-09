@@ -113,9 +113,11 @@ type MigrationManifestDocument struct {
 	provider         Provider
 	bindingDigest    SchemaDigest
 	payload          []byte
+	reviewedModel    []byte
 }
 
 const migrationManifestDocumentFormatVersion uint16 = 1
+const migrationManifestModelDocumentFormatVersion uint16 = 2
 
 func GeneratedMigrationManifestDocument(generationDigest SchemaDigest, provider Provider, payload []byte) MigrationManifestDocument {
 	return MigrationManifestDocument{
@@ -125,21 +127,42 @@ func GeneratedMigrationManifestDocument(generationDigest SchemaDigest, provider 
 	}
 }
 
+func GeneratedMigrationManifestDocumentWithModel(generationDigest SchemaDigest, provider Provider, payload, reviewedModel []byte) MigrationManifestDocument {
+	document := GeneratedMigrationManifestDocument(generationDigest, provider, payload)
+	document.formatVersion = migrationManifestModelDocumentFormatVersion
+	document.reviewedModel = append([]byte(nil), reviewedModel...)
+	document.bindingDigest = migrationManifestModelBinding(generationDigest, provider, payload, reviewedModel)
+	return document
+}
+
 func (document MigrationManifestDocument) clone() MigrationManifestDocument {
 	return MigrationManifestDocument{
 		formatVersion: document.formatVersion, generationDigest: document.generationDigest,
 		provider: document.provider, bindingDigest: document.bindingDigest,
-		payload: append([]byte(nil), document.payload...),
+		payload:       append([]byte(nil), document.payload...),
+		reviewedModel: append([]byte(nil), document.reviewedModel...),
 	}
 }
 
 func validateMigrationManifestDocument(document MigrationManifestDocument, generationDigest SchemaDigest, provider Provider) ([]byte, error) {
-	if document.formatVersion != migrationManifestDocumentFormatVersion || document.generationDigest == (SchemaDigest{}) || document.provider == "" ||
+	expectedBinding := migrationManifestBinding(document.generationDigest, document.provider, document.payload)
+	if document.formatVersion == migrationManifestModelDocumentFormatVersion && len(document.reviewedModel) != 0 {
+		expectedBinding = migrationManifestModelBinding(document.generationDigest, document.provider, document.payload, document.reviewedModel)
+	} else if document.formatVersion != migrationManifestDocumentFormatVersion || len(document.reviewedModel) != 0 {
+		return nil, fmt.Errorf("generated migration manifest format is invalid")
+	}
+	if document.generationDigest == (SchemaDigest{}) || document.provider == "" ||
 		document.generationDigest != generationDigest || document.provider != provider ||
-		document.bindingDigest != migrationManifestBinding(document.generationDigest, document.provider, document.payload) {
+		document.bindingDigest != expectedBinding {
 		return nil, fmt.Errorf("generated migration manifest identity is invalid")
 	}
 	return append([]byte(nil), document.payload...), nil
+}
+
+func migrationManifestModelBinding(generationDigest SchemaDigest, provider Provider, payload, reviewedModel []byte) SchemaDigest {
+	manifest := migrationManifestBinding(generationDigest, provider, payload)
+	model := sha256.Sum256(reviewedModel)
+	return sha256.Sum256(append(manifest[:], model[:]...))
 }
 
 func migrationManifestBinding(generationDigest SchemaDigest, provider Provider, payload []byte) SchemaDigest {
@@ -220,6 +243,21 @@ func (bundle SchemaBundle) MigrationManifest(provider Provider) ([]byte, error) 
 			return nil, fmt.Errorf("generated provider has no reviewed migration manifest")
 		}
 		return validateMigrationManifestDocument(document.migration, bundle.generationDigest, provider)
+	}
+	return nil, fmt.Errorf("generated provider is absent")
+}
+
+func (bundle SchemaBundle) ReviewedMigrationModel(provider Provider) ([]byte, error) {
+	for _, document := range bundle.providers {
+		if document.provider == provider {
+			if !document.hasMigration {
+				return nil, nil
+			}
+			if _, err := validateMigrationManifestDocument(document.migration, bundle.generationDigest, provider); err != nil {
+				return nil, err
+			}
+			return append([]byte(nil), document.migration.reviewedModel...), nil
+		}
 	}
 	return nil, fmt.Errorf("generated provider is absent")
 }
