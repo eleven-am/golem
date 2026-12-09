@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.11.0`
+**Go module:** `go/v0.11.1`
 **TypeScript / React client:** `0.3.6`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
-go get github.com/eleven-am/golem/go@v0.11.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.1
+go get github.com/eleven-am/golem/go@v0.11.1
 ```
 
 Add the provider the application opens at the same version: `provider/sqlite`,
@@ -66,11 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.1
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.11.0
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.0
+go get github.com/eleven-am/golem/go@v0.11.1
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.1
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -7583,6 +7583,20 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
+### go/v0.11.1
+
+Update the core, selected provider and CLI together to v0.11.1, then regenerate
+and run `golem check` and `golem doctor` against your configured database.
+Output-only enum edits can regenerate without changing reviewed migration history;
+stored enum changes still require migrations. Required date/decimal column
+backfills include checks owned exclusively by the added column and roll back
+invalid values without advancing the migration ledger.
+
+Browser packages 0.3.6 remain the documented client release until 0.3.7 is
+published. The forthcoming client patch preserves live data, continuation pages
+and scroll while retrying capacity refusals; security/session resets still clear
+cached data.
+
 <a id="upgrading-api-hardening"></a>
 
 ### go/v0.11.0
@@ -7591,9 +7605,9 @@ Upgrade the core, selected providers and CLI together, then regenerate using
 those matching builds and the application's existing schema/output options:
 
 ```sh
-go get github.com/eleven-am/golem/go@v0.11.0
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.0
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
+go get github.com/eleven-am/golem/go@v0.11.1
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.1
 ```
 
 The example selects SQLite. Replace `provider/sqlite` with `provider/postgresql`
