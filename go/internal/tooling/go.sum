@@ -11,11 +11,11 @@ github.com/coder/websocket v1.8.15 h1:6B2JPeOGlpff2Uz6vOEH1Vzpi0iUz20A+lPVhPHtNU
 github.com/coder/websocket v1.8.15/go.mod h1:NX3SzP+inril6yawo5CQXx8+fk145lPDC6pumgx0mVg=
 github.com/dgryski/trifles v0.0.0-20260922202040-4f260e6f130b h1:mk56NEXxlYtqkzZEFZR8RcBk/HEYeF/OKGzDxiliJhA=
 github.com/dgryski/trifles v0.0.0-20260922202040-4f260e6f130b/go.mod h1:if7Fbed8SFyPtHLHbg49SI7NAdJiC5WIA09pe59rfAA=
-github.com/eleven-am/golem/go v0.10.2 h1:O61eVL0RS9FE9KPeQNdtHZ3s1OdzTcAbdW+pj7llbfY=
-github.com/eleven-am/golem/go v0.10.2/go.mod h1:2fzBHsAt2HPTSBnIsfadj0tymz+GjovwR4jEFPNoGx0=
-github.com/go-sql-driver/mysql v1.8.1/go.mod h1:wEBSXgmK//2ZFJyE+qWnIsVGmvmEKlqwuVSjsCm7DZg=
+github.com/eleven-am/golem/go v0.11.1 h1:GY6J9PoyxYdVjXmxMy9UhTV9HtjCz/g5m455SWhTg5w=
+github.com/eleven-am/golem/go v0.11.1/go.mod h1:2fzBHsAt2HPTSBnIsfadj0tymz+GjovwR4jEFPNoGx0=
 github.com/go-sql-driver/mysql v1.11.0 h1:0dFnuu2mR7g+8Smo/rL18y1WnTLgVrHttzSahf20Gb4=
 github.com/go-sql-driver/mysql v1.11.0/go.mod h1:evJsoGjlO/9BFsnfXyjtluDYb3OSGzPNOnUaBl/2Dao=
+github.com/go-sql-driver/mysql v1.8.1/go.mod h1:wEBSXgmK//2ZFJyE+qWnIsVGmvmEKlqwuVSjsCm7DZg=
 github.com/go-viper/mapstructure/v2 v2.5.0 h1:vM5IJoUAy3d7zRSVtIwQgBj7BiWtMPfmPEgAXnvj1Ro=
 github.com/go-viper/mapstructure/v2 v2.5.0/go.mod h1:oJDH3BJKyqBA2TXFhDsKDGDTlndYOZ6rGS0BRZIxGhM=
 github.com/goccy/go-yaml v1.19.2 h1:PmFC1S6h8ljIz6gMRBopkjP1TVT7xuwrButHID66PoM=

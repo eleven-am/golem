@@ -6,6 +6,7 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/physical"
+	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
 )
 
 // BundlePhysicalSchema decodes the selected generated physical document and
@@ -46,7 +47,15 @@ func PrepareReviewedStartup(bundle golem.SchemaBundle, provider golem.Provider, 
 	if err != nil {
 		return Manifest{}, fmt.Errorf("fingerprint generated physical schema: %w", err)
 	}
-	if head.AfterModel != Digest(bundle.Model().Fingerprint().String()) || head.AfterPhysical != Digest(fingerprint.String()) {
+	modelFingerprint := Digest(bundle.Model().Fingerprint().String())
+	if head.AfterModel != modelFingerprint {
+		prepared, err := policyschema.PrepareActive(bundle)
+		if err != nil {
+			return Manifest{}, fmt.Errorf("verify reviewed migration model: %w", err)
+		}
+		modelFingerprint = Digest(prepared.ReviewedModelFingerprint(provider))
+	}
+	if head.AfterModel != modelFingerprint || head.AfterPhysical != Digest(fingerprint.String()) {
 		return Manifest{}, fmt.Errorf("reviewed migration head does not match the generated schema")
 	}
 	return manifest, nil

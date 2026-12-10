@@ -294,6 +294,30 @@ also remain separate startup costs; this does not make the entire Open free.
 Existing generated sources remain functional, but must be regenerated to retain
 a bundle instance and obtain the startup reuse.
 
+Migration comparison uses `compiler/ir.MigrationModelFingerprint`: every
+non-enum part of ModelIR remains authoritative, while enum definitions are
+included only when a stored scalar or scalar-list element references them.
+Full ModelIR and ContractIR fingerprints and their canonical formats are
+unchanged. This replaces the requirement to create a storage migration for an
+enum used only by GraphQL input/output types.
+
+When the active full model differs from a storage-equivalent reviewed head,
+generation embeds that head's original canonical snapshot alongside the
+migration manifest. The opaque migration-document binding covers both payloads
+and their provider/generation identity. The shared IR verifier establishes the
+snapshot's original full fingerprint before comparing storage meaning. Prepared
+metadata retains that verified fingerprint once per bundle; startup still
+checks it against the immutable manifest head and verifies the live ledger.
+Existing bundles retain their exact full-fingerprint path. No mapping between
+unverified hashes is accepted, and no reviewed snapshot is rewritten.
+
+Data corrections preserve the reviewed before/after model bytes and full
+fingerprints even when the current generated contract has output-only changes.
+Required-column backfill approval remains owned by the migration workflow:
+target-field operations and checks referencing only that new field are reviewed
+with the companion. This does not reclassify unrelated `addCheck` operations or
+relax the one-column, one-provider restriction.
+
 <a id="verification"></a>
 
 ## Verification
@@ -468,7 +492,7 @@ public Go modules and the installed CLI, then merge the browser version bump.
 The client workflow publishes automatically on client changes reaching `main`;
 its package-version commit must remain separate until the Go release is ready.
 
-Current documented releases are Go 0.11.0 and browser client 0.3.6. The Go release
+Current documented releases are Go 0.11.1 and browser client 0.3.6. The Go release
 requires Go 1.26.11 or later. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. After a V4 commit, rollback must
 retain V4 readers. NAS measurements and production rollout remain unverified.

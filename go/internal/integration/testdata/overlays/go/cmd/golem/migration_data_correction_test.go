@@ -33,6 +33,16 @@ func TestMigrationDataCorrectionCommandLifecycle(t *testing.T) {
 	value.exec(`INSERT INTO "authors"(id,handle) VALUES('` + evolutionAuthorID + `','owner')`)
 	value.exec(`INSERT INTO "notes"(id,author_id,title,body) VALUES('` + evolutionNoteID + `','` + evolutionAuthorID + `','old','kept')`)
 	oldIdentity := value.query(ir.SQLite, `SELECT value FROM _golem_data_incarnation`)
+	source += `
+type DisplayState string
+const DisplayStateReady DisplayState = "ready"
+func (DisplayState) GolemEnum() golem.EnumSpec[DisplayState] {
+ return golem.DefineEnum(golem.EnumValue(DisplayStateReady))
+}
+`
+	if err := os.WriteFile(filepath.Join(value.module, "schema.go"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
 	file := filepath.Join(value.module, "correction.sql")
 	if err := os.WriteFile(file, []byte("UPDATE notes SET title='corrected';\n"), 0600); err != nil {
 		t.Fatal(err)

@@ -169,7 +169,18 @@ func TestEventHistoryScopeRejectsUnownedEvidenceAndUnadmittedCallers(t *testing.
 	wrongGeneration := fixture.schema.Bundle.GenerationDigest()
 	wrongGeneration[0] ^= 1
 	bundle := fixture.schema.Bundle
-	changedRegistry, err := schema.New(golem.GeneratedSchemaBundle(wrongGeneration, bundle.GeneratorVersion(), bundle.TemplateABIVersion(), bundle.Model(), bundle.Contract(), bundle.Providers()...))
+	manifest, err := bundle.MigrationManifest(golem.SQLite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	providers := bundle.Providers()
+	for index, provider := range providers {
+		if provider.Provider() == golem.SQLite {
+			reviewed := golem.GeneratedMigrationManifestDocument(wrongGeneration, golem.SQLite, manifest)
+			providers[index] = golem.GeneratedProviderSchemaDocumentWithMigration(provider.Provider(), provider.SystemFingerprint(), provider.Schema(), reviewed)
+		}
+	}
+	changedRegistry, err := schema.New(golem.GeneratedSchemaBundle(wrongGeneration, bundle.GeneratorVersion(), bundle.TemplateABIVersion(), bundle.Model(), bundle.Contract(), providers...))
 	if err != nil {
 		t.Fatal(err)
 	}

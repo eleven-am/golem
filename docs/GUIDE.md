@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.11.0`
+**Go module:** `go/v0.11.1`
 **TypeScript / React client:** `0.3.6`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
-go get github.com/eleven-am/golem/go@v0.11.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.1
+go get github.com/eleven-am/golem/go@v0.11.1
 ```
 
 Add the provider the application opens at the same version: `provider/sqlite`,
@@ -66,11 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.1
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.11.0
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.0
+go get github.com/eleven-am/golem/go@v0.11.1
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.1
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -3421,6 +3421,13 @@ derives constraint names from both) and making a column optional.
   without a default per reviewed backfill migration. SQLite uses the restricted
   contract below; multi-provider companions remain unsupported.
 
+Enums used only by GraphQL inputs or outputs do not require a storage migration.
+Run `generate` and `check` after changing them. Full schema and contract
+fingerprint rules remain in force, while reviewed migration files remain
+unchanged.
+An enum used by a stored column or scalar list remains part of migration
+validation. Other logical model changes retain their migration requirements.
+
 **go/v0.9.0 — SQLite required-column backfills.** go/v0.9.0
 extends the existing `migration new` → `migration backfill attach` →
 `migration apply` workflow to a schema whose sole provider is SQLite. It
@@ -3429,6 +3436,12 @@ checks that no NULLs remain, and rebuilds the table with the required column.
 These steps and the migration ledger commit together; failure rolls them all
 back. Existing primary keys, row versions, the version counter, foreign keys,
 indexes and managed full-text search survive the rebuild.
+
+Required date and decimal fields can use this workflow without placeholder
+defaults. Checks referring only to the new field are reviewed with its backfill
+when the companion is attached. Invalid values or remaining NULLs fail the
+migration and roll back its data, schema and ledger changes. Unrelated risky
+changes must be migrated separately.
 
 Stop application writers, background workers and live streams before applying
 this offline migration. The SQLite companion must be one parameter-free
@@ -6726,13 +6739,17 @@ socket opens, including asynchronous cleanup failures from the old session.
 |---|---|
 | `CONNECTING` | Subscriptions are being opened; the first fetch waits for their acks. |
 | `LIVE` | Every stream is acknowledged and any recovery fetch has committed for the current generation. |
-| `RECOVERING` | Coverage was lost. Cached data is cleared; replacement streams must acknowledge and a current-generation fetch must succeed before returning to LIVE. |
+| `RECOVERING` | Coverage is being restored. Capacity retries and declared dependency refreshes retain displayed data/pages; security and unsafe-recovery boundaries clear them. Replacement streams must acknowledge and a current-generation fetch must succeed before returning to LIVE. |
 | `LIMIT` | The connection's subscription cap was reached. The data is still fetched, but not live until a slot frees. |
 | `FORBIDDEN` | The server stopped a stream because the principal lost access. Cached data is cleared immediately and streams remain stopped until an explicit session reset. |
 | `NOT_FOUND` | A row held in a single result slot left the result; the query refetches. |
 | `FAILED` | A stream failed for good (`error` holds the cause). |
 
 TanStack's own `isFetching`, `isError` and `data` keep their usual meaning.
+
+When a slot becomes available, a LIMIT-parked read refreshes in place. Its
+displayed pages remain available while replacement coverage is established;
+the client does not claim that those pages are live until recovery completes.
 
 <a id="client-initialization-and-authenticated-data-incarnation"></a>
 
@@ -7566,6 +7583,20 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
+### go/v0.11.1
+
+Update the core, selected provider and CLI together to v0.11.1, then regenerate
+and run `golem check` and `golem doctor` against your configured database.
+Output-only enum edits can regenerate without changing reviewed migration history;
+stored enum changes still require migrations. Required date/decimal column
+backfills include checks owned exclusively by the added column and roll back
+invalid values without advancing the migration ledger.
+
+Browser packages 0.3.6 remain the documented client release until 0.3.7 is
+published. The forthcoming client patch preserves live data, continuation pages
+and scroll while retrying capacity refusals; security/session resets still clear
+cached data.
+
 <a id="upgrading-api-hardening"></a>
 
 ### go/v0.11.0
@@ -7574,9 +7605,9 @@ Upgrade the core, selected providers and CLI together, then regenerate using
 those matching builds and the application's existing schema/output options:
 
 ```sh
-go get github.com/eleven-am/golem/go@v0.11.0
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.0
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.0
+go get github.com/eleven-am/golem/go@v0.11.1
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.1
 ```
 
 The example selects SQLite. Replace `provider/sqlite` with `provider/postgresql`

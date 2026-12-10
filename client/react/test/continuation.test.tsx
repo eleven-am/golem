@@ -1,4 +1,4 @@
-import { QueryCache, QueryClient, QueryClientProvider, type InfiniteData, type QueryPersister } from '@tanstack/react-query'
+import { InfiniteQueryObserver, QueryCache, QueryClient, QueryClientProvider, type InfiniteData, type QueryPersister } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { buildSchema, parse, validate } from 'graphql'
 import { initGraphQLTada, type ResultOf, type VariablesOf } from 'gql.tada'
@@ -134,7 +134,7 @@ function LiveFeed({ revision }: { revision: number }) {
   </main>
 }
 
-it('keeps the mounted live list and scroll position while refreshing loaded pages after a dependency change', async () => {
+it.each(['dependency change', 'capacity retry'] as const)('keeps the mounted live list and scroll position after %s', async (cause) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   const opted = { ...manifest, requiredCapabilities: [OPERATION_INVALIDATION_CAPABILITY], roots: {
     homeFeed: { ...manifest.roots.homeFeed, invalidation: { kind: 'operation' as const, subscriptionField: 'homeFeedChanges' } },
@@ -157,6 +157,7 @@ it('keeps the mounted live list and scroll position while refreshing loaded page
   const container = document.createElement('div'); document.body.appendChild(container)
   const root = createRoot(container)
   const render = (version: number) => root.render(<QueryClientProvider client={queryClient}><GolemProvider client={client}><LiveFeed revision={version} /></GolemProvider></QueryClientProvider>)
+  let stopHolder: (() => void) | undefined
   try {
     render(0)
     await until(() => streams.length === 1, 5_000, 'invalidation subscribe')
@@ -170,16 +171,28 @@ it('keeps the mounted live list and scroll position while refreshing loaded page
     const list = container.querySelector('main')!
     list.scrollTop = 64
     revision = 1
-    streams[0]!.onEnd({ kind: 'error', errors: [new GolemError({ message: 'changed', extensions: { code: 'GOLEM_SUBSCRIPTION_RESYNC', reason: 'DEPENDENCY_CHANGED' } })] })
+    let expectedStreams = 2
+    if (cause === 'capacity retry') {
+      const holderOptions = client.continuationQueryOptions(HOME, { seed: 8, take: 25 })
+      const holder = new InfiniteQueryObserver(queryClient, holderOptions)
+      stopHolder = holder.subscribe(() => undefined)
+      await until(() => streams.length === 2, 5_000, 'capacity holder subscribe')
+      streams[0]!.onEnd({ kind: 'error', errors: [new GolemError({ message: 'capacity', extensions: { code: 'GOLEM_SUBSCRIPTION_LIMIT' } })] })
+      expect(client.live.statusOf(query)?.state).toBe('LIMIT')
+      queryClient.removeQueries({ queryKey: holderOptions.queryKey, exact: true })
+      expectedStreams = 3
+    } else {
+      streams[0]!.onEnd({ kind: 'error', errors: [new GolemError({ message: 'changed', extensions: { code: 'GOLEM_SUBSCRIPTION_RESYNC', reason: 'DEPENDENCY_CHANGED' } })] })
+    }
     expect(query.state.data).toBe(displayed)
     expect(query.state.status).toBe('success')
     expect(client.live.statusOf(query)?.state).toBe('RECOVERING')
-    await until(() => streams.length === 2, 5_000, 'replacement invalidation subscribe')
+    await until(() => streams.length === expectedStreams, 5_000, 'replacement invalidation subscribe')
     expect(sent).toHaveBeenCalledTimes(2)
     expect(container.querySelector('main')).toBe(list)
     expect(list.scrollTop).toBe(64)
     expect(container.querySelector('[data-loading]')).toBeNull()
-    streams[1]!.onAck()
+    streams.at(-1)!.onAck()
     await until(() => container.querySelector('[data-kinds]')?.textContent === 'revision-1,revision-1', 5_000, 'fresh population')
     expect(container.querySelector('[data-lengths]')?.textContent).toBe('1/1')
     expect(JSON.parse(String(sent.mock.calls.at(-1)?.[1]?.body)).variables).toEqual({ seed: 7, take: 25, golemAfter: 'next-1' })
@@ -187,10 +200,10 @@ it('keeps the mounted live list and scroll position while refreshing loaded page
     expect(list.scrollTop).toBe(64)
     render(1)
     await until(() => container.querySelector('main')?.getAttribute('data-revision') === '1', 5_000, 'equal variables rerender')
-    expect(options).toHaveBeenCalledTimes(1)
+    expect(options).toHaveBeenCalledTimes(cause === 'capacity retry' ? 2 : 1)
     expect(container.querySelector('[data-error]')).toBeNull()
   } finally {
-    root.unmount(); options.mockRestore(); client.dispose(); subscribe.mockRestore(); queryClient.clear(); container.remove()
+    stopHolder?.(); root.unmount(); options.mockRestore(); client.dispose(); subscribe.mockRestore(); queryClient.clear(); container.remove()
   }
 })
 

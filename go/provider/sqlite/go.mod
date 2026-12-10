@@ -5,7 +5,7 @@ go 1.26.0
 toolchain go1.26.11
 
 require (
-	github.com/eleven-am/golem/go v0.11.0
+	github.com/eleven-am/golem/go v0.11.1
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/ncruces/go-sqlite3 v0.38.2
 	golang.org/x/text v0.44.0

@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/tooling/migration/workflow"
 	"github.com/eleven-am/golem/go/provider/postgresql/testenv"
 )
@@ -56,14 +57,16 @@ func (schema evolutionSchema) source() string {
 		titleGoType = "*string"
 	}
 	noteFields := map[string]string{
-		"ID":       "ID golem.UUID `db:\"id\" golem:\"id=evolution.Note.ID;pk;default=uuid\"`",
-		"AuthorID": "AuthorID golem.UUID `db:\"author_id\" golem:\"id=evolution.Note.AuthorID\"`",
-		"Title":    "Title " + titleGoType + " `db:\"" + schema.titleColumn + "\" golem:\"id=evolution.Note.Title" + titleType + "\"`",
-		"Body":     "Body string `db:\"" + schema.bodyColumn + "\" golem:\"id=evolution.Note.Body\"`",
-		"Slug":     "Slug string `db:\"slug\" golem:\"id=evolution.Note.Slug\"`",
-		"Rating":   "Rating int32 `db:\"rating\" golem:\"id=evolution.Note.Rating\"`",
-		"Summary":  "Summary *string `db:\"summary\" golem:\"id=evolution.Note.Summary\"`",
-		"Author":   "Author *Author `db:\"-\" golem:\"relation=belongs_to;fields=author_id;references=" + schema.authorIDColumn + "\"`",
+		"ID":           "ID golem.UUID `db:\"id\" golem:\"id=evolution.Note.ID;pk;default=uuid\"`",
+		"AuthorID":     "AuthorID golem.UUID `db:\"author_id\" golem:\"id=evolution.Note.AuthorID\"`",
+		"Title":        "Title " + titleGoType + " `db:\"" + schema.titleColumn + "\" golem:\"id=evolution.Note.Title" + titleType + "\"`",
+		"Body":         "Body string `db:\"" + schema.bodyColumn + "\" golem:\"id=evolution.Note.Body\"`",
+		"Slug":         "Slug string `db:\"slug\" golem:\"id=evolution.Note.Slug\"`",
+		"Rating":       "Rating int32 `db:\"rating\" golem:\"id=evolution.Note.Rating\"`",
+		"Summary":      "Summary *string `db:\"summary\" golem:\"id=evolution.Note.Summary\"`",
+		"AnchorOn":     "AnchorOn golem.Date `db:\"anchor_on\" golem:\"id=evolution.Note.AnchorOn\"`",
+		"AnchorAmount": "AnchorAmount golem.Decimal `db:\"anchor_amount\" golem:\"id=evolution.Note.AnchorAmount;type=decimal(12,2)\"`",
+		"Author":       "Author *Author `db:\"-\" golem:\"relation=belongs_to;fields=author_id;references=" + schema.authorIDColumn + "\"`",
 	}
 	var fields []string
 	for _, name := range schema.noteFields {
@@ -589,5 +592,121 @@ func TestMigrationPlanNamesAMissingArtifactByItsModulePath(t *testing.T) {
 	message := stderr.String()
 	if strings.Contains(message, "<path>") || strings.Contains(message, "<module>") || strings.Contains(message, module) || strings.Count(message, filepath.ToSlash(artifact)) != 2 {
 		t.Fatalf("missing artifact message = %s", message)
+	}
+}
+
+func TestMigrationBackfillsCheckedRequiredScalars(t *testing.T) {
+	for _, provider := range []ir.Provider{ir.SQLite, ir.PostgreSQL} {
+		for _, field := range []string{"AnchorOn", "AnchorAmount"} {
+			for _, invalid := range []bool{false, true} {
+				name := string(provider) + "/" + field
+				if invalid {
+					name += "/rollback"
+				}
+				t.Run(name, func(t *testing.T) {
+					initial := defaultEvolutionSchema()
+					initial.providers = "golem.SQLite"
+					if provider == ir.PostgreSQL {
+						initial.providers = "golem.PostgreSQL"
+					}
+					value := newEvolution(t, initial)
+					ledger := value.ledger(provider)
+					added := value.schema
+					added.noteFields = append(append([]string(nil), added.noteFields...), field)
+					value.write(added)
+					code, stdout, stderr := value.newMigration("required_anchor", nil)
+					if code != 0 {
+						t.Fatalf("checked scalar draft code=%d stdout=%s stderr=%s", code, stdout, stderr)
+					}
+					column, expression, expected := "anchor_on", "'2026-12-09'", "2026-12-09"
+					if field == "AnchorAmount" {
+						column, expression, expected = "anchor_amount", "length(body) * 125", "500"
+						if provider == ir.PostgreSQL {
+							expression, expected = "length(body) * 1.25", "5.00"
+						}
+					}
+					if invalid {
+						expression = "'not-a-date'"
+						if field == "AnchorAmount" {
+							expression = "1000000000000"
+						}
+					}
+					table := `"notes"`
+					if provider == ir.PostgreSQL {
+						table = `"public"."notes"`
+					}
+					reviewed := filepath.Join(value.module, "reviewed.sql")
+					statement := "UPDATE " + table + " SET \"" + column + "\" = " + expression + " WHERE \"" + column + "\" IS NULL;\n"
+					if err := os.WriteFile(reviewed, []byte(statement), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					if code, stdout, stderr := value.run("migration", "backfill", "attach", "--migration", "0002_required_anchor", "--field", "Note."+field, "--file", reviewed); code != 0 {
+						t.Fatalf("checked scalar attach code=%d stdout=%s stderr=%s", code, stdout, stderr)
+					}
+					code, stdout, stderr = value.apply(provider)
+					if invalid {
+						if code == 0 {
+							t.Fatalf("invalid backfill accepted: %s", stdout)
+						}
+						columns := "SELECT count(*) FROM pragma_table_info('notes') WHERE name = '" + column + "'"
+						if provider == ir.PostgreSQL {
+							columns = "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='notes' AND column_name='" + column + "'"
+						}
+						if got := value.query(provider, columns); got != "0" {
+							t.Fatalf("failed backfill retained its staged column: %s", got)
+						}
+						if got := value.query(provider, "SELECT body FROM "+table); got != "kept" {
+							t.Fatalf("failed backfill changed existing data: %s", got)
+						}
+						if got := value.ledger(provider); !reflect.DeepEqual(got, ledger) {
+							t.Fatalf("failed backfill changed the ledger: %#v, want %#v", got, ledger)
+						}
+						return
+					}
+					if code != 0 {
+						t.Fatalf("checked scalar apply code=%d stdout=%s stderr=%s", code, stdout, stderr)
+					}
+					if got := value.query(provider, "SELECT CAST(\""+column+"\" AS TEXT) FROM "+table); got != expected {
+						t.Fatalf("backfilled %s=%s, want %s", field, got, expected)
+					}
+					value.assertSchemaCurrent(provider)
+				})
+			}
+		}
+	}
+}
+
+func (value *evolution) ledger(provider ir.Provider) []migration.LedgerEntry {
+	value.t.Helper()
+	database, err := openDoctorDatabasePublic(context.Background(), provider, value.dataSource(provider), sqliteProfileLocal)
+	if err != nil {
+		value.t.Fatal(err)
+	}
+	read := sqliteTooling().ReadLedger
+	if provider == ir.PostgreSQL {
+		read = postgresqlTooling().ReadLedger
+	}
+	entries, readErr := read(context.Background(), database.UnsafeSQLX())
+	closeErr := database.Close()
+	if readErr != nil || closeErr != nil {
+		value.t.Fatalf("read migration ledger: %v; close: %v", readErr, closeErr)
+	}
+	return entries
+}
+
+func TestRequiredBackfillStillRejectsUnrelatedApprovals(t *testing.T) {
+	initial := defaultEvolutionSchema()
+	initial.providers = "golem.SQLite"
+	value := newEvolution(t, initial)
+	before := treeSnapshot(t, filepath.Join(value.module, "migrations"))
+	added := value.schema
+	added.noteFields = append(append([]string(nil), added.noteFields...), "AnchorOn")
+	added.titleType = "varchar(40)"
+	value.write(added)
+	if code, stdout, stderr := value.newMigration("unrelated_narrowing", nil); code != 1 || !strings.Contains(stderr, "unrelated approval") {
+		t.Fatalf("unrelated narrowing accepted code=%d stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	if after := treeSnapshot(t, filepath.Join(value.module, "migrations")); !reflect.DeepEqual(before, after) {
+		t.Fatal("refused unrelated operation changed reviewed history")
 	}
 }

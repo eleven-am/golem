@@ -1073,8 +1073,7 @@ export class LiveSync {
     for (const entry of this.entries.values()) {
       for (const stream of entry.streams) {
         if (stream.phase === 'limit') {
-          entry.outage = true
-          this.reopen(entry, stream, 0)
+          this.reopen(entry, stream, 0, 'refresh')
         }
       }
     }

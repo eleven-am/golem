@@ -268,7 +268,8 @@ func runDoctor(ctx context.Context, directory string, args []string, stdout, std
 	}
 
 	generationComparable := false
-	if loadErr == nil && state.Publication != nil && verifyGenerationHistory(result.ModelFingerprint, result.Providers, state) == nil {
+	storageFingerprint, storageErr := ir.MigrationModelFingerprint(result.Compilation.Model)
+	if loadErr == nil && storageErr == nil && state.Publication != nil && verifyGenerationHistory(storageFingerprint, result.Providers, state) == nil {
 		reviewed, reviewedErr := analysis.Build(ctx, reviewedPipelineMigrations(state, result.Providers))
 		if reviewedErr == nil {
 			if reviewedSelected, reviewedExists := doctorProviderResult(reviewed, providerID); reviewedExists {

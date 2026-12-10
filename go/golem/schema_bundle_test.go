@@ -97,3 +97,30 @@ func TestMigrationManifestPublicABIInventory(t *testing.T) {
 		t.Fatalf("SchemaBundle.MigrationManifest public signature = %#v", method)
 	}
 }
+
+func TestReviewedMigrationModelIsBoundAndCopyIsolated(t *testing.T) {
+	generation := SchemaDigest{1}
+	manifest := []byte("manifest")
+	model := []byte("reviewed-model")
+	document := GeneratedMigrationManifestDocumentWithModel(generation, SQLite, manifest, model)
+	schema := GeneratedSchemaDocument(1, 1, SchemaDigest{2}, []byte("schema"))
+	bundle := GeneratedSchemaBundle(generation, "generator", "template", schema, schema,
+		GeneratedProviderSchemaDocumentWithMigration(SQLite, SchemaDigest{3}, schema, document))
+	manifest[0], model[0] = 'x', 'x'
+	actual, err := bundle.ReviewedMigrationModel(SQLite)
+	if err != nil || string(actual) != "reviewed-model" {
+		t.Fatalf("reviewed model=%s err=%v", actual, err)
+	}
+	actual[0] = 'x'
+	again, err := bundle.ReviewedMigrationModel(SQLite)
+	if err != nil || string(again) != "reviewed-model" {
+		t.Fatal("reviewed model was not copy isolated")
+	}
+	bundle.providers[0].migration.reviewedModel[0] = 'x'
+	if _, err := bundle.MigrationManifest(SQLite); err == nil {
+		t.Fatal("rewritten reviewed model retained its manifest binding")
+	}
+	if _, err := bundle.ReviewedMigrationModel(SQLite); err == nil {
+		t.Fatal("rewritten reviewed model was accepted")
+	}
+}

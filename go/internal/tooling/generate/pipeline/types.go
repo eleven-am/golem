@@ -51,8 +51,14 @@ type Request struct {
 }
 
 type ReviewedMigration struct {
-	Manifest migration.Manifest
-	Files    map[string][]byte
+	Manifest      migration.Manifest
+	Files         map[string][]byte
+	ModelSnapshot []byte
+}
+
+type reviewedMigrationDocument struct {
+	manifest      []byte
+	modelSnapshot []byte
 }
 
 type ProviderResult struct {
@@ -104,6 +110,10 @@ func (analysis *Analysis) Build(ctx context.Context, reviewed []ReviewedMigratio
 
 func (analysis *Analysis) ModelFingerprint() ir.Fingerprint {
 	return analysis.modelFingerprint
+}
+
+func (analysis *Analysis) MigrationModelFingerprint() (ir.Fingerprint, error) {
+	return ir.MigrationModelFingerprint(analysis.compilation.Model)
 }
 
 func (analysis *Analysis) Providers() []ProviderResult {

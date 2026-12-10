@@ -188,16 +188,16 @@ func TestKernelArtifactsAreByteIdenticalAcrossModesWithAFixedDigest(t *testing.T
 		}
 	}
 	history := p8InitialSQLiteHistory(t, graphqlAnalysis.modelFingerprint, graphqlAnalysis.providers[0].Schema)
-	graphqlDocuments, err := reviewedMigrationDocuments([]ReviewedMigration{history}, graphqlAnalysis.providers, graphqlAnalysis.modelFingerprint)
+	graphqlDocuments, err := reviewedMigrationDocuments([]ReviewedMigration{history}, graphqlAnalysis.providers, graphqlAnalysis.compilation.Model, graphqlAnalysis.modelFingerprint)
 	if err != nil {
 		t.Fatal(err)
 	}
-	kernelDocuments, err := reviewedMigrationDocuments([]ReviewedMigration{history}, kernelAnalysis.providers, kernelAnalysis.modelFingerprint)
+	kernelDocuments, err := reviewedMigrationDocuments([]ReviewedMigration{history}, kernelAnalysis.providers, kernelAnalysis.compilation.Model, kernelAnalysis.modelFingerprint)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for provider, document := range graphqlDocuments {
-		if !bytes.Equal(document, kernelDocuments[provider]) {
+		if !bytes.Equal(document.manifest, kernelDocuments[provider].manifest) || !bytes.Equal(document.modelSnapshot, kernelDocuments[provider].modelSnapshot) {
 			t.Fatalf("reviewed migration documents differ for %s", provider)
 		}
 	}
