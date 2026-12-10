@@ -1,7 +1,7 @@
 # Golem user guide
 
 **Go module:** `go/v0.11.1`
-**TypeScript / React client:** `0.3.6`
+**TypeScript / React client:** `0.3.7`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
@@ -7592,10 +7592,13 @@ stored enum changes still require migrations. Required date/decimal column
 backfills include checks owned exclusively by the added column and roll back
 invalid values without advancing the migration ledger.
 
-Browser packages 0.3.6 remain the documented client release until 0.3.7 is
-published. The forthcoming client patch preserves live data, continuation pages
-and scroll while retrying capacity refusals; security/session resets still clear
-cached data.
+Browser packages 0.3.7 preserve live data, continuation pages and scroll while
+retrying capacity refusals. Upgrade both packages together; security/session
+resets still clear cached data.
+
+```sh
+npm install @eleven-am/golem-client@0.3.7 @eleven-am/golem-react@0.3.7
+```
 
 <a id="upgrading-api-hardening"></a>
 
