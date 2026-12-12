@@ -339,14 +339,14 @@ func StaleTokenCannotTransition(t testing.TB, fixture Fixture) {
 func ExpiredLeaseIsReclaimedByOrdinaryClaim(t testing.TB, fixture Fixture) {
 	t.Helper()
 	identity := enqueue(t, fixture, "gate.recover", request{})
-	stranded := claimOne(t, fixture, "gate.recover", shortLease)
+	stranded := claimOne(t, fixture, "gate.recover", longLease)
 	if stranded.AttemptCount != 1 {
 		t.Fatalf("first claim attempts=%d", stranded.AttemptCount)
 	}
 	if records := claim(t, fixture, "gate.recover", longLease, 5); len(records) != 0 {
 		t.Fatalf("live lease was reclaimed: %#v", records)
 	}
-	time.Sleep(expiry)
+	expireLeases(t, fixture, identity)
 	reclaimed := claimOne(t, fixture, "gate.recover", longLease)
 	if reclaimed.ID != identity || reclaimed.AttemptCount != 2 || reclaimed.LeaseToken == stranded.LeaseToken {
 		t.Fatalf("reclaimed=%#v", reclaimed)
