@@ -63,6 +63,7 @@ func (app *App[P, A]) initializeEventRuntime(adapters []events.CDCAdapter, audit
 	if err != nil {
 		return events.Failure(events.CodeEventConfig)
 	}
+	encoder.dependencyEvidence = app.eventDependencyEvidence
 
 	workers := make([]eventCDCWorker, len(adapters))
 	var recorder *cdcOutboxRecorder

@@ -56,6 +56,9 @@ func (envelope Envelope) PolicyHistory() (PolicyHistoryReference, bool) {
 }
 
 func (envelope Envelope) WithPolicyHistory(reference PolicyHistoryReference) (Envelope, error) {
+	if envelope.dependencyEvidence {
+		return Envelope{}, fmt.Errorf("P5_POLICY_HISTORY: dependency evidence cannot carry a historical graph")
+	}
 	if err := reference.validate(); err != nil {
 		return Envelope{}, err
 	}

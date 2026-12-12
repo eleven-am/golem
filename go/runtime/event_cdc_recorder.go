@@ -80,23 +80,26 @@ func (recorder *cdcOutboxRecorder) RecordCDC(ctx context.Context, causation gole
 }
 
 func (recorder *cdcOutboxRecorder) storedStamps(stored []mutationfact.OutboxRow, changes []eventcdc.Change) ([]eventcdc.Stamp, error) {
-	versions := make(map[string]int64, len(stored))
+	byEvent := make(map[string]eventcdc.Stamp, len(stored))
 	for _, row := range stored {
 		envelope, err := mutationfact.ValidateStoredRow(row, recorder.history)
 		if err != nil {
 			return nil, events.Failure(events.CodeCDCInvalid)
 		}
-		versions[row.EventID] = envelope.RowVersion()
+		if envelope.FormatVersion() != mutationfact.FormatVersion && envelope.FormatVersion() != mutationfact.DependencyFactVersion {
+			return nil, events.Failure(events.CodeCDCInvalid)
+		}
+		byEvent[row.EventID] = eventcdc.Stamp{Version: envelope.RowVersion(), FactFormat: envelope.FormatVersion()}
 	}
 	stamps := make([]eventcdc.Stamp, len(changes))
 	matched := 0
 	for index, change := range changes {
-		version, recorded := versions[golem.UUID(change.EventID).String()]
+		stamp, recorded := byEvent[golem.UUID(change.EventID).String()]
 		if !recorded {
 			stamps[index] = eventcdc.Stamp{Superseded: true}
 			continue
 		}
-		stamps[index] = eventcdc.Stamp{Version: version}
+		stamps[index] = stamp
 		matched++
 	}
 	if matched != len(stored) {

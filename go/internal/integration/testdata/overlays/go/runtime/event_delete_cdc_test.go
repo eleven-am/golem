@@ -92,10 +92,16 @@ func (fixture deleteEvalFixture) cdcRecorder(t *testing.T) *cdcOutboxRecorder {
 
 func (fixture deleteEvalFixture) cdcEmitter(t *testing.T, transport events.EventTransport, recorder eventcdc.Recorder) *eventcdc.Emitter {
 	t.Helper()
+	return fixture.cdcEmitterWithDependencyEvidence(t, transport, recorder, false)
+}
+
+func (fixture deleteEvalFixture) cdcEmitterWithDependencyEvidence(t *testing.T, transport events.EventTransport, recorder eventcdc.Recorder, enabled bool) *eventcdc.Emitter {
+	t.Helper()
 	encoder, err := newCDCEventEncoder(fixture.schema.Registry, fixture.app.eventSchemas, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	encoder.dependencyEvidence = enabled
 	emitter, err := eventcdc.NewEmitter(eventcdc.Config{Adapter: p7AuthorizationCDCAdapter{}, Transport: transport, Encoder: encoder, Recorder: recorder, Observer: fixture.observed})
 	if err != nil {
 		t.Fatal(err)
@@ -422,6 +428,34 @@ func TestCDCReplayRecordsNothingNewAndPublishesAgain(t *testing.T) {
 		}
 		fixture.expectRecordedDelivered(t, causation, 2)
 	})
+}
+
+func TestCDCReplayPreservesItsRecordedFactFormatAcrossWriterConfiguration(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		name := "after enabling"
+		if enabled {
+			name = "after disabling"
+		}
+		t.Run(name, func(t *testing.T) {
+			runDeleteEvalProfiles(t, deleteEvalPublishedPolicy(), func(t *testing.T, fixture deleteEvalFixture) {
+				transport := &deleteEvalCountingTransport{EventTransport: fixture.transport}
+				recorder := &deleteEvalCDCRecorder{inner: fixture.cdcRecorder(t)}
+				batch := deleteEvalCDCBatch("cdc-format-replay",
+					fixture.cdcPostUpdate(t, deleteEvalPublished, deleteEvalAlice, "published", "draft"))
+				for _, setting := range []bool{enabled, !enabled} {
+					emitter := fixture.cdcEmitterWithDependencyEvidence(t, transport, recorder, setting)
+					if err := emitter.Emit(context.Background(), batch); err != nil {
+						t.Fatalf("CDC emit with dependency evidence = %t: %v", setting, err)
+					}
+				}
+				causation := recorder.last(t)
+				if got := transport.published(causation); got != 2 {
+					t.Fatalf("published %d times, want 2", got)
+				}
+				fixture.expectRecordedDelivered(t, causation, 1)
+			})
+		})
+	}
 }
 
 func TestCDCRecordFailurePublishesNothing(t *testing.T) {

@@ -83,6 +83,7 @@ type RootRequest struct {
 	// It is valid only for the explicit optimistic-concurrency runtime kernel.
 	ConcurrencyPrecheck bool
 	ReadRelationDepth   int
+	DependencyEvidence  bool
 
 	Retry  mutationir.RetryClass
 	Bounds mutationir.StatementBounds

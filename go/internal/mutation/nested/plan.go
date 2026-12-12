@@ -513,7 +513,10 @@ func (builder *builder) hooksFor(operation mutationir.Operation, model policyir.
 }
 
 func (builder *builder) finalizeImages(node mutationir.NodeInput) (mutationir.NodeInput, error) {
-	before, after, err := mutationplan.DeriveNodeImages(mutationplan.NodeImageRequest{Registry: builder.request.Registry, Node: node, PrivateDeleteSnapshot: node.Fact.PrivateDeleteSnapshot()})
+	before, after, err := mutationplan.DeriveNodeImages(mutationplan.NodeImageRequest{
+		Registry: builder.request.Registry, Node: node, PrivateDeleteSnapshot: node.Fact.PrivateDeleteSnapshot(),
+		DependencyEvidence: builder.request.DependencyEvidence,
+	})
 	if err != nil {
 		return mutationir.NodeInput{}, fail(CodeIR, golem.ModelID(node.Model), golem.FieldID{}, "nested image requirements are invalid", err)
 	}

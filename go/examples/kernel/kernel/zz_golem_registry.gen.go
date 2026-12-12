@@ -138,6 +138,7 @@ type Config[P any] struct {
 	EventLimits              events.Limits
 	EventTransport           events.EventTransport
 	Observer                 observe.Observer
+	EventDependencyEvidence  bool
 	CDCAdapters              []events.CDCAdapter
 	ReportEventOperator      events.OperatorAudit
 	HistoricalEventBundles   []golem.SchemaBundle
@@ -584,6 +585,7 @@ func golemOpen[P any](ctx context.Context, config Config[P], engineConfig golemr
 	if err != nil {
 		return nil, err
 	}
+	engineConfig.EventDependencyEvidence = config.EventDependencyEvidence
 	engineConfig.Bundle = GolemGeneratedSchemaBundle()
 	engineConfig.Bindings = bindings
 	engineConfig.Descriptors = descriptors

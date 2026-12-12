@@ -33,6 +33,7 @@ type Change struct {
 
 type Stamp struct {
 	Version    int64
+	FactFormat uint16
 	Superseded bool
 }
 
@@ -53,6 +54,7 @@ type EncodeInput struct {
 	CausationID         golem.CausationID
 	Ordinal             uint32
 	Version             int64
+	FactFormat          uint16
 	Model               golem.ModelID
 	Action              golem.EventAction
 	Before              *golem.RuntimeModelRow
@@ -135,7 +137,7 @@ func (emitter *Emitter) Emit(ctx context.Context, input events.CDCBatchInput) er
 			encoded, encodeErr := emitter.config.Encoder.EncodeCDC(ctx, EncodeInput{
 				Adapter: identity, SourceTransactionID: owned.SourceTransactionID,
 				RecordedAt: owned.RecordedAt, Cursor: bytes.Clone(owned.Cursor), EventID: change.EventID, CausationID: causation,
-				Ordinal: ordinal, Version: stamps[index].Version, Model: change.Model, Action: change.Action,
+				Ordinal: ordinal, Version: stamps[index].Version, FactFormat: stamps[index].FactFormat, Model: change.Model, Action: change.Action,
 				Before: cloneRowPointer(change.Before), After: cloneRowPointer(change.After),
 			})
 			notice, fact := encoded.Notice, encoded.Fact

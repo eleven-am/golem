@@ -464,6 +464,7 @@ func emitSurfaceStubs(source *bytes.Buffer, golemAlias, runtimeAlias, actorType 
 }
 
 func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golemAlias, runtimeAlias, queryplanAlias, eventsAlias, observeAlias string, models []ir.ModelDeclIR, aliases map[string]string, contracts map[ir.ModelID]ir.ModelContractIR, semantic map[ir.ModelID][]semanticcontract.Index, fulltext map[ir.ModelID][]fulltextcontract.Index, extensions extensionReceivers, mutations, queries, transactionOperations, pages, dataIncarnation bool) {
+	subscriptions := hasSubscriptions(contracts)
 	emitReadScopeSurface(source, actorType, contextAlias, golemAlias, runtimeAlias, embeddingAlias, models, aliases, contracts, semantic, fulltext)
 	extensions.emitType(source)
 	fmt.Fprintf(source, "\ntype Config[P any] struct {\n")
@@ -479,6 +480,9 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 	fmt.Fprintf(source, "\tQueueFailed []%s.JobFailed[P, %s]\n", runtimeAlias, actorType)
 	fmt.Fprintf(source, "\tReadLimits %s.ReadLimits\n\tMutationLimits %s.MutationLimits\n\tAnalyticsLimits %s.AnalyticsLimits\n", runtimeAlias, runtimeAlias, runtimeAlias)
 	fmt.Fprintf(source, "\tEventLimits %s.Limits\n\tEventTransport %s.EventTransport\n\tObserver %s.Observer\n", eventsAlias, eventsAlias, observeAlias)
+	if subscriptions {
+		source.WriteString("\tEventDependencyEvidence bool\n")
+	}
 	fmt.Fprintf(source, "\tCDCAdapters []%s.CDCAdapter\n\tReportEventOperator %s.OperatorAudit\n", eventsAlias, eventsAlias)
 	fmt.Fprintf(source, "\tHistoricalEventBundles []%s.SchemaBundle\n", golemAlias)
 	fmt.Fprintf(source, "\tAfterCommitError func(%s.Context, %s.AfterCommitFailure)\n", contextAlias, golemAlias)
@@ -580,8 +584,9 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 	fmt.Fprintf(source, "\treturn golemOpen(ctx, config, %s.Config[P, %s]{Database: config.Database, Queue: config.Queue, QueueFailed: config.QueueFailed})\n}\n", runtimeAlias, actorType)
 	fmt.Fprintf(source, "\nfunc golemOpen[P any](ctx %s.Context, config Config[P], engineConfig %s.Config[P, %s]) (*App[P], error) {\n", contextAlias, runtimeAlias, actorType)
 	source.WriteString("\tbindings, err := GolemGeneratedApplicationBindings()\n\tif err != nil { return nil, err }\n\tdescriptors, err := GolemGeneratedApplicationDescriptors()\n\tif err != nil { return nil, err }\n")
-	if hasSubscriptions(contracts) {
+	if subscriptions {
 		fmt.Fprintf(source, "\teventRegistry, err := GolemGeneratedApplicationEventRegistry()\n\tif err != nil { return nil, err }\n\teventFactories, err := GolemGeneratedApplicationEventFactories()\n\tif err != nil { return nil, err }\n")
+		source.WriteString("\tengineConfig.EventDependencyEvidence = config.EventDependencyEvidence\n")
 	} else {
 		fmt.Fprintf(source, "\teventRegistry := %s.EventRegistry{}\n\teventFactories := %s.EventFactoryRegistry{}\n", golemAlias, runtimeAlias)
 	}

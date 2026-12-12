@@ -404,6 +404,12 @@ func (state *mutationState) buildFact(ctx context.Context, registry *schema.Regi
 	if err != nil {
 		return mutationfact.OutboxRow{}, err
 	}
+	if state.binding != nil && state.binding.mutation.dependencyEvidence {
+		envelope, err = envelope.WithDependencyEvidence(registry, after)
+		if err != nil {
+			return mutationfact.OutboxRow{}, err
+		}
+	}
 	row, err := envelope.OutboxRow(recordedAt)
 	if err != nil {
 		return mutationfact.OutboxRow{}, err
@@ -605,6 +611,9 @@ func (state *mutationState) flush(ctx context.Context, executor sqlx.ExecerConte
 	}
 	if state.historySeal != nil && (state.historySeal.historyEpoch != state.historyEpoch || state.historySeal.factEpoch != state.factEpoch) {
 		return fmt.Errorf("P5_POLICY_HISTORY: mutation evidence changed after historical graph sealing")
+	}
+	if err := state.sealDependencyCommit(ctx, executor, config); err != nil {
+		return err
 	}
 	statements, err := mutationfact.RenderInsertsAt(config.provider, config.outboxNamespace, state.facts, state.limits.statementParameters)
 	if err != nil {

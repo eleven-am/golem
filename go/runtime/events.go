@@ -113,6 +113,7 @@ type callerEventSubscription[P any] struct {
 	entitySelected  bool
 	judge           *eventJudgeSpec
 	factObservation *policyir.Fingerprint
+	readAfterReady  bool
 }
 
 type callerEventStream[E any] struct{ stream *subscription.Stream[any] }
@@ -172,7 +173,7 @@ func CallerFrozenEvents[P, A, E any](ctx context.Context, caller *Caller[P, A], 
 	if err != nil {
 		return nil, err
 	}
-	return callerFrozenReadEvents[P, A, E](ctx, caller, readRequest, entitySelected, frozenEventRecheck(request))
+	return callerFrozenReadEvents[P, A, E](ctx, caller, readRequest, entitySelected, frozenEventRecheck(request), request.ReadAfterReady())
 }
 
 // CallerFrozenReadEvents is the full-selection P5/P7 handoff used by the
@@ -185,10 +186,10 @@ func CallerFrozenEvents[P, A, E any](ctx context.Context, caller *Caller[P, A], 
 // existing operation encoder, and closes it before the next frame; computed
 // loaders never live in this hub or across events.
 func CallerFrozenReadEvents[P, A, E any](ctx context.Context, caller *Caller[P, A], readRequest golem.FrozenReadRequest, entitySelected bool) (golem.EventStream[E], error) {
-	return callerFrozenReadEvents[P, A, E](ctx, caller, readRequest, entitySelected, eventRecheck{})
+	return callerFrozenReadEvents[P, A, E](ctx, caller, readRequest, entitySelected, eventRecheck{}, false)
 }
 
-func callerFrozenReadEvents[P, A, E any](ctx context.Context, caller *Caller[P, A], readRequest golem.FrozenReadRequest, entitySelected bool, recheck eventRecheck) (golem.EventStream[E], error) {
+func callerFrozenReadEvents[P, A, E any](ctx context.Context, caller *Caller[P, A], readRequest golem.FrozenReadRequest, entitySelected bool, recheck eventRecheck, readAfterReady bool) (golem.EventStream[E], error) {
 	if ctx == nil || caller == nil || caller.app == nil || caller.execution == 0 || readRequest.ModelID() == (golem.ModelID{}) || readRequest.Operation() != golem.ReadFindMany {
 		return nil, fmt.Errorf("GOLEM_SUBSCRIPTION_INVALID: caller execution or frozen event read is unavailable")
 	}
@@ -198,6 +199,9 @@ func callerFrozenReadEvents[P, A, E any](ctx context.Context, caller *Caller[P, 
 	}
 	if err := validateEventMetadata(caller.app.registry, metadata); err != nil {
 		return nil, err
+	}
+	if readAfterReady && (caller.app.dependencyWriter == ([16]byte{}) || caller.app.eventTransportABI.Scope() != events.TransportScopeProcessLocal) {
+		return nil, events.Failf(events.CodeSubscriptionInvalid, "read-after-ready requires the dependency evidence writer and a process-local event transport")
 	}
 	principal, err := snapshotEventPrincipal(caller.principal, caller.app.snapshotPrincipal)
 	if err != nil {
@@ -244,7 +248,8 @@ func callerFrozenReadEvents[P, A, E any](ctx context.Context, caller *Caller[P, 
 	state := &callerEventSubscription[P]{
 		context: ctx, principal: principal, model: model, readRequest: readRequest,
 		originalWhere: originalWhere, metadata: metadata, entitySelected: entitySelected,
-		judge: caller.app.newEventJudgeSpec(initial, model, metadata, originalWhere),
+		judge:          caller.app.newEventJudgeSpec(initial, model, metadata, originalWhere),
+		readAfterReady: readAfterReady,
 	}
 	dependents, err := caller.app.openEventDependencies(ctx, initial, state)
 	if err != nil {
@@ -269,6 +274,14 @@ func callerFrozenReadEvents[P, A, E any](ctx context.Context, caller *Caller[P, 
 		release()
 		dependents.closeAll()
 		return nil, err
+	}
+	if dependents.visibility != nil {
+		cut, err := captureDependencyCut(ctx, caller.app.database, caller.app.provider)
+		if err != nil {
+			_ = stream.Close()
+			return nil, events.Failure(events.CodeSubscriptionRevalidation)
+		}
+		dependents.establishDependencyCut(cut)
 	}
 	dependents.attach(stream)
 	caller.app.startEventRecheck(stream, state, recheck)

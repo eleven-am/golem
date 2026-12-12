@@ -2,13 +2,13 @@ module github.com/eleven-am/golem/go/internal/integration
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
-	github.com/eleven-am/golem/go v0.11.1
-	github.com/eleven-am/golem/go/internal/tooling v0.11.1
-	github.com/eleven-am/golem/go/provider/postgresql v0.11.1
-	github.com/eleven-am/golem/go/provider/sqlite v0.11.1
+	github.com/eleven-am/golem/go v0.11.2
+	github.com/eleven-am/golem/go/internal/tooling v0.11.2
+	github.com/eleven-am/golem/go/provider/postgresql v0.11.2
+	github.com/eleven-am/golem/go/provider/sqlite v0.11.2
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/nats-io/nats.go v1.56.0
 	github.com/ncruces/go-sqlite3 v0.38.2

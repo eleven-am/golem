@@ -20,7 +20,7 @@ func BuildRoot(request RootRequest) (mutationir.Plan, error) {
 	if err := validateRequest(request); err != nil {
 		return mutationir.Plan{}, err
 	}
-	facts, err := deriveFactInventory(request.Registry, request.Model)
+	facts, err := deriveFactInventory(request.Registry, request.Model, request.DependencyEvidence)
 	if err != nil {
 		return mutationir.Plan{}, fail(CodeRequirements, request, policyir.FieldID{}, "durable capture requirements could not be derived", err)
 	}
@@ -697,6 +697,7 @@ func imagesFor(request RootRequest, node mutationir.NodeInput, row policyir.Cond
 		}
 	}
 	before.addFields(request.facts.beforeSnapshotFor(node.Operation)...)
+	after.addFields(dependencyAfterFields(request.DependencyEvidence && request.facts.capture, request.Registry, node)...)
 	if node.Operation == mutationir.Delete {
 		if err := before.addImage(request.Result); err != nil {
 			return mutationir.ImageRequirements{}, mutationir.ImageRequirements{}, err

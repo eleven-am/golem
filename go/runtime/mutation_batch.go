@@ -290,7 +290,8 @@ func prepareFrozenBatchProgram[P, A any](app *App[P, A], policies mutationplan.P
 		return mutationbatch.Program{}, err
 	}
 	request := mutationplan.RootRequest{
-		Stance: stance, Operation: operation, Model: policyir.ModelID(model),
+		DependencyEvidence: app.eventDependencyEvidence,
+		Stance:             stance, Operation: operation, Model: policyir.ModelID(model),
 		Registry: app.registry, Policies: policies, Predicate: &predicate,
 		Retry: mutationir.NoRetry, Bounds: bounds, ReadRelationDepth: app.readLimits.plan.MaxRelationDepth,
 	}

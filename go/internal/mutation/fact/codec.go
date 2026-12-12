@@ -110,6 +110,11 @@ func Encode(envelope Envelope) ([]byte, error) {
 	e.u8(uint8(envelope.deleteState))
 	e.i64(envelope.rowVersion)
 	e.fields(envelope.snapshotFields)
+	if envelope.dependencyEvidence {
+		if err := e.dependency(envelope); err != nil {
+			return nil, err
+		}
+	}
 	if envelope.history != nil {
 		if err := envelope.history.validate(); err != nil {
 			return nil, err
@@ -427,11 +432,13 @@ func decodeResolved(payload []byte, resolver HistoricalSchemaResolver) (Envelope
 	if version == formatVersionV1 || version == formatVersionV2 {
 		return Envelope{}, nil, FormatRetired(version)
 	}
-	if version != FormatVersion && version != HistoryFactVersion {
+	if version != FormatVersion && version != HistoryFactVersion && version != DependencyFactVersion {
 		return Envelope{}, nil, d.fail("unsupported fact version %d", version)
 	}
 	codec, err := d.text()
-	if err != nil || version == FormatVersion && codec != CodecIdentity || version == HistoryFactVersion && codec != HistoryFactCodecIdentity {
+	if err != nil || version == FormatVersion && codec != CodecIdentity ||
+		version == HistoryFactVersion && codec != HistoryFactCodecIdentity ||
+		version == DependencyFactVersion && codec != DependencyFactCodecIdentity {
 		return Envelope{}, nil, d.fail("unsupported codec identity %q", codec)
 	}
 	eventBytes, err := d.fixed16()
@@ -460,8 +467,8 @@ func decodeResolved(payload []byte, resolver HistoricalSchemaResolver) (Envelope
 	if resolvedEventSchema != reference.EventSchema {
 		return Envelope{}, nil, d.fail("resolved event-schema fingerprint disagrees")
 	}
-	if version == HistoryFactVersion && (reference.Generation == (golem.SchemaDigest{}) || registry.GenerationDigest() != reference.Generation) {
-		return Envelope{}, nil, d.fail("history-bearing fact requires its exact producer generation")
+	if version != FormatVersion && (reference.Generation == (golem.SchemaDigest{}) || registry.GenerationDigest() != reference.Generation) {
+		return Envelope{}, nil, d.fail("fact requires its exact producer generation")
 	}
 	modelBytes, err := d.fixed16()
 	if err != nil {
@@ -486,12 +493,12 @@ func decodeResolved(payload []byte, resolver HistoricalSchemaResolver) (Envelope
 		return Envelope{}, nil, err
 	}
 	model := policyir.ModelID(modelBytes)
-	if version == HistoryFactVersion {
+	if version == HistoryFactVersion || version == DependencyFactVersion {
 		metadata, known := registry.Model(golem.ModelID(model))
 		fingerprint, _, enabled := metadata.EventSchema()
 		digest, parseErr := ParseEventSchemaFingerprint(fingerprint)
 		if !known || !enabled || parseErr != nil || digest != reference.EventSchema {
-			return Envelope{}, nil, d.fail("history-bearing fact event schema disagrees with its producer model")
+			return Envelope{}, nil, d.fail("fact event schema disagrees with its producer model")
 		}
 	}
 	before, err := d.optionalIdentity()
@@ -541,9 +548,6 @@ func decodeResolved(payload []byte, resolver HistoricalSchemaResolver) (Envelope
 		}
 		history = &bound
 	}
-	if d.remaining() != 0 {
-		return Envelope{}, nil, d.fail("trailing bytes")
-	}
 	action := mutationir.FactAction(actionByte)
 	if action < mutationir.FactCreated || action > mutationir.FactDeleted {
 		return Envelope{}, nil, d.fail("invalid fact action %d", action)
@@ -579,6 +583,14 @@ func decodeResolved(payload []byte, resolver HistoricalSchemaResolver) (Envelope
 		eventSchema: golem.SchemaDigest(eventSchemaBytes), rowVersion: rowVersion,
 		action: action, causation: CausationID(causationBytes), ordinal: ordinal,
 		beforeIdentity: before, afterIdentity: after, snapshotFields: snapshotFields, deleteState: deleteState, history: history,
+	}
+	if version == DependencyFactVersion {
+		if err := d.dependency(&result, registry); err != nil {
+			return Envelope{}, nil, err
+		}
+	}
+	if d.remaining() != 0 {
+		return Envelope{}, nil, d.fail("trailing bytes")
 	}
 	canonical, err := Encode(result)
 	if err != nil || !bytes.Equal(canonical, payload) {
@@ -654,6 +666,9 @@ func decodePrivateEvidence(metadata, deleteSnapshot []byte, resolver HistoricalS
 	}
 	if snapshot.ModelID() != envelope.model || !sameInventory(snapshot, envelope.snapshotFields) {
 		return Envelope{}, &CodecError{Detail: "delete snapshot field inventory does not match metadata"}
+	}
+	if envelope.dependencyEvidence && !envelope.matchesDependencyBeforeIdentity(snapshot) {
+		return Envelope{}, &CodecError{Detail: "dependency before-image disagrees with primary identity"}
 	}
 	envelope.deleteSnapshot = &snapshot
 	return envelope, nil

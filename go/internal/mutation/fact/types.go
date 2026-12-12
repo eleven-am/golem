@@ -42,21 +42,24 @@ type EventID [16]byte
 type CausationID [16]byte
 
 type Envelope struct {
-	event          EventID
-	generation     golem.SchemaDigest
-	eventSchema    golem.SchemaDigest
-	model          policyir.ModelID
-	action         mutationir.FactAction
-	rowVersion     int64
-	causation      CausationID
-	ordinal        uint32
-	beforeIdentity *mutationdecode.Identity
-	afterIdentity  *mutationdecode.Identity
-	snapshotFields []policyir.FieldID
-	deleteSnapshot *mutationdecode.Row
-	deleteState    mutationir.DeleteSnapshotState
-	history        *PolicyHistoryReference
-	graphCompanion *PolicyHistory
+	event              EventID
+	generation         golem.SchemaDigest
+	eventSchema        golem.SchemaDigest
+	model              policyir.ModelID
+	action             mutationir.FactAction
+	rowVersion         int64
+	causation          CausationID
+	ordinal            uint32
+	beforeIdentity     *mutationdecode.Identity
+	afterIdentity      *mutationdecode.Identity
+	snapshotFields     []policyir.FieldID
+	deleteSnapshot     *mutationdecode.Row
+	deleteState        mutationir.DeleteSnapshotState
+	history            *PolicyHistoryReference
+	graphCompanion     *PolicyHistory
+	dependencyEvidence bool
+	afterKeys          *mutationdecode.Row
+	commit             CommitVisibility
 }
 
 func New(registry *schema.Registry, eventSchema golem.SchemaDigest, event EventID, requirement mutationir.FactRequirement, causation CausationID, ordinal uint32, rowVersion int64, before, after *mutationdecode.Row) (Envelope, error) {
@@ -155,11 +158,17 @@ func (envelope Envelope) FormatVersion() uint16 {
 	if envelope.history != nil {
 		return HistoryFactVersion
 	}
+	if envelope.dependencyEvidence {
+		return DependencyFactVersion
+	}
 	return FormatVersion
 }
 func (envelope Envelope) CodecIdentity() string {
 	if envelope.history != nil {
 		return HistoryFactCodecIdentity
+	}
+	if envelope.dependencyEvidence {
+		return DependencyFactCodecIdentity
 	}
 	return CodecIdentity
 }
