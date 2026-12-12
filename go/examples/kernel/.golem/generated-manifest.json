@@ -86,7 +86,7 @@
     {
       "path": "kernel/zz_golem_registry.gen.go",
       "kind": "registry_go",
-      "contentSha256": "dbc848428b362434b163c8fcb0d4edacedc94bf472cba715b16a161673bb6c59",
+      "contentSha256": "9c1a5d2e891474883dd3a458998a2ccd3cd23087b5d4909f04fb67106a100cdb",
       "modelFingerprint": "44df6dc3236d8771643fd1a3a99f3f59af429a07e0464cc8d3e1df0078a480d6",
       "generationDigest": "1276ce04487641744937df5348a4ebc2b56525885579cd9bf72ef58e49a3c02e",
       "generatorVersion": "p1-v1",

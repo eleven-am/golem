@@ -141,7 +141,8 @@ func prepareScalarProgram[P, A any](request scalarMutationPrepareRequest, stance
 		return mutationsql.Program{}, scalarMutationError(request.operation, scalarMutationInvariant, 0, 0, "runtime mutation limits could not form statement bounds", err)
 	}
 	planning := mutationplan.RootRequest{
-		Stance: stance, Operation: request.operation, Model: request.model,
+		DependencyEvidence: app.eventDependencyEvidence,
+		Stance:             stance, Operation: request.operation, Model: request.model,
 		Registry: app.registry, Policies: policies, Result: request.result,
 		Retry: mutationir.NoRetry, Bounds: bounds, ReadRelationDepth: app.readLimits.plan.MaxRelationDepth,
 	}

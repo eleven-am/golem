@@ -14,6 +14,7 @@ type fieldProjection struct {
 	owner  ir.ModelID
 	all    bool
 	fields map[ir.FieldID]policysql.Field
+	route  *readableRoute
 }
 
 type witnessProjector struct {
@@ -49,6 +50,9 @@ func (projector witnessProjector) project(input ir.Condition, mapping fieldProje
 		constant, err := ir.NewConstant(projector.root, value)
 		return bounds{lower: constant, upper: constant}, err
 	case ir.ConditionFact:
+		if mapping.route != nil {
+			return unknown(projector.root)
+		}
 		_, body, _ := input.Fact()
 		return projector.project(body, mapping)
 	case ir.ConditionLogical:
@@ -79,6 +83,9 @@ func (projector witnessProjector) project(input ir.Condition, mapping fieldProje
 		operand, _ := input.Operand()
 		requirements, err := operator.ValidateShape(operation, operator.Shape{Node: ir.ConditionScalar, FieldType: field.Type, Operand: operand, Mode: mode, Providers: projector.resolver.Providers()})
 		if err != nil {
+			if mapping.route != nil {
+				return unknown(projector.root)
+			}
 			return bounds{}, err
 		}
 		condition, err := ir.NewScalar(projector.root, field.ID, field.Type, operation, mode, operand, requirements)
@@ -89,6 +96,9 @@ func (projector witnessProjector) project(input ir.Condition, mapping fieldProje
 		}
 		return unknown(projector.root)
 	case ir.ConditionRelation:
+		if mapping.route != nil {
+			return projector.readableRelation(input, mapping.route)
+		}
 		return projector.relation(input, mapping)
 	default:
 		return bounds{}, fmt.Errorf("policy observation: unresolved witness condition")

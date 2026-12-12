@@ -88,6 +88,7 @@ const (
 	eventOptionWhere eventOptionKind = iota + 1
 	eventOptionSelect
 	eventOptionRecheck
+	eventOptionReadAfterReady
 )
 
 type eventOptionNode[M any] struct {
@@ -128,15 +129,20 @@ func EventRecheck[M any](interval time.Duration, check func(context.Context) err
 	return eventOption[M]{node: eventOptionNode[M]{kind: eventOptionRecheck, interval: interval, check: check}}
 }
 
+func EventReadAfterReady[M any]() EventOption[M] {
+	return eventOption[M]{node: eventOptionNode[M]{kind: eventOptionReadAfterReady}}
+}
+
 // FrozenEventRequest is the representation-opaque, owned event request used by
 // later P7 runtime layers. It deliberately exposes no transport or publisher
 // capability.
 type FrozenEventRequest struct {
-	model     ModelID
-	where     *FrozenPredicate
-	selection []FieldID
-	interval  time.Duration
-	recheck   func(context.Context) error
+	model          ModelID
+	where          *FrozenPredicate
+	selection      []FieldID
+	interval       time.Duration
+	recheck        func(context.Context) error
+	readAfterReady bool
 }
 
 func RuntimeFreezeEventOptions[M any](descriptor ModelDescriptor[M], options ...EventOption[M]) (FrozenEventRequest, error) {
@@ -205,6 +211,11 @@ func RuntimeFreezeEventOptions[M any](descriptor ModelDescriptor[M], options ...
 				return FrozenEventRequest{}, fmt.Errorf("GOLEM_SUBSCRIPTION_INVALID: recheck requires a check and an interval of at least %s, got %s", minimumEventRecheckInterval, node.interval)
 			}
 			result.interval, result.recheck = node.interval, node.check
+		case eventOptionReadAfterReady:
+			if result.readAfterReady {
+				return FrozenEventRequest{}, fmt.Errorf("GOLEM_SUBSCRIPTION_INVALID: read-after-ready is declared more than once")
+			}
+			result.readAfterReady = true
 		default:
 			return FrozenEventRequest{}, fmt.Errorf("GOLEM_SUBSCRIPTION_INVALID: option %d has an unknown kind", index)
 		}
@@ -245,7 +256,8 @@ func validateEventPredicateRoot(condition FrozenConditionView, storedFields map[
 	}
 }
 
-func (request FrozenEventRequest) ModelID() ModelID { return request.model }
+func (request FrozenEventRequest) ModelID() ModelID     { return request.model }
+func (request FrozenEventRequest) ReadAfterReady() bool { return request.readAfterReady }
 func (request FrozenEventRequest) Where() (FrozenPredicate, bool) {
 	if request.where == nil {
 		return FrozenPredicate{}, false

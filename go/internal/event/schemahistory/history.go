@@ -89,7 +89,7 @@ func (history *History) ResolveFactSchema(reference mutationfact.SchemaReference
 		registry, ok := history.byEventSchema[reference.EventSchema]
 		return registry, reference.EventSchema, ok
 	}
-	if reference.FormatVersion == mutationfact.HistoryFactVersion {
+	if reference.FormatVersion == mutationfact.HistoryFactVersion || reference.FormatVersion == mutationfact.DependencyFactVersion {
 		registry, ok := history.byGeneration[reference.Generation]
 		return registry, reference.EventSchema, ok
 	}

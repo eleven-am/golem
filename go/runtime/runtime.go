@@ -19,6 +19,7 @@ import (
 	eventprovider "github.com/eleven-am/golem/go/internal/event/provider"
 	fulltextruntime "github.com/eleven-am/golem/go/internal/fulltext/runtime"
 	"github.com/eleven-am/golem/go/internal/migration"
+	mutationfact "github.com/eleven-am/golem/go/internal/mutation/fact"
 	"github.com/eleven-am/golem/go/internal/observeexec"
 	"github.com/eleven-am/golem/go/internal/physical"
 	"github.com/eleven-am/golem/go/internal/policy/evaluate"
@@ -47,28 +48,29 @@ import (
 // application's authenticated principal type; A is the actor type consumed by
 // model policy methods.
 type Config[P, A any] struct {
-	ExtensionBindings      golem.RuntimeExtensionBindings
-	Database               *providerapi.Database
-	Embeddings             embedding.Registry
-	Bundle                 golem.SchemaBundle
-	Bindings               golem.ApplicationBindings[A]
-	Descriptors            golem.ApplicationDescriptors
-	ReadLimits             ReadLimits
-	MutationLimits         MutationLimits
-	AnalyticsLimits        AnalyticsLimits
-	EventRegistry          golem.EventRegistry
-	EventFactories         EventFactoryRegistry
-	EventLimits            events.Limits
-	EventTransport         events.EventTransport
-	Observer               observe.Observer
-	CDCAdapters            []events.CDCAdapter
-	ReportEventOperator    events.OperatorAudit
-	HistoricalEventBundles []golem.SchemaBundle
-	AfterCommitError       func(context.Context, golem.AfterCommitFailure)
-	AuditPrincipal         func(P) string
-	ReportScopedQuery      func(context.Context, golem.ScopedAuditRecord)
-	ResolvePrincipal       func(context.Context, P) (A, error)
-	SnapshotPrincipal      func(P) (P, error)
+	ExtensionBindings       golem.RuntimeExtensionBindings
+	Database                *providerapi.Database
+	Embeddings              embedding.Registry
+	Bundle                  golem.SchemaBundle
+	Bindings                golem.ApplicationBindings[A]
+	Descriptors             golem.ApplicationDescriptors
+	ReadLimits              ReadLimits
+	MutationLimits          MutationLimits
+	AnalyticsLimits         AnalyticsLimits
+	EventRegistry           golem.EventRegistry
+	EventFactories          EventFactoryRegistry
+	EventLimits             events.Limits
+	EventTransport          events.EventTransport
+	EventDependencyEvidence bool
+	Observer                observe.Observer
+	CDCAdapters             []events.CDCAdapter
+	ReportEventOperator     events.OperatorAudit
+	HistoricalEventBundles  []golem.SchemaBundle
+	AfterCommitError        func(context.Context, golem.AfterCommitFailure)
+	AuditPrincipal          func(P) string
+	ReportScopedQuery       func(context.Context, golem.ScopedAuditRecord)
+	ResolvePrincipal        func(context.Context, P) (A, error)
+	SnapshotPrincipal       func(P) (P, error)
 	// SnapshotActor transfers ownership of mutable actor shapes into one stable
 	// caller snapshot shared by policy construction and hooks. When omitted,
 	// ForPrincipal accepts only deeply immutable value actors.
@@ -84,6 +86,8 @@ type Config[P, A any] struct {
 }
 
 type App[P, A any] struct {
+	eventDependencyEvidence   bool
+	dependencyWriter          [16]byte
 	extensionBindings         golem.RuntimeExtensionBindings
 	dataIncarnation           golem.DataIncarnation
 	databaseHandle            *providerapi.Database
@@ -353,6 +357,17 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 	}
 	app := &App[P, A]{extensionBindings: config.ExtensionBindings, backend: backend, databaseHandle: databaseHandle, database: database, provider: provider, registry: registry, providers: providers, capabilities: proof, bindings: config.Bindings, descriptors: config.Descriptors, resolvePrincipal: config.ResolvePrincipal, snapshotActor: config.SnapshotActor, policyCache: cache, policyCacheKey: config.PolicyCacheKey, readLimits: readLimits, mutationLimits: mutationLimits, analyticsLimits: analyticsLimits, eventRegistry: config.EventRegistry, eventFactories: config.EventFactories, eventLimits: eventLimits, eventTransport: config.EventTransport, observer: config.Observer, eventSchemas: eventSchemas, eventProvider: providerIdentity, snapshotPrincipal: config.SnapshotPrincipal, subscriptionPrincipalKey: config.SubscriptionPrincipalKey, eventHubs: make(map[golem.ModelID]*subscription.ModelHub[any]), afterCommitError: config.AfterCommitError, auditPrincipal: config.AuditPrincipal, reportScopedQuery: config.ReportScopedQuery, semantic: semanticManager, fulltext: fullTextManager, reviewedUnmanaged: expected.Unmanaged}
 	app.eventObserver = adaptEventObserver(config.Observer, providerIdentity)
+	app.eventDependencyEvidence = config.EventDependencyEvidence
+	if app.eventDependencyEvidence && mutationHistoryWriterVersion != mutationfact.FormatVersion {
+		return nil, events.Failf(events.CodeEventConfig, "dependency evidence requires the ordinary fact writer")
+	}
+	if app.eventDependencyEvidence && events.CapabilitiesOf(app.eventTransport).Scope() == events.TransportScopeProcessLocal {
+		writer, err := newMutationEventID()
+		if err != nil {
+			return nil, err
+		}
+		app.dependencyWriter = [16]byte(writer)
+	}
 	app.dataIncarnation = incarnation
 	app.pages = pages
 	app.invalidations = invalidations

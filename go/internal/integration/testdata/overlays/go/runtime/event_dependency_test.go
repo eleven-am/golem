@@ -12,6 +12,7 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 	mutationdecode "github.com/eleven-am/golem/go/internal/mutation/decode"
 	mutationfact "github.com/eleven-am/golem/go/internal/mutation/fact"
+	mutationir "github.com/eleven-am/golem/go/internal/mutation/ir"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	readplan "github.com/eleven-am/golem/go/internal/read/plan"
 	"github.com/eleven-am/golem/go/internal/subscription"
@@ -134,7 +135,7 @@ func TestDependencyDerivationNamesModelsFieldsAndMembership(t *testing.T) {
 				if filter != nil {
 					conditions = append(conditions, *filter)
 				}
-				found, err := fixture.app.eventDependencies(model, conditions...)
+				found, err := fixture.app.eventDependencies(model, conditions, conditions)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -181,7 +182,7 @@ func TestDependencyDerivationIncludesTheFilterAReadHookAdds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		found, err := fixture.app.eventDependencies(fixture.schema.Comment, conditions...)
+		found, err := fixture.app.eventDependencies(fixture.schema.Comment, conditions, conditions)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -328,6 +329,276 @@ func TestDependencyUpdateOutsideTheWatchedFieldsIsIgnored(t *testing.T) {
 		stream := fixture.subscribeComments(t, "alice")
 		fixture.publishPostEvent(t, golem.EventUpdated, 1, deleteEvalUUID(deleteEvalPublished), deleteEvalUUID(deleteEvalAlice), "published")
 		expectDeleteSilent(t, stream)
+	})
+}
+
+func TestDependencyStreamsRespectSeparatePinnedParents(t *testing.T) {
+	runDeleteEvalProfiles(t, dependencyCommentPolicies(), func(t *testing.T, fixture deleteEvalFixture) {
+		ctx := context.Background()
+		caller := dependencyCaller(t, fixture, "alice")
+		open := func(post byte) golem.EventStream[p7EventOracleValue] {
+			where := golem.EventWhere(fixture.fields.commentPID.Eq(deleteEvalUUID(post)))
+			stream, err := CallerEvents[deleteEvalPrincipal, deleteEvalActor, deleteEvalComment, p7EventOracleValue](ctx, caller, fixture.comments, where)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = stream.Close() })
+			return stream
+		}
+		first, second := open(deleteEvalPublished), open(deleteEvalDraft)
+		fixture.retitlePost(t, deleteEvalPublished, "private")
+		fixture.publishPostEvent(t, golem.EventUpdated, 901, deleteEvalUUID(deleteEvalPublished), deleteEvalUUID(deleteEvalAlice), "published")
+		fixture.awaitSettled(t, golem.EventUpdated, 2)
+		expectStreamEndsWithReason(t, first, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+
+		fixture.retitlePost(t, deleteEvalDraft, "published")
+		fixture.publishCommentEvent(t, golem.EventCreated, 902, deleteEvalUUID(deleteEvalOnDraft), deleteEvalUUID(deleteEvalDraft), "hi")
+		expectDependencyDelivery(t, second, 902)
+	})
+}
+
+func expectDependencyDelivery(t *testing.T, stream golem.EventStream[p7EventOracleValue], id uint16) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	value, err := stream.Recv(ctx)
+	if err != nil {
+		t.Fatalf("stream could not deliver event %x: %v", p7OracleID(id), err)
+	}
+	if value.validated.Metadata().EventID() != p7OracleID(id) {
+		t.Fatalf("received event %x, want %x", value.validated.Metadata().EventID(), p7OracleID(id))
+	}
+}
+
+func TestDependencyPinnedCollectionUsesCommittedDeleteCorrelation(t *testing.T) {
+	runDeleteEvalProfiles(t, dependencyPostPolicies(), func(t *testing.T, fixture deleteEvalFixture) {
+		where := golem.EventWhere(fixture.fields.postID.Eq(deleteEvalUUID(deleteEvalPublished)))
+		stream := fixture.subscribeActor(t, fixture.schema.Post, "alice", where)
+		unrelated := fixture.commentFact(t, 903, 1, deleteEvalOnDraft, deleteEvalDraft)
+		fixture.publishDelete(t, fixture.schema.Comment, fixture.schema.CommentID, 903, unrelated.cells)
+		fixture.awaitSettled(t, golem.EventDeleted, 1)
+		fixture.publishPostEvent(t, golem.EventUpdated, 904, deleteEvalUUID(deleteEvalPublished), deleteEvalUUID(deleteEvalAlice), "published")
+		expectDependencyDelivery(t, stream, 904)
+
+		related := fixture.commentFact(t, 905, 1, deleteEvalOnPub, deleteEvalPublished)
+		fixture.publishDelete(t, fixture.schema.Comment, fixture.schema.CommentID, 905, related.cells)
+		expectStreamEndsWithReason(t, stream, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+	})
+}
+
+func TestDependencyPinnedCollectionIgnoresCommittedCreateUnderAnotherParent(t *testing.T) {
+	policies := dependencyPostPolicies()
+	policies.dependencyEvidence = true
+	runDeleteEvalProfiles(t, policies, func(t *testing.T, fixture deleteEvalFixture) {
+		where := golem.EventWhere(fixture.fields.postID.Eq(deleteEvalUUID(deleteEvalPublished)))
+		stream := fixture.subscribeActor(t, fixture.schema.Post, "alice", where)
+		ctx := startDependencyPublisher(t, fixture)
+		if _, err := SystemCreate(ctx, fixture.app.System(), fixture.comments, golem.GeneratedCreateInput[deleteEvalComment](fixture.schema.Comment,
+			golem.GeneratedCreateFieldValue(fixture.schema.Comment, fixture.fields.commentID, deleteEvalUUID(93)),
+			golem.GeneratedCreateFieldValue(fixture.schema.Comment, fixture.fields.commentPID, deleteEvalUUID(deleteEvalDraft)),
+			golem.GeneratedCreateFieldValue(fixture.schema.Comment, fixture.fields.commentBody, "hello"),
+		)); err != nil {
+			t.Fatal(err)
+		}
+		fixture.awaitSettled(t, golem.EventCreated, 1)
+		fixture.publishPostEvent(t, golem.EventUpdated, 913, deleteEvalUUID(deleteEvalPublished), deleteEvalUUID(deleteEvalAlice), "published")
+		expectDependencyDelivery(t, stream, 913)
+	})
+}
+
+func startDependencyPublisher(t *testing.T, fixture deleteEvalFixture) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() { result <- fixture.app.RunEventPublisher(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case err := <-result:
+			if err != nil {
+				t.Errorf("publisher: %v", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("publisher did not stop")
+		}
+	})
+	return ctx
+}
+
+func TestDependencyPinnedCollectionUsesBothCommittedParentsForMoves(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		comment, to byte
+		resync      bool
+	}{
+		{"unrelated", deleteEvalOnDraft, 94, false},
+		{"into scope", deleteEvalOnDraft, deleteEvalPublished, true},
+		{"out of scope", deleteEvalOnPub, deleteEvalDraft, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			policies := dependencyPostPolicies()
+			policies.dependencyEvidence = true
+			runDeleteEvalProfiles(t, policies, func(t *testing.T, fixture deleteEvalFixture) {
+				table := nestedAcceptanceTable(fixture.app, fixture.schema.Post)
+				fixture.exec(t, `INSERT INTO `+table+` ("id","author_id","title") VALUES (?,?,?)`,
+					mutationResultUUIDText(94), mutationResultUUIDText(deleteEvalBob), "other")
+				where := golem.EventWhere(fixture.fields.postID.Eq(deleteEvalUUID(deleteEvalPublished)))
+				stream := fixture.subscribeActor(t, fixture.schema.Post, "alice", where)
+				ctx := startDependencyPublisher(t, fixture)
+				target := golem.GeneratedUniqueSelectorValue[deleteEvalComment](fixture.schema.Comment, fixture.schema.CommentKey,
+					golem.GeneratedSelectorComponent(fixture.schema.CommentID, deleteEvalUUID(test.comment)))
+				change := golem.GeneratedUpdateInput[deleteEvalComment](fixture.schema.Comment,
+					golem.GeneratedSetFieldValue(fixture.schema.Comment, fixture.fields.commentPID, deleteEvalUUID(test.to)))
+				if _, err := SystemUpdate(ctx, fixture.app.System(), fixture.comments, target, change); err != nil {
+					t.Fatal(err)
+				}
+				if test.resync {
+					expectStreamEndsWithReason(t, stream, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+					return
+				}
+				fixture.awaitSettled(t, golem.EventUpdated, 1)
+				fixture.publishPostEvent(t, golem.EventUpdated, 914, deleteEvalUUID(deleteEvalPublished), deleteEvalUUID(deleteEvalAlice), "published")
+				expectDependencyDelivery(t, stream, 914)
+			})
+		})
+	}
+}
+
+func updateDependencyPostTitle(ctx context.Context, fixture deleteEvalFixture, title string) error {
+	target := golem.GeneratedUniqueSelectorValue[deleteEvalPost](fixture.schema.Post, fixture.schema.PostKey,
+		golem.GeneratedSelectorComponent(fixture.schema.PostID, deleteEvalUUID(deleteEvalPublished)))
+	change := golem.GeneratedUpdateInput[deleteEvalPost](fixture.schema.Post,
+		golem.GeneratedSetFieldValue(fixture.schema.Post, fixture.fields.postTitle, title))
+	_, err := SystemUpdate(ctx, fixture.app.System(), fixture.posts, target, change)
+	return err
+}
+
+func TestDependencyReadAfterReadyIgnoresVisibleCommitAndResyncsForNextCommit(t *testing.T) {
+	policies := deleteEvalPolicies{
+		dependencyEvidence: true,
+		comment: func(fields deleteEvalFields, _ deleteEvalActor) (golem.Predicate[deleteEvalComment], bool) {
+			return fields.commentPost.Is(fields.postTitle.Eq("published").Or(fields.postTitle.Eq("replacement"))), true
+		},
+	}
+	runDeleteEvalProfiles(t, policies, func(t *testing.T, fixture deleteEvalFixture) {
+		ctx := context.Background()
+		if err := updateDependencyPostTitle(ctx, fixture, "replacement"); err != nil {
+			t.Fatal(err)
+		}
+		where := golem.EventWhere(fixture.fields.commentPID.Eq(deleteEvalUUID(deleteEvalPublished)))
+		ordinary := fixture.subscribeComments(t, "alice", where)
+		baseline := fixture.subscribeComments(t, "alice", where, golem.EventReadAfterReady[deleteEvalComment]())
+		if !fixture.liveCommentVisible(t, "alice", deleteEvalOnPub) {
+			t.Fatal("fresh read did not see the replacement post")
+		}
+		startDependencyPublisher(t, fixture)
+		fixture.awaitSettled(t, golem.EventUpdated, 2)
+		expectStreamEndsWithReason(t, ordinary, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+
+		fixture.publishCommentEvent(t, golem.EventCreated, 915, deleteEvalUUID(deleteEvalOnPub), deleteEvalUUID(deleteEvalPublished), "hello")
+		expectDependencyDelivery(t, baseline, 915)
+
+		if err := updateDependencyPostTitle(ctx, fixture, "private"); err != nil {
+			t.Fatal(err)
+		}
+		expectStreamEndsWithReason(t, baseline, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+	})
+}
+
+func TestDependencyDelayedPublicationResyncsAfterSubscriptionStarts(t *testing.T) {
+	runDeleteEvalProfiles(t, dependencyCommentPolicies(), func(t *testing.T, fixture deleteEvalFixture) {
+		if !fixture.liveCommentVisible(t, "alice", deleteEvalOnPub) {
+			t.Fatal("baseline comment is not visible")
+		}
+		rows := fixture.factRows(t, 906, fixture.postUpdate(t, 907, 1, deleteEvalPublished, deleteEvalAlice, "published"))
+		namespace, _ := fixture.app.registry.PhysicalSystemNamespace(fixture.app.eventProvider)
+		inserts, err := mutationfact.RenderInsertsAt(fixture.app.provider, string(namespace), rows, 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tx, err := fixture.app.database.BeginTxx(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback() }()
+		table := nestedAcceptanceTable(fixture.app, fixture.schema.Post)
+		change := `UPDATE ` + table + ` SET "title" = ?, "golem_version" = 7 WHERE "id" = ?`
+		if _, err := tx.Exec(tx.Rebind(change), "private", mutationResultUUIDText(deleteEvalPublished)); err != nil {
+			t.Fatal(err)
+		}
+		for _, insert := range inserts {
+			if _, err := tx.Exec(insert.SQL(), insert.Args()...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+
+		where := golem.EventWhere(fixture.fields.commentPID.Eq(deleteEvalUUID(deleteEvalPublished)))
+		stream := fixture.subscribeComments(t, "alice", where)
+		if fixture.liveCommentVisible(t, "alice", deleteEvalOnPub) {
+			t.Fatal("the read after admission did not observe the committed change")
+		}
+		fixture.publishRows(t, 906, rows)
+		expectStreamEndsWithReason(t, stream, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+	})
+}
+
+func TestDependencyPinnedCollectionUsesBeforeImageOfMovedRow(t *testing.T) {
+	runDeleteEvalProfiles(t, dependencyPostPolicies(), func(t *testing.T, fixture deleteEvalFixture) {
+		where := golem.EventWhere(fixture.fields.postID.Eq(deleteEvalUUID(deleteEvalPublished)))
+		stream := fixture.subscribeActor(t, fixture.schema.Post, "alice", where)
+		table := nestedAcceptanceTable(fixture.app, fixture.schema.Comment)
+		fixture.exec(t, `UPDATE `+table+` SET "post_id" = ?, "golem_version" = 7 WHERE "id" = ?`,
+			mutationResultUUIDText(deleteEvalDraft), mutationResultUUIDText(deleteEvalOnPub))
+		fixture.publishCommentEvent(t, golem.EventUpdated, 908, deleteEvalUUID(deleteEvalOnPub), deleteEvalUUID(deleteEvalPublished), "hello")
+		expectStreamEndsWithReason(t, stream, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+	})
+}
+
+func TestDependencyPinnedCollectionWithoutCommitImageRemainsConservative(t *testing.T) {
+	runDeleteEvalProfiles(t, dependencyPostPolicies(), func(t *testing.T, fixture deleteEvalFixture) {
+		where := golem.EventWhere(fixture.fields.postID.Eq(deleteEvalUUID(deleteEvalPublished)))
+		stream := fixture.subscribeActor(t, fixture.schema.Post, "alice", where)
+		fact := fixture.commentFact(t, 910, 1, deleteEvalOnDraft, deleteEvalDraft)
+		fact.action = mutationir.FactUpdated
+		rows := fixture.factRows(t, 909, fact)
+		fixture.publishRows(t, 909, rows)
+		expectStreamEndsWithReason(t, stream, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+	})
+}
+
+func TestDependencyPinnedCollectionDoesNotUseUnstampedForeignKeyAsProof(t *testing.T) {
+	runDeleteEvalProfiles(t, dependencyPostPolicies(), func(t *testing.T, fixture deleteEvalFixture) {
+		where := golem.EventWhere(fixture.fields.postID.Eq(deleteEvalUUID(deleteEvalPublished)))
+		stream := fixture.subscribeActor(t, fixture.schema.Post, "alice", where)
+		table := nestedAcceptanceTable(fixture.app, fixture.schema.Comment)
+		fixture.exec(t, `UPDATE `+table+` SET "golem_version" = 7 WHERE "id" = ?`, mutationResultUUIDText(deleteEvalOnPub))
+		fixture.exec(t, `UPDATE `+table+` SET "post_id" = ? WHERE "id" = ?`,
+			mutationResultUUIDText(deleteEvalDraft), mutationResultUUIDText(deleteEvalOnPub))
+		fixture.publishCommentEvent(t, golem.EventCreated, 912, deleteEvalUUID(deleteEvalOnPub), deleteEvalUUID(deleteEvalPublished), "hello")
+		expectStreamEndsWithReason(t, stream, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+	})
+}
+
+func TestDependencyChecksCurrentHookBeforeExcludingAFormerlyUnrelatedRow(t *testing.T) {
+	var moved atomic.Bool
+	policies := dependencyCommentPolicies()
+	policies.hook = func(fields deleteEvalFields) golem.Predicate[deleteEvalComment] {
+		post := deleteEvalPublished
+		if moved.Load() {
+			post = deleteEvalDraft
+		}
+		return fields.commentPID.Eq(deleteEvalUUID(post))
+	}
+	runDeleteEvalProfiles(t, policies, func(t *testing.T, fixture deleteEvalFixture) {
+		moved.Store(false)
+		stream := fixture.subscribeComments(t, "alice")
+		moved.Store(true)
+		fixture.retitlePost(t, deleteEvalDraft, "private")
+		fixture.publishPostEvent(t, golem.EventUpdated, 911, deleteEvalUUID(deleteEvalDraft), deleteEvalUUID(deleteEvalBob), "published")
+		expectStreamEndsWithReason(t, stream, events.CodeSubscriptionResync, "")
 	})
 }
 

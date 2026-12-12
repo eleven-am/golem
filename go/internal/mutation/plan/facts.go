@@ -13,6 +13,10 @@ import (
 // ModelEventSchema consumes only compiler-validated registry metadata. It never
 // guesses a snapshot from whatever fields a mutation happened to read.
 func ModelEventSchema(registry *schema.Registry, model policyir.ModelID) (mutationir.FactCodecRequirement, [32]byte, []policyir.FieldID, error) {
+	return ModelEventWriterSchema(registry, model, false)
+}
+
+func ModelEventWriterSchema(registry *schema.Registry, model policyir.ModelID, dependencyEvidence bool) (mutationir.FactCodecRequirement, [32]byte, []policyir.FieldID, error) {
 	if registry == nil {
 		return mutationir.FactCodecRequirement{}, [32]byte{}, nil, fmt.Errorf("P7_RUNTIME_EVENT_SCHEMA: registry is absent")
 	}
@@ -28,7 +32,11 @@ func ModelEventSchema(registry *schema.Registry, model policyir.ModelID) (mutati
 	if err != nil {
 		return mutationir.FactCodecRequirement{}, [32]byte{}, nil, err
 	}
-	codec, err := mutationir.NewFactCodecRequirement(mutationfact.FormatVersion, mutationfact.CodecIdentity, [32]byte(registry.GenerationDigest()))
+	version, identity := mutationfact.FormatVersion, mutationfact.CodecIdentity
+	if dependencyEvidence {
+		version, identity = mutationfact.DependencyFactVersion, mutationfact.DependencyFactCodecIdentity
+	}
+	codec, err := mutationir.NewFactCodecRequirement(version, identity, [32]byte(registry.GenerationDigest()))
 	if err != nil {
 		return mutationir.FactCodecRequirement{}, [32]byte{}, nil, err
 	}
@@ -50,7 +58,7 @@ type factInventory struct {
 	snapshot    []policyir.FieldID
 }
 
-func deriveFactInventory(registry *schema.Registry, model policyir.ModelID) (factInventory, error) {
+func deriveFactInventory(registry *schema.Registry, model policyir.ModelID, dependencyEvidence bool) (factInventory, error) {
 	if registry == nil {
 		return factInventory{}, fmt.Errorf("active model registry is absent")
 	}
@@ -62,7 +70,7 @@ func deriveFactInventory(registry *schema.Registry, model policyir.ModelID) (fac
 	if !metadata.SubscriptionsEnabled() {
 		return inventory, nil
 	}
-	codec, eventSchema, snapshot, err := ModelEventSchema(registry, model)
+	codec, eventSchema, snapshot, err := ModelEventWriterSchema(registry, model, dependencyEvidence)
 	if err != nil {
 		return factInventory{}, err
 	}
@@ -87,7 +95,7 @@ func BeforeSnapshotOperation(operation mutationir.Operation) bool {
 }
 
 func ModelFactRequirement(registry *schema.Registry, model policyir.ModelID, operation mutationir.Operation) (mutationir.FactRequirement, error) {
-	inventory, err := deriveFactInventory(registry, model)
+	inventory, err := deriveFactInventory(registry, model, false)
 	if err != nil {
 		return mutationir.FactRequirement{}, err
 	}

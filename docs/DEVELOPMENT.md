@@ -15,6 +15,7 @@ or dated task ledgers. Historical release notes and proposals remain in Git.
 - [System-owned fields](#system-fields)
 - [Mutation row locks](#row-locks)
 - [Continuation envelopes](#continuations)
+- [Ordinary subscription dependencies](#ordinary-subscription-dependencies)
 - [Policy fact authority](#fact-authority)
 - [Static policy templates](#scope-contracts)
 - [Compatibility procedures](#compatibility)
@@ -492,10 +493,11 @@ public Go modules and the installed CLI, then merge the browser version bump.
 The client workflow publishes automatically on client changes reaching `main`;
 its package-version commit must remain separate until the Go release is ready.
 
-Current documented releases are Go 0.11.1 and browser client 0.3.7. The Go release
-requires Go 1.26.11 or later. Automatic writers remain V3; staged V4 verification
-does not activate V4 in a released application. After a V4 commit, rollback must
-retain V4 readers. NAS measurements and production rollout remain unverified.
+Current documented releases are Go 0.11.2 and browser client 0.3.7. The Go release
+uses the Go 1.26.12 toolchain. Automatic writers remain V3; staged V4 verification
+does not activate V4 in a released application. Dependency evidence uses the
+opt-in V5 writer. Keep compatible readers while the outbox or a backup contains
+V4 or V5 facts. NAS measurements and production rollout remain unverified.
 
 <a id="system-fields"></a>
 
@@ -911,6 +913,44 @@ Reducing the configured maximum lifetime also rejects existing envelopes whose
 original lifetime exceeds the new maximum. Configuration material is copied
 into immutable cipher state.
 <!-- /chapter:continuations -->
+
+<a id="ordinary-subscription-dependencies"></a>
+
+## Ordinary subscription dependencies
+
+The subscription planner keeps each relation path when grouping ordinary
+dependency watches by model. Policy observation projects necessary root policy
+and filter conditions through the path's correlation keys. It accepts portable
+UUID and integer correlations and projects a positive to-one predicate through
+the matching hop. An unproven path keeps the model watch conservative. Named
+facts use their own historical authority and routing.
+
+The runtime skips an otherwise needed resync only when the applicable committed
+fact images exclude every path. It uses the recorded before-image, after
+identity, and V5 private after keys. Mutation planning requests these keys
+for scalar, batch and nested writes. External CDC can provide them from the
+source change image and replays use the stored fact format. A live row read
+with a matching version is insufficient because an external write can change
+the key before CDC assigns a new row version. Before applying an exclusion the
+runtime revalidates the subscription's bound policy and hook observation.
+Invalidation and existing errors still terminate streams through the runtime.
+
+The optional Go read-after-ready contract captures its cutoff after all
+sources attach. Each member shares its stream's cutoff, and candidates arriving
+during admission wait in a bounded list of transaction markers. Other stream
+failures bypass that list. Ordinary dependency resyncs can be suppressed for a
+visible commit only after fresh policy and hook authority agree. The user guide
+describes the fresh read that establishes the application's baseline.
+
+The producer attaches a private app-instance identity and a transaction marker
+at outbox flush. PostgreSQL uses the top-level transaction ID and the
+admission snapshot's active transaction list. SQLite reserves a slot in the
+existing transactional counter, so allocating a marker can leave a gap in
+public row versions. A missing, foreign, or oversized visibility proof preserves
+recovery. V5 lives within the existing outbox columns and outer event envelope.
+Its writer is opt-in. The reader validates V5 against its exact producer
+generation and preserves V3 and V4 decoding. Historical authority remains owned
+by the V4 policy history path.
 
 <!-- chapter:fact-authority -->
 <a id="fact-authority"></a>

@@ -2,6 +2,7 @@ package registry
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"go/ast"
 	"go/format"
@@ -15,12 +16,20 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/eleven-am/golem/go/events"
+	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	fulltextcontract "github.com/eleven-am/golem/go/internal/fulltext/contract"
+	"github.com/eleven-am/golem/go/internal/integration/testproviders"
 	"github.com/eleven-am/golem/go/internal/physical"
+	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	semanticcontract "github.com/eleven-am/golem/go/internal/semantic/contract"
 	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
+	"github.com/eleven-am/golem/go/observe"
+	"github.com/eleven-am/golem/go/provider"
+	"github.com/eleven-am/golem/go/runtime/testdata/p10operations"
 )
 
 func TestEmitShellMatchesFinalCallerABI(t *testing.T) {
@@ -333,6 +342,180 @@ func TestEmitApplicationRegistryDeterministic(t *testing.T) {
 	}
 	if strings.Contains(source, "func init(") {
 		t.Fatal("registry emitted global init registration")
+	}
+}
+
+func TestEmitSurfaceForwardsDependencyEvidenceForSubscriptions(t *testing.T) {
+	spec := modelcodegen.PackageSpec{ImportPath: "example.test/app", PackageName: "app"}
+	const modelID ir.ModelID = "10000000000000000000000000000000"
+	model := ir.ModelIR{Models: []ir.ModelDeclIR{{
+		ID: modelID, Go: ir.GoNamedTypeIR{PackagePath: spec.ImportPath, Name: "Item"}, LogicalName: "Item",
+	}}}
+	for _, subscribed := range []bool{false, true} {
+		generated, err := EmitSurface(SurfaceRequest{
+			AppPackage: spec, ModelPackages: []modelcodegen.PackageSpec{spec},
+			Actor: ir.GoNamedTypeIR{PackagePath: spec.ImportPath, Name: "Actor"}, Model: model,
+			Contract: ir.ContractIR{Models: []ir.ModelContractIR{{ModelID: modelID, Subscriptions: subscribed}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, fragment := range []string{
+			"EventDependencyEvidence",
+			"engineConfig.EventDependencyEvidence = config.EventDependencyEvidence",
+		} {
+			if strings.Contains(string(generated.Source), fragment) != subscribed {
+				t.Errorf("subscriptions=%t: unexpected presence of %q", subscribed, fragment)
+			}
+		}
+	}
+}
+
+type registryEventObserver func(observe.Observation)
+
+func (observer registryEventObserver) ObserveGolem(_ context.Context, event observe.Observation) {
+	observer(event)
+}
+
+func TestGeneratedOpenUsesCommittedKeysAndReadAfterReady(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	backend := testproviders.SQLite()
+	pool, err := backend.Open(ctx, "file:"+filepath.Join(t.TempDir(), "events.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	database := (*provider.Database)(testproviders.Adopt(pool, providerhandle.Metadata{
+		Provider: golem.SQLite, MaximumOpen: 4, MaximumIdle: 4,
+	}))
+	t.Cleanup(func() { _ = database.Close() })
+	for _, provider := range p10operations.GolemGeneratedSchemaBundle().Providers() {
+		if provider.Provider() != golem.SQLite {
+			continue
+		}
+		schema, err := physical.CanonicalDecode(provider.Schema().Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := backend.ApplyInitial(ctx, pool, schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	primary, unrelated, destination := golem.UUID{15: 1}, golem.UUID{15: 2}, golem.UUID{15: 3}
+	for _, id := range []golem.UUID{primary, unrelated, destination} {
+		if _, err := pool.ExecContext(ctx, `INSERT INTO "teams" ("id","owner") VALUES (?,?)`, id.String(), "alice"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	transport, err := events.NewMemoryTransport(events.MemoryLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	evaluated := make(chan struct{}, 16)
+	inviteModel := p10operations.GolemGeneratedInviteDescriptor.Metadata().ModelID()
+	app, err := p10operations.Open(ctx, p10operations.Config[p10operations.Principal]{
+		Database: database, EventTransport: transport, EventDependencyEvidence: true,
+		ReportEventOperator: func(context.Context, events.OperatorAuditRecord) {},
+		AfterCommitError: func(_ context.Context, failure golem.AfterCommitFailure) {
+			t.Errorf("after-commit hook failed: %v", failure)
+		},
+		ResolvePrincipal: func(_ context.Context, principal p10operations.Principal) (p10operations.Actor, error) {
+			return p10operations.Actor{ID: principal.ID}, nil
+		},
+		Observer: registryEventObserver(func(value observe.Observation) {
+			if value.ModelID() == inviteModel && value.Operation() == observe.OperationSubscriptionSuppression {
+				select {
+				case evaluated <- struct{}{}:
+				default:
+				}
+			}
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	teams, invites := p10operations.Teams, p10operations.Invites
+	createInvite := func(id, team golem.UUID, email string) {
+		t.Helper()
+		if _, err := app.System().Invites.Create(ctx, invites.Create(invites.ID.Create(id), invites.TeamID.Create(team),
+			invites.Owner.Create("alice"), invites.Email.Create(email), invites.Status.Create("open"))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	moveInvite := func(id, team golem.UUID) {
+		t.Helper()
+		if _, err := app.System().Invites.Update(ctx, invites.ByID.Value(id), invites.Update(invites.TeamID.Set(team))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	baselineID, unrelatedID := golem.UUID{15: 4}, golem.UUID{15: 5}
+	createInvite(baselineID, primary, "baseline@example.test")
+	caller, err := app.ForPrincipal(ctx, p10operations.Principal{ID: "alice", Valid: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinned := teams.ID.Eq(primary).And(teams.Invites.Some(invites.Status.Eq("open")))
+	ordinary, err := caller.Teams.Events(ctx, golem.EventWhere(pinned))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ordinary.Close()
+	stream, err := caller.Teams.Events(ctx, golem.EventWhere(pinned), golem.EventReadAfterReady[p10operations.Team]())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	if count, err := caller.Teams.Count(ctx, golem.Where(pinned)); err != nil || count != 1 {
+		t.Fatalf("fresh baseline read = %d, %v", count, err)
+	}
+	publisher, stop := context.WithCancel(ctx)
+	result := make(chan error, 1)
+	go func() { result <- app.RunEventPublisher(publisher) }()
+	defer func() {
+		stop()
+		select {
+		case err := <-result:
+			if err != nil {
+				t.Errorf("publisher: %v", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("publisher did not stop")
+		}
+	}()
+	awaitInvite := func() {
+		t.Helper()
+		select {
+		case <-evaluated:
+		case <-ctx.Done():
+			t.Fatal("the invite notice was not evaluated")
+		}
+	}
+	awaitInvite()
+	awaitInvite()
+	expectGeneratedDependencyResync(t, ctx, ordinary)
+
+	createInvite(unrelatedID, unrelated, "unrelated@example.test")
+	awaitInvite()
+	moveInvite(unrelatedID, destination)
+	awaitInvite()
+	if _, err := app.System().Teams.Update(ctx, teams.ByID.Value(primary), teams.Update(teams.Owner.Set("alice"))); err != nil {
+		t.Fatal(err)
+	}
+	event, err := stream.Recv(ctx)
+	if err != nil || event.ID() != primary || event.Metadata().Action() != golem.EventUpdated {
+		t.Fatalf("stream did not survive the delayed and unrelated invite notices: %v", err)
+	}
+	moveInvite(baselineID, destination)
+	expectGeneratedDependencyResync(t, ctx, stream)
+}
+
+func expectGeneratedDependencyResync(t *testing.T, ctx context.Context, stream golem.EventStream[p10operations.TeamEvent]) {
+	t.Helper()
+	_, err := stream.Recv(ctx)
+	code, _ := events.CodeOf(err)
+	reason, _ := events.ReasonOf(err)
+	if code != events.CodeSubscriptionResync || reason != events.ReasonDependencyChanged {
+		t.Fatalf("expected dependency resync, got %v", err)
 	}
 }
 

@@ -121,7 +121,9 @@ func renderNestedScalarNode[P, A any](app *App[P, A], stance mutationir.Stance, 
 		return mutationsql.Program{}, err
 	}
 	if completeResult {
-		before, after, imageErr := mutationplan.DeriveNodeImages(mutationplan.NodeImageRequest{Registry: app.registry, Node: input, Result: result})
+		before, after, imageErr := mutationplan.DeriveNodeImages(mutationplan.NodeImageRequest{
+			Registry: app.registry, Node: input, Result: result, DependencyEvidence: app.eventDependencyEvidence,
+		})
 		if imageErr != nil {
 			return mutationsql.Program{}, imageErr
 		}
@@ -183,7 +185,7 @@ func renderNestedScalarNode[P, A any](app *App[P, A], stance mutationir.Stance, 
 	}
 	planInput := mutationir.PlanInput{Stance: stance, Graph: graph, Result: result, Providers: []mutationir.ProviderRequirement{requirement}, Retry: mutationir.NoRetry, Bounds: bounds, SemanticIndexed: modelSemanticIndexed(app.registry, node.ModelID())}
 	if node.Fact().Enabled() {
-		codec, _, _, codecErr := mutationplan.ModelEventSchema(app.registry, node.ModelID())
+		codec, _, _, codecErr := mutationplan.ModelEventWriterSchema(app.registry, node.ModelID(), app.eventDependencyEvidence)
 		if codecErr != nil {
 			return mutationsql.Program{}, codecErr
 		}
@@ -315,7 +317,7 @@ func executeNestedBatchNode[P, A any](ctx context.Context, app *App[P, A], bindi
 	result, _ := mutationir.NewImageRequirements(node.ModelID(), nil, nil)
 	planInput := mutationir.PlanInput{Stance: stance, Graph: graph, Result: result, Providers: []mutationir.ProviderRequirement{requirement}, Retry: mutationir.NoRetry, Bounds: bounds, SemanticIndexed: modelSemanticIndexed(app.registry, node.ModelID())}
 	if node.Fact().Enabled() {
-		codec, _, _, codecErr := mutationplan.ModelEventSchema(app.registry, node.ModelID())
+		codec, _, _, codecErr := mutationplan.ModelEventWriterSchema(app.registry, node.ModelID(), app.eventDependencyEvidence)
 		if codecErr != nil {
 			return mutationnested.ApplyResult{}, codecErr
 		}
@@ -473,7 +475,7 @@ func prepareNestedCompilationWithHookOwnedDeferral[P, A any](app *App[P, A], pol
 	if err != nil {
 		return mutationnested.Result{}, err
 	}
-	request := mutationplan.RootRequest{Stance: stance, Operation: operation, Model: policyir.ModelID(input.ModelID()), Registry: app.registry, Policies: policies, ReadRelationDepth: app.readLimits.plan.MaxRelationDepth, Result: anchorResult, Retry: mutationir.NoRetry, Bounds: bounds}
+	request := mutationplan.RootRequest{Stance: stance, Operation: operation, Model: policyir.ModelID(input.ModelID()), Registry: app.registry, Policies: policies, ReadRelationDepth: app.readLimits.plan.MaxRelationDepth, Result: anchorResult, Retry: mutationir.NoRetry, Bounds: bounds, DependencyEvidence: app.eventDependencyEvidence}
 	runtimeValues := newMutationRuntimeValues()
 	if len(snapshots) != 0 && snapshots[0] != nil {
 		runtimeValues = snapshots[0]
@@ -532,7 +534,8 @@ func prepareNestedCompilationWithHookOwnedDeferral[P, A any](app *App[P, A], pol
 	rootInput := nestedNodeInput(root)
 	built, err := mutationnested.Build(mutationnested.Request{
 		Root: rootInput, Mutations: input.Relations(), Stance: stance, Registry: app.registry, Policies: policies, ReadRelationDepth: app.readLimits.plan.MaxRelationDepth,
-		MaxDepth: uint16(app.mutationLimits.nestedDepth), MaxRows: uint32(app.mutationLimits.touchedRows),
+		DependencyEvidence: app.eventDependencyEvidence,
+		MaxDepth:           uint16(app.mutationLimits.nestedDepth), MaxRows: uint32(app.mutationLimits.touchedRows),
 		HookInventory: func(model policyir.ModelID) mutationplan.HookInventory {
 			if stance != mutationir.Caller {
 				return mutationplan.HookInventory{}
@@ -1539,7 +1542,8 @@ func (transaction *systemNestedTransaction[P, A]) compileNestedHookReplacement(r
 	}
 	built, err := mutationnested.Build(mutationnested.Request{
 		Root: root, Mutations: []golem.FrozenNestedMutation{frozen}, Stance: mutationir.Caller,
-		Registry: transaction.app.registry, Policies: transaction.policies, ReadRelationDepth: transaction.app.readLimits.plan.MaxRelationDepth,
+		DependencyEvidence: transaction.app.eventDependencyEvidence,
+		Registry:           transaction.app.registry, Policies: transaction.policies, ReadRelationDepth: transaction.app.readLimits.plan.MaxRelationDepth,
 		HookInventory: func(model policyir.ModelID) mutationplan.HookInventory {
 			return mutationHookInventory(transaction.app.bindings, golem.ModelID(model))
 		},
@@ -1582,7 +1586,8 @@ func (transaction *systemNestedTransaction[P, A]) compileBeforeParentHookReplace
 		return mutationnested.Result{}, mutationnested.SubtreeReplacement{}, err
 	}
 	request := mutationplan.RootRequest{
-		Stance: mutationir.Caller, Operation: mutationir.Create, Model: original.ModelID(), Registry: transaction.app.registry, Policies: transaction.policies, ReadRelationDepth: transaction.app.readLimits.plan.MaxRelationDepth,
+		DependencyEvidence: transaction.app.eventDependencyEvidence,
+		Stance:             mutationir.Caller, Operation: mutationir.Create, Model: original.ModelID(), Registry: transaction.app.registry, Policies: transaction.policies, ReadRelationDepth: transaction.app.readLimits.plan.MaxRelationDepth,
 		Create: &bound, Result: result, Retry: mutationir.NoRetry, Hooks: mutationHookInventory(transaction.app.bindings, transformed.ModelID()),
 	}
 	request.AuthorizedRuntimeFields = make([]policyir.FieldID, len(ownedFields))
@@ -1606,6 +1611,7 @@ func (transaction *systemNestedTransaction[P, A]) compileBeforeParentHookReplace
 	root.BeforeParent, root.RuntimeReplacement, root.RuntimeSource = true, true, slot
 	built, err := mutationnested.Build(mutationnested.Request{
 		Root: root, Mutations: input.Relations(), Stance: mutationir.Caller, Registry: transaction.app.registry, Policies: transaction.policies, ReadRelationDepth: transaction.app.readLimits.plan.MaxRelationDepth,
+		DependencyEvidence: transaction.app.eventDependencyEvidence,
 		HookInventory: func(model policyir.ModelID) mutationplan.HookInventory {
 			return mutationHookInventory(transaction.app.bindings, golem.ModelID(model))
 		},
@@ -1677,7 +1683,8 @@ func (transaction *systemNestedTransaction[P, A]) compileExactHookReplacement(so
 		return nil, mutationnested.SubtreeReplacement{}, err
 	}
 	request := mutationplan.RootRequest{
-		Stance: mutationir.Caller, Model: model, Registry: transaction.app.registry, Policies: transaction.policies, ReadRelationDepth: transaction.app.readLimits.plan.MaxRelationDepth,
+		DependencyEvidence: transaction.app.eventDependencyEvidence,
+		Stance:             mutationir.Caller, Model: model, Registry: transaction.app.registry, Policies: transaction.policies, ReadRelationDepth: transaction.app.readLimits.plan.MaxRelationDepth,
 		Result: result, Retry: mutationir.NoRetry,
 		Hooks: mutationHookInventory(transaction.app.bindings, transformed.ModelID()),
 	}
@@ -1738,7 +1745,8 @@ func (transaction *systemNestedTransaction[P, A]) compileExactHookReplacement(so
 	if len(relations) != 0 {
 		built, buildErr := mutationnested.Build(mutationnested.Request{
 			Root: rootInput, Mutations: relations, Stance: mutationir.Caller,
-			Registry: transaction.app.registry, Policies: transaction.policies, ReadRelationDepth: transaction.app.readLimits.plan.MaxRelationDepth,
+			DependencyEvidence: transaction.app.eventDependencyEvidence,
+			Registry:           transaction.app.registry, Policies: transaction.policies, ReadRelationDepth: transaction.app.readLimits.plan.MaxRelationDepth,
 			HookInventory: func(model policyir.ModelID) mutationplan.HookInventory {
 				return mutationHookInventory(transaction.app.bindings, golem.ModelID(model))
 			},

@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.11.1`
+**Go module:** `go/v0.11.2`
 **TypeScript / React client:** `0.3.7`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -8,11 +8,11 @@ chapters for a Go application. The Prisma/NestJS backend has its own section,
 packages and upgrade requirements; its APIs and guarantees are not interchangeable
 with the Go module. The browser client described here targets the Go live protocol.
 
-Use Go 1.26.11 or later and matching CLI/library versions. Install the Go module:
+Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.1
-go get github.com/eleven-am/golem/go@v0.11.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.2
+go get github.com/eleven-am/golem/go@v0.11.2
 ```
 
 Add the provider the application opens at the same version: `provider/sqlite`,
@@ -66,11 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.2
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.11.1
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.1
+go get github.com/eleven-am/golem/go@v0.11.2
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.2
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -2813,6 +2813,14 @@ stream instead of leaving stale rows visible.
 - **What does not.** An update that changes only fields the stream does not read
   is ignored. So is a change to a row the subscriber could read neither before
   nor after, because an unreadable row is indistinguishable from a missing one.
+  When a read rule or filter pins a key along the relationship, Golem can also
+  rule out a change whose relation keys place it outside the stream's scope.
+  For example, a comment stream filtered by `Comments.PostID.Eq(postID)` can
+  ignore access changes to a different post. For an update, both the previous
+  and new keys must rule out a connection. With the dependency evidence writer
+  enabled, create and update facts can carry the committed relation keys in
+  addition to the row identity. With an unbounded path or missing relation
+  evidence, Golem keeps the conservative resync behavior.
   A row that is created or deleted ends the stream only when the stream reaches
   that model through a to-many relation; for a to-one relation the child rows
   that referenced it have their own events. An update whose before-image was not
@@ -2827,6 +2835,9 @@ stream instead of leaving stale rows visible.
   no output of its own. Each event of that model costs one judgement per such
   member and shares the one snapshot read of the event (see [Who receives a
   created or updated event](#application-who-receives-a-created-or-updated-event)).
+  Before a relation bound can suppress a resync, Golem checks the current
+  principal, policy and read hooks against the bound used when opening the
+  stream.
 - **If it cannot be watched.** A source that fails or a read that fails ends the
   stream with the code that failure carries (`RESYNC`, `SOURCE_CLOSED` or
   `REVALIDATION`) rather than leaving it open and unwatched.
@@ -2834,6 +2845,27 @@ stream instead of leaving stale rows visible.
   cache and ends every open event stream with `GOLEM_SUBSCRIPTION_RESYNC` and no
   reason. A client reopens its streams and so picks up the new policies; this is
   also how access that broadened reaches a stream.
+
+Set `EventDependencyEvidence: true` in the generated app config or in
+`runtime.Config` when calling the runtime directly. With a process-local
+transport, pass `golem.EventReadAfterReady[Model]()` to `Events` when you can
+establish a fresh baseline. Wait for `Events` to return, then read the current state from
+the same database outside any earlier transaction. Replace the old baseline on
+every reconnect and apply subsequent events to that fresh view. If the read
+fails, close the stream and retry the whole sequence.
+
+Golem can suppress a delayed dependency resync when it proves the commit was
+visible at admission and both the write and stream belong to the same running
+app. Legacy facts, CDC notices, and notices from a previous app instance retain
+conservative timing behavior. Streams opened without this option use their
+usual resync behavior.
+
+The dependency evidence writer produces V5 private outbox facts. Update every
+publisher, subscriber, and backup/restore reader sharing the database before
+enabling the writer. New readers can still consume V3 and V4. To turn off new
+V5 writes, disable the writer option and retain updated readers for existing
+V5 facts. Rolling back to a reader that only supports V3/V4 requires that no
+V5 facts remain in the outbox or in any backup that reader needs to open.
 
 <a id="application-row-versions"></a>
 
@@ -3554,6 +3586,12 @@ schema. The publisher blocks each one with
 deliver it first: follow the [outbox-drain runbook](#upgrading-draining-the-event-outbox)
 on the old compatible build. A bundle generated by an older golem is refused
 in `HistoricalEventBundles` when its contract format is no longer supported.
+
+V5 facts require the exact bundle that produced them, even when regeneration
+changes the generation digest and leaves the event schema compatible. Supply
+the retained producer bundle through `HistoricalEventBundles`, or drain those
+events with the producer build before deploying the new generation. Keep the
+producer bundles needed to restore backups that retain V5 facts.
 
 **go/v0.9.0 retained-reader window:** go/v0.9.0 verifies
 v0.8.8 Contract7 metadata through a frozen historical reader for event bundles
@@ -7583,6 +7621,36 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
+### go/v0.11.2
+
+Upgrade the core, selected provider, and CLI together. This example uses SQLite.
+Use `provider/postgresql` for PostgreSQL.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.11.2
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.2
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.2
+```
+
+Regenerate with your existing schema and output options, then run `golem check`
+and `golem doctor` against your configured database.
+
+For Go event streams, `EventDependencyEvidence: true` in the generated app
+config lets Golem use committed relation keys. A share created under an unrelated
+parent, or moved between two unrelated parents, can leave a stream pinned to a
+different parent open. A move involving the pinned parent can still cause a resync.
+
+With a process-local transport, pass `golem.EventReadAfterReady[Model]()` and
+establish a fresh baseline after `Events` returns. Golem can then suppress a
+delayed resync for a same-app commit already visible in that baseline.
+See [event dependencies](#application-a-stream-that-reads-another-model) for the read sequence.
+
+The default outbox writer stays on V3. Before enabling the V5 writer, upgrade
+every publisher, subscriber, and backup/restore reader that shares the database.
+Readers must continue to support V5 as long as an outbox or a backup they open
+can contain V5 facts. Retain the [producer bundles](#application-events-written-before-a-regeneration)
+needed to decode those facts after regeneration.
+
 ### go/v0.11.1
 
 Update the core, selected provider and CLI together to v0.11.1, then regenerate
@@ -7608,8 +7676,7 @@ Upgrade the core, selected providers and CLI together, then regenerate using
 those matching builds and the application's existing schema/output options:
 
 ```sh
-go get github.com/eleven-am/golem/go@v0.11.1
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.1
+go get github.com/eleven-am/golem/go@v0.11.1 github.com/eleven-am/golem/go/provider/sqlite@v0.11.1
 go install github.com/eleven-am/golem/go/cmd/golem@v0.11.1
 ```
 

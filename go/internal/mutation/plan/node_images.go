@@ -5,6 +5,7 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	mutationfact "github.com/eleven-am/golem/go/internal/mutation/fact"
 	mutationir "github.com/eleven-am/golem/go/internal/mutation/ir"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	"github.com/eleven-am/golem/go/internal/policy/schema"
@@ -18,6 +19,7 @@ type NodeImageRequest struct {
 	Node                  mutationir.NodeInput
 	Result                mutationir.ImageRequirements
 	PrivateDeleteSnapshot []policyir.FieldID
+	DependencyEvidence    bool
 }
 
 // DeriveNodeImages collects every direct and relation-traversing dependency
@@ -86,6 +88,7 @@ func DeriveNodeImages(request NodeImageRequest) (mutationir.ImageRequirements, m
 	if BeforeSnapshotOperation(node.Operation) {
 		before.addFields(request.PrivateDeleteSnapshot...)
 	}
+	after.addFields(dependencyAfterFields(request.DependencyEvidence && model.SubscriptionsEnabled(), request.Registry, node)...)
 	if request.Result.ModelID() != (policyir.ModelID{}) {
 		if node.Operation == mutationir.Delete {
 			if err := before.addImage(request.Result); err != nil {
@@ -103,6 +106,18 @@ func DeriveNodeImages(request NodeImageRequest) (mutationir.ImageRequirements, m
 	}
 	afterResult, err := after.build()
 	return beforeResult, afterResult, err
+}
+
+func dependencyAfterFields(enabled bool, registry *schema.Registry, node mutationir.NodeInput) []policyir.FieldID {
+	if !enabled {
+		return nil
+	}
+	switch node.Operation {
+	case mutationir.Create, mutationir.Update, mutationir.UpdateMany, mutationir.Connect, mutationir.Disconnect, mutationir.SetRelation:
+		return mutationfact.DependencyKeyFields(registry, node.Model)
+	default:
+		return nil
+	}
 }
 
 func needsPersistedHookSnapshot(hooks []mutationir.HookRequirement) bool {

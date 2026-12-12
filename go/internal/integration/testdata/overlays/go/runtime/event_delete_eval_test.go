@@ -48,10 +48,11 @@ type deleteEvalFields struct {
 }
 
 type deleteEvalPolicies struct {
-	user    func(deleteEvalFields, deleteEvalActor) (golem.Predicate[deleteEvalUser], bool)
-	post    func(deleteEvalFields, deleteEvalActor) (golem.Predicate[deleteEvalPost], bool)
-	comment func(deleteEvalFields, deleteEvalActor) (golem.Predicate[deleteEvalComment], bool)
-	hook    func(deleteEvalFields) golem.Predicate[deleteEvalComment]
+	dependencyEvidence bool
+	user               func(deleteEvalFields, deleteEvalActor) (golem.Predicate[deleteEvalUser], bool)
+	post               func(deleteEvalFields, deleteEvalActor) (golem.Predicate[deleteEvalPost], bool)
+	comment            func(deleteEvalFields, deleteEvalActor) (golem.Predicate[deleteEvalComment], bool)
+	hook               func(deleteEvalFields) golem.Predicate[deleteEvalComment]
 
 	postUnavailable *atomic.Bool
 	postTitleRule   func(deleteEvalFields, deleteEvalActor) golem.Predicate[deleteEvalPost]
@@ -256,7 +257,7 @@ func newDeleteEvalFixture(t *testing.T, database *sqlx.DB, provider golem.Provid
 	transport := &p7SignalledTransport{EventTransport: memory, subscribed: make(chan struct{})}
 	app, err := Open(ctx, Config[deleteEvalPrincipal, deleteEvalActor]{
 		Database: p8RuntimeTestDatabase(database, provider), Bundle: schemaFixture.Bundle, Bindings: bindings, Descriptors: descriptors,
-		EventRegistry: eventRegistry, EventFactories: factoryRegistry, EventTransport: transport,
+		EventRegistry: eventRegistry, EventFactories: factoryRegistry, EventTransport: transport, EventDependencyEvidence: policies.dependencyEvidence,
 		ReportEventOperator: func(context.Context, events.OperatorAuditRecord) {},
 		ResolvePrincipal: func(_ context.Context, principal deleteEvalPrincipal) (deleteEvalActor, error) {
 			if policies.resolveFails != nil && policies.resolveFails.Load() {

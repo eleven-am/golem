@@ -26,9 +26,10 @@ import (
 // path used by the transactional outbox publisher. It defines no CDC wire
 // format and accepts no caller-supplied schema, generation, or encoded bytes.
 type cdcEventEncoder struct {
-	registry *schema.Registry
-	history  *eventSchemaHistory
-	limits   eventcodec.Limits
+	dependencyEvidence bool
+	registry           *schema.Registry
+	history            *eventSchemaHistory
+	limits             eventcodec.Limits
 }
 
 func newCDCEventEncoder(registry *schema.Registry, history *eventSchemaHistory, maximumEncodedBytes int) (*cdcEventEncoder, error) {
@@ -85,6 +86,23 @@ func (encoder *cdcEventEncoder) EncodeCDC(ctx context.Context, input eventcdc.En
 	)
 	if err != nil {
 		return eventcdc.Encoded{}, fmt.Errorf("P7_CDC_FACT: %w", err)
+	}
+	factFormat := input.FactFormat
+	if factFormat == 0 {
+		factFormat = mutationfact.FormatVersion
+		if encoder.dependencyEvidence {
+			factFormat = mutationfact.DependencyFactVersion
+		}
+	}
+	switch factFormat {
+	case mutationfact.FormatVersion:
+	case mutationfact.DependencyFactVersion:
+		fact, err = fact.WithDependencyEvidence(encoder.registry, after)
+		if err != nil {
+			return eventcdc.Encoded{}, fmt.Errorf("P7_CDC_FACT: %w", err)
+		}
+	default:
+		return eventcdc.Encoded{}, events.Failure(events.CodeCDCInvalid)
 	}
 	row, err := fact.OutboxRow(input.RecordedAt)
 	if err != nil {

@@ -92,18 +92,20 @@ func (binding *executionBinding) notifyQueue() {
 }
 
 type executionMutationConfig struct {
-	faults           providerfault.Classifier
-	enabled          bool
-	provider         policyir.Provider
-	registry         *schema.Registry
-	eventSchemas     *eventSchemaHistory
-	limits           normalizedMutationLimits
-	afterCommitError func(context.Context, golem.AfterCommitFailure)
-	invalidate       func()
-	eventObserver    events.Observer
-	outboxNamespace  string
-	queueWake        func()
-	eventWake        func()
+	dependencyEvidence bool
+	dependencyWriter   [16]byte
+	faults             providerfault.Classifier
+	enabled            bool
+	provider           policyir.Provider
+	registry           *schema.Registry
+	eventSchemas       *eventSchemaHistory
+	limits             normalizedMutationLimits
+	afterCommitError   func(context.Context, golem.AfterCommitFailure)
+	invalidate         func()
+	eventObserver      events.Observer
+	outboxNamespace    string
+	queueWake          func()
+	eventWake          func()
 	// flushSemantic writes the transaction's semantic marks and schedules their
 	// drain on the same executor the outbox rows use. It is nil only for an
 	// execution that owns no application.
@@ -288,6 +290,7 @@ func mutationConfig[P, A any](app *App[P, A], execution *executionBinding) execu
 	}
 	namespace, _ := app.registry.PhysicalSystemNamespace(publicProvider)
 	return executionMutationConfig{
+		dependencyEvidence: app.eventDependencyEvidence, dependencyWriter: app.dependencyWriter,
 		faults: app.backend, enabled: true, provider: app.provider, limits: app.mutationLimits,
 		registry: app.registry, eventSchemas: app.eventSchemas,
 		afterCommitError: app.afterCommitError, invalidate: execution.invalidateExecution,

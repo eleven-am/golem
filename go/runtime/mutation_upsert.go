@@ -162,7 +162,8 @@ func prepareRootUpsert[P, A any](request rootUpsertPrepareRequest, stance mutati
 		retry = mutationir.CallerTransactionNoReplay
 	}
 	planning := mutationplan.RootRequest{
-		Stance: stance, Operation: mutationir.Upsert, Model: request.model,
+		DependencyEvidence: app.eventDependencyEvidence,
+		Stance:             stance, Operation: mutationir.Upsert, Model: request.model,
 		Registry: app.registry, Policies: policies,
 		Target: &boundTarget, Create: &boundCreate, Update: &boundUpdate,
 		Result: request.result, Retry: retry, Bounds: bounds, ReadRelationDepth: app.readLimits.plan.MaxRelationDepth,

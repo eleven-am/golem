@@ -518,6 +518,7 @@ golem.(*FrozenAnalyticsRequest).Skip func() (int, bool)
 golem.(*FrozenAnalyticsRequest).Take func() (int, bool)
 golem.(*FrozenAnalyticsRequest).Where func() (FrozenPredicate, bool)
 golem.(*FrozenEventRequest).ModelID func() ModelID
+golem.(*FrozenEventRequest).ReadAfterReady func() bool
 golem.(*FrozenEventRequest).Recheck func() (time.Duration, func(context.Context) error, bool)
 golem.(*FrozenEventRequest).Selection func() []FieldID
 golem.(*FrozenEventRequest).Where func() (FrozenPredicate, bool)
@@ -1292,6 +1293,7 @@ golem.(FrozenAnalyticsRequest).Skip func() (int, bool)
 golem.(FrozenAnalyticsRequest).Take func() (int, bool)
 golem.(FrozenAnalyticsRequest).Where func() (FrozenPredicate, bool)
 golem.(FrozenEventRequest).ModelID func() ModelID
+golem.(FrozenEventRequest).ReadAfterReady func() bool
 golem.(FrozenEventRequest).Recheck func() (time.Duration, func(context.Context) error, bool)
 golem.(FrozenEventRequest).Selection func() []FieldID
 golem.(FrozenEventRequest).Where func() (FrozenPredicate, bool)
@@ -2081,6 +2083,7 @@ golem.EventMetadata comparable
 golem.EventMetadata type struct
 golem.EventModelMetadata type struct
 golem.EventOption[M any] type interface {} sealed
+golem.EventReadAfterReady func[M any]() EventOption[M]
 golem.EventRecheck func[M any](time.Duration, func(context.Context) error) EventOption[M]
 golem.EventRegistry type struct
 golem.EventSchemaDigest comparable
@@ -4782,7 +4785,7 @@ runtime.CallerUpsert func[P any, A any, M any](context.Context, *Caller[P, A], g
 runtime.CallerUpsertVersioned func[P any, A any, M any](context.Context, *Caller[P, A], golem.ModelDescriptor[M], golem.MutationTarget[M], golem.ConcurrencyExpectation, golem.CreateInput[M], golem.UpdateInput[M], ...golem.Projection[M]) (golem.Row[M], error)
 runtime.CallerVectors func[P any, A any, M any](context.Context, *Caller[P, A], golem.ModelDescriptor[M], string, ...golem.UniqueSelectorValue[M]) ([]golem.ReadValue[embedding.QueryVector], error)
 runtime.Caller[P any, A any] type struct
-runtime.Config unkeyed literal {ExtensionBindings, Database, Embeddings, Bundle, Bindings, Descriptors, ReadLimits, MutationLimits, AnalyticsLimits, EventRegistry, EventFactories, EventLimits, EventTransport, Observer, CDCAdapters, ReportEventOperator, HistoricalEventBundles, AfterCommitError, AuditPrincipal, ReportScopedQuery, ResolvePrincipal, SnapshotPrincipal, SnapshotActor, Queue, QueueFailed, PolicyCache, PolicyCacheKey, SubscriptionPrincipalKey, Pages}
+runtime.Config unkeyed literal {ExtensionBindings, Database, Embeddings, Bundle, Bindings, Descriptors, ReadLimits, MutationLimits, AnalyticsLimits, EventRegistry, EventFactories, EventLimits, EventTransport, EventDependencyEvidence, Observer, CDCAdapters, ReportEventOperator, HistoricalEventBundles, AfterCommitError, AuditPrincipal, ReportScopedQuery, ResolvePrincipal, SnapshotPrincipal, SnapshotActor, Queue, QueueFailed, PolicyCache, PolicyCacheKey, SubscriptionPrincipalKey, Pages}
 runtime.Config.AfterCommitError field func(context.Context, golem.AfterCommitFailure)
 runtime.Config.AnalyticsLimits field AnalyticsLimits
 runtime.Config.AuditPrincipal field func(P) string
@@ -4792,6 +4795,7 @@ runtime.Config.CDCAdapters field []events.CDCAdapter
 runtime.Config.Database field *provider.Database
 runtime.Config.Descriptors field golem.ApplicationDescriptors
 runtime.Config.Embeddings field embedding.Registry
+runtime.Config.EventDependencyEvidence field bool
 runtime.Config.EventFactories field EventFactoryRegistry
 runtime.Config.EventLimits field events.Limits
 runtime.Config.EventRegistry field golem.EventRegistry
