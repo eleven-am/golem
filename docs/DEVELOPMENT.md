@@ -463,21 +463,36 @@ Starting with the 0.10 module layout, coordinated Go releases also require
 `go/provider/sqlite/vX.Y.Z`, `go/provider/postgresql/vX.Y.Z`,
 `go/internal/tooling/vX.Y.Z` and `go/cmd/golem/vX.Y.Z` at the same tested commit.
 The private integration module is repository verification tooling and is not
-an application dependency. The core `go/v*` tag starts the coordinated Go CI
-run; sibling module tags refer to the same tested commit and do not repeat that
-full run. All Go release namespaces are excluded from the Prisma publisher.
-Push sibling tags in batches of at most three, then the core tag separately;
-GitHub suppresses push workflows when more than three tags are pushed together.
-Verify that every tag push succeeded before querying public module versions.
-Publish/verify the core and selected providers,
-then private tooling and the CLI; do not announce the set while any required
-module version is unavailable. The CLI retains both providers.
+an application dependency. The CLI retains both providers. All Go release
+namespaces are excluded from the Prisma publisher.
+
+- **PR.** CI runs the full affected suites against GitHub's PR merge checkout.
+  The checkout must have the same tree as the PR head. If CI asks you to update
+  the branch, bring it up to date with its base and let the new run finish.
+  A new run cancels an older in-progress run for the same PR.
+- **Main.** CI checks that the signed squash merge has the exact tree verified
+  by the merged PR's passing CI run. It runs the full suites if it cannot prove
+  that match, including on the first rollout or when the workflows or scripts
+  change. `Go vulncheck` still runs on the exact main commit. Wait for
+  `Main verification` and `Go vulncheck` to pass before tagging.
+- **Go tag.** Push the four sibling tags in batches of at most three, then push
+  the core tag separately. GitHub suppresses push workflows for more than
+  three tags in one push. The core tag starts the release checks, which confirm
+  all five tags resolve to the checked main commit, verify the public modules
+  and checksums, and smoke-test a clean install of the published CLI. If the
+  modules have not reached the proxy by the end of the retry, rerun the tag
+  workflow once they are available. If a partial main CI rerun leaves a required
+  check missing from the latest attempt, use **Re-run all jobs**. Announce the
+  release after the tag workflow passes and every module is available.
+
+Scheduled vulnerability scans still run independently. Use a manual CI run
+when you need to run the full suites on demand.
 
 1. Update the appropriate package/lockfile versions and guide requirements.
    For Go, use matching CLI/library builds and state any generated-contract,
    migration, outbox, queue-storage or rollback boundary in the upgrade chapter.
-2. Run the checks required by that surface. Go tags require the release gate and
-   vulnerability scan; client releases require both workspace builds, type checks
+2. Run the checks required by that surface. Go releases use the PR, main, and tag
+   checks above. Client releases require both workspace builds, type checks
    and tests. Check packed declarations against the minimum supported TanStack
    versions with compatible React and TypeScript peers, strict peer resolution
    and full declaration checking. Preserve signing and repository protections.
