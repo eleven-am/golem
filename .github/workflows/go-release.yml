@@ -1,0 +1,27 @@
+name: Go release checks
+
+on:
+  push:
+    tags: ["go/v*"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    name: Verify published Go modules
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - name: Verify release provenance and the installed CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/verify-go-release.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_REF_NAME"
