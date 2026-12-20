@@ -493,7 +493,7 @@ public Go modules and the installed CLI, then merge the browser version bump.
 The client workflow publishes automatically on client changes reaching `main`;
 its package-version commit must remain separate until the Go release is ready.
 
-Current documented releases are Go 0.11.2 and browser client 0.3.7. The Go release
+Current documented releases are Go 0.11.3 and browser client 0.3.7. The Go release
 uses the Go 1.26.12 toolchain. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. Dependency evidence uses the
 opt-in V5 writer. Keep compatible readers while the outbox or a backup contains

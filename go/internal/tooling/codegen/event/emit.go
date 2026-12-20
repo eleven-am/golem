@@ -103,34 +103,44 @@ func emitPackage(spec modelcodegen.PackageSpec, models []ir.ModelDeclIR, contrac
 			fields[field.ID] = field
 		}
 		identityFields := make([]ir.FieldIR, len(contract.Event.Schema.IdentityFields))
+		identityTypes := make([]string, len(identityFields))
+		enumLocalPrefix := ""
 		for index, eventField := range contract.Event.Schema.IdentityFields {
 			field, exists := fields[eventField.FieldID]
 			if !exists || field.Scalar == nil || eventField.FieldID != model.PrimaryKey.Fields[index] {
 				return File{}, fmt.Errorf("event codegen: model %s identity metadata disagrees with primary key", model.ID)
 			}
+			valueType, err := logicalGoType(field.Scalar.Type, enums, imports, golemAlias)
+			if err != nil {
+				return File{}, err
+			}
 			identityFields[index] = field
+			identityTypes[index] = valueType
+			if field.Scalar.Type.Kind == ir.TypeEnum {
+				enumLocalPrefix = "golemEventIdentity"
+			}
+		}
+		inputName := "input"
+		if enumLocalPrefix != "" {
+			for _, valueType := range identityTypes {
+				for strings.HasPrefix(valueType, enumLocalPrefix) {
+					enumLocalPrefix += "_"
+				}
+			}
+			inputName = enumLocalPrefix + "Input"
 		}
 		payloadName := model.Go.Name + "Event"
 		identityName := model.Go.Name + "EventIdentity"
 		if len(identityFields) == 1 {
-			valueType, err := logicalGoType(identityFields[0].Scalar.Type, enums, imports, golemAlias)
-			if err != nil {
-				return File{}, err
-			}
-			fmt.Fprintf(&body, "type %s = %s\n\n", identityName, valueType)
+			fmt.Fprintf(&body, "type %s = %s\n\n", identityName, identityTypes[0])
 		} else {
 			fmt.Fprintf(&body, "type %s struct {\n", identityName)
-			for _, field := range identityFields {
-				valueType, err := logicalGoType(field.Scalar.Type, enums, imports, golemAlias)
-				if err != nil {
-					return File{}, err
-				}
-				fmt.Fprintf(&body, "\t%s %s\n", privateName(field.GoName), valueType)
+			for index, field := range identityFields {
+				fmt.Fprintf(&body, "\t%s %s\n", privateName(field.GoName), identityTypes[index])
 			}
 			body.WriteString("}\n\n")
-			for _, field := range identityFields {
-				valueType, _ := logicalGoType(field.Scalar.Type, enums, imports, golemAlias)
-				fmt.Fprintf(&body, "func (identity %s) %s() %s { return %s }\n", identityName, field.GoName, valueType, cloneExpression("identity."+privateName(field.GoName), field.Scalar.Type))
+			for index, field := range identityFields {
+				fmt.Fprintf(&body, "func (identity %s) %s() %s { return %s }\n", identityName, field.GoName, identityTypes[index], cloneExpression("identity."+privateName(field.GoName), field.Scalar.Type))
 			}
 			body.WriteByte('\n')
 		}
@@ -166,34 +176,41 @@ func emitPackage(spec modelcodegen.PackageSpec, models []ir.ModelDeclIR, contrac
 		fmt.Fprintf(&body, "type %s struct{}\n\n", factoryName)
 		fmt.Fprintf(&body, "func (%s) ModelID() %s.ModelID { return %s }\n", factoryName, golemAlias, modelID)
 		fmt.Fprintf(&body, "func (%s) EventSchemaDigest() %s.EventSchemaDigest { return %s }\n", factoryName, golemAlias, schemaDigest)
-		fmt.Fprintf(&body, "func (%s) Build(input %s.ValidatedEvent) (any, error) {\n", factoryName, runtimeAlias)
-		body.WriteString("\tmetadata := input.Metadata()\n")
-		fmt.Fprintf(&body, "\tif metadata.ModelID() != (%s) || input.ResolvedEventSchemaDigest() != (%s) { return nil, fmt.Errorf(\"GOLEM_EVENT_CODEC: validated event metadata disagrees with generated schema\") }\n", modelID, schemaDigest)
-		body.WriteString("\tvalues := input.IdentityValues()\n")
-		fmt.Fprintf(&body, "\tif len(values) != %d { return nil, fmt.Errorf(\"GOLEM_EVENT_CODEC: validated event identity has %%d components; want %d\", len(values)) }\n", len(identityFields), len(identityFields))
-		componentNames := make([]string, len(identityFields))
+		fmt.Fprintf(&body, "func (%s) Build(%s %s.ValidatedEvent) (any, error) {\n", factoryName, inputName, runtimeAlias)
 		for index, field := range identityFields {
-			valueType, typeErr := logicalGoType(field.Scalar.Type, enums, imports, golemAlias)
-			if typeErr != nil {
-				return File{}, typeErr
+			if field.Scalar.Type.Kind == ir.TypeEnum {
+				fmt.Fprintf(&body, "\ttype %s%d = %s\n", enumLocalPrefix, index, identityTypes[index])
 			}
-			componentNames[index] = fmt.Sprintf("component%d", index)
-			fmt.Fprintf(&body, "\t%s, ok := values[%d].(%s)\n\tif !ok { return nil, fmt.Errorf(\"GOLEM_EVENT_CODEC: validated event identity component %d has the wrong Go type\") }\n", componentNames[index], index, valueType, index)
+		}
+		fmt.Fprintf(&body, "\tmetadata := %s.Metadata()\n", inputName)
+		fmt.Fprintf(&body, "\tif metadata.ModelID() != (%s) || %s.ResolvedEventSchemaDigest() != (%s) { return nil, fmt.Errorf(\"GOLEM_EVENT_CODEC: validated event metadata disagrees with generated schema\") }\n", modelID, inputName, schemaDigest)
+		fmt.Fprintf(&body, "\tvalues := %s.IdentityValues()\n", inputName)
+		fmt.Fprintf(&body, "\tif len(values) != %d { return nil, fmt.Errorf(\"GOLEM_EVENT_CODEC: validated event identity has %%d components; want %d\", len(values)) }\n", len(identityFields), len(identityFields))
+		identityExpressions := make([]string, len(identityFields))
+		for index, field := range identityFields {
+			component := fmt.Sprintf("component%d", index)
+			identityExpressions[index] = component
+			assertionType := identityTypes[index]
+			if field.Scalar.Type.Kind == ir.TypeEnum {
+				assertionType = "string"
+				identityExpressions[index] = fmt.Sprintf("%s%d(%s)", enumLocalPrefix, index, component)
+			}
+			fmt.Fprintf(&body, "\t%s, ok := values[%d].(%s)\n\tif !ok { return nil, fmt.Errorf(\"GOLEM_EVENT_CODEC: validated event identity component %d has the wrong Go type\") }\n", component, index, assertionType, index)
 			if field.Scalar.Type.Kind == ir.TypeBytes || field.Scalar.Type.Kind == ir.TypeScalarList {
-				fmt.Fprintf(&body, "\t%s = %s\n", componentNames[index], cloneExpression(componentNames[index], field.Scalar.Type))
+				fmt.Fprintf(&body, "\t%s = %s\n", component, cloneExpression(component, field.Scalar.Type))
 			}
 		}
 		if len(identityFields) == 1 {
-			fmt.Fprintf(&body, "\tidentity := %s\n", componentNames[0])
+			fmt.Fprintf(&body, "\tidentity := %s\n", identityExpressions[0])
 		} else {
 			fmt.Fprintf(&body, "\tidentity := %s{\n", identityName)
 			for index, field := range identityFields {
-				fmt.Fprintf(&body, "\t\t%s: %s,\n", privateName(field.GoName), componentNames[index])
+				fmt.Fprintf(&body, "\t\t%s: %s,\n", privateName(field.GoName), identityExpressions[index])
 			}
 			body.WriteString("\t}\n")
 		}
 		fmt.Fprintf(&body, "\tvar entity %s.Row[%s]\n\tentityPresent := false\n", golemAlias, model.Go.Name)
-		fmt.Fprintf(&body, "\tif runtimeEntity, present := input.Entity(); present {\n\t\ttyped, err := %s.RuntimeTypedReadRow(%s, runtimeEntity)\n\t\tif err != nil { return nil, fmt.Errorf(\"GOLEM_EVENT_CODEC: validated event entity: %%w\", err) }\n\t\tentity, entityPresent = typed, true\n\t}\n", golemAlias, "GolemGenerated"+model.Go.Name+"Descriptor")
+		fmt.Fprintf(&body, "\tif runtimeEntity, present := %s.Entity(); present {\n\t\ttyped, err := %s.RuntimeTypedReadRow(%s, runtimeEntity)\n\t\tif err != nil { return nil, fmt.Errorf(\"GOLEM_EVENT_CODEC: validated event entity: %%w\", err) }\n\t\tentity, entityPresent = typed, true\n\t}\n", inputName, golemAlias, "GolemGenerated"+model.Go.Name+"Descriptor")
 		fmt.Fprintf(&body, "\treturn %s{metadata: metadata, identity: identity, entity: entity, entityPresent: entityPresent}, nil\n}\n\n", payloadName)
 		factories = append(factories, factoryName+"{}")
 	}
