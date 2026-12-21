@@ -14,6 +14,7 @@ import (
 type Config struct {
 	Logger        *standardslog.Logger
 	QueueCapacity int
+	Level         func(observe.Observation) standardslog.Level
 }
 
 type Adapter struct {
@@ -24,7 +25,11 @@ func New(config Config) (*Adapter, error) {
 	if config.Logger == nil {
 		return nil, errors.New("GOLEM_OBSERVE_SLOG_CONFIG: logger is required")
 	}
-	dispatcher, err := observe.NewDispatcher(sink{logger: config.Logger}, observe.DispatcherConfig{QueueCapacity: config.QueueCapacity})
+	if config.Level == nil {
+		config.Level = defaultLevel
+	}
+	target := sink{logger: config.Logger, level: config.Level}
+	dispatcher, err := observe.NewDispatcher(target, observe.DispatcherConfig{QueueCapacity: config.QueueCapacity})
 	if err != nil {
 		return nil, err
 	}
@@ -53,11 +58,23 @@ func (adapter *Adapter) Shutdown(ctx context.Context) error {
 
 type sink struct {
 	logger *standardslog.Logger
+	level  func(observe.Observation) standardslog.Level
+}
+
+func defaultLevel(value observe.Observation) standardslog.Level {
+	switch value.Outcome() {
+	case observe.OutcomeSuccess, observe.OutcomeSuppressed:
+		return standardslog.LevelDebug
+	case observe.OutcomeFailure, observe.OutcomeOverflow:
+		return standardslog.LevelWarn
+	default:
+		return standardslog.LevelInfo
+	}
 }
 
 func (target sink) ObserveGolem(ctx context.Context, value observe.Observation) {
 	record := adapterinternal.Normalize(value)
-	target.logger.LogAttrs(ctx, standardslog.LevelInfo, adapterinternal.SlogMessage,
+	target.logger.LogAttrs(ctx, target.level(value), adapterinternal.SlogMessage,
 		standardslog.String(adapterinternal.AttributeNames[0], record.Kind),
 		standardslog.String(adapterinternal.AttributeNames[1], record.Phase),
 		standardslog.String(adapterinternal.AttributeNames[2], record.Outcome),

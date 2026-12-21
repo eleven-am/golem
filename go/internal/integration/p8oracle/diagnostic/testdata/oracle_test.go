@@ -373,6 +373,7 @@ func diagnosticTelemetry(t *testing.T) {
 
 	var slogOutput safeBuffer
 	logger := standardslog.New(standardslog.NewJSONHandler(&slogOutput, &standardslog.HandlerOptions{
+		Level: standardslog.LevelDebug,
 		ReplaceAttr: func(_ []string, attribute standardslog.Attr) standardslog.Attr {
 			if attribute.Key == standardslog.TimeKey {
 				return standardslog.Attr{}
@@ -487,8 +488,13 @@ func assertSlogShape(t *testing.T, encoded []byte) {
 		if err := json.Unmarshal(line, &record); err != nil {
 			t.Fatalf("decode slog record=%q: %v", line, err)
 		}
-		if record["msg"] != "golem.observation.v1" || record["level"] != "INFO" || len(record) != 16 {
+		if record["msg"] != "golem.observation.v1" || len(record) != 16 {
 			t.Fatalf("unexpected slog shape=%v", record)
+		}
+		switch record["level"] {
+		case "DEBUG", "INFO", "WARN":
+		default:
+			t.Fatalf("unexpected slog level %v", record["level"])
 		}
 		for key := range record {
 			if !allowed[key] {

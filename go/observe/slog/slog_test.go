@@ -2,7 +2,9 @@ package slog
 
 import (
 	"context"
+	"encoding/json"
 	standardslog "log/slog"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -88,4 +90,147 @@ func TestSlogAdapterRequiresLogger(t *testing.T) {
 	if _, err := New(Config{}); err == nil {
 		t.Fatal("nil logger accepted")
 	}
+}
+
+func TestSlogAdapterDefaultsByOutcome(t *testing.T) {
+	cases := []struct {
+		outcome observe.Outcome
+		level   standardslog.Level
+	}{
+		{observe.OutcomeSuccess, standardslog.LevelDebug},
+		{observe.OutcomeSuppressed, standardslog.LevelDebug},
+		{observe.OutcomeRetrying, standardslog.LevelInfo},
+		{observe.OutcomeCancelled, standardslog.LevelInfo},
+		{observe.OutcomeRefused, standardslog.LevelInfo},
+		{observe.OutcomeFailure, standardslog.LevelWarn},
+		{observe.OutcomeOverflow, standardslog.LevelWarn},
+	}
+	for _, test := range cases {
+		t.Run(string(test.outcome), func(t *testing.T) {
+			handler := &captureHandler{ready: make(chan struct{}, 1)}
+			adapter := newTestAdapter(t, Config{Logger: standardslog.New(handler)})
+			emitTestOutcome(adapter, test.outcome)
+			assertSlogLevel(t, handler, test.level)
+		})
+	}
+}
+
+func TestSlogAdapterUsesConfiguredLevel(t *testing.T) {
+	handler := &captureHandler{ready: make(chan struct{}, 1)}
+	adapter := newTestAdapter(t, Config{
+		Logger: standardslog.New(handler),
+		Level: func(value observe.Observation) standardslog.Level {
+			if value.Kind() == observe.KindRead && value.Outcome() == observe.OutcomeSuccess {
+				return standardslog.LevelError
+			}
+			return standardslog.LevelDebug
+		},
+	})
+	emitTestOutcome(adapter, observe.OutcomeSuccess)
+	assertSlogLevel(t, handler, standardslog.LevelError)
+}
+
+func assertSlogLevel(t *testing.T, handler *captureHandler, want standardslog.Level) {
+	t.Helper()
+	select {
+	case <-handler.ready:
+	case <-time.After(time.Second):
+		t.Fatal("slog record not delivered")
+	}
+	handler.mu.Lock()
+	defer handler.mu.Unlock()
+	if len(handler.records) != 1 {
+		t.Fatalf("record count = %d, want 1", len(handler.records))
+	}
+	if got := handler.records[0].Level; got != want {
+		t.Fatalf("level = %s, want %s", got, want)
+	}
+}
+
+type slogOutput chan []byte
+
+func (output slogOutput) Write(value []byte) (int, error) {
+	output <- slices.Clone(value)
+	return len(value), nil
+}
+
+func TestSlogAdapterHonorsJSONHandlerThreshold(t *testing.T) {
+	type logRecord struct {
+		Outcome observe.Outcome `json:"golem.outcome"`
+		Level   string          `json:"level"`
+	}
+	cases := []struct {
+		level standardslog.Level
+		want  []logRecord
+	}{
+		{standardslog.LevelInfo, []logRecord{
+			{observe.OutcomeRetrying, "INFO"},
+			{observe.OutcomeFailure, "WARN"},
+			{observe.OutcomeOverflow, "WARN"},
+		}},
+		{standardslog.LevelWarn, []logRecord{
+			{observe.OutcomeFailure, "WARN"},
+			{observe.OutcomeOverflow, "WARN"},
+		}},
+	}
+	for _, test := range cases {
+		t.Run(test.level.String(), func(t *testing.T) {
+			outcomes := []observe.Outcome{
+				observe.OutcomeSuccess, observe.OutcomeSuppressed, observe.OutcomeRetrying,
+				observe.OutcomeFailure, observe.OutcomeOverflow,
+			}
+			output := make(slogOutput, len(outcomes))
+			handler := standardslog.NewJSONHandler(output, &standardslog.HandlerOptions{Level: test.level})
+			adapter := newTestAdapter(t, Config{Logger: standardslog.New(handler)})
+			for _, outcome := range outcomes {
+				emitTestOutcome(adapter, outcome)
+			}
+			deadline := time.NewTimer(time.Second)
+			defer deadline.Stop()
+			var records []logRecord
+			for {
+				select {
+				case raw := <-output:
+					var record logRecord
+					if err := json.Unmarshal(raw, &record); err != nil {
+						t.Fatal(err)
+					}
+					records = append(records, record)
+					if record.Outcome == observe.OutcomeOverflow {
+						if !slices.Equal(records, test.want) {
+							t.Fatalf("observations = %v, want %v", records, test.want)
+						}
+						return
+					}
+				case <-deadline.C:
+					t.Fatalf("overflow observation did not reach the handler, received %v", records)
+				}
+			}
+		})
+	}
+}
+
+func newTestAdapter(t *testing.T, config Config) *Adapter {
+	t.Helper()
+	adapter, err := New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if err := adapter.Shutdown(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	return adapter
+}
+
+func emitTestOutcome(adapter *Adapter, outcome observe.Outcome) {
+	internalvalue.Emit(adapter, internalvalue.Value{
+		KindValue:      string(observe.KindRead),
+		PhaseValue:     string(observe.PhaseFinish),
+		OperationValue: string(observe.OperationReadFindMany),
+		OutcomeValue:   string(outcome),
+	})
 }
