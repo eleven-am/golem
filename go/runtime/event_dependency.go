@@ -306,6 +306,13 @@ func (plan eventDependencyPlan) fingerprint() (policyir.Fingerprint, error) {
 	return result, nil
 }
 
+func (state *callerEventSubscription[P]) observationResync(reason events.Reason) error {
+	if state.factObservation != nil {
+		return events.Failure(events.CodeSubscriptionResync)
+	}
+	return events.FailureWithReason(events.CodeSubscriptionResync, reason, "")
+}
+
 func (app *App[P, A]) recheckFactObservation(ctx context.Context, fresh *Caller[P, A], state *callerEventSubscription[P]) (eventDependencyPlan, error) {
 	if state.factObservation == nil {
 		return eventDependencyPlan{}, events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonCoverageLost, "")
@@ -325,7 +332,7 @@ func (app *App[P, A]) recheckDependencyObservation(ctx context.Context, fresh *C
 	if fingerprint != expected {
 		// This is an authorization/observation change, not evidence that a
 		// hidden dependency changed within the actor's current authority.
-		return eventDependencyPlan{}, events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonAuthorizationChanged, "")
+		return eventDependencyPlan{}, state.observationResync(events.ReasonAuthorizationChanged)
 	}
 	return current, nil
 }

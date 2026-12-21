@@ -4,13 +4,13 @@ filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
-github.com/eleven-am/golem/go v0.11.5 h1:UGBKBySH2yeePKoxsS4vtgnlX6GfxbE7jyj6bMu06nM=
+github.com/eleven-am/golem/go v0.11.5 h1:y5jFA52IKqg1VXMrdpr6nSvzQLpaKPjlW5omw0Xa+VU=
 github.com/eleven-am/golem/go v0.11.5/go.mod h1:L3pkEtxE5r9n9CiY4B3l2KLYSmHbaDiko5YZbzlPIyU=
-github.com/eleven-am/golem/go/internal/tooling v0.11.5 h1:5kOXkGJxJvleLvrq8bbNrJgvF2FMHUkyY6V9keC/KC8=
+github.com/eleven-am/golem/go/internal/tooling v0.11.5 h1:ngdxdZ231bfmt3/7DPDabGtQqizyb5azqrzWAVezAnU=
 github.com/eleven-am/golem/go/internal/tooling v0.11.5/go.mod h1:Ewzu/kM5tQVOcvUf6gnbnPueeH/n++c+N4N2w8vUD7o=
-github.com/eleven-am/golem/go/provider/postgresql v0.11.5 h1:TzPAqB61XKB9K20KXiztor0f5T9utquk/Bo1tu09oCs=
+github.com/eleven-am/golem/go/provider/postgresql v0.11.5 h1:C56i0l8B3LdROwOOYcipPBK8A9RSRs5BJju996H0flU=
 github.com/eleven-am/golem/go/provider/postgresql v0.11.5/go.mod h1:gj5LqDbHMSs5xI0JqFRR+LlaZoM0N8J/NcwxVD/28C4=
-github.com/eleven-am/golem/go/provider/sqlite v0.11.5 h1:fqu6yl1KjMlT9Gklp3tycb+nRlL+q65IrUDkHzQ594s=
+github.com/eleven-am/golem/go/provider/sqlite v0.11.5 h1:vsp2WkXjw3JqHFyPfvXZzPcgklzNon64JwjF4J1vB/c=
 github.com/eleven-am/golem/go/provider/sqlite v0.11.5/go.mod h1:1oZlxms+MvOtzUD//EUF15mwc1H/M6/BuD3DUPb0Rh8=
 github.com/go-sql-driver/mysql v1.11.0 h1:0dFnuu2mR7g+8Smo/rL18y1WnTLgVrHttzSahf20Gb4=
 github.com/go-sql-driver/mysql v1.11.0/go.mod h1:evJsoGjlO/9BFsnfXyjtluDYb3OSGzPNOnUaBl/2Dao=
