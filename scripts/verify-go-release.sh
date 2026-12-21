@@ -15,7 +15,7 @@ unset GH_TOKEN
 
 release_scratch=$(mktemp -d "${TMPDIR:-/tmp}/golem-release-check.XXXXXXXX")
 trap 'rm -rf -- "$release_scratch"' EXIT
-export GOWORK=off GOENV=off GOTOOLCHAIN=local GOFLAGS=-p=1 GOMAXPROCS="${GOMAXPROCS:-2}"
+export GOWORK=off GOENV=off GOTOOLCHAIN=local GOFLAGS='-p=1 -modcacherw' GOMAXPROCS="${GOMAXPROCS:-2}"
 export GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org
 export GOPRIVATE='' GONOPROXY=none GONOSUMDB=none GOINSECURE=''
 export GOMODCACHE="$release_scratch/modcache" GOBIN="$release_scratch/bin"
