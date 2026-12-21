@@ -212,7 +212,7 @@ func (app *App[P, A]) resolveDeleteEvidence(ctx context.Context, caller *Caller[
 
 func (app *App[P, A]) unverifiableDelete(ctx context.Context, state *callerEventSubscription[P], action golem.EventAction) (subscription.Evaluation[any], bool, error) {
 	events.Observe(app.eventObserver, ctx, state.model, action, events.ObservationSuppression, events.OutcomeSuppressed, events.SuppressionDeletionUnverifiable, 0, 0, 0, 0, 1)
-	return subscription.Evaluation[any]{}, false, events.Failure(events.CodeSubscriptionResync)
+	return subscription.Evaluation[any]{}, false, state.observationResync(events.ReasonMembershipUnverifiable)
 }
 
 func (app *App[P, A]) eventDeleteFilter(ctx context.Context, caller *Caller[P, A], state *callerEventSubscription[P]) (*policyir.Condition, error) {

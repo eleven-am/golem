@@ -750,8 +750,16 @@ func PresentError(ctx context.Context, err error, path []any, report func(contex
 		if reason, reasoned := events.ReasonOf(err); reasoned {
 			presented.Extensions["reason"] = string(reason)
 			var failure *events.Error
-			if errors.As(err, &failure) && failure.Detail() != "" {
+			if code != events.CodeSubscriptionResync && errors.As(err, &failure) && failure.Detail() != "" {
 				presented.Message = string(code) + ": " + failure.Detail()
+			}
+		}
+		if code == events.CodeSubscriptionResync {
+			if _, present := presented.Extensions["reason"]; !present {
+				presented.Extensions["reason"] = string(events.ReasonResyncRequired)
+			}
+			if events.RetainsSnapshot(err) {
+				presented.Extensions["retainSnapshot"] = true
 			}
 		}
 		return presented

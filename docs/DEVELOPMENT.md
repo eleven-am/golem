@@ -485,6 +485,10 @@ namespaces are excluded from the Prisma publisher.
   workflow once they are available. Announce the release after the tag workflow
   passes and every module is available.
 
+- **Client tag.** Push `client/vX.Y.Z` at a signed commit on `main`. The client
+  publisher builds and publishes the matching browser packages to npm in
+  dependency order. The PR supplies the client tests and audit.
+
 Scheduled vulnerability scans still run independently. Use a manual CI run
 when you need to run the full suites on demand.
 
@@ -502,13 +506,11 @@ when you need to run the full suites on demand.
    package versions and distribution tags. Workflow definitions in
    `.github/workflows/` are the executable release authority.
 
-For a server-before-client release, merge and publish the Go change while
-browser package versions remain at the already-published version. Verify all
-public Go modules and the installed CLI, then merge the browser version bump.
-The client workflow publishes automatically on client changes reaching `main`;
-its package-version commit must remain separate until the Go release is ready.
+A server-before-client release can include both version bumps in one PR.
+Publish Go first and verify all public Go modules and the installed CLI.
+Then push the client tag at the tested commit to publish both browser packages.
 
-Current documented releases are Go 0.11.4 and browser client 0.3.7. The Go release
+Current documented releases are Go 0.11.5 and browser client 0.3.8. The Go release
 uses the Go 1.26.12 toolchain. Automatic writers remain V3; staged V4 verification
 does not activate V4 in a released application. Dependency evidence uses the
 opt-in V5 writer. Keep compatible readers while the outbox or a backup contains

@@ -572,7 +572,7 @@ func (app *App[P, A]) InvalidatePolicies() {
 	if app.policyCache != nil {
 		app.policyCache.invalidate()
 	}
-	app.endEventStreams(events.Failure(events.CodeSubscriptionResync))
+	app.endEventStreams(events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonPolicyChanged, ""))
 }
 
 // AuthenticatePrincipal resolves and snapshots the principal exactly as

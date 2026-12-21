@@ -107,7 +107,7 @@ func dependencyRecv[E any](world *dependencyWorld, stream golem.EventStream[E], 
 	return stream.Recv(receive)
 }
 
-func (world *dependencyWorld) expectEnd(t *testing.T, name string, stream golem.EventStream[social.CommentEvent], code events.ErrorCode, reason events.Reason) {
+func expectDependencyEnd[E any](t *testing.T, world *dependencyWorld, name string, stream golem.EventStream[E], code events.ErrorCode, reason events.Reason) {
 	t.Helper()
 	_, err := dependencyRecv(world, stream, 5*time.Second)
 	got, coded := events.CodeOf(err)
@@ -156,7 +156,7 @@ func TestDependencyRevocationEndsTheStream(t *testing.T) {
 		if _, err := world.caller(t, world.alice).Posts.Update(world.ctx, social.Posts.ByID.Value(aliceOwned), social.Posts.Update(social.Posts.Published.Set(false))); err != nil {
 			t.Fatal(err)
 		}
-		world.expectEnd(t, "Bob's comments after Alice unpublished", bob, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
+		expectDependencyEnd(t, world, "Bob's comments after Alice unpublished", bob, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
 	})
 }
 
@@ -242,11 +242,9 @@ func TestInvalidatePoliciesEndsEveryOpenStream(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = posts.Close() })
 		world.application.InvalidatePolicies()
-		world.expectEnd(t, "the dependent comment stream", dependent, events.CodeSubscriptionResync, "")
-		world.expectEnd(t, "the plain comment stream", plain, events.CodeSubscriptionResync, "")
-		if _, err := dependencyRecv(world, posts, 5*time.Second); !errors.Is(err, events.Failure(events.CodeSubscriptionResync)) {
-			t.Fatalf("the post stream ended with %v, want %s", err, events.CodeSubscriptionResync)
-		}
+		expectDependencyEnd(t, world, "the dependent comment stream", dependent, events.CodeSubscriptionResync, events.ReasonPolicyChanged)
+		expectDependencyEnd(t, world, "the plain comment stream", plain, events.CodeSubscriptionResync, events.ReasonPolicyChanged)
+		expectDependencyEnd(t, world, "the post stream", posts, events.CodeSubscriptionResync, events.ReasonPolicyChanged)
 		reopened := world.commentsOn(t, world.bob, world.shared)
 		later := world.comment(t, "35000000-0000-0000-0000-000000000002", world.shared)
 		world.expectDelivers(t, "a stream reopened after the invalidation", reopened, later)

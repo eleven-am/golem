@@ -1,4 +1,5 @@
 import { CancelledError, replaceEqualDeep, type Query, type QueryCacheNotifyEvent, type QueryClient, type QueryFunction, type QueryFunctionContext, type QueryKey, type QueryPersister } from '@tanstack/query-core'
+import { BREAK, visit } from 'graphql'
 import { assertLive, streamRequest, type DocumentAnalysis, type StaticDocumentAnalysis, type LivePlan, type StreamPlan } from './analysis.js'
 import { Coalescer, COALESCE_MAX_WAIT_MS, COALESCE_WINDOW_MS } from './coalescer.js'
 import { GolemConfigurationError, GolemNotFoundError, GolemProtocolError, GolemError, classifyGolemError } from './errors.js'
@@ -989,8 +990,10 @@ export class LiveSync {
     const first = errors[0]
     switch (first?.code) {
       case SubscriptionCode.Resync: {
-        const ordinaryDependencyChange = stream.plan.kind === 'invalidation' && errors.length === 1 && first.extensions.reason === REASON_DEPENDENCY_CHANGED
-        this.reopen(entry, stream, 0, ordinaryDependencyChange ? 'refresh' : 'recovery')
+        const dependencyChange = errors.length === 1 && first.extensions.reason === REASON_DEPENDENCY_CHANGED
+        const retainSnapshot = dependencyChange && (stream.plan.kind === 'invalidation'
+          || first.extensions.retainSnapshot === true && this.hasSharedRowAuthority(entry, stream.plan.model))
+        this.reopen(entry, stream, 0, retainSnapshot ? 'refresh' : 'recovery')
         return
       }
       case SubscriptionCode.Overflow:
@@ -1011,6 +1014,21 @@ export class LiveSync {
       default:
         this.fail(entry, first ?? new GolemProtocolError('a stream ended with an empty error list'))
     }
+  }
+
+  private hasSharedRowAuthority(entry: Entry, model: string): boolean {
+    const analysis = entry.meta.analysis
+    if (analysis.dependencies.opaque
+      || entry.streams.some(({ plan }) => plan.kind === 'invalidation' || plan.model !== model || !plan.patchable)) return false
+    let selectsRelationCount = false
+    visit(analysis.document, {
+      Field(field) {
+        if (field.name.value !== '_count') return
+        selectsRelationCount = true
+        return BREAK
+      },
+    })
+    return !selectsRelationCount
   }
 
   private endStream(entry: Entry, stream: StreamState, phase: 'limit' | 'forbidden'): void {

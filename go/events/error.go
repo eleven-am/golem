@@ -33,15 +33,21 @@ const (
 type Reason string
 
 const (
+	ReasonAuthorizationChanged   Reason = "AUTHORIZATION_CHANGED"
+	ReasonCoverageLost           Reason = "COVERAGE_LOST"
 	ReasonDependencyChanged      Reason = "DEPENDENCY_CHANGED"
 	ReasonDependencyUnobservable Reason = "DEPENDENCY_UNOBSERVABLE"
+	ReasonMembershipUnverifiable Reason = "MEMBERSHIP_UNVERIFIABLE"
+	ReasonPolicyChanged          Reason = "POLICY_CHANGED"
+	ReasonResyncRequired         Reason = "RESYNC_REQUIRED"
 )
 
 type Error struct {
-	code   ErrorCode
-	reason Reason
-	detail string
-	cause  error
+	code           ErrorCode
+	reason         Reason
+	detail         string
+	cause          error
+	retainSnapshot bool
 }
 
 func (failure *Error) Error() string {
@@ -96,12 +102,22 @@ func FailureWithReason(code ErrorCode, reason Reason, detail string) error {
 	return &Error{code: code, reason: reason, detail: detail}
 }
 
+func DependencyRefresh() error {
+	return &Error{code: CodeSubscriptionResync, reason: ReasonDependencyChanged, retainSnapshot: true}
+}
+
 func ReasonOf(err error) (Reason, bool) {
 	var failure *Error
-	if !errors.As(err, &failure) || failure == nil || failure.reason == "" {
+	if !errors.As(err, &failure) {
 		return "", false
 	}
-	return failure.reason, true
+	reason := failure.Reason()
+	return reason, reason != ""
+}
+
+func RetainsSnapshot(err error) bool {
+	var failure *Error
+	return errors.As(err, &failure) && failure != nil && failure.retainSnapshot
 }
 
 func Cancelled(cause error) error {

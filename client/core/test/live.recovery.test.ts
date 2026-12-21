@@ -10,7 +10,8 @@ import {
 const manifest = {
   formatVersion: 3, contract: 'recovery',
   models: {
-    Post: { primaryKey: ['id'], cursorSelector: 'ID', uniqueInput: 'PostWhereUniqueInput', events: 'postEvents', relations: {}, computed: {} },
+    Post: { primaryKey: ['id'], cursorSelector: 'ID', uniqueInput: 'PostWhereUniqueInput', events: 'postEvents', relations: { comments: { target: 'Comment', inverse: null, list: true, nullable: false } }, computed: {} },
+    Comment: { primaryKey: ['id'], cursorSelector: 'ID', uniqueInput: 'CommentWhereUniqueInput', events: 'commentEvents', relations: {}, computed: {} },
     User: { primaryKey: ['id'], cursorSelector: 'ID', uniqueInput: 'UserWhereUniqueInput', events: 'userEvents', relations: {}, computed: {} },
   },
   roots: {
@@ -27,8 +28,13 @@ const manifest = {
 } as const satisfies ClientManifest
 const analyzer = new DocumentAnalyzer(manifest)
 const LIST = '{ posts { title } }'
+const FILTERED_ROOTS = '{ posts { title } other: posts(where: { title: { equals: "other" } }) { title } }'
 const data = (title: string) => ({ posts: [{ id: 'p', title, __typename: 'Post', _version: '1' }], users: [] })
 const ended = (code = 'GOLEM_SUBSCRIPTION_RESYNC') => ({ kind: 'error' as const, errors: [new GolemError({ message: code, extensions: { code, reason: 'DEPENDENCY_CHANGED' } })] })
+const filterResync = () => ({ kind: 'error' as const, errors: [new GolemError({
+  message: 'dependency changed',
+  extensions: { code: 'GOLEM_SUBSCRIPTION_RESYNC', reason: 'DEPENDENCY_CHANGED', retainSnapshot: true },
+})] })
 const deferred = <T>() => {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => { resolve = done })
@@ -91,6 +97,72 @@ async function ready(view: ReturnType<typeof mount>) {
 }
 
 describe('recovery coordinated across replacement streams', () => {
+  it('keeps accepted rows stale across repeated resyncs and rejects old responses', async () => {
+    const view = mount(FILTERED_ROOTS)
+    await ready(view)
+    const { query, transport, observer } = view
+    const accepted = query.state.data
+    const statuses: string[] = []
+    cleanups.push(observer.subscribe((result) => statuses.push(result.status)))
+    transport.hold = true
+    void view.queryClient.refetchQueries({ queryKey: query.queryKey, exact: true })
+    await flush()
+    transport.streams[0]!.handlers.onEnd(filterResync())
+    transport.streams[1]!.handlers.onEnd(filterResync())
+    expect(query.state.data).toBe(accepted)
+    expect(query.state.isInvalidated).toBe(true)
+    expect(query.state.status).toBe('success')
+    expect(transport.calls[1]!.signal?.aborted).toBe(true)
+    transport.pending[0]!.resolve(data('old response'))
+    await vi.advanceTimersByTimeAsync(RECOVERY_COOLDOWN_MS)
+    transport.streams[2]!.handlers.onAck()
+    await flush()
+    expect(transport.pending).toHaveLength(1)
+    transport.streams[3]!.handlers.onAck()
+    await flush()
+    expect(query.state.data).toBe(accepted)
+    expect(query.state.fetchStatus).toBe('fetching')
+    transport.pending[1]!.resolve(data('fresh'))
+    await flush()
+    expect(query.state.data).toEqual(data('fresh'))
+    expect(query.state.isInvalidated).toBe(false)
+    expect(view.live.statusOf(query)?.state).toBe('LIVE')
+    expect(statuses).not.toContain('pending')
+  })
+
+  it('clears the retained snapshot immediately when another stream reports access loss', async () => {
+    const view = mount(FILTERED_ROOTS)
+    await ready(view)
+    view.transport.streams[0]!.handlers.onEnd(filterResync())
+    expect(view.query.state.data).toEqual(data('initial'))
+    view.transport.streams[1]!.handlers.onEnd(ended('GOLEM_SUBSCRIPTION_FORBIDDEN'))
+    expect(view.query.state.data).toBeUndefined()
+    expect(view.live.statusOf(view.query)?.state).toBe('FORBIDDEN')
+    await vi.advanceTimersByTimeAsync(RECOVERY_COOLDOWN_MS * 2)
+    expect(view.transport.streams).toHaveLength(2)
+    expect(view.query.state.data).toBeUndefined()
+  })
+
+  it('does not use one model’s retention proof for another root model', async () => {
+    const view = mount('{ posts { title } users { name } }')
+    await ready(view)
+    view.transport.streams[0]!.handlers.onEnd(filterResync())
+    expect(view.query.state.data).toBeUndefined()
+    expect(view.live.statusOf(view.query)?.state).toBe('RECOVERING')
+  })
+
+  it('does not use a scalar stream’s retention proof for a sibling relation count', async () => {
+    const view = mount('{ posts { title } other: posts(where: { title: { equals: "other" } }) { _count { comments } } }')
+    const counted = { id: 'other', _version: '1', __typename: 'Post', _count: { comments: 1 } }
+    view.transport.value = { ...data('initial'), other: [counted] }
+    for (const stream of view.transport.streams) stream.handlers.onAck()
+    await flush()
+    expect(view.query.state.data).toMatchObject({ other: [counted] })
+    view.transport.streams[0]!.handlers.onEnd(filterResync())
+    expect(view.query.state.data).toBeUndefined()
+    expect(view.live.statusOf(view.query)?.state).toBe('RECOVERING')
+  })
+
   it('retains accepted data while retrying a capacity-limited stream', async () => {
     const view = mount()
     await ready(view)

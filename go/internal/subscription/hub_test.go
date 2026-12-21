@@ -449,8 +449,10 @@ func TestTransportLossMidStreamEndsSubscribersWithResync(t *testing.T) {
 	first.fail(events.Failure(events.CodeEventTransport))
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if _, err := stream.Recv(ctx); code(t, err) != events.CodeSubscriptionResync {
-		t.Fatalf("a subscriber kept receiving across a lost source: %v", err)
+	_, err := stream.Recv(ctx)
+	reason, _ := events.ReasonOf(err)
+	if code(t, err) != events.CodeSubscriptionResync || reason != events.ReasonCoverageLost || events.RetainsSnapshot(err) {
+		t.Fatalf("lost source must end the stream with a coverage resync: %v", err)
 	}
 	select {
 	case <-second.opened:
@@ -800,6 +802,44 @@ func TestModelHubConfigErrorsNameTheViolatedField(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEvaluationResyncPreservesPublicReasonWithoutInternalDetails(t *testing.T) {
+	source := newFakeSource()
+	failure := events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonMembershipUnverifiable, "private evidence")
+	hub := newTestHub(t, sourceFactory(source), events.Limits{SubscriberQueue: 1, EvaluationConcurrency: 1, RetryBase: time.Millisecond, RetryCap: time.Millisecond},
+		func(context.Context, events.Notice, SubscriberKey) (Evaluation[golem.EventID], error) {
+			return Evaluation[golem.EventID]{}, failure
+		}, nil)
+	stream := subscribe(t, hub, testKey(t, "p", "v", "f", "s", "d", "e", "m", true))
+	source.send(testNotice(t, 1))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_, err := stream.Recv(ctx)
+	reason, _ := events.ReasonOf(err)
+	if code(t, err) != events.CodeSubscriptionResync || reason != events.ReasonMembershipUnverifiable || strings.Contains(err.Error(), "private evidence") {
+		t.Fatalf("unexpected public evaluation failure: %v", err)
+	}
+	shutdown(t, hub)
+}
+
+func TestPeriodicRecheckPreservesPublicResyncReasonWithoutInternalDetails(t *testing.T) {
+	source := newFakeSource()
+	hub := newTestHub(t, sourceFactory(source), events.Limits{SubscriberQueue: 1, EvaluationConcurrency: 1, RetryBase: time.Millisecond, RetryCap: time.Millisecond}, identityEvaluator, nil)
+	stream := subscribe(t, hub, testKey(t, "p", "v", "f", "s", "d", "e", "m", true))
+	if !stream.Recheck(time.Millisecond, func(context.Context) error {
+		return events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonAuthorizationChanged, "private evidence")
+	}) {
+		t.Fatal("stream recheck did not start")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_, err := stream.Recv(ctx)
+	reason, _ := events.ReasonOf(err)
+	if code(t, err) != events.CodeSubscriptionResync || reason != events.ReasonAuthorizationChanged || strings.Contains(err.Error(), "private evidence") {
+		t.Fatalf("unexpected public recheck failure: %v", err)
+	}
+	shutdown(t, hub)
 }
 
 func TestEvaluationFailureCodesThatEndOneMemberSurviveNormalization(t *testing.T) {

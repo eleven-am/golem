@@ -57,7 +57,7 @@ func (hub *ModelHub[T]) recheckLoop(ctx context.Context, stream *Stream[T], inte
 			return
 		}
 		if err != nil {
-			stream.Terminate(recheckCode(err))
+			stream.End(publicStreamFailure(recheckCode(err), err))
 			events.Observe(hub.config.Observer, context.Background(), hub.config.Model, "", events.ObservationEvaluation, events.OutcomeFailure, "", 0, 0, 0, 0, 1)
 			return
 		}
