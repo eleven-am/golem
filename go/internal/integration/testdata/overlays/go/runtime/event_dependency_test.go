@@ -213,15 +213,16 @@ func TestDependencyTransportLossEndsTheDependentStream(t *testing.T) {
 	for name, test := range map[string]struct {
 		failure error
 		code    events.ErrorCode
+		reason  events.Reason
 	}{
-		"transient": {events.Failure(events.CodeEventTransport), events.CodeSubscriptionResync},
-		"terminal":  {errors.New("transport closed"), events.CodeSubscriptionSourceClosed},
+		"transient": {events.Failure(events.CodeEventTransport), events.CodeSubscriptionResync, events.ReasonCoverageLost},
+		"terminal":  {errors.New("transport closed"), events.CodeSubscriptionSourceClosed, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runDeleteEvalProfiles(t, dependencyCommentPolicies(), func(t *testing.T, fixture deleteEvalFixture) {
 				fixture.transport.fail(fixture.schema.Post, test.failure)
 				stream := fixture.subscribeComments(t, "alice")
-				expectStreamEndsWithReason(t, stream, test.code, "")
+				expectStreamEndsWithReason(t, stream, test.code, test.reason)
 			})
 		})
 	}
@@ -241,6 +242,44 @@ func TestDependencySnapshotReadFailureEndsTheDependentStreamWithRevalidation(t *
 		fixture.publishPostEvent(t, golem.EventUpdated, 1, deleteEvalUUID(deleteEvalPublished), deleteEvalUUID(deleteEvalAlice), "published")
 		expectStreamEndsWithReason(t, stream, events.CodeSubscriptionRevalidation, "")
 	})
+}
+
+func TestDependencyResyncRetainsSnapshotOnlyWhenReadAuthorityIsPreserved(t *testing.T) {
+	targetRevocation := deleteEvalPolicies{comment: func(fields deleteEvalFields, _ deleteEvalActor) (golem.Predicate[deleteEvalComment], bool) {
+		return fields.commentBody.Eq("hello"), true
+	}}
+	for _, test := range []struct {
+		name     string
+		policies deleteEvalPolicies
+		retain   bool
+	}{
+		{name: "caller filter", retain: true},
+		{name: "root policy", policies: dependencyPostPolicies()},
+		{name: "related row loses read access", policies: targetRevocation},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			runDeleteEvalProfiles(t, test.policies, func(t *testing.T, fixture deleteEvalFixture) {
+				where := golem.EventWhere(fixture.fields.postComments.Some(fixture.fields.commentBody.Eq("hello")))
+				stream := fixture.subscribeActor(t, fixture.schema.Post, "alice", where)
+				write := startDependencyPublisher(t, fixture)
+				target := golem.GeneratedUniqueSelectorValue[deleteEvalComment](fixture.schema.Comment, fixture.schema.CommentKey,
+					golem.GeneratedSelectorComponent(fixture.schema.CommentID, deleteEvalUUID(deleteEvalOnPub)))
+				change := golem.GeneratedUpdateInput[deleteEvalComment](fixture.schema.Comment,
+					golem.GeneratedSetFieldValue(fixture.schema.Comment, fixture.fields.commentBody, "changed"))
+				if _, err := SystemUpdate(write, fixture.app.System(), fixture.comments, target, change); err != nil {
+					t.Fatal(err)
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				_, err := stream.Recv(ctx)
+				code, _ := events.CodeOf(err)
+				reason, _ := events.ReasonOf(err)
+				if code != events.CodeSubscriptionResync || reason != events.ReasonDependencyChanged || events.RetainsSnapshot(err) != test.retain {
+					t.Fatalf("dependency resync = %v, retain = %t, want retain = %t", err, events.RetainsSnapshot(err), test.retain)
+				}
+			})
+		})
+	}
 }
 
 func TestDependencyThroughToManyEndsOnCreateAndDeleteAndWhenTheVerdictIsUnknown(t *testing.T) {
@@ -598,7 +637,7 @@ func TestDependencyChecksCurrentHookBeforeExcludingAFormerlyUnrelatedRow(t *test
 		moved.Store(true)
 		fixture.retitlePost(t, deleteEvalDraft, "private")
 		fixture.publishPostEvent(t, golem.EventUpdated, 911, deleteEvalUUID(deleteEvalDraft), deleteEvalUUID(deleteEvalBob), "published")
-		expectStreamEndsWithReason(t, stream, events.CodeSubscriptionResync, "")
+		expectStreamEndsWithReason(t, stream, events.CodeSubscriptionResync, events.ReasonAuthorizationChanged)
 	})
 }
 
@@ -861,12 +900,12 @@ func TestInvalidatePoliciesEndsEveryEventStreamWithResyncAndWorksWithoutACache(t
 		dependent := fixture.subscribeComments(t, "alice")
 		posts := fixture.subscribeActor(t, fixture.schema.Post, "alice")
 		fixture.app.InvalidatePolicies()
-		expectStreamEndsWithReason(t, dependent, events.CodeSubscriptionResync, "")
-		expectStreamEndsWithReason(t, posts, events.CodeSubscriptionResync, "")
+		expectStreamEndsWithReason(t, dependent, events.CodeSubscriptionResync, events.ReasonPolicyChanged)
+		expectStreamEndsWithReason(t, posts, events.CodeSubscriptionResync, events.ReasonPolicyChanged)
 		fixture.app.policyCache = nil
 		uncached := fixture.subscribeComments(t, "alice")
 		fixture.app.InvalidatePolicies()
-		expectStreamEndsWithReason(t, uncached, events.CodeSubscriptionResync, "")
+		expectStreamEndsWithReason(t, uncached, events.CodeSubscriptionResync, events.ReasonPolicyChanged)
 		var absent *App[deleteEvalPrincipal, deleteEvalActor]
 		absent.InvalidatePolicies()
 	})

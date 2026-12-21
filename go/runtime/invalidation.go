@@ -175,10 +175,10 @@ func (app *App[P, A]) rebindInvalidations(ctx context.Context, state *callerInva
 	}
 	current, err := app.planInvalidations(ctx, fresh, state.operation, state.request, state.canonical)
 	if err != nil {
-		return nil, invalidationPlan{}, events.Failure(events.CodeSubscriptionResync)
+		return nil, invalidationPlan{}, events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonCoverageLost, "")
 	}
 	if current.fingerprint != state.initial.fingerprint || len(current.members) != len(state.initial.members) {
-		return nil, invalidationPlan{}, events.Failure(events.CodeSubscriptionResync)
+		return nil, invalidationPlan{}, events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonAuthorizationChanged, "")
 	}
 	return fresh, current, nil
 }

@@ -1,8 +1,9 @@
-import type { LiveTransport, StreamEnd, StreamHandlers, SubscriptionRequest, Transport } from '../../src/index.js'
+import type { GolemError, LiveTransport, StreamEnd, StreamHandlers, SubscriptionRequest, Transport } from '../../src/index.js'
 
 export interface Spy {
   readonly transport: LiveTransport
   readonly ends: string[]
+  readonly errors: GolemError[]
   subscribes(): number
   stops(): number
   renews(): number
@@ -24,8 +25,10 @@ export function spy(real: Transport): Spy {
   let stops = 0
   let renews = 0
   const ends: string[] = []
+  const errors: GolemError[] = []
   return {
     ends,
+    errors,
     subscribes: () => subscribes,
     stops: () => stops,
     renews: () => renews,
@@ -41,6 +44,7 @@ export function spy(real: Transport): Spy {
           ...handlers,
           onEnd: (end) => {
             ends.push(describeEnd(end))
+            if (end.kind === 'error') errors.push(...end.errors)
             handlers.onEnd(end)
           },
         })

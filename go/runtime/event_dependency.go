@@ -41,15 +41,16 @@ type eventDependents struct {
 }
 
 type eventDependencyMember struct {
-	metadata   golem.EventModelMetadata
-	watch      []golem.FieldID
-	membership bool
-	judge      *eventJudgeSpec
-	owner      *eventDependents
-	fact       *eventFactDependency
-	physical   bool
-	reach      *policyir.Condition
-	recheck    func(context.Context) error
+	metadata       golem.EventModelMetadata
+	watch          []golem.FieldID
+	membership     bool
+	judge          *eventJudgeSpec
+	owner          *eventDependents
+	fact           *eventFactDependency
+	physical       bool
+	reach          *policyir.Condition
+	recheck        func(context.Context) error
+	retainOnUpdate bool
 }
 
 func (state *callerEventSubscription[P]) judgeSpec() *eventJudgeSpec {
@@ -307,7 +308,7 @@ func (plan eventDependencyPlan) fingerprint() (policyir.Fingerprint, error) {
 
 func (app *App[P, A]) recheckFactObservation(ctx context.Context, fresh *Caller[P, A], state *callerEventSubscription[P]) (eventDependencyPlan, error) {
 	if state.factObservation == nil {
-		return eventDependencyPlan{}, events.Failure(events.CodeSubscriptionResync)
+		return eventDependencyPlan{}, events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonCoverageLost, "")
 	}
 	return app.recheckDependencyObservation(ctx, fresh, state, *state.factObservation)
 }
@@ -324,7 +325,7 @@ func (app *App[P, A]) recheckDependencyObservation(ctx context.Context, fresh *C
 	if fingerprint != expected {
 		// This is an authorization/observation change, not evidence that a
 		// hidden dependency changed within the actor's current authority.
-		return eventDependencyPlan{}, events.Failure(events.CodeSubscriptionResync)
+		return eventDependencyPlan{}, events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonAuthorizationChanged, "")
 	}
 	return current, nil
 }
@@ -480,6 +481,60 @@ func (app *App[P, A]) eventSelectionFactConditions(caller *Caller[P, A], selecte
 	return conditions, nil
 }
 
+func (app *App[P, A]) retainableDependencyModels(caller *Caller[P, A], root golem.ModelID, plan eventDependencyPlan, candidates []eventDependency) map[golem.ModelID]bool {
+	if len(plan.scope) != 2 || len(plan.conditions) != 2 ||
+		len(plan.selection.Relations()) != 0 || len(plan.selection.RelationCounts()) != 0 {
+		return nil
+	}
+	for _, field := range plan.selection.Fields() {
+		if field.Conditional() {
+			return nil
+		}
+	}
+	if !modelWideReadAuthority(caller.policies, root) {
+		return nil
+	}
+	authority, err := app.eventDependencies(root, plan.scope[:1], plan.scope[:1])
+	if err != nil {
+		return nil
+	}
+	unsafe := make(map[golem.ModelID]bool)
+	for _, item := range authority {
+		unsafe[item.model] = true
+	}
+	for _, hook := range app.bindings.RuntimeHookInventory() {
+		switch hook.Operation {
+		case golem.HookFindOne, golem.HookFindFirst, golem.HookFindMany:
+			unsafe[hook.Model] = true
+		}
+	}
+	if unsafe[root] {
+		return nil
+	}
+	retainable := make(map[golem.ModelID]bool)
+	for _, item := range candidates {
+		if !item.physical && !unsafe[item.model] && modelWideReadAuthority(caller.policies, item.model) {
+			retainable[item.model] = true
+		}
+	}
+	return retainable
+}
+
+func modelWideReadAuthority(policies readplan.PolicySet, model golem.ModelID) bool {
+	policy, present := policies.Policy(policyir.ModelID(model))
+	if !present {
+		return false
+	}
+	for _, rule := range policy.Rules() {
+		if rule.Action() == policyir.ActionRead {
+			if _, modelWide := rule.Fields(); !modelWide {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (app *App[P, A]) openEventDependencies(ctx context.Context, initial *Caller[P, A], state *callerEventSubscription[P]) (*eventDependents, error) {
 	planned, err := app.eventDependencyPlan(ctx, initial, state)
 	if err != nil {
@@ -514,8 +569,12 @@ func (app *App[P, A]) openEventDependencies(ctx context.Context, initial *Caller
 	if policy, present := initial.policies.Policy(policyir.ModelID(state.model)); present {
 		observesFacts = observesFacts || len(policy.Facts()) != 0
 	}
+	var retainable map[golem.ModelID]bool
+	if state.originalWhere != nil && !observesFacts && !state.readAfterReady {
+		retainable = app.retainableDependencyModels(initial, state.model, planned, found)
+	}
 	var fingerprint policyir.Fingerprint
-	if observesFacts || bounded || timed {
+	if observesFacts || bounded || timed || len(retainable) != 0 {
 		fingerprint, err = planned.fingerprint()
 		if err != nil {
 			return nil, events.Failure(events.CodeSubscriptionRevalidation)
@@ -535,11 +594,17 @@ func (app *App[P, A]) openEventDependencies(ctx context.Context, initial *Caller
 		current, err := app.recheckDependencyObservation(ctx, fresh, state, fingerprint)
 		return fresh, current, err
 	}
-	recheck := func(ctx context.Context) error {
+	recheck := func(ctx context.Context, model golem.ModelID) error {
 		checkContext, release := subscriptionCheckContext(ctx, state.context)
 		defer release()
-		_, _, err := checkObservation(checkContext)
-		return err
+		fresh, _, err := checkObservation(checkContext)
+		if err != nil {
+			return err
+		}
+		if retainable[model] && (!modelWideReadAuthority(fresh.policies, state.model) || !modelWideReadAuthority(fresh.policies, model)) {
+			return events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonAuthorizationChanged, "")
+		}
+		return nil
 	}
 	facts := &eventFactDependency{evaluate: func(ctx context.Context, member *eventDependencyMember, shared *eventNoticeShared) (bool, error) {
 		checkContext, release := subscriptionCheckContext(ctx, state.context)
@@ -574,14 +639,16 @@ func (app *App[P, A]) openEventDependencies(ctx context.Context, initial *Caller
 		}
 		member := &eventDependencyMember{
 			metadata: metadata, watch: item.fields, membership: item.membership, owner: dependents, physical: item.physical,
-			reach: item.reach,
+			reach: item.reach, retainOnUpdate: retainable[item.model],
 		}
 		if state.factObservation != nil {
 			// Ordinary readable and physical members remain separate, but a
 			// fact-owning stream has one shared fresh-authority boundary.
 			member.fact = facts
-		} else if item.reach != nil || timed {
-			member.recheck = recheck
+		} else if item.reach != nil || timed || member.retainOnUpdate {
+			member.recheck = func(ctx context.Context) error {
+				return recheck(ctx, item.model)
+			}
 		}
 		// Physical members evaluate committed graph evidence and exact current
 		// authority probes, never a current snapshot of the changed target.
@@ -637,10 +704,42 @@ func (app *App[P, A]) evaluateDependency(ctx context.Context, member *eventDepen
 			}
 			member.owner.resyncDependency(commit)
 		} else {
-			member.owner.end(dependencyChangedFailure())
+			member.owner.end(app.dependencyResyncFailure(ctx, member, shared))
 		}
 	}
 	return subscription.Suppress[any](events.SuppressionFiltered), nil
+}
+
+func (app *App[P, A]) dependencyResyncFailure(ctx context.Context, member *eventDependencyMember, shared *eventNoticeShared) error {
+	if !member.retainOnUpdate || member.recheck == nil || member.judge == nil || shared.envelope.Action() != golem.EventUpdated {
+		return dependencyChangedFailure()
+	}
+	fact := shared.envelope.Fact()
+	beforeID, hasBeforeID := fact.BeforeIdentity()
+	afterID, hasAfterID := fact.AfterIdentity()
+	if !hasBeforeID || !hasAfterID || !slices.EqualFunc(beforeID.Components(), afterID.Components(), equalDependencyIdentityComponent) {
+		return dependencyChangedFailure()
+	}
+	model := policyir.ModelID(member.metadata.ModelID())
+	before, complete := app.eventBeforeImage(model, fact)
+	if !complete {
+		return dependencyChangedFailure()
+	}
+	record, err := newDeleteNode(&deleteEvaluation{providers: app.providers, fromRecord: true}, model, &before, beforeID, 0)
+	if err != nil || (&eventSnapshot{found: true, evaluator: record}).judge(member.judge) != deleteTrue {
+		return dependencyChangedFailure()
+	}
+	after, err := shared.verdict(member.judge)
+	if err != nil {
+		return err
+	}
+	if after != deleteTrue {
+		return dependencyChangedFailure()
+	}
+	if err := member.recheck(ctx); err != nil {
+		return err
+	}
+	return events.DependencyRefresh()
 }
 
 func (app *App[P, A]) dependencyChanged(member *eventDependencyMember, shared *eventNoticeShared) (bool, error) {

@@ -49,6 +49,7 @@ describe('RESYNC', () => {
     const before = view.fetches()
     await invalidatePolicies(socialUrl())
     await until(() => probe.ends.includes('GOLEM_SUBSCRIPTION_RESYNC'))
+    expect(probe.errors.find((error) => error.code === 'GOLEM_SUBSCRIPTION_RESYNC')?.extensions).toMatchObject({ reason: 'POLICY_CHANGED' })
     await until(() => view.fetches() === before + 1)
     await until(() => w.live.statusOf(view.query)?.state === 'LIVE')
     await sleep(600)

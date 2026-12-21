@@ -1,7 +1,7 @@
 # Golem user guide
 
-**Go module:** `go/v0.11.4`
-**TypeScript / React client:** `0.3.7`
+**Go module:** `go/v0.11.5`
+**TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.4
-go get github.com/eleven-am/golem/go@v0.11.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.5
+go get github.com/eleven-am/golem/go@v0.11.5
 ```
 
 Add the provider the application opens at the same version: `provider/sqlite`,
@@ -66,11 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.5
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.11.4
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.4
+go get github.com/eleven-am/golem/go@v0.11.5
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.5
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -2807,14 +2807,19 @@ stream instead of leaving stale rows visible.
   model ends the stream with `GOLEM_SUBSCRIPTION_RESYNC` and reason
   `DEPENDENCY_CHANGED` (`events.ReasonOf`; over GraphQL `extensions.reason`) when
   both hold: the update changed a field the stream's rule or filter reads, and
-  the subscriber could read that row before the change or can read it now. The
-  client reloads what it holds and subscribes again; a reload after the end
-  shows the revoked row gone.
+  the subscriber could read that row before the change or can read it now.
+  Golem can add `extensions.retainSnapshot: true` for a caller-filter update
+  whose before and current rows are readable and whose read authority still
+  matches the opening plan. The client marks that snapshot stale and replaces
+  it after the new subscriptions acknowledge. A dependency that can change
+  read authority uses recovery that clears the uncertain result.
 - **What does not.** An update that changes only fields the stream does not read
   is ignored. So is a change to a row the subscriber could read neither before
   nor after, because an unreadable row is indistinguishable from a missing one.
-  When a read rule or filter pins a key along the relationship, Golem can also
-  rule out a change whose relation keys place it outside the stream's scope.
+  A broad to-many filter can require a resync when a watched value changes
+  even if another related row still satisfies the filter. With a pinned key,
+  Golem can rule out a change whose relation keys place it outside the stream's
+  scope.
   For example, a comment stream filtered by `Comments.PostID.Eq(postID)` can
   ignore access changes to a different post. For an update, both the previous
   and new keys must rule out a connection. With the dependency evidence writer
@@ -2842,9 +2847,12 @@ stream instead of leaving stale rows visible.
   stream with the code that failure carries (`RESYNC`, `SOURCE_CLOSED` or
   `REVALIDATION`) rather than leaving it open and unwatched.
 - **`InvalidatePolicies`.** `application.InvalidatePolicies()` drops the policy
-  cache and ends every open event stream with `GOLEM_SUBSCRIPTION_RESYNC` and no
-  reason. A client reopens its streams and so picks up the new policies; this is
-  also how access that broadened reaches a stream.
+  cache and ends every open event stream with `GOLEM_SUBSCRIPTION_RESYNC` and
+  reason `POLICY_CHANGED`. The client clears the affected result before opening
+  replacement streams under the current policies. Other resync reasons include
+  `AUTHORIZATION_CHANGED`, `COVERAGE_LOST`, and `MEMBERSHIP_UNVERIFIABLE`.
+  GraphQL uses `RESYNC_REQUIRED` when the source ends the stream without a more
+  specific public reason.
 
 Set `EventDependencyEvidence: true` in the generated app config or in
 `runtime.Config` when calling the runtime directly. With a process-local
@@ -6777,7 +6785,7 @@ socket opens, including asynchronous cleanup failures from the old session.
 |---|---|
 | `CONNECTING` | Subscriptions are being opened; the first fetch waits for their acks. |
 | `LIVE` | Every stream is acknowledged and any recovery fetch has committed for the current generation. |
-| `RECOVERING` | Coverage is being restored. Capacity retries and declared dependency refreshes retain displayed data/pages; security and unsafe-recovery boundaries clear them. Replacement streams must acknowledge and a current-generation fetch must succeed before returning to LIVE. |
+| `RECOVERING` | Coverage is being restored. Capacity retries and server-certified dependency refreshes retain displayed data/pages; security and unsafe-recovery boundaries clear them. Replacement streams must acknowledge and a current-generation fetch must succeed before returning to LIVE. |
 | `LIMIT` | The connection's subscription cap was reached. The data is still fetched, but not live until a slot frees. |
 | `FORBIDDEN` | The server stopped a stream because the principal lost access. Cached data is cleared immediately and streams remain stopped until an explicit session reset. |
 | `NOT_FOUND` | A row held in a single result slot left the result; the query refetches. |
@@ -6846,7 +6854,7 @@ identity adoption and disposal and returns an unsubscribe function. `golem.mutat
 the same invocation capture for an external scheduler and returns a single-use
 operation. Preparing requires readiness too.
 
-Recovery uses a query generation that survives stream replacement. Row-stream resyncs and loss of network coverage clear uncertain data immediately; an older response cannot restore it. Replacement opens share a fixed 250 ms cooldown plus 0–50 ms jitter within each query. The deadline does not move when more invalidations arrive. After all replacement acknowledgements, recovery refetches immediately; the ordinary event coalescer cannot delay it. Client cooldown scheduling adds at most 300 ms before reopening, excluding acknowledgements and network time. Ordinary event refetches retain their configured coalescing window and maximum wait. Ordinary connection failures retain exponential backoff up to 30 seconds. Permission and credential invalidation never wait to hide data. These cooldown values are provisional; bounded fake-clock tests exercise the coordination, while real workload latency measurements remain required.
+Recovery uses a query generation that survives stream replacement. A row-stream dependency resync with `extensions.retainSnapshot: true` keeps the last accepted result visible and marks it invalidated while the streams reopen when all roots are plain row reads of the same model. The replacement snapshot commits after all streams acknowledge. The client clears uncertain data on loss of network coverage, policy changes, and row-stream resyncs with no retention signal. An older response cannot restore it. Replacement opens share a fixed 250 ms cooldown plus 0–50 ms jitter within each query. The deadline does not move when more invalidations arrive. After all replacement acknowledgements, recovery refetches immediately; the ordinary event coalescer cannot delay it. Client cooldown scheduling adds at most 300 ms before reopening, excluding acknowledgements and network time. Ordinary event refetches retain their configured coalescing window and maximum wait. Ordinary connection failures retain exponential backoff up to 30 seconds. Permission and credential invalidation never wait to hide data. These cooldown values are provisional; bounded fake-clock tests exercise the coordination, while real workload latency measurements remain required.
 
 Own successful mutations and explicit PARTIAL/UNKNOWN commit errors invalidate
 SDK reads in the same session, including static reads and models without event
@@ -7628,14 +7636,32 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
+### go/v0.11.5
+
+Upgrade the core, selected provider, and CLI together. This example uses SQLite.
+Use `provider/postgresql` for PostgreSQL.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.11.5 github.com/eleven-am/golem/go/provider/sqlite@v0.11.5
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.5
+```
+
+Regenerate using your existing schema and output options, then run `golem check`.
+Upgrade both browser packages together to use the server's snapshot-retention
+signal for recoverable live resyncs. Authorization and session resets clear
+cached data.
+
+```sh
+npm install @eleven-am/golem-client@0.3.8 @eleven-am/golem-react@0.3.8
+```
+
 ### go/v0.11.4
 
 Upgrade the core, selected provider, and CLI together. This example uses SQLite.
 Use `provider/postgresql` for PostgreSQL.
 
 ```sh
-go get github.com/eleven-am/golem/go@v0.11.4
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.4
+go get github.com/eleven-am/golem/go@v0.11.4 github.com/eleven-am/golem/go/provider/sqlite@v0.11.4
 go install github.com/eleven-am/golem/go/cmd/golem@v0.11.4
 ```
 

@@ -219,6 +219,7 @@ events.DeliveryPending const DeliveryStatus = "pending"
 events.DeliveryRetired const DeliveryStatus = "retired"
 events.DeliveryStatus comparable
 events.DeliveryStatus type string
+events.DependencyRefresh func() error
 events.Error comparable
 events.Error type struct
 events.ErrorCode comparable
@@ -334,10 +335,16 @@ events.PayloadLimitReporter type interface {MaxEncodedEventBytes}
 events.PayloadLimitReporter.MaxEncodedEventBytes func() int
 events.Reason comparable
 events.Reason type string
+events.ReasonAuthorizationChanged const Reason = "AUTHORIZATION_CHANGED"
+events.ReasonCoverageLost const Reason = "COVERAGE_LOST"
 events.ReasonDependencyChanged const Reason = "DEPENDENCY_CHANGED"
 events.ReasonDependencyUnobservable const Reason = "DEPENDENCY_UNOBSERVABLE"
+events.ReasonMembershipUnverifiable const Reason = "MEMBERSHIP_UNVERIFIABLE"
 events.ReasonOf func(error) (Reason, bool)
+events.ReasonPolicyChanged const Reason = "POLICY_CHANGED"
+events.ReasonResyncRequired const Reason = "RESYNC_REQUIRED"
 events.ReportOperatorAudit func(OperatorAudit, context.Context, OperatorAuditRecord)
+events.RetainsSnapshot func(error) bool
 events.RetentionDisabled const time.Duration = -1
 events.RetentionPolicy comparable
 events.RetentionPolicy type struct

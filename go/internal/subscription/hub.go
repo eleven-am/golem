@@ -231,7 +231,7 @@ func (hub *ModelHub[T]) sourceLoop(run *hubRun[T]) {
 	defer hub.wg.Done()
 	subscription, err := eventvalue.NewRoutedSubscription(hub.config.Generation, hub.config.EventSchema, hub.config.Model)
 	if err != nil {
-		hub.terminateRun(run.id, events.CodeSubscriptionSourceClosed)
+		hub.terminateRun(run.id, events.Failure(events.CodeSubscriptionSourceClosed))
 		return
 	}
 	backoff := hub.limits.RetryBase
@@ -242,7 +242,7 @@ func (hub *ModelHub[T]) sourceLoop(run *hubRun[T]) {
 		stream, err := hub.config.Source(run.ctx, subscription)
 		if err != nil {
 			if hub.config.ClassifySource(err) == SourceTerminal {
-				hub.terminateRun(run.id, events.CodeSubscriptionSourceClosed)
+				hub.terminateRun(run.id, events.Failure(events.CodeSubscriptionSourceClosed))
 				return
 			}
 			if !waitContext(run.ctx, jitterBackoff(backoff)) {
@@ -252,7 +252,7 @@ func (hub *ModelHub[T]) sourceLoop(run *hubRun[T]) {
 			continue
 		}
 		if stream == nil {
-			hub.terminateRun(run.id, events.CodeSubscriptionSourceClosed)
+			hub.terminateRun(run.id, events.Failure(events.CodeSubscriptionSourceClosed))
 			return
 		}
 		backoff = hub.limits.RetryBase
@@ -267,17 +267,17 @@ func (hub *ModelHub[T]) sourceLoop(run *hubRun[T]) {
 					return
 				}
 				if hub.config.ClassifySource(receiveErr) == SourceTerminal {
-					hub.terminateRun(run.id, events.CodeSubscriptionSourceClosed)
+					hub.terminateRun(run.id, events.Failure(events.CodeSubscriptionSourceClosed))
 					return
 				}
 				events.Observe(hub.config.Observer, run.ctx, hub.config.Model, "", events.ObservationTransportReconnect, events.OutcomeFailure, "", 0, len(run.input), cap(run.input), 0, 1)
-				hub.terminateRun(run.id, events.CodeSubscriptionResync)
+				hub.terminateRun(run.id, events.FailureWithReason(events.CodeSubscriptionResync, events.ReasonCoverageLost, ""))
 				return
 			}
 			if notice.EventSchemaDigest() != hub.config.EventSchema || notice.ModelID() != hub.config.Model {
 				stopClose()
 				_ = stream.Close()
-				hub.terminateRun(run.id, events.CodeSubscriptionSourceClosed)
+				hub.terminateRun(run.id, events.Failure(events.CodeSubscriptionSourceClosed))
 				return
 			}
 			select {
@@ -364,9 +364,9 @@ func (hub *ModelHub[T]) evaluationWorker(run *hubRun[T]) {
 		started := time.Now()
 		result, err := hub.evaluate(run.ctx, job)
 		if err != nil {
-			code := normalizedEvaluationCode(err)
+			failure := publicStreamFailure(normalizedEvaluationCode(err), err)
 			for _, id := range job.members {
-				hub.remove(id, job.runID, events.Failure(code))
+				hub.remove(id, job.runID, failure)
 			}
 			events.Observe(hub.config.Observer, run.ctx, job.notice.ModelID(), job.notice.Action(), events.ObservationEvaluation, events.OutcomeFailure, "", 0, 0, hub.limits.EvaluationConcurrency, time.Since(started), 1)
 			close(job.done)
@@ -499,12 +499,12 @@ func (hub *ModelHub[T]) removeLocked(item *member[T], failure error) func() {
 	return cleanup
 }
 
-func (hub *ModelHub[T]) terminateRun(runID uint64, code events.ErrorCode) {
+func (hub *ModelHub[T]) terminateRun(runID uint64, failure error) {
 	hub.mu.Lock()
 	cleanups := make([]func(), 0)
 	for _, item := range hub.members {
 		if item.runID == runID {
-			cleanups = append(cleanups, hub.removeLocked(item, events.Failure(code)))
+			cleanups = append(cleanups, hub.removeLocked(item, failure))
 		}
 	}
 	if run := hub.runs[runID]; run != nil {
@@ -622,6 +622,21 @@ func defaultSourceClassifier(err error) SourceDisposition {
 		return SourceTransient
 	}
 	return SourceTerminal
+}
+
+func publicStreamFailure(code events.ErrorCode, err error) error {
+	if code == events.CodeSubscriptionResync {
+		if events.RetainsSnapshot(err) {
+			return events.DependencyRefresh()
+		}
+		reason, _ := events.ReasonOf(err)
+		switch reason {
+		case events.ReasonAuthorizationChanged, events.ReasonCoverageLost, events.ReasonDependencyChanged,
+			events.ReasonMembershipUnverifiable, events.ReasonPolicyChanged, events.ReasonResyncRequired:
+			return events.FailureWithReason(code, reason, "")
+		}
+	}
+	return events.Failure(code)
 }
 
 func normalizedEvaluationCode(err error) events.ErrorCode {

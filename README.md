@@ -25,17 +25,17 @@ and plain `v*` for the Prisma/NestJS packages.
 
 ## Start with Go
 
-The documented release is **go/v0.11.4**, with browser client **0.3.7**.
+The documented release is **go/v0.11.5**, with browser client **0.3.8**.
 Use Go **1.26.12 or later**, matching CLI/library versions, and regenerate your
 application and client manifest when upgrading.
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.5
 mkdir notes-app
 cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.11.4
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.4
+go get github.com/eleven-am/golem/go@v0.11.5
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.5
 ```
 
 Create the schema and policy files from the [complete quickstart](docs/GUIDE.md#quickstart),
