@@ -4160,9 +4160,9 @@ observe/slog.(*Adapter).ObserveGolem func(context.Context, observe.Observation)
 observe/slog.(*Adapter).Shutdown func(context.Context) error
 observe/slog.Adapter comparable
 observe/slog.Adapter type struct
-observe/slog.Config comparable
 observe/slog.Config type struct
-observe/slog.Config unkeyed literal {Logger, QueueCapacity}
+observe/slog.Config unkeyed literal {Logger, QueueCapacity, Level}
+observe/slog.Config.Level field func(observe.Observation) log/slog.Level
 observe/slog.Config.Logger field *log/slog.Logger
 observe/slog.Config.QueueCapacity field int
 observe/slog.New func(Config) (*Adapter, error)

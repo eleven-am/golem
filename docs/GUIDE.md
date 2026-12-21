@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.11.3`
+**Go module:** `go/v0.11.4`
 **TypeScript / React client:** `0.3.7`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.3
-go get github.com/eleven-am/golem/go@v0.11.3
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.4
+go get github.com/eleven-am/golem/go@v0.11.4
 ```
 
 Add the provider the application opens at the same version: `provider/sqlite`,
@@ -66,11 +66,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.3
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.4
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.11.3
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.3
+go get github.com/eleven-am/golem/go@v0.11.4
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.4
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -7440,6 +7440,13 @@ Live status, transport behavior, patch/refetch decisions, session isolation, err
 `Config.Observer` takes an `observe.Observer`
 (`ObserveGolem(ctx, observe.Observation)`). Adapters: `observe/slog` and
 `observe/otel`, both queued; `observe.NewDispatcher` wraps your own.
+
+The slog adapter uses DEBUG for `success` and `suppressed`, INFO for
+`retrying`, `cancelled`, and `refused`, and WARN for `failure` and
+`overflow`. An INFO handler keeps the INFO and WARN records. Enable DEBUG
+to capture routine observations, or set
+`Config.Level func(observe.Observation) slog.Level` to choose a level per
+observation. The OTel adapter exports traces and metrics.
 Observations are payload-free: `Kind()`, `Operation()`, `Phase()`,
 `Outcome()`, `Reason()`, `Provider()`, `ModelID()`, `Duration()`,
 `StatementCount()`, `Attempt()`, `QueueType()` and more. `Open` does not log:
@@ -7621,14 +7628,30 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
+### go/v0.11.4
+
+Upgrade the core, selected provider, and CLI together. This example uses SQLite.
+Use `provider/postgresql` for PostgreSQL.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.11.4
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.11.4
+```
+
+Successful and suppressed observations now log at DEBUG. Failures and
+overflows log at WARN, so they remain visible with an INFO handler.
+See [observability](#observability) for the full severity mapping and
+`Config.Level` override. Use keyed `observe/slog.Config` literals. Config
+values now contain a function field and cannot be compared or used as map keys.
+
 ### go/v0.11.3
 
 Upgrade the core, selected provider, and CLI together. This example uses SQLite.
 Use `provider/postgresql` for PostgreSQL.
 
 ```sh
-go get github.com/eleven-am/golem/go@v0.11.3
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.3
+go get github.com/eleven-am/golem/go@v0.11.3 github.com/eleven-am/golem/go/provider/sqlite@v0.11.3
 go install github.com/eleven-am/golem/go/cmd/golem@v0.11.3
 ```
 
