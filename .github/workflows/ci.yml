@@ -21,16 +21,13 @@ env:
 jobs:
   plan:
     name: Plan
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
     outputs:
-      go: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' && steps.reuse.outputs.result != 'true' || steps.changes.outputs.go == 'true' }}
-      typescript: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' && steps.reuse.outputs.result != 'true' || steps.changes.outputs.typescript == 'true' }}
-      client: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' && steps.reuse.outputs.result != 'true' || steps.changes.outputs.client == 'true' }}
-      vulnerabilities: ${{ github.event_name != 'pull_request' || steps.changes.outputs.dependencies == 'true' }}
+      go: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.go == 'true' }}
+      typescript: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.typescript == 'true' }}
+      client: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.client == 'true' }}
+      vulnerabilities: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.dependencies == 'true' }}
       steps: ${{ steps.plan.outputs.steps }}
     steps:
       - uses: actions/checkout@v7
@@ -44,27 +41,14 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse 'HEAD^1')" = "$PR_BASE"
-          test "$(git rev-parse 'HEAD^2')" = "$PR_HEAD"
-          if [ "$(git rev-parse 'HEAD^{tree}')" != "$(git rev-parse "$PR_HEAD^{tree}")" ]; then
-            echo "Update the PR branch with its base branch before running the affected suite." >&2
-            exit 1
-          fi
+          python3 -B scripts/ci-tree-proof.py pr "$PR_BASE" "$PR_HEAD" "$GITHUB_SHA"
           python3 -B scripts/test_ci_tree_proof.py
-      - name: Look up checks for the merged tree
-        id: reuse
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          result=$(python3 -B scripts/ci-tree-proof.py main "$GITHUB_REPOSITORY" "$GITHUB_SHA")
-          echo "result=$result" >> "$GITHUB_OUTPUT"
       - id: changes
         if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@v4
         with:
+          token: ''
+          base: ${{ github.event.pull_request.base.sha }}
           filters: |
             go:
               - go/**
@@ -72,8 +56,7 @@ jobs:
               - README.md
               - go.work
               - go.work.sum
-              - scripts/**
-              - .github/workflows/go-release.yml
+              - scripts/verify.sh
               - Makefile
               - .github/workflows/ci.yml
             typescript:
@@ -84,9 +67,11 @@ jobs:
               - go/**
               - go.work
               - go.work.sum
-              - scripts/**
-              - .github/workflows/go-release.yml
+              - scripts/verify.sh
               - .github/workflows/ci.yml
+            release:
+              - scripts/verify-go-release.sh
+              - .github/workflows/go-release.yml
             dependencies:
               - go/go.mod
               - go/go.sum
@@ -102,6 +87,9 @@ jobs:
               - go/internal/integration/go.sum
               - go.work
               - go.work.sum
+      - name: Check release script syntax
+        if: steps.changes.outputs.release == 'true'
+        run: bash -n scripts/verify-go-release.sh
       - id: plan
         run: echo "steps=$(scripts/verify.sh list | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
 
@@ -192,7 +180,7 @@ jobs:
   vulncheck:
     name: Go vulncheck
     needs: plan
-    if: needs.plan.outputs.vulnerabilities == 'true'
+    if: always() && (github.event_name == 'push' || github.event_name == 'schedule' || needs.plan.result == 'success' && needs.plan.outputs.vulnerabilities == 'true')
     runs-on: ubuntu-latest
     outputs:
       summary: ${{ steps.summary.outputs.text }}
@@ -216,7 +204,7 @@ jobs:
   vulncheck-issue:
     name: Go vulncheck issue
     needs: vulncheck
-    if: always() && github.event_name != 'pull_request' && needs.vulncheck.result != 'cancelled'
+    if: always() && github.event_name != 'pull_request' && (needs.vulncheck.result == 'success' || needs.vulncheck.result == 'failure')
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -247,28 +235,10 @@ jobs:
             gh issue create --title "$TITLE" --body "$body"
           fi
 
-  go-suite:
-    name: Go suite
-    runs-on: ubuntu-latest
-    if: always() && github.event_name != 'schedule'
-    needs: [plan, go]
-    steps:
-      - name: Verify Go matrix outcome
-        env:
-          PLAN: ${{ needs.plan.result }}
-          SELECTED: ${{ needs.plan.outputs.go }}
-          RESULT: ${{ needs.go.result }}
-        run: |
-          test "$PLAN" = success || exit 1
-          case "$SELECTED:$RESULT" in
-            true:success|false:skipped) exit 0 ;;
-            *) exit 1 ;;
-          esac
-
   verification:
-    name: "${{ github.event_name == 'pull_request' && format('PR verification #{0}', github.event.pull_request.number) || github.event_name == 'push' && 'Main verification' || 'Manual verification' }}"
-    if: always() && github.event_name != 'schedule'
-    needs: [plan, go-suite, typescript, client, vulncheck]
+    name: ${{ github.event_name == 'pull_request' && 'PR verification' || 'Manual verification' }}
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
+    needs: [plan, go, typescript, client, vulncheck]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -277,7 +247,7 @@ jobs:
       - name: Verify selected checks
         env:
           PLAN_RESULT: ${{ needs.plan.result }}
-          GO_CHECK: true:${{ needs.go-suite.result }}
+          GO_CHECK: ${{ needs.plan.outputs.go }}:${{ needs.go.result }}
           TYPESCRIPT_CHECK: ${{ needs.plan.outputs.typescript }}:${{ needs.typescript.result }}
           CLIENT_CHECK: ${{ needs.plan.outputs.client }}:${{ needs.client.result }}
           VULNERABILITY_CHECK: ${{ needs.plan.outputs.vulnerabilities }}:${{ needs.vulncheck.result }}

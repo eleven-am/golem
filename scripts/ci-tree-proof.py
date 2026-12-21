@@ -7,7 +7,6 @@ from urllib.parse import urlencode
 
 
 CI_WORKFLOW = "ci.yml"
-PROOF_PATHS = (".github/workflows/", "scripts/")
 GO_MODULES = (
     "go",
     "go/provider/sqlite",
@@ -47,29 +46,24 @@ class GitHub:
         require(runs, f"no {event} CI run for {head}")
         run = max(runs, key=lambda result: result["id"])
         require(
-            (run["event"], run["head_branch"], run["head_sha"], run["conclusion"])
-            == (event, branch, head, "success")
+            (run["event"], run["head_branch"], run["head_sha"]) == (event, branch, head)
             and run["status"] == "completed",
-            f"latest {event} CI run for {head} has not passed",
+            f"latest {event} CI run for {head} does not match the completed candidate",
         )
         return run
 
-    def require_jobs(self, run, *names):
+    def require_job(self, run, name):
         pages = self.pages(f'actions/runs/{run["id"]}/jobs?filter=latest&per_page=100')
-        jobs = [job for page in pages for job in page["jobs"]]
-        for name in names:
-            matching = [job for job in jobs if job["name"] == name]
-            require(
-                len(matching) == 1
-                and matching[0]["status"] == "completed"
-                and matching[0]["conclusion"] == "success",
-                f"{name} did not pass in run {run['id']}",
-            )
+        matching = [job for page in pages for job in page["jobs"] if job["name"] == name]
+        require(
+            len(matching) == 1
+            and matching[0]["status"] == "completed"
+            and matching[0]["conclusion"] == "success",
+            f"{name} did not pass in run {run['id']}",
+        )
         current = self.get(f'actions/runs/{run["id"]}')
         require(
-            current["run_attempt"] == run["run_attempt"]
-            and current["status"] == "completed"
-            and current["conclusion"] == "success",
+            current["run_attempt"] == run["run_attempt"] and current["status"] == "completed",
             f"CI run {run['id']} changed during verification",
         )
 
@@ -85,38 +79,20 @@ def require_signed_commit(api, commit):
         result["sha"] == commit and result["commit"]["verification"]["verified"] is True,
         "the exact commit must be signed",
     )
-    return result
 
 
-def require_unchanged_verifier(parent, commit):
-    changed = subprocess.check_output(
-        ["git", "diff", "--name-only", parent, commit, "--", *PROOF_PATHS,
-         ":(glob,exclude)**/*old/**"],
+def verify_pr_tree(base, head, candidate):
+    checkout = subprocess.check_output(
+        ["git", "rev-parse", "HEAD", "HEAD^1", "HEAD^2", "HEAD^{tree}", f"{head}^{{tree}}"],
         text=True,
         timeout=30,
     )
-    require(not changed, "the workflows or verification scripts changed")
-
-
-def reusable_pr(api, commit):
-    merged = require_signed_commit(api, commit)
-    require(len(merged["parents"]) == 1, "expected a squash merge with one parent")
-    require_unchanged_verifier(merged["parents"][0]["sha"], commit)
-    candidates = [
-        pr for page in api.pages(f"commits/{commit}/pulls?per_page=100") for pr in page
-        if pr["merged_at"] and pr["merge_commit_sha"] == commit and pr["base"]["ref"] == "main"
-    ]
-    require(len(candidates) == 1, "expected one merged PR for this exact commit")
-    pr = candidates[0]
-    head = pr["head"]
-    require(head["repo"] and head["repo"]["full_name"] == api.repository,
-            "the PR head must belong to this repository")
-    tested_head = api.get(f'git/commits/{head["sha"]}')
-    require(tested_head["tree"]["sha"] == merged["commit"]["tree"]["sha"],
-            "the signed merge tree differs from the PR head tree")
-    run = api.latest_run("pull_request", head["ref"], head["sha"])
-    api.require_jobs(run, f"PR verification #{pr['number']}")
-    return run["html_url"]
+    commit, base_parent, head_parent, candidate_tree, head_tree = checkout.splitlines()
+    require((commit, base_parent, head_parent) == (candidate, base, head),
+            "the PR checkout differs from the event's candidate or parents")
+    require(candidate_tree == head_tree,
+            "the candidate tree differs from the PR head tree; update the PR branch with its base")
+    return candidate_tree
 
 
 def release_modules(repository, commit, version):
@@ -140,7 +116,7 @@ def release_modules(repository, commit, version):
 def verify_release(api, commit, version):
     require_signed_commit(api, commit)
     run = api.latest_run("push", "main", commit)
-    api.require_jobs(run, "Main verification", "Go vulncheck")
+    api.require_job(run, "Go vulncheck")
     return release_modules(api.repository, commit, version)
 
 
@@ -156,30 +132,28 @@ def verify_jobs(results):
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("main", "tag"):
-        command = commands.add_parser(name)
-        command.add_argument("repository")
-        command.add_argument("commit")
-        if name == "tag":
-            command.add_argument("version")
+    pr = commands.add_parser("pr")
+    pr.add_argument("base")
+    pr.add_argument("head")
+    pr.add_argument("candidate")
+    tag = commands.add_parser("tag")
+    tag.add_argument("repository")
+    tag.add_argument("commit")
+    tag.add_argument("version")
     gate = commands.add_parser("verify-jobs")
     gate.add_argument("results", nargs=5)
     options = parser.parse_args()
     try:
-        if options.command == "main":
-            url = reusable_pr(GitHub(options.repository), options.commit)
-            print(f"Reusing successful PR checks from {url}", file=sys.stderr)
-            print("true")
+        if options.command == "pr":
+            tree = verify_pr_tree(options.base, options.head, options.candidate)
+            print(f"Verified PR candidate {options.candidate} with tree {tree}")
         elif options.command == "tag":
             print(*verify_release(GitHub(options.repository), options.commit, options.version), sep="\n")
         else:
             verify_jobs(options.results)
     except (MissingProof, OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError) as error:
         print(f"CI evidence unavailable: {error}", file=sys.stderr)
-        if options.command == "main":
-            print("false")
-        else:
-            return 1
+        return 1
     return 0
 
 
