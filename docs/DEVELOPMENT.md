@@ -466,24 +466,24 @@ The private integration module is repository verification tooling and is not
 an application dependency. The CLI retains both providers. All Go release
 namespaces are excluded from the Prisma publisher.
 
-- **PR.** CI runs the full affected suites against GitHub's PR merge checkout.
-  The checkout must have the same tree as the PR head. If CI asks you to update
-  the branch, bring it up to date with its base and let the new run finish.
-  A new run cancels an older in-progress run for the same PR.
-- **Main.** CI checks that the signed squash merge has the exact tree verified
-  by the merged PR's passing CI run. It runs the full suites if it cannot prove
-  that match, including on the first rollout or when the workflows or scripts
-  change. `Go vulncheck` still runs on the exact main commit. Wait for
-  `Main verification` and `Go vulncheck` to pass before tagging.
+- **PR.** CI verifies GitHub's merge checkout against the event's head and base
+  and requires the checkout to have the same tree as the PR head. CI runs
+  the affected suites using the diff between that candidate and its base.
+  Release-only changes run the PR checks for the proof and release script. A new run cancels an older
+  in-progress run for the same PR.
+- **Merge.** The `main` ruleset requires a PR, a passing `PR verification` check
+  from GitHub Actions, an up-to-date base, and a squash merge. When the base
+  advances, update the PR and wait for its checks before merging.
+- **Main.** `Go vulncheck` scans the exact signed squash commit for the Go tag
+  rule. The PR supplies the test results. Wait for the scan before tagging.
 - **Go tag.** Push the four sibling tags in batches of at most three, then push
   the core tag separately. GitHub suppresses push workflows for more than
   three tags in one push. The core tag starts the release checks, which confirm
   all five tags resolve to the checked main commit, verify the public modules
   and checksums, and smoke-test a clean install of the published CLI. If the
   modules have not reached the proxy by the end of the retry, rerun the tag
-  workflow once they are available. If a partial main CI rerun leaves a required
-  check missing from the latest attempt, use **Re-run all jobs**. Announce the
-  release after the tag workflow passes and every module is available.
+  workflow once they are available. Announce the release after the tag workflow
+  passes and every module is available.
 
 Scheduled vulnerability scans still run independently. Use a manual CI run
 when you need to run the full suites on demand.

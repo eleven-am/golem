@@ -1,4 +1,7 @@
 import importlib.util
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -12,10 +15,8 @@ spec.loader.exec_module(proof)
 
 REPOSITORY = "example/golem"
 MERGE = "merged"
-PARENT = "base"
-HEAD = "head"
-TREE = "tested-tree"
 VERSION = "v0.11.3"
+SCRIPT = Path(__file__).resolve().with_name("ci-tree-proof.py")
 
 
 def completed_job(name, conclusion="success"):
@@ -27,120 +28,112 @@ class TestGitHub(proof.GitHub):
         super().__init__(REPOSITORY)
         self.merge = {
             "sha": MERGE,
-            "parents": [{"sha": PARENT}],
-            "commit": {"tree": {"sha": TREE}, "verification": {"verified": True}},
-        }
-        self.pull_request = {
-            "number": 12,
-            "merged_at": "2026-01-01T00:00:00Z",
-            "merge_commit_sha": MERGE,
-            "base": {"ref": "main"},
-            "head": {"ref": "patch", "sha": HEAD, "repo": {"full_name": REPOSITORY}},
-        }
-        self.tested_head = {"tree": {"sha": TREE}}
-        self.pr_run = {
-            "id": 15, "run_attempt": 1, "event": "pull_request",
-            "head_branch": "patch", "head_sha": HEAD, "status": "completed",
-            "conclusion": "success", "pull_requests": [{"number": 12}],
-            "html_url": "https://example.test/ci/15",
+            "commit": {"verification": {"verified": True}},
         }
         self.main_run = {
             "id": 16, "run_attempt": 1, "event": "push",
             "head_branch": "main", "head_sha": MERGE, "status": "completed",
-            "conclusion": "success", "html_url": "https://example.test/ci/16",
+            "conclusion": "success",
         }
-        self.pr_jobs = [completed_job("PR verification #12")]
-        self.main_jobs = [completed_job("Main verification"), completed_job("Go vulncheck")]
-        self.newer_pr = None
+        self.main_jobs = [completed_job("Go vulncheck")]
         self.current_attempt = None
 
     def get(self, endpoint):
         if endpoint == f"commits/{MERGE}":
             return self.merge
-        if endpoint == f"git/commits/{HEAD}":
-            return self.tested_head
-        if endpoint == "actions/runs/15":
-            return self.current_attempt or self.pr_run
         if endpoint == "actions/runs/16":
-            return self.main_run
+            return self.current_attempt or self.main_run
         raise AssertionError(endpoint)
 
     def pages(self, endpoint):
-        if endpoint.startswith("actions/workflows/ci.yml/runs?"):
-            if "event=pull_request" in endpoint:
-                pages = [{"workflow_runs": [self.pr_run]}]
-                if self.newer_pr:
-                    pages.append({"workflow_runs": [self.newer_pr]})
-                return pages
+        if endpoint == f"actions/workflows/ci.yml/runs?event=push&branch=main&head_sha={MERGE}&per_page=100":
             return [{"workflow_runs": [self.main_run]}]
-        if endpoint == f"commits/{MERGE}/pulls?per_page=100":
-            return [[self.pull_request]]
-        if endpoint == "actions/runs/15/jobs?filter=latest&per_page=100":
-            return [{"jobs": self.pr_jobs}]
         if endpoint == "actions/runs/16/jobs?filter=latest&per_page=100":
             return [{"jobs": self.main_jobs}]
         raise AssertionError(endpoint)
+
+
+class PullRequestTreeTest(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.repo = Path(scratch.name)
+        self.git("init", "--quiet")
+        self.base = self.commit("main")
+        self.head = self.commit("PR", self.base)
+
+    def git(self, *args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=CI fixture", "-c", "user.email=ci@example.test",
+             "-c", "commit.gpgsign=false", *args],
+            cwd=self.repo, text=True,
+        ).strip()
+
+    def commit(self, contents, *parents):
+        (self.repo / "source.txt").write_text(contents)
+        self.git("add", "source.txt")
+        args = ["commit-tree", self.git("write-tree"), "-m", "CI fixture"]
+        for parent in parents:
+            args.extend(("-p", parent))
+        return self.git(*args)
+
+    def verify_candidate(self, checkout, candidate):
+        self.git("checkout", "--detach", "--quiet", checkout)
+        return subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), "pr", self.base, self.head, candidate],
+            cwd=self.repo, text=True, capture_output=True,
+        )
+
+    def test_pr_candidate_matches_event_and_head_tree(self):
+        candidate = self.commit("PR", self.base, self.head)
+        result = self.verify_candidate(candidate, candidate)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(self.git("rev-parse", f"{self.head}^{{tree}}"), result.stdout)
+
+    def test_pr_candidate_with_different_tree_is_rejected(self):
+        candidate = self.commit("main and PR", self.base, self.head)
+        result = self.verify_candidate(candidate, candidate)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("candidate tree differs", result.stderr)
+
+    def test_pr_checkout_with_different_candidate_or_base_is_rejected(self):
+        candidate = self.commit("PR", self.base, self.head)
+        other_base = self.commit("updated main", self.base)
+        wrong_base = self.commit("PR", other_base, self.head)
+        for checkout, event_candidate in ((candidate, wrong_base), (wrong_base, wrong_base)):
+            with self.subTest(checkout=checkout, event_candidate=event_candidate):
+                result = self.verify_candidate(checkout, event_candidate)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("differs from the event's candidate or parents", result.stderr)
 
 
 class TreeProofTest(unittest.TestCase):
     def setUp(self):
         self.api = TestGitHub()
 
-    @patch.object(proof.subprocess, "check_output", return_value="")
-    def test_equal_signed_squash_tree_reuses_passing_pr(self, command):
-        self.assertEqual(proof.reusable_pr(self.api, MERGE), self.api.pr_run["html_url"])
-        command.assert_called_once()
-
-    @patch.object(proof.subprocess, "check_output", return_value="")
-    def test_deleted_pr_branch_can_reuse_run_for_exact_pr(self, _command):
-        self.api.pr_run["pull_requests"] = []
-        self.assertEqual(proof.reusable_pr(self.api, MERGE), self.api.pr_run["html_url"])
-
-    @patch.object(proof.subprocess, "check_output", return_value="")
-    def test_changed_tree_requires_fallback(self, _command):
-        self.api.tested_head["tree"]["sha"] = "different-tree"
-        with self.assertRaisesRegex(proof.MissingProof, "differs"):
-            proof.reusable_pr(self.api, MERGE)
-
-    @patch.object(proof.subprocess, "check_output", return_value="")
-    def test_direct_push_requires_fallback(self, _command):
-        self.api.pull_request["merge_commit_sha"] = "different-commit"
-        with self.assertRaisesRegex(proof.MissingProof, "one merged PR"):
-            proof.reusable_pr(self.api, MERGE)
-
-    @patch.object(proof.subprocess, "check_output", return_value=".github/workflows/ci.yml\n")
-    def test_ci_owner_change_requires_fallback(self, _command):
-        with self.assertRaisesRegex(proof.MissingProof, "verification scripts changed"):
-            proof.reusable_pr(self.api, MERGE)
-
-    @patch.object(proof.subprocess, "check_output", return_value="")
-    def test_unrelated_pr_run_cannot_supply_proof(self, _command):
-        self.api.pr_run["pull_requests"] = []
-        self.api.pr_jobs = [completed_job("PR verification #23")]
-        with self.assertRaisesRegex(proof.MissingProof, "PR verification #12"):
-            proof.reusable_pr(self.api, MERGE)
-
-    @patch.object(proof.subprocess, "check_output", return_value="")
-    def test_newest_failed_run_cannot_reuse_older_success(self, _command):
-        self.api.newer_pr = dict(self.api.pr_run, id=22, conclusion="failure")
-        with self.assertRaisesRegex(proof.MissingProof, "latest pull_request"):
-            proof.reusable_pr(self.api, MERGE)
-
-    @patch.object(proof.subprocess, "check_output", return_value="")
-    def test_missing_skipped_or_changed_attempt_cannot_pass(self, _command):
-        for jobs in ([], [completed_job("PR verification #12", "skipped")]):
-            with self.subTest(jobs=jobs):
-                self.api.pr_jobs = jobs
-                with self.assertRaisesRegex(proof.MissingProof, "PR verification"):
-                    proof.reusable_pr(self.api, MERGE)
-        self.api.pr_jobs = [completed_job("PR verification #12")]
-        self.api.current_attempt = dict(self.api.pr_run, run_attempt=2)
-        with self.assertRaisesRegex(proof.MissingProof, "changed during verification"):
-            proof.reusable_pr(self.api, MERGE)
+    def test_release_uses_the_scan_when_issue_reporting_failed(self):
+        self.api.main_run["conclusion"] = "failure"
+        self.api.main_jobs.append(completed_job("Go vulncheck issue", "failure"))
+        modules = ["github.com/example/golem/go"]
+        with patch.object(proof, "release_modules", return_value=modules):
+            self.assertEqual(proof.verify_release(self.api, MERGE, VERSION), modules)
 
     def test_release_requires_fresh_main_vulnerability_result(self):
-        self.api.main_jobs = [completed_job("Main verification")]
-        with self.assertRaisesRegex(proof.MissingProof, "Go vulncheck"):
+        for jobs in ([], [completed_job("Go vulncheck", "skipped")],
+                     [completed_job("Go vulncheck", "failure")]):
+            with self.subTest(jobs=jobs):
+                self.api.main_jobs = jobs
+                with self.assertRaisesRegex(proof.MissingProof, "Go vulncheck"):
+                    proof.verify_release(self.api, MERGE, VERSION)
+
+    def test_release_rejects_vulnerability_evidence_from_another_commit(self):
+        self.api.main_run["head_sha"] = "previous-commit"
+        with self.assertRaisesRegex(proof.MissingProof, "latest push CI run"):
+            proof.verify_release(self.api, MERGE, VERSION)
+
+    def test_release_rejects_vulnerability_evidence_during_a_retry(self):
+        self.api.current_attempt = dict(self.api.main_run, run_attempt=2)
+        with self.assertRaisesRegex(proof.MissingProof, "changed during verification"):
             proof.verify_release(self.api, MERGE, VERSION)
 
     def test_release_requires_signed_commit(self):
@@ -148,7 +141,7 @@ class TreeProofTest(unittest.TestCase):
         with self.assertRaisesRegex(proof.MissingProof, "must be signed"):
             proof.verify_release(self.api, MERGE, VERSION)
 
-    def test_release_resolves_all_annotated_tags(self):
+    def test_release_resolves_all_annotated_tags_after_the_main_scan(self):
         tags = [f"refs/tags/{module}/{VERSION}" for module in proof.GO_MODULES]
         refs = "".join(f"annotation {tag}\n{MERGE} {tag}^{{}}\n" for tag in tags)
         with patch.object(proof.subprocess, "check_output", return_value=refs):
