@@ -24,6 +24,13 @@ type memoryStream struct {
 	err       error
 }
 
+// NewMemoryTransport returns a process-local EventTransport: only streams in
+// the process that runs RunEventPublisher receive its events, so run the
+// publisher and every subscriber in one process. Its capabilities report the
+// identity "golem.memory.v1", process-local scope and no durability. A stream
+// that cannot queue a published batch, or is closed, ends with an error rather
+// than skipping events. It fails with CodeEventConfig when limits is out of
+// range. The transport is safe for concurrent use.
 func NewMemoryTransport(limits MemoryLimits) (EventTransport, error) {
 	normalized, err := normalizeMemoryLimits(limits)
 	if err != nil {

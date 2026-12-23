@@ -9,6 +9,8 @@ const (
 	PriorityInteractive
 )
 
+// Validate returns a CodeConfigInvalid error unless priority is
+// PriorityNormal or PriorityInteractive.
 func (priority Priority) Validate() error {
 	if priority != PriorityNormal && priority != PriorityInteractive {
 		return Fail(CodeConfigInvalid, "priority must be Normal or Interactive")
@@ -61,8 +63,11 @@ func ResolvePromotion(priority Priority, options ...PromotionOption) (Promotion,
 	return Promotion{priority: priority, readyNow: resolved.readyNow}, nil
 }
 
+// Priority returns the lane the work is promoted to.
 func (promotion Promotion) Priority() Priority { return promotion.priority }
-func (promotion Promotion) ReadyNow() bool     { return promotion.readyNow }
+
+// ReadyNow reports whether promotion also removes any remaining delay.
+func (promotion Promotion) ReadyNow() bool { return promotion.readyNow }
 
 // Priority reports the lane recorded when this work is enqueued.
 func (pending Pending) Priority() Priority { return pending.priority }

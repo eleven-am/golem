@@ -13,7 +13,13 @@ import (
 // Notice, EventBatch, and Subscription deliberately alias internal sealed
 // representations. Callers can inspect them but cannot construct valid values.
 type Notice = internalvalue.Notice
+
+// EventBatch is the events of one causation, one committed transaction, that
+// the publisher hands to EventTransport.Publish together.
 type EventBatch = internalvalue.EventBatch
+
+// Subscription selects the notices of one model under one event schema that a
+// transport stream delivers.
 type Subscription = internalvalue.Subscription
 
 // Stream is one transport subscription. A stream that cannot deliver a notice,
@@ -27,11 +33,22 @@ type Stream interface {
 	Close() error
 }
 
+// EventTransport carries published event batches to subscribed streams and
+// decides which processes hear an event. Use NewMemoryTransport for a single
+// process or events/nats across processes. Publish must deliver every notice
+// in the batch to each matching stream or end that stream with an error;
+// Subscribe opens a stream for one Subscription and must end it when its
+// context ends. A transport may also implement CapabilityReporter,
+// AvailabilityReporter, PayloadLimitReporter and RuntimeBindableTransport.
 type EventTransport interface {
 	Publish(context.Context, EventBatch) error
 	Subscribe(context.Context, Subscription) (Stream, error)
 }
 
+// TransportScope states which processes receive a transport's events.
+// TransportScopeProcessLocal delivers only to streams in the publishing
+// process; TransportScopeCrossProcess delivers to every process subscribed to
+// the same transport.
 type TransportScope string
 
 const (
@@ -45,6 +62,10 @@ const canonicalTransportIdentityPattern = `^[A-Za-z0-9][A-Za-z0-9._+/\-]*$`
 
 var canonicalTransportIdentity = regexp.MustCompile(canonicalTransportIdentityPattern)
 
+// TransportCapabilities describes a transport for diagnostics and startup
+// checks: a stable identity, its scope and whether it is durable. Build it with
+// NewTransportCapabilities; the zero value means the transport reported none
+// and is invalid.
 type TransportCapabilities struct {
 	identity string
 	scope    TransportScope
@@ -70,10 +91,21 @@ func NewTransportCapabilities(identity string, scope TransportScope, durable boo
 	return TransportCapabilities{identity: identity, scope: scope, durable: durable}, nil
 }
 
-func (capabilities TransportCapabilities) Identity() string      { return capabilities.identity }
-func (capabilities TransportCapabilities) Scope() TransportScope { return capabilities.scope }
-func (capabilities TransportCapabilities) Durable() bool         { return capabilities.durable }
+// Identity returns the transport's diagnostic identity, such as
+// "golem.memory.v1".
+func (capabilities TransportCapabilities) Identity() string { return capabilities.identity }
 
+// Scope returns which processes receive the transport's events.
+func (capabilities TransportCapabilities) Scope() TransportScope { return capabilities.scope }
+
+// Durable reports whether the transport declared itself durable. It is
+// diagnostic only.
+func (capabilities TransportCapabilities) Durable() bool { return capabilities.durable }
+
+// CapabilityReporter is implemented by a transport that describes itself.
+// Open requires it: a transport whose capabilities are missing or invalid is
+// refused with GOLEM_EVENT_CONFIG, and a cross-process transport also requires
+// PostgreSQL and RuntimeBindableTransport.
 type CapabilityReporter interface {
 	TransportCapabilities() TransportCapabilities
 }
@@ -117,6 +149,8 @@ type RuntimeBindableTransport interface {
 	BindEventRuntime(RuntimeBinding) error
 }
 
+// CapabilitiesOf returns the transport's reported capabilities, or the zero
+// TransportCapabilities when it does not implement CapabilityReporter.
 func CapabilitiesOf(transport EventTransport) TransportCapabilities {
 	if reporter, ok := transport.(CapabilityReporter); ok {
 		return reporter.TransportCapabilities()
@@ -189,27 +223,55 @@ func RuntimeCapabilitiesWithTransportAvailability(provider golem.Provider, factC
 	}
 }
 
+// Provider returns the database provider the application runs on.
 func (capabilities Capabilities) Provider() golem.Provider { return capabilities.provider }
+
+// FactCodecVersions returns the outbox fact formats the application reads.
 func (capabilities Capabilities) FactCodecVersions() []string {
 	return append([]string(nil), capabilities.factCodecs...)
 }
+
+// EventCodecVersions returns the event encodings the application publishes
+// and decodes.
 func (capabilities Capabilities) EventCodecVersions() []string {
 	return append([]string(nil), capabilities.eventCodecs...)
 }
+
+// Transport returns the configured transport's capabilities.
 func (capabilities Capabilities) Transport() TransportCapabilities { return capabilities.transport }
-func (capabilities Capabilities) TransportAvailable() bool         { return capabilities.transportAvailable }
-func (capabilities Capabilities) PublisherEnabled() bool           { return capabilities.publisherEnabled }
-func (capabilities Capabilities) PublisherRunning() bool           { return capabilities.publisherRunning }
+
+// TransportAvailable reports whether the transport was available when the
+// snapshot was taken.
+func (capabilities Capabilities) TransportAvailable() bool { return capabilities.transportAvailable }
+
+// PublisherEnabled reports whether the application has an event publisher.
+func (capabilities Capabilities) PublisherEnabled() bool { return capabilities.publisherEnabled }
+
+// PublisherRunning reports whether RunEventPublisher was running when the
+// snapshot was taken.
+func (capabilities Capabilities) PublisherRunning() bool { return capabilities.publisherRunning }
+
+// SubscriptionModelIDs returns the models that publish events.
 func (capabilities Capabilities) SubscriptionModelIDs() []golem.ModelID {
 	return append([]golem.ModelID(nil), capabilities.subscriptionModels...)
 }
+
+// CDCAdapterIdentities returns the canonical names of the installed CDC
+// adapters.
 func (capabilities Capabilities) CDCAdapterIdentities() []string {
 	return append([]string(nil), capabilities.cdcAdapters...)
 }
+
+// ExternalWritesObserved reports whether a CDC adapter is installed, so writes
+// made outside golem also produce events.
 func (capabilities Capabilities) ExternalWritesObserved() bool {
 	return capabilities.externalWritesObserved
 }
 
+// DeliveryStatus is the publishing state of one causation in the outbox:
+// pending until claimed, leased while a publisher holds it, delivered once the
+// transport accepted it, blocked after a failure that does not retry on its
+// own, and retired when an operator abandoned it.
 type DeliveryStatus string
 
 const (
@@ -220,8 +282,12 @@ const (
 	DeliveryRetired   DeliveryStatus = "retired"
 )
 
+// DeliveryFailureCode is the short machine-readable code of a delivery's last
+// failure, such as "schema-unavailable". It is empty when there was none.
 type DeliveryFailureCode string
 
+// Delivery is the operator view of one causation's delivery, returned by
+// Operator.Inspect. It holds no event contents.
 type Delivery interface {
 	CausationID() golem.CausationID
 	Status() DeliveryStatus
@@ -231,16 +297,25 @@ type Delivery interface {
 	UpdatedAt() time.Time
 }
 
+// RetentionPolicy bounds one Operator.RunRetention pass. Build it with
+// NewRetentionPolicy.
 type RetentionPolicy struct {
 	olderThan time.Time
 	maxRows   int
 }
 
+// RetentionResult counts what one retention pass deleted.
 type RetentionResult struct {
 	causations int
 	facts      int
 }
 
+// NewRetentionPolicy returns a policy that deletes delivered causations
+// recorded before olderThan, deleting whole causations and at most maxRows
+// fact rows in the pass. A causation larger than the remaining budget is left
+// for a pass with a larger maxRows. It fails with CodeEventConfig when
+// olderThan is zero or maxRows is not between 1 and
+// MaximumLimits().RetentionDeleteRows.
 func NewRetentionPolicy(olderThan time.Time, maxRows int) (RetentionPolicy, error) {
 	if olderThan.IsZero() {
 		return RetentionPolicy{}, Failf(CodeEventConfig, "OlderThan must not be the zero time")
@@ -254,17 +329,33 @@ func NewRetentionPolicy(olderThan time.Time, maxRows int) (RetentionPolicy, erro
 	return RetentionPolicy{olderThan: olderThan, maxRows: maxRows}, nil
 }
 
+// OlderThan returns the cutoff before which delivered causations are deleted.
 func (policy RetentionPolicy) OlderThan() time.Time { return policy.olderThan }
-func (policy RetentionPolicy) MaxRows() int         { return policy.maxRows }
+
+// MaxRows returns the most fact rows the pass deletes.
+func (policy RetentionPolicy) MaxRows() int { return policy.maxRows }
 
 // NewRetentionResult is for trusted operator implementations. It contains
 // aggregate counts only and cannot expose facts or identities.
 func NewRetentionResult(causations, facts int) RetentionResult {
 	return RetentionResult{causations: causations, facts: facts}
 }
-func (result RetentionResult) Causations() int { return result.causations }
-func (result RetentionResult) Facts() int      { return result.facts }
 
+// Causations returns the number of causations deleted.
+func (result RetentionResult) Causations() int { return result.causations }
+
+// Facts returns the number of fact rows deleted.
+func (result RetentionResult) Facts() int { return result.facts }
+
+// Operator manages outbox delivery by hand. Get it from the application's
+// EventOperator method. Inspect returns a causation's delivery state. Resume
+// returns a blocked causation to pending so it is published again; Retire
+// abandons a blocked causation, which is not a successful delivery.
+// RunRetention deletes delivered causations under a RetentionPolicy. Every
+// method fails with CodeEventSourceClosed when the context has ended, the
+// causation is zero, Resume or Retire finds the causation not blocked, or the
+// database fails. Resume, Retire and RunRetention each report
+// an OperatorAuditRecord to the application's ReportEventOperator callback.
 type Operator interface {
 	Inspect(context.Context, golem.CausationID) (Delivery, error)
 	Resume(context.Context, golem.CausationID) error
