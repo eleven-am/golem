@@ -472,7 +472,7 @@ func emitGraphQLArtifacts(compiled compile.Result, request Request, compilation 
 	graphqlAdapter, err := graphqlcodegen.Emit(graphqlcodegen.Request{
 		PackageName: request.AppPackage.PackageName, AppImportPath: request.AppPackage.ImportPath,
 		ModuleDir: compiled.ModuleDir, Env: request.Env,
-		SDL: graphqlDocument.SDL, ContractFingerprint: contractFingerprint, Actor: compilation.Model.Schema.Actor,
+		SDL: graphqlDocument.SDL, TypeOwners: graphqlDocument.TypeOwners, ContractFingerprint: contractFingerprint, Actor: compilation.Model.Schema.Actor,
 		MutationModels: graphqlMutationModels(compilation), Compilation: &compilation, GolemImportPath: request.GolemImportPath,
 		GenerationDigest: digest, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI,
 		Executables: request.GraphQLExecutables,

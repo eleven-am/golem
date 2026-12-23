@@ -83,6 +83,9 @@ func TestExecutableKeyCoversEveryGQLGenInputAndIgnoresTheStamp(t *testing.T) {
 		change func(*Request, *string, *privateModule)
 	}{
 		{"sdl", func(request *Request, _ *string, _ *privateModule) { request.SDL += "\n" }},
+		{"type owners", func(request *Request, _ *string, _ *privateModule) {
+			request.TypeOwners = map[string]string{"Query": "operations"}
+		}},
 		{"graphql import", func(request *Request, _ *string, _ *privateModule) {
 			request.GraphQLImportPath = "example.test/fork/graphql"
 		}},
@@ -138,7 +141,7 @@ func socialEmitRequest(t *testing.T) Request {
 	}
 	request := Request{
 		PackageName: "social", AppImportPath: compiled.Compilation.Model.Schema.PackagePath,
-		SDL: document.SDL, ContractFingerprint: compiled.ContractFingerprint, Actor: compiled.Compilation.Model.Schema.Actor,
+		SDL: document.SDL, TypeOwners: document.TypeOwners, ContractFingerprint: compiled.ContractFingerprint, Actor: compiled.Compilation.Model.Schema.Actor,
 		GenerationDigest: "generation-digest", GeneratorVersion: "generator-version", TemplateABIVersion: "template-abi",
 	}
 	for _, model := range compiled.Compilation.Model.Models {

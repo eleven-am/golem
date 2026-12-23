@@ -6,7 +6,7 @@
   "provider": "postgresql",
   "physicalFingerprint": "0af7db4a93dfb7f4993775990912fea9a12787aa84c7030e731da9da7eec86c7",
   "systemFingerprint": "a8acfafea2807bf7220a2374057669178362f33eca8a9b1a3284159db81c4eb6",
-  "generationDigest": "99b13864247f9d1f9887ed8e72eb9b234adaa1e9ca67019fd6a7b64a5f6f9761",
+  "generationDigest": "493f4c1e4a47af007aa00d6476367ce489fb666ef92bbe54625173c556209aa9",
   "generatorVersion": "p1-v1",
   "templateAbiVersion": "p8-go-abi-v8",
   "payload": {

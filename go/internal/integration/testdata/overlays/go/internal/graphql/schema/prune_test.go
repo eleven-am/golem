@@ -68,11 +68,11 @@ func socialCompilation(t *testing.T) compilerir.CompilationIR {
 
 func unprunedSocialSDL(t *testing.T) string {
 	t.Helper()
-	sdl, err := assemble(socialCompilation(t))
+	assembled, err := assemble(socialCompilation(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return sdl
+	return assembled.sdl()
 }
 
 func containsOperation(values []compilerir.Operation, target compilerir.Operation) bool {

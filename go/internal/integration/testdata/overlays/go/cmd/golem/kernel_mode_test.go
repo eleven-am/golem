@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"testing"
 
@@ -31,14 +32,7 @@ func TestSwitchingToKernelModeRemovesOnlyTheGraphQLLayer(t *testing.T) {
 	generated := runGenerateJSON(t, module, "generate")
 	stale := append([]string(nil), generated.Stale...)
 	sort.Strings(stale)
-	want := []string{
-		"app/golemgqlgen/zz_golem_graphql_exec.gen.go",
-		"app/golemgqlgen/zz_golem_graphql_models.gen.go",
-		"app/golemgqlgen/zz_golem_graphql_resolvers.gen.go",
-		"app/zz_golem_client.gen.ts",
-		"app/zz_golem_graphql.gen.go",
-		"app/zz_golem_graphql.schema.graphqls",
-	}
+	want := graphQLLayerArtifacts(t, graphqlManifest)
 	if !reflect.DeepEqual(stale, want) {
 		t.Fatalf("stale after switching to kernel mode = %v, want %v", stale, want)
 	}
@@ -130,4 +124,25 @@ func runGenerateJSON(t *testing.T, module, command string) generateOutput {
 		t.Fatal(err)
 	}
 	return output
+}
+
+func graphQLLayerArtifacts(t *testing.T, manifestBytes []byte) []string {
+	t.Helper()
+	parsed, err := manifest.Parse(manifestBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, entry := range parsed.Artifacts {
+		if entry.Kind == manifest.ArtifactGraphQLGo || entry.Kind == manifest.ArtifactGraphQLSDL || entry.Kind == manifest.ArtifactClientTS {
+			paths = append(paths, entry.Path)
+		}
+	}
+	sort.Strings(paths)
+	for _, required := range []string{"app/golemgqlgen/zz_golem_graphql_exec.gen.go", "app/golemgqlgen/zz_golem_graphql_exec_user.gen.go", "app/golemgqlgen/zz_golem_graphql_models.gen.go", "app/zz_golem_graphql.schema.graphqls"} {
+		if !slices.Contains(paths, required) {
+			t.Fatalf("GraphQL-mode manifest artifacts %v lack %s", paths, required)
+		}
+	}
+	return paths
 }
