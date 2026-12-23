@@ -47,6 +47,10 @@ type SemanticResult[M any] struct {
 	distance float64
 }
 
+// RuntimeSemanticResult builds a SemanticResult from an authorized row and a
+// cosine distance between 0 and 2, failing for a row without a model or an
+// invalid distance. It is called by the Golem runtime; applications do not call
+// it directly.
 func RuntimeSemanticResult[M any](row Row[M], distance float64) (SemanticResult[M], error) {
 	if row.model == (ModelID{}) || math.IsNaN(distance) || math.IsInf(distance, 0) || distance < 0 || distance > 2.000001 {
 		return SemanticResult[M]{}, fmt.Errorf("semantic result: invalid row or cosine distance")
@@ -54,18 +58,29 @@ func RuntimeSemanticResult[M any](row Row[M], distance float64) (SemanticResult[
 	return SemanticResult[M]{row: cloneRow(row), distance: distance}, nil
 }
 
-func (result SemanticResult[M]) Row() Row[M]       { return cloneRow(result.row) }
+// Row returns a copy of the authorized, masked row.
+func (result SemanticResult[M]) Row() Row[M] { return cloneRow(result.row) }
+
+// Distance returns the cosine distance; lower is more similar.
 func (result SemanticResult[M]) Distance() float64 { return result.distance }
+
+// Similarity returns 1 minus Distance.
 func (result SemanticResult[M]) Similarity() float64 {
 	return 1 - result.distance
 }
 
+// RuntimeSemanticIdentityToken is an opaque digest of a semantic row identity.
+// It is used by Golem's GraphQL runtime; applications do not use it.
 type RuntimeSemanticIdentityToken struct{ digest [sha256.Size]byte }
 
 func runtimeSemanticIdentityToken(key string) RuntimeSemanticIdentityToken {
 	return RuntimeSemanticIdentityToken{digest: sha256.Sum256([]byte(key))}
 }
 
+// RuntimeSemanticRowFromResult converts one result to the authorized row
+// transport used by generated GraphQL bindings, failing when the row identity is
+// unavailable. It is called by the Golem runtime; applications do not call it
+// directly.
 func RuntimeSemanticRowFromResult[M any](result SemanticResult[M]) (RuntimeModelRow, error) {
 	if result.row.identity == nil {
 		return RuntimeModelRow{}, fmt.Errorf("semantic result: row identity is unavailable")

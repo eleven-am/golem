@@ -93,9 +93,9 @@ func prepareSystemScalarProjection[P, A, M any](system System[P, A], descriptor 
 	return scalarMutationProjection{planned: planned, active: true}, nil
 }
 
-// CallerCreate is the generated-client execution ABI for one authorized root
-// scalar create. Hooks, facts, and nested operations are later P4 layers and
-// cannot enter this scalar path; root upsert has its own guarded kernel.
+// CallerCreate creates one row of the model in descriptor, with any nested
+// relation writes in input, under caller's policies and hooks, and returns the
+// created row read back through projections. Generated model clients call it.
 func CallerCreate[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], input golem.CreateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return callerWrite(ctx, caller, operationConflict(descriptor.Metadata().ModelID(), "create", "mutation conflicted"), func(ctx context.Context, caller *Caller[P, A]) (golem.Row[M], error) {
 		return callerCreate(ctx, caller, descriptor, input, projections...)
@@ -114,6 +114,10 @@ func callerCreate[P, A, M any](ctx context.Context, caller *Caller[P, A], descri
 	return executeCallerRootScalar(ctx, caller, descriptor, mutationir.Create, &frozen, nil, projection)
 }
 
+// CallerUpdate updates the row target identifies with input under caller's
+// policies and hooks and returns the row read back through projections. Models
+// with optimistic concurrency are refused with CodeBadUserInput; use
+// CallerUpdateVersioned. Generated model clients call it.
 func CallerUpdate[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], input golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return callerWrite(ctx, caller, operationConflict(descriptor.Metadata().ModelID(), "update", "mutation conflicted"), func(ctx context.Context, caller *Caller[P, A]) (golem.Row[M], error) {
 		return callerUpdate(ctx, caller, descriptor, target, input, projections...)
@@ -141,6 +145,10 @@ func callerUpdate[P, A, M any](ctx context.Context, caller *Caller[P, A], descri
 	return executeCallerRootScalar(ctx, caller, descriptor, mutationir.Update, &frozenInput, &frozenTarget, projection)
 }
 
+// CallerDelete deletes the row target identifies under caller's policies and
+// hooks and returns the deleted row through projections. Models with optimistic
+// concurrency are refused with CodeBadUserInput; use CallerDeleteVersioned.
+// Generated model clients call it.
 func CallerDelete[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return callerWrite(ctx, caller, operationConflict(descriptor.Metadata().ModelID(), "delete", "mutation conflicted"), func(ctx context.Context, caller *Caller[P, A]) (golem.Row[M], error) {
 		return callerDelete(ctx, caller, descriptor, target, projections...)
@@ -197,6 +205,8 @@ func callerUpsert[P, A, M any](ctx context.Context, caller *Caller[P, A], descri
 	return executeCallerRootUpsert(ctx, caller, descriptor, frozenTarget, frozenCreate, frozenUpdate, projection)
 }
 
+// SystemCreate is the unrestricted form of CallerCreate: it applies no caller
+// policy and runs no caller hooks.
 func SystemCreate[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], input golem.CreateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	ctx = withoutOperationLease(ctx)
 	if callErr := system.executor.requireAdmitted(ctx); callErr != nil {
@@ -213,6 +223,7 @@ func SystemCreate[P, A, M any](ctx context.Context, system System[P, A], descrip
 	return executeSystemRootScalar(ctx, system, descriptor, mutationir.Create, &frozen, nil, projection)
 }
 
+// SystemUpdate is the unrestricted form of CallerUpdate.
 func SystemUpdate[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], input golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	ctx = withoutOperationLease(ctx)
 	if callErr := system.executor.requireAdmitted(ctx); callErr != nil {
@@ -238,6 +249,7 @@ func SystemUpdate[P, A, M any](ctx context.Context, system System[P, A], descrip
 	return executeSystemRootScalar(ctx, system, descriptor, mutationir.Update, &frozenInput, &frozenTarget, projection)
 }
 
+// SystemDelete is the unrestricted form of CallerDelete.
 func SystemDelete[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	ctx = withoutOperationLease(ctx)
 	if callErr := system.executor.requireAdmitted(ctx); callErr != nil {
@@ -259,6 +271,7 @@ func SystemDelete[P, A, M any](ctx context.Context, system System[P, A], descrip
 	return executeSystemRootScalar(ctx, system, descriptor, mutationir.Delete, nil, &frozenTarget, projection)
 }
 
+// SystemUpsert is the unrestricted form of CallerUpsert.
 func SystemUpsert[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], create golem.CreateInput[M], update golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	ctx = withoutOperationLease(ctx)
 	if callErr := system.executor.requireAdmitted(ctx); callErr != nil {
@@ -288,6 +301,7 @@ func SystemUpsert[P, A, M any](ctx context.Context, system System[P, A], descrip
 	return executeSystemRootUpsert(ctx, system, descriptor, frozenTarget, frozenCreate, frozenUpdate, projection)
 }
 
+// CallerTxCreate is CallerCreate run on transaction.
 func CallerTxCreate[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], input golem.CreateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -297,6 +311,7 @@ func CallerTxCreate[P, A, M any](ctx context.Context, transaction *CallerTx[P, A
 	})
 }
 
+// CallerTxUpdate is CallerUpdate run on transaction.
 func CallerTxUpdate[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], input golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -306,6 +321,7 @@ func CallerTxUpdate[P, A, M any](ctx context.Context, transaction *CallerTx[P, A
 	})
 }
 
+// CallerTxDelete is CallerDelete run on transaction.
 func CallerTxDelete[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -315,6 +331,7 @@ func CallerTxDelete[P, A, M any](ctx context.Context, transaction *CallerTx[P, A
 	})
 }
 
+// CallerTxUpsert is CallerUpsert run on transaction.
 func CallerTxUpsert[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], create golem.CreateInput[M], update golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -324,6 +341,7 @@ func CallerTxUpsert[P, A, M any](ctx context.Context, transaction *CallerTx[P, A
 	})
 }
 
+// SystemTxCreate is SystemCreate run on transaction.
 func SystemTxCreate[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], input golem.CreateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -333,6 +351,7 @@ func SystemTxCreate[P, A, M any](ctx context.Context, transaction *SystemTx[P, A
 	})
 }
 
+// SystemTxUpdate is SystemUpdate run on transaction.
 func SystemTxUpdate[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], input golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -342,6 +361,7 @@ func SystemTxUpdate[P, A, M any](ctx context.Context, transaction *SystemTx[P, A
 	})
 }
 
+// SystemTxDelete is SystemDelete run on transaction.
 func SystemTxDelete[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -351,6 +371,7 @@ func SystemTxDelete[P, A, M any](ctx context.Context, transaction *SystemTx[P, A
 	})
 }
 
+// SystemTxUpsert is SystemUpsert run on transaction.
 func SystemTxUpsert[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], create golem.CreateInput[M], update golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.system.app == nil {

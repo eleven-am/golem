@@ -2,6 +2,9 @@ package golem
 
 import "fmt"
 
+// RuntimeReadSelectionKind says whether a RuntimeReadSelectionInput selects a
+// scalar field, a relation, or a relation count. It is used by the golem
+// runtime; applications do not use it directly.
 type RuntimeReadSelectionKind uint8
 
 const (
@@ -10,22 +13,34 @@ const (
 	RuntimeReadRelationCount
 )
 
+// RuntimeReadOrderInput is one order-by term of a RuntimeReadRequestInput: a
+// field and its direction. It is used by the golem runtime; applications do not use it directly.
 type RuntimeReadOrderInput struct {
 	Field     FieldID
 	Direction SortDirection
 }
 
+// RuntimeReadSelectorInput names the unique key of a find-unique request or a
+// cursor by model, key, and key fields. It is used by the golem runtime;
+// applications do not use it directly.
 type RuntimeReadSelectorInput struct {
 	Model  ModelID
 	Key    KeyID
 	Fields []FieldID
 }
 
+// RuntimeReadCursorInput is the cursor of a RuntimeReadRequestInput: the
+// cursor row's unique key and the predicate carrying its key values.
+// It is used by the golem runtime; applications do not use it directly.
 type RuntimeReadCursorInput struct {
 	Selector RuntimeReadSelectorInput
 	Where    FrozenPredicate
 }
 
+// RuntimeReadSelectionInput is one selection of a RuntimeReadRequestInput: a
+// scalar field, or a relation or relation count with its target model,
+// occurrence, and child request. It is used by the golem runtime; applications
+// do not use it directly.
 type RuntimeReadSelectionInput struct {
 	Kind       RuntimeReadSelectionKind
 	Field      FieldID
@@ -36,7 +51,7 @@ type RuntimeReadSelectionInput struct {
 }
 
 // RuntimeReadRequestInput is the generated stable-identity boundary between
-// the GraphQL operation compiler and the ordinary public P3 binder. It carries
+// the GraphQL operation compiler and the ordinary public read binder. It carries
 // no public names and performs no authorization or SQL work.
 type RuntimeReadRequestInput struct {
 	Operation  ReadOperation
@@ -54,6 +69,10 @@ type RuntimeReadRequestInput struct {
 	Seek       *FrozenPredicate
 }
 
+// RuntimeFreezeReadRequest validates input and returns the frozen read request,
+// failing when the operation or model is missing or any option, selection,
+// selector, or cursor is invalid. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeFreezeReadRequest(input RuntimeReadRequestInput) (FrozenReadRequest, error) {
 	if input.Operation < ReadFindUnique || input.Operation > ReadCount || input.Model == (ModelID{}) {
 		return FrozenReadRequest{}, fmt.Errorf("runtime read request: operation and model are required")

@@ -31,10 +31,18 @@ func policyUnavailableOperationError(operation string, model golem.ModelID, caus
 	return golem.RuntimeOperationError(golem.CodeUnauthenticated, operation, model, golem.FieldID{}, policyUnavailableMessage, cause), true
 }
 
+// PolicyCacheConfig configures the cache of policy sets keyed by actor. The zero
+// value enables the cache with 1024 entries and no expiry.
+// InvalidatePolicies empties it.
 type PolicyCacheConfig struct {
-	Disabled  bool
+	// Disabled turns the cache off, so every ForPrincipal builds its policy set.
+	Disabled bool
+	// MaxActors is the number of policy sets kept; the least recently used set is
+	// evicted first. Zero means 1024. A negative value fails Open.
 	MaxActors int
-	TTL       time.Duration
+	// TTL is how long a cached policy set is reused. Zero means no expiry. A
+	// negative value fails Open.
+	TTL time.Duration
 }
 
 const defaultPolicyCacheMaxActors = 1024

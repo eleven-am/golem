@@ -53,7 +53,12 @@ func (delivery runtimeDelivery) FailureCode() DeliveryFailureCode {
 func (delivery runtimeDelivery) FactRows() int        { return delivery.facts }
 func (delivery runtimeDelivery) UpdatedAt() time.Time { return delivery.updatedAt }
 
+// OperatorAuditAction names the Operator method an OperatorAuditRecord
+// reports: resume, retire or retention.
 type OperatorAuditAction string
+
+// OperatorAuditOutcome is the result of an audited operator action: succeeded,
+// rejected when the input or the delivery's state did not allow it, or failed.
 type OperatorAuditOutcome string
 
 const (
@@ -76,22 +81,38 @@ type OperatorAuditRecord struct {
 	facts      int
 }
 
+// RuntimeOperatorAuditRecord builds an OperatorAuditRecord. It is called by
+// the golem runtime's Operator; applications do not call it directly.
 func RuntimeOperatorAuditRecord(action OperatorAuditAction, outcome OperatorAuditOutcome, causation golem.CausationID, causations, facts int) OperatorAuditRecord {
 	return OperatorAuditRecord{action: action, outcome: outcome, causation: causation, causations: causations, facts: facts}
 }
 
-func (record OperatorAuditRecord) Action() OperatorAuditAction   { return record.action }
+// Action returns the audited operator action.
+func (record OperatorAuditRecord) Action() OperatorAuditAction { return record.action }
+
+// Outcome returns the result of the action.
 func (record OperatorAuditRecord) Outcome() OperatorAuditOutcome { return record.outcome }
+
+// CausationID returns the resumed or retired causation, or the zero ID for
+// retention.
 func (record OperatorAuditRecord) CausationID() golem.CausationID {
 	return record.causation
 }
+
+// Causations returns the number of causations retention deleted, or zero.
 func (record OperatorAuditRecord) Causations() int { return record.causations }
-func (record OperatorAuditRecord) Facts() int      { return record.facts }
+
+// Facts returns the number of fact rows retention deleted, or zero.
+func (record OperatorAuditRecord) Facts() int { return record.facts }
 
 // OperatorAudit is a dedicated trusted callback, separate from metrics and
 // principal/scoped-read audit. Panic cannot alter the operator decision.
 type OperatorAudit func(context.Context, OperatorAuditRecord)
 
+// ReportOperatorAudit calls report with record and recovers any panic, so the
+// callback cannot change the operator's decision. A nil report does nothing.
+// It is called by the golem runtime's Operator; applications do not call it
+// directly.
 func ReportOperatorAudit(report OperatorAudit, ctx context.Context, record OperatorAuditRecord) {
 	if report == nil {
 		return

@@ -11,6 +11,11 @@ import (
 
 var errTxOperationPanicked = errors.New("P5_CUSTOM_OPERATION: transaction operation panicked")
 
+// RunCallerTxOperation runs one generated transaction operation inside
+// transaction, with that operation's Within grants added to the caller's policy
+// until it returns. An operation that is not a registered transaction operation
+// is refused. It is called by generated code; applications do not call it
+// directly.
 func RunCallerTxOperation[P, A, T, Args, R any](ctx context.Context, transaction *CallerTx[P, A], operation func(context.Context, T, Args) (R, error), wrap func(*CallerTx[P, A]) T, arguments Args) (R, error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (result R, err error) {
 		if operation == nil || wrap == nil {

@@ -6,6 +6,7 @@ package schema
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -13,7 +14,50 @@ import (
 	graphqlextension "github.com/eleven-am/golem/go/internal/graphql/extension"
 )
 
-type Document struct{ SDL string }
+// Document is a generated GraphQL schema.
+type Document struct {
+	// SDL is the schema text.
+	SDL string
+	// TypeOwners maps each named type and enum the generator declared to the
+	// part of the schema it was rendered with: a model's GraphQL name for
+	// everything rendered with that model, including the nested inputs it
+	// uses to write related models, or OwnerOperations, OwnerEvents or
+	// OwnerShared. It may name types that pruning removed from SDL. Code
+	// generators use it to group the code for each type.
+	TypeOwners map[string]string
+}
+
+const (
+	// OwnerOperations owns the Query, Mutation and Subscription roots and
+	// their shared payloads.
+	OwnerOperations = "operations"
+	// OwnerEvents owns the subscription event types.
+	OwnerEvents = "events"
+	// OwnerShared owns types used across models: scalars, their filters and
+	// update envelopes, enums, declared GraphQL types, relation filters and
+	// the relation inputs that omit one side.
+	OwnerShared = "shared"
+)
+
+var definitionName = regexp.MustCompile(`(?m)^(?:type|input|enum|scalar|interface|union) ([_A-Za-z][_0-9A-Za-z]*)`)
+
+type ownedSections struct {
+	texts  []string
+	owners map[string]string
+}
+
+func (sections ownedSections) sdl() string {
+	return strings.Join(sections.texts, "\n\n") + "\n"
+}
+
+func (sections *ownedSections) add(owner string, texts ...string) {
+	for _, text := range texts {
+		sections.texts = append(sections.texts, text)
+		for _, match := range definitionName.FindAllStringSubmatch(text, -1) {
+			sections.owners[match[1]] = owner
+		}
+	}
+}
 
 type modelView struct {
 	model     ir.ModelDeclIR
@@ -32,24 +76,27 @@ func validateOptimisticConcurrencyProjection(model ir.ModelDeclIR, contract ir.M
 	return nil
 }
 
+// Build renders the GraphQL schema of compilation, keeping only the types
+// reachable from its operation roots, and records the owner of each type. It
+// fails when the contract is not normalized or cannot be rendered.
 func Build(compilation ir.CompilationIR) (Document, error) {
 	assembled, err := assemble(compilation)
 	if err != nil {
 		return Document{}, err
 	}
-	pruned, err := pruneUnreachable(assembled)
+	pruned, err := pruneUnreachable(assembled.sdl())
 	if err != nil {
 		return Document{}, err
 	}
-	return Document{SDL: pruned}, nil
+	return Document{SDL: pruned, TypeOwners: assembled.owners}, nil
 }
 
-func assemble(compilation ir.CompilationIR) (string, error) {
+func assemble(compilation ir.CompilationIR) (ownedSections, error) {
 	if compilation.Contract.GraphQLABIVersion == 0 {
-		return "", fmt.Errorf("GraphQL ContractIR is not normalized")
+		return ownedSections{}, fmt.Errorf("GraphQL ContractIR is not normalized")
 	}
 	if err := ir.ValidateGraphQLTypeDefinitions(compilation.Contract); err != nil {
-		return "", err
+		return ownedSections{}, err
 	}
 	models := make(map[ir.ModelID]ir.ModelDeclIR, len(compilation.Model.Models))
 	for _, model := range compilation.Model.Models {
@@ -73,10 +120,10 @@ func assemble(compilation ir.CompilationIR) (string, error) {
 		}
 		model, ok := models[contract.ModelID]
 		if !ok {
-			return "", fmt.Errorf("GraphQL contract references unknown model %s", contract.ModelID)
+			return ownedSections{}, fmt.Errorf("GraphQL contract references unknown model %s", contract.ModelID)
 		}
 		if err := validateOptimisticConcurrencyProjection(model, contract); err != nil {
-			return "", err
+			return ownedSections{}, err
 		}
 		fieldContracts := make(map[ir.FieldID]ir.FieldContractIR, len(contract.Fields))
 		for _, field := range contract.Fields {
@@ -92,10 +139,10 @@ func assemble(compilation ir.CompilationIR) (string, error) {
 	for _, value := range compilation.Contract.Enums {
 		enumByID[value.EnumID] = value
 	}
-	var sections []string
-	sections = append(sections, prelude())
+	sections := ownedSections{owners: map[string]string{}}
+	sections.add(OwnerShared, prelude())
 	for _, enum := range sortedEnums(compilation.Contract.Enums) {
-		sections = append(sections, renderEnum(enum))
+		sections.add(OwnerShared, renderEnum(enum))
 	}
 	definitions := append([]ir.GraphQLTypeDefinitionIR(nil), compilation.Contract.GraphQLTypes...)
 	sort.Slice(definitions, func(i, j int) bool { return definitions[i].Name < definitions[j].Name })
@@ -115,51 +162,51 @@ func assemble(compilation ir.CompilationIR) (string, error) {
 		for _, field := range fields {
 			typeName, err := graphQLTypeSDL(field.Type)
 			if err != nil {
-				return "", fmt.Errorf("GraphQL field %s.%s: %w", definition.Name, field.Name, err)
+				return ownedSections{}, fmt.Errorf("GraphQL field %s.%s: %w", definition.Name, field.Name, err)
 			}
 			fmt.Fprintf(&section, "  %s: %s\n", field.Name, typeName)
 		}
 		section.WriteString("}")
-		sections = append(sections, section.String())
+		sections.add(OwnerShared, section.String())
 	}
 	for _, view := range views {
 		section, err := renderModel(view, models, contractByModel, enumByID)
 		if err != nil {
-			return "", err
+			return ownedSections{}, err
 		}
-		sections = append(sections, section...)
+		sections.add(view.contract.GraphQLName, section...)
 		analytics, err := renderAnalyticsModel(view, models, contractByModel, enumByID)
 		if err != nil {
-			return "", err
+			return ownedSections{}, err
 		}
-		sections = append(sections, analytics...)
+		sections.add(view.contract.GraphQLName, analytics...)
 	}
 	withoutInputs, err := allRelationWithoutInputTypes(views, models, contractByModel, enumByID, relations)
 	if err != nil {
-		return "", err
+		return ownedSections{}, err
 	}
-	sections = append(sections, withoutInputs...)
-	sections = append(sections, allRelationFilterTypes(views, contractByModel)...)
+	sections.add(OwnerShared, withoutInputs...)
+	sections.add(OwnerShared, allRelationFilterTypes(views, contractByModel)...)
 	query, mutation, subscription, err := renderRoots(views, compilation)
 	if err != nil {
-		return "", err
+		return ownedSections{}, err
 	}
 	if query == "" {
-		return "", fmt.Errorf("generated GraphQL schema requires at least one enabled query root")
+		return ownedSections{}, fmt.Errorf("generated GraphQL schema requires at least one enabled query root")
 	}
-	sections = append(sections, query)
+	sections.add(OwnerOperations, query)
 	if mutation != "" {
-		sections = append(sections, mutation, "type BatchPayload {\n  count: Int!\n}")
+		sections.add(OwnerOperations, mutation, "type BatchPayload {\n  count: Int!\n}")
 	}
 	if subscription != "" {
 		events, eventErr := renderEventTypes(views, enumByID)
 		if eventErr != nil {
-			return "", eventErr
+			return ownedSections{}, eventErr
 		}
-		sections = append(sections, events...)
-		sections = append(sections, subscription)
+		sections.add(OwnerEvents, events...)
+		sections.add(OwnerOperations, subscription)
 	}
-	return strings.Join(sections, "\n\n") + "\n", nil
+	return sections, nil
 }
 
 func prelude() string {

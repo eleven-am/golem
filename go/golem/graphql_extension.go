@@ -15,6 +15,13 @@ type GraphQLModel[M any] struct{ _ func() M }
 // database, transaction, System, or raw-SQL capability.
 type GraphQLSchema struct{ _ graphqlSchemaMarker }
 
+// ExtensionReceiver registers R, a concrete pointer type, as an
+// application-owned handler whose methods may be named as resolvers, as in
+// (*Handlers)(nil).Greeting. After regeneration the instance is supplied through
+// the generated configuration's Extensions field, and startup fails when a
+// required instance is missing. It is declared in the schema's DefineGraphQL
+// function. The golem compiler reads the call from source; calling it has no
+// run-time effect.
 func ExtensionReceiver[R any](_ *GraphQLSchema) {}
 
 type graphqlSchemaMarker struct{}
@@ -76,18 +83,42 @@ func (value GraphQLType[T]) NonNull() GraphQLType[T] {
 	return value
 }
 
-func GraphQLBoolean() GraphQLType[bool]       { return GraphQLType[bool]{} }
-func GraphQLInt() GraphQLType[int32]          { return GraphQLType[int32]{} }
-func GraphQLFloat() GraphQLType[float64]      { return GraphQLType[float64]{} }
-func GraphQLString() GraphQLType[string]      { return GraphQLType[string]{} }
-func GraphQLBigInt() GraphQLType[int64]       { return GraphQLType[int64]{} }
-func GraphQLDecimal() GraphQLType[Decimal]    { return GraphQLType[Decimal]{} }
-func GraphQLUUID() GraphQLType[UUID]          { return GraphQLType[UUID]{} }
-func GraphQLDate() GraphQLType[Date]          { return GraphQLType[Date]{} }
-func GraphQLTime() GraphQLType[Time]          { return GraphQLType[Time]{} }
+// GraphQLBoolean is the GraphQL Boolean type, for a bool result. Like every
+// result type it is nullable unless NonNull is called.
+func GraphQLBoolean() GraphQLType[bool] { return GraphQLType[bool]{} }
+
+// GraphQLInt is the GraphQL Int type, for an int32 result.
+func GraphQLInt() GraphQLType[int32] { return GraphQLType[int32]{} }
+
+// GraphQLFloat is the GraphQL Float type, for a float64 result.
+func GraphQLFloat() GraphQLType[float64] { return GraphQLType[float64]{} }
+
+// GraphQLString is the GraphQL String type, for a string result.
+func GraphQLString() GraphQLType[string] { return GraphQLType[string]{} }
+
+// GraphQLBigInt is Golem's BigInt scalar, for an int64 result.
+func GraphQLBigInt() GraphQLType[int64] { return GraphQLType[int64]{} }
+
+// GraphQLDecimal is Golem's Decimal scalar, for a Decimal result.
+func GraphQLDecimal() GraphQLType[Decimal] { return GraphQLType[Decimal]{} }
+
+// GraphQLUUID is Golem's UUID scalar, for a UUID result.
+func GraphQLUUID() GraphQLType[UUID] { return GraphQLType[UUID]{} }
+
+// GraphQLDate is Golem's Date scalar, for a Date result.
+func GraphQLDate() GraphQLType[Date] { return GraphQLType[Date]{} }
+
+// GraphQLTime is Golem's Time scalar, for a Time result.
+func GraphQLTime() GraphQLType[Time] { return GraphQLType[Time]{} }
+
+// GraphQLDateTime is Golem's DateTime scalar, for a time.Time result.
 func GraphQLDateTime() GraphQLType[time.Time] { return GraphQLType[time.Time]{} }
-func GraphQLBytes() GraphQLType[[]byte]       { return GraphQLType[[]byte]{} }
-func GraphQLJSON() GraphQLType[JSON[any]]     { return GraphQLType[JSON[any]]{} }
+
+// GraphQLBytes is Golem's Bytes scalar, for a []byte result.
+func GraphQLBytes() GraphQLType[[]byte] { return GraphQLType[[]byte]{} }
+
+// GraphQLJSON is Golem's JSON scalar, for a JSON[any] result.
+func GraphQLJSON() GraphQLType[JSON[any]] { return GraphQLType[JSON[any]]{} }
 
 // GraphQLObject, GraphQLOutput, GraphQLEnum, and GraphQLList form the closed composite output
 // vocabulary. Registration and enum declarations are validated by the static
@@ -97,8 +128,15 @@ func GraphQLObject[M any]() GraphQLType[Row[M]] { return GraphQLType[Row[M]]{} }
 // GraphQLOutput references a Go struct explicitly registered with Output.
 // It uses the same DTO contract for computed fields and custom operations.
 // T may be a pointer to that struct; NonNull then rejects nil results.
-func GraphQLOutput[T any]() GraphQLType[T]   { return GraphQLType[T]{} }
+func GraphQLOutput[T any]() GraphQLType[T] { return GraphQLType[T]{} }
+
+// GraphQLEnum is the GraphQL type of enum E, a string type declared with
+// DefineEnum.
 func GraphQLEnum[E ~string]() GraphQLType[E] { return GraphQLType[E]{} }
+
+// GraphQLList is a GraphQL list of element holding at most the given number of
+// items, a constant of at least 1. A resolver that returns more fails with
+// LIMIT_EXCEEDED; the list is never shortened.
 func GraphQLList[T any](_ GraphQLType[T], _ uint32) GraphQLType[[]T] {
 	return GraphQLType[[]T]{}
 }
@@ -120,13 +158,18 @@ func Requires[M any](_ Field[M], _ ...Field[M]) ComputedOption[M] {
 
 // ComputedField declares a model-attached field. The compiler validates the
 // resolver's context, public Row[M], typed argument struct, result, and error
-// signature; the shell intentionally performs no runtime registration.
+// signature; the shell intentionally performs no runtime registration. In the
+// generated SDL it is a field of the model's type whose arguments are the
+// argument struct's fields and whose type is the declared GraphQLResultType, as
+// in excerpt(maximum: Int!): String.
 func ComputedField[M, Resolver any](_ *GraphQLModel[M], _ string, _ GraphQLResultType, _ Resolver, _ ...ComputedOption[M]) {
 }
 
 // BatchedComputedField declares an executor-dispatched computed field. Key is
 // constrained to a generated scalar column and Loader remains statically typed;
 // the compiler validates its []K input and exact key-to-result output contract.
+// It renders in the generated SDL like ComputedField; for example the social
+// example's batched displayCode field renders as displayCode(prefix: String!): String!.
 func BatchedComputedField[M any, K comparable, Loader any](_ *GraphQLModel[M], _ string, _ GraphQLResultType, _ ScalarColumn[M, K], _ Loader, _ uint32, _ ...ComputedOption[M]) {
 }
 
@@ -139,15 +182,36 @@ func BatchedComputedFieldWithCacheKey[M any, K comparable, Loader any](_ *GraphQ
 // Query and Mutation are the only custom-root constructors. Their resolver
 // signatures are statically required to receive context.Context followed by
 // the generated *Caller[Principal] and a typed argument struct. In particular,
-// no declaration API exists for System, DB, Tx, or raw SQL capabilities.
-func Query[Resolver any](_ *GraphQLSchema, _ string, _ Resolver, _ ...CustomOption)    {}
+// no declaration API exists for System, DB, Tx, or raw SQL capabilities. In the
+// generated SDL a Query is a field of type Query whose arguments are the argument
+// struct's fields, as in searchPosts(take: Int!, where: PostWhereInput!): [Post!]!.
+func Query[Resolver any](_ *GraphQLSchema, _ string, _ Resolver, _ ...CustomOption) {}
+
+// Mutation declares a custom GraphQL mutation root named name. resolver is a
+// package function or a method of a type registered with ExtensionReceiver, with
+// signature func(context.Context, *Caller[P], Args) (R, error). It is declared
+// in the schema's DefineGraphQL function, and the resolver may be named in
+// golem.Within to grant it writes. In the generated SDL it is a field of type
+// Mutation whose arguments are Args' fields and whose type is R's, as in
+// publishPost(fail: Boolean!, postID: UUID!): BigInt!; an Args struct with no
+// fields renders as name: Type with no parentheses. Under WithoutGraphQL it is
+// not a root, but Mutate still runs it. The golem compiler reads the call from
+// source; calling it has no run-time effect.
 func Mutation[Resolver any](_ *GraphQLSchema, _ string, _ Resolver, _ ...CustomOption) {}
 
+// CustomOption is one option of Query or Mutation: MaxItems, or on Query the
+// invalidation declarations InvalidateRows and InvalidateFacts.
 type CustomOption interface{ customOption() }
 type customOption struct{}
 
 func (customOption) customOption() {}
 
+// MaxItems declares the most items each list level of a custom root's result may
+// hold, one constant of at least 1 per level, outermost first. A resolver that
+// returns more fails with LIMIT_EXCEEDED, and for a mutation, whose writes are
+// already committed, with COMMITTED_RESULT_UNAVAILABLE. Generation fails when
+// the count of values differs from the result's list depth or the result is not
+// a list.
 func MaxItems(_ uint32, _ ...uint32) CustomOption { return customOption{} }
 
 type maskedDependencyError struct {

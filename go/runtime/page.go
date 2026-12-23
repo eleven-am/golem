@@ -18,10 +18,22 @@ import (
 // Scope must identify the admitted actor's account/tenant/profile and
 // authorization revision across processes. It is not a policy-cache key.
 type PageConfig[A any] struct {
+	// ActiveKey is the ID of the key in Keys that seals new continuations. It is
+	// required and must name a key in Keys.
 	ActiveKey string
-	Keys      []golem.ContinuationKey
-	MaxAge    time.Duration
-	Scope     func(context.Context, A) (string, error)
+	// Keys is the keyring of one to eight keys with unique IDs of 1 to 32 letters,
+	// digits, underscores or hyphens and distinct nonzero material. Keys other than
+	// ActiveKey still open existing continuations. Every serving instance must share
+	// the keyring.
+	Keys []golem.ContinuationKey
+	// MaxAge is the absolute lifetime of a continuation. It is required and must be
+	// a whole number of seconds between one second and 24 hours. An expired
+	// continuation is refused with reason CONTINUATION_EXPIRED.
+	MaxAge time.Duration
+	// Scope returns the stable identity that continuations are bound to for an
+	// actor. It is required. An error or empty result refuses the page request with
+	// CodeUnauthenticated, and a continuation resumes only under the same scope.
+	Scope func(context.Context, A) (string, error)
 }
 
 type pageRuntime[A any] struct {

@@ -18,6 +18,10 @@ import (
 	"github.com/eleven-am/golem/go/observe"
 )
 
+// CallerScoped runs a scoped query over the model in descriptor under caller's
+// policies and returns its rows. Each execution, including a refused one, is
+// reported to Config.ReportScopedQuery with the caller's audit identity.
+// Generated model clients call it.
 func CallerScoped[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], query golem.ScopedQuery[M]) ([]golem.ScopedRow, error) {
 	frozen, err := golem.RuntimeFreezeScopedQuery(query)
 	if err != nil {
@@ -34,6 +38,8 @@ func CallerScoped[P, A, M any](ctx context.Context, caller *Caller[P, A], descri
 	return executeScoped(ctx, caller.app, caller.executor, caller.policies, false, caller.auditID, caller.execution, descriptor.Metadata().ModelID(), frozen)
 }
 
+// SystemScoped is the unrestricted form of CallerScoped. Its audit records are
+// marked as system executions.
 func SystemScoped[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], query golem.ScopedQuery[M]) ([]golem.ScopedRow, error) {
 	frozen, err := golem.RuntimeFreezeScopedQuery(query)
 	if system.app == nil {
@@ -49,6 +55,7 @@ func SystemScoped[P, A, M any](ctx context.Context, system System[P, A], descrip
 	return executeScoped(ctx, system.app, system.executor, nil, true, "", execution, descriptor.Metadata().ModelID(), frozen)
 }
 
+// CallerTxScoped is CallerScoped run on tx.
 func CallerTxScoped[P, A, M any](ctx context.Context, tx *CallerTx[P, A], descriptor golem.ModelDescriptor[M], query golem.ScopedQuery[M]) ([]golem.ScopedRow, error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) ([]golem.ScopedRow, error) {
 		if tx == nil || tx.caller == nil {
@@ -57,6 +64,8 @@ func CallerTxScoped[P, A, M any](ctx context.Context, tx *CallerTx[P, A], descri
 		return CallerScoped(ctx, tx.caller, descriptor, query)
 	})
 }
+
+// SystemTxScoped is SystemScoped run on tx.
 func SystemTxScoped[P, A, M any](ctx context.Context, tx *SystemTx[P, A], descriptor golem.ModelDescriptor[M], query golem.ScopedQuery[M]) ([]golem.ScopedRow, error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) ([]golem.ScopedRow, error) {
 		if tx == nil || tx.system.app == nil {

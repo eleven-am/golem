@@ -14,6 +14,11 @@ import (
 
 const lockKeysOperation = "lockKeys"
 
+// CallerTxLockKeys takes application lock keys inside transaction, holding them
+// until it ends, so transactions that lock the same key run one at a time. On
+// PostgreSQL a lock that conflicts or whose wait is cancelled fails with
+// CodeConflict; on SQLite it takes no lock. An
+// invalid key is refused with CodeBadUserInput.
 func CallerTxLockKeys[P, A any](ctx context.Context, transaction *CallerTx[P, A], keys ...golem.LockKey) error {
 	return operationErr(transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (struct{}, error) {
 		if transaction == nil || transaction.caller == nil {
@@ -23,6 +28,7 @@ func CallerTxLockKeys[P, A any](ctx context.Context, transaction *CallerTx[P, A]
 	}))
 }
 
+// SystemTxLockKeys is the unrestricted equivalent of CallerTxLockKeys.
 func SystemTxLockKeys[P, A any](ctx context.Context, transaction *SystemTx[P, A], keys ...golem.LockKey) error {
 	return operationErr(transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (struct{}, error) {
 		if transaction == nil || transaction.system.app == nil {

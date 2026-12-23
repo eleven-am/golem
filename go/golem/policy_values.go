@@ -36,6 +36,7 @@ func ParseUUID(input string) (UUID, error) {
 // Bytes returns the exact UUID bytes by value.
 func (value UUID) Bytes() [16]byte { return [16]byte(value) }
 
+// String returns the UUID in lower-case 8-4-4-4-12 hyphenated form.
 func (value UUID) String() string {
 	var output [36]byte
 	hex.Encode(output[0:8], value[0:4])
@@ -51,7 +52,7 @@ func (value UUID) String() string {
 }
 
 // NewDecimal constructs a portable exact decimal. coefficient is scaled by
-// 10^-scale. The result is normalized and limited to the portable P1 ceiling
+// 10^-scale. The result is normalized and limited to the portable ceiling
 // of 18 coefficient digits and 18 fractional digits.
 func NewDecimal(coefficient int64, scale uint8) (Decimal, error) {
 	if scale > 18 {
@@ -109,9 +110,17 @@ func ParseDecimal(input string) (Decimal, error) {
 	return NewDecimal(coefficient, uint8(scale))
 }
 
+// Coefficient returns the integer coefficient; the decimal's value is
+// Coefficient × 10^-Scale.
 func (value Decimal) Coefficient() int64 { return value.coefficient }
-func (value Decimal) Scale() uint8       { return value.scale }
 
+// Scale returns the number of fractional digits. Decimals are normalized, so
+// the coefficient of a non-zero decimal with a non-zero scale never ends in
+// zero.
+func (value Decimal) Scale() uint8 { return value.scale }
+
+// String returns the decimal in plain base-10 notation without an exponent,
+// such as "-0.05".
 func (value Decimal) String() string {
 	coefficient := strconv.FormatInt(value.coefficient, 10)
 	negative := strings.HasPrefix(coefficient, "-")
@@ -142,6 +151,8 @@ func NewDate(year int, month time.Month, day int) (Date, error) {
 	return Date{year: int16(year), month: uint8(month), day: uint8(day)}, nil
 }
 
+// ParseDate parses a date in YYYY-MM-DD form. It fails when the text is
+// malformed or does not name a real calendar date in the years 0001 to 9999.
 func ParseDate(input string) (Date, error) {
 	if len(input) != len("0000-00-00") || input[4] != '-' || input[7] != '-' || !asciiDigits(input[:4]) || !asciiDigits(input[5:7]) || !asciiDigits(input[8:]) {
 		return Date{}, errors.New("date must use YYYY-MM-DD")
@@ -152,14 +163,23 @@ func ParseDate(input string) (Date, error) {
 	return NewDate(year, time.Month(month), day)
 }
 
+// DateFromTime returns the calendar date of value in value's own location. It
+// fails when the year is outside 0001 to 9999.
 func DateFromTime(value time.Time) (Date, error) {
 	year, month, day := value.Date()
 	return NewDate(year, month, day)
 }
 
-func (value Date) Year() int         { return int(value.year) }
+// Year returns the year.
+func (value Date) Year() int { return int(value.year) }
+
+// Month returns the month.
 func (value Date) Month() time.Month { return time.Month(value.month) }
-func (value Date) Day() int          { return int(value.day) }
+
+// Day returns the day of the month.
+func (value Date) Day() int { return int(value.day) }
+
+// String returns the date in YYYY-MM-DD form.
 func (value Date) String() string {
 	return fmt.Sprintf("%04d-%02d-%02d", value.year, value.month, value.day)
 }
@@ -173,6 +193,9 @@ func NewTime(hour, minute, second, microsecond int) (Time, error) {
 	return Time{microseconds: total}, nil
 }
 
+// ParseTime parses a wall-clock time in HH:MM:SS form with an optional
+// fraction of one to six digits. It fails when the text is malformed or the
+// time is outside 00:00:00 to 23:59:59.999999.
 func ParseTime(input string) (Time, error) {
 	clock, fraction, hasFraction := strings.Cut(input, ".")
 	if len(clock) != len("00:00:00") || clock[2] != ':' || clock[5] != ':' || !asciiDigits(clock[:2]) || !asciiDigits(clock[3:5]) || !asciiDigits(clock[6:]) {
@@ -192,8 +215,10 @@ func ParseTime(input string) (Time, error) {
 	return NewTime(hour, minute, second, microsecond)
 }
 
+// Microseconds returns the time as microseconds since midnight.
 func (value Time) Microseconds() int64 { return value.microseconds }
 
+// Clock returns the hour, minute, second and microsecond of the time.
 func (value Time) Clock() (hour, minute, second, microsecond int) {
 	remainder := value.microseconds
 	hour = int(remainder / 3_600_000_000)
@@ -205,6 +230,8 @@ func (value Time) Clock() (hour, minute, second, microsecond int) {
 	return
 }
 
+// String returns the time in HH:MM:SS form, followed by a fraction with
+// trailing zeros removed when the microsecond is not zero.
 func (value Time) String() string {
 	hour, minute, second, microsecond := value.Clock()
 	base := fmt.Sprintf("%02d:%02d:%02d", hour, minute, second)
@@ -221,6 +248,9 @@ type JSONPath struct {
 	present  bool
 }
 
+// JSONPathSegment is one step of a JSONPath: an object key or an array index.
+// Build it with JSONKey or JSONIndex. Key and Index report the step's value
+// and whether the step is a valid step of that kind.
 type JSONPathSegment interface {
 	jsonPathSegment()
 	Key() (string, bool)
@@ -242,14 +272,19 @@ func (segment jsonPathSegmentValue) Index() (uint32, bool) {
 	return segment.index, segment.valid && segment.isIndex
 }
 
+// JSONKey returns a step that selects the object member named key. A key that
+// is not valid UTF-8 makes the step, and any path holding it, invalid.
 func JSONKey(key string) JSONPathSegment {
 	return jsonPathSegmentValue{key: key, valid: utf8.ValidString(key)}
 }
 
+// JSONIndex returns a step that selects the array element at index.
 func JSONIndex(index uint32) JSONPathSegment {
 	return jsonPathSegmentValue{index: index, isIndex: true, valid: true}
 }
 
+// NewJSONPath returns a path of one or more steps. A step not built by JSONKey
+// or JSONIndex makes the path invalid; check it with Valid.
 func NewJSONPath(first JSONPathSegment, rest ...JSONPathSegment) JSONPath {
 	input := append([]JSONPathSegment{first}, rest...)
 	segments := make([]jsonPathSegmentValue, len(input))
@@ -259,6 +294,7 @@ func NewJSONPath(first JSONPathSegment, rest ...JSONPathSegment) JSONPath {
 	return JSONPath{segments: segments, present: true}
 }
 
+// Segments returns the path's steps, in order.
 func (path JSONPath) Segments() []JSONPathSegment {
 	output := make([]JSONPathSegment, len(path.segments))
 	for index, segment := range path.segments {
@@ -267,6 +303,8 @@ func (path JSONPath) Segments() []JSONPathSegment {
 	return output
 }
 
+// Valid reports whether the path has at least one step and every step is
+// valid. The zero JSONPath is not valid.
 func (path JSONPath) Valid() bool {
 	if !path.present || len(path.segments) == 0 {
 		return false
@@ -281,25 +319,36 @@ func (path JSONPath) Valid() bool {
 
 func jsonRootPath() JSONPath { return JSONPath{present: true} }
 
+// JSONValue is an exact JSON value: a JSONStringValue, JSONNumberValue,
+// JSONBoolValue, JSONArrayValue, JSONObjectValue, or JSONNull. It is sealed.
 type JSONValue interface{ jsonValue() }
 
+// JSONScalarValue is a JSON string, number, boolean, or JSONNull.
 type JSONScalarValue interface {
 	JSONValue
 	jsonScalarValue()
 }
 
+// JSONOrderedValue is a JSON string or number, the values that JSON ordering
+// comparisons such as LT accept.
 type JSONOrderedValue interface {
 	JSONScalarValue
 	jsonOrderedValue()
 }
 
+// JSONEqualityOperand is an operand of a JSON target's Eq and Ne: any
+// JSONValue, or one of the null sentinels DBNull, JSONNull and AnyNull.
 type JSONEqualityOperand interface{ jsonEqualityOperand() }
 
+// JSONStringValue is a JSON string. Build it with JSONString.
 type JSONStringValue struct {
 	value string
 	valid bool
 }
 
+// JSONNumberValue is an exact JSON number, kept as decimal digits and a
+// base-10 exponent without passing through float64. Build it with JSONNumber
+// or ParseJSONNumber.
 type JSONNumberValue struct {
 	negative    bool
 	coefficient string
@@ -307,16 +356,20 @@ type JSONNumberValue struct {
 	valid       bool
 }
 
+// JSONBoolValue is a JSON boolean. Build it with JSONBool.
 type JSONBoolValue struct {
 	value bool
 	valid bool
 }
 
+// JSONArrayValue is an immutable JSON array. Build it with JSONArray.
 type JSONArrayValue struct {
 	values []jsonValueData
 	valid  bool
 }
 
+// JSONObjectValue is an immutable JSON object with members sorted by key.
+// Build it with JSONObject.
 type JSONObjectValue struct {
 	members []jsonMember
 	valid   bool
@@ -353,13 +406,20 @@ func (jsonNullSentinel) jsonEqualityOperand() {}
 func (dbNullSentinel) jsonEqualityOperand()   {}
 func (anyNullSentinel) jsonEqualityOperand()  {}
 
+// JSONString returns value as a JSON string. A value that is not valid UTF-8
+// yields an invalid string.
 func JSONString(value string) JSONStringValue {
 	return JSONStringValue{value: value, valid: utf8.ValidString(value)}
 }
 
+// Value returns the string.
 func (value JSONStringValue) Value() string { return value.value }
-func (value JSONStringValue) Valid() bool   { return value.valid }
 
+// Valid reports whether the value was built by JSONString or ParseJSON from
+// valid UTF-8.
+func (value JSONStringValue) Valid() bool { return value.valid }
+
+// JSONNumber returns the JSON number exactly equal to value.
 func JSONNumber(value Decimal) JSONNumberValue {
 	coefficient := value.coefficient
 	negative := coefficient < 0
@@ -368,6 +428,9 @@ func JSONNumber(value Decimal) JSONNumberValue {
 	return normalizeJSONNumber(negative, digits, -int64(value.scale))
 }
 
+// ParseJSONNumber parses one number in JSON syntax without rounding. It fails
+// for invalid syntax or an exponent outside the int32 range after
+// normalization.
 func ParseJSONNumber(input string) (JSONNumberValue, error) {
 	if !validJSONNumberSyntax(input) {
 		return JSONNumberValue{}, errors.New("invalid JSON number")
@@ -395,6 +458,9 @@ func ParseJSONNumber(input string) (JSONNumberValue, error) {
 	return value, nil
 }
 
+// Canonical returns the normalized text of the number: its significant digits,
+// with trailing zeros moved into an "e" exponent, such as "15e-1" for 1.5 and
+// "1e3" for 1000. An invalid number returns the empty string.
 func (value JSONNumberValue) Canonical() string {
 	if !value.valid {
 		return ""
@@ -409,16 +475,28 @@ func (value JSONNumberValue) Canonical() string {
 	return prefix + value.coefficient + "e" + strconv.FormatInt(int64(value.exponent), 10)
 }
 
+// Parts returns the sign, the significant digits without leading or trailing
+// zeros, the base-10 exponent, and whether the number is valid. Zero is "0"
+// with exponent 0.
 func (value JSONNumberValue) Parts() (negative bool, coefficient string, exponent int32, ok bool) {
 	return value.negative, value.coefficient, value.exponent, value.valid
 }
 
+// Valid reports whether the number was built by JSONNumber, ParseJSONNumber or
+// ParseJSON.
 func (value JSONNumberValue) Valid() bool { return value.valid }
-func (value JSONBoolValue) Value() bool   { return value.value }
-func (value JSONBoolValue) Valid() bool   { return value.valid }
 
+// Value returns the boolean.
+func (value JSONBoolValue) Value() bool { return value.value }
+
+// Valid reports whether the boolean was built by JSONBool or ParseJSON.
+func (value JSONBoolValue) Valid() bool { return value.valid }
+
+// JSONBool returns value as a JSON boolean.
 func JSONBool(value bool) JSONBoolValue { return JSONBoolValue{value: value, valid: true} }
 
+// JSONArray returns an array of copies of values, in order. A nil or invalid
+// element makes the array invalid.
 func JSONArray(values ...JSONValue) JSONArrayValue {
 	output := JSONArrayValue{values: make([]jsonValueData, len(values)), valid: true}
 	for index, value := range values {
@@ -432,6 +510,7 @@ func JSONArray(values ...JSONValue) JSONArrayValue {
 	return output
 }
 
+// Values returns copies of the elements, in order.
 func (value JSONArrayValue) Values() []JSONValue {
 	output := make([]JSONValue, len(value.values))
 	for index, element := range value.values {
@@ -440,8 +519,12 @@ func (value JSONArrayValue) Values() []JSONValue {
 	return output
 }
 
+// Valid reports whether the array and every element in it are valid.
 func (value JSONArrayValue) Valid() bool { return value.valid && validJSONValues(value.values) }
 
+// JSONObject returns an object of copies of values, with members sorted by
+// key. A key that is not valid UTF-8 or a nil or invalid value makes the
+// object invalid.
 func JSONObject(values map[string]JSONValue) JSONObjectValue {
 	keys := make([]string, 0, len(values))
 	for key := range values {
@@ -462,6 +545,7 @@ func JSONObject(values map[string]JSONValue) JSONObjectValue {
 	return output
 }
 
+// Values returns a new map of copies of the members.
 func (value JSONObjectValue) Values() map[string]JSONValue {
 	output := make(map[string]JSONValue, len(value.members))
 	for _, member := range value.members {
@@ -470,8 +554,13 @@ func (value JSONObjectValue) Values() map[string]JSONValue {
 	return output
 }
 
+// Valid reports whether the object and every member value are valid.
 func (value JSONObjectValue) Valid() bool { return value.valid && validJSONMembers(value.members) }
 
+// ParseJSON parses one JSON document exactly: numbers keep their exact decimal
+// value and objects keep their members sorted by key. A JSON null is returned
+// as JSONNull. It fails for input that is not valid UTF-8, invalid JSON, a
+// repeated object key, or trailing data.
 func ParseJSON(input []byte) (JSONValue, error) {
 	if !utf8.Valid(input) {
 		return nil, errors.New("JSON input is not valid UTF-8")
@@ -519,6 +608,7 @@ func NewJSONDocument[T any](input []byte) (JSON[T], error) {
 	return JSON[T]{raw: canonical}, nil
 }
 
+// Bytes returns a copy of the document's canonical JSON encoding.
 func (value JSON[T]) Bytes() []byte { return append([]byte(nil), value.raw...) }
 
 type jsonKind uint8

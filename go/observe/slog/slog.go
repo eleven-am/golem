@@ -11,16 +11,29 @@ import (
 	adapterinternal "github.com/eleven-am/golem/go/observe/internal/adapter"
 )
 
+// Config configures New.
 type Config struct {
-	Logger        *standardslog.Logger
+	// Logger receives one record per observation. It is required.
+	Logger *standardslog.Logger
+	// QueueCapacity is the number of observations queued for logging. Zero
+	// means observe.DefaultQueueCapacity; otherwise it must be between 1 and
+	// observe.MaximumQueueCapacity.
 	QueueCapacity int
-	Level         func(observe.Observation) standardslog.Level
+	// Level chooses the level of each record. Nil uses DEBUG for success and
+	// suppressed outcomes, WARN for failure and overflow, and INFO for the
+	// rest.
+	Level func(observe.Observation) standardslog.Level
 }
 
+// Adapter is an observe.Observer that writes each observation to a
+// slog.Logger with a fixed set of attributes. It queues observations and logs
+// them on a background goroutine, so it never blocks Golem.
 type Adapter struct {
 	dispatcher *observe.Dispatcher
 }
 
+// New returns an Adapter that logs to config.Logger. It fails when Logger is
+// nil or QueueCapacity is out of range. Call Shutdown to stop it.
 func New(config Config) (*Adapter, error) {
 	if config.Logger == nil {
 		return nil, errors.New("GOLEM_OBSERVE_SLOG_CONFIG: logger is required")
@@ -36,12 +49,15 @@ func New(config Config) (*Adapter, error) {
 	return &Adapter{dispatcher: dispatcher}, nil
 }
 
+// ObserveGolem queues value for logging without blocking; it is dropped and
+// counted in Dropped when the queue is full or the adapter has shut down.
 func (adapter *Adapter) ObserveGolem(ctx context.Context, value observe.Observation) {
 	if adapter != nil {
 		adapter.dispatcher.ObserveGolem(ctx, value)
 	}
 }
 
+// Dropped returns the number of observations dropped so far.
 func (adapter *Adapter) Dropped() uint64 {
 	if adapter == nil {
 		return 0
@@ -49,6 +65,8 @@ func (adapter *Adapter) Dropped() uint64 {
 	return adapter.dispatcher.Dropped()
 }
 
+// Shutdown stops the adapter as observe.Dispatcher.Shutdown does: queued
+// observations not yet logged are dropped.
 func (adapter *Adapter) Shutdown(ctx context.Context) error {
 	if adapter == nil {
 		return nil

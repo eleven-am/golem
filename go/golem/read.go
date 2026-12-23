@@ -25,10 +25,24 @@ type ReadValue[V any] struct {
 	clone func(V) V
 }
 
+// State reports whether the cell is unselected, selected and null, or selected
+// with a value.
 func (value ReadValue[V]) State() ReadState { return value.state }
+
+// IsSelected reports whether the read selected the cell, whether or not it
+// holds a value.
 func (value ReadValue[V]) IsSelected() bool { return value.state != ReadUnselected }
-func (value ReadValue[V]) IsNull() bool     { return value.state == ReadNull }
-func (value ReadValue[V]) IsPresent() bool  { return value.state == ReadPresent }
+
+// IsNull reports whether the cell was selected and read as null. See ReadState
+// for what a null may stand for.
+func (value ReadValue[V]) IsNull() bool { return value.state == ReadNull }
+
+// IsPresent reports whether the cell holds a value.
+func (value ReadValue[V]) IsPresent() bool { return value.state == ReadPresent }
+
+// Get returns the value and true when the cell holds one, and the zero value
+// and false when it is unselected or null. Mutable values such as slices are
+// copied on every call, so changing the result does not change the row.
 func (value ReadValue[V]) Get() (V, bool) {
 	if value.state != ReadPresent {
 		var zero V
@@ -46,13 +60,14 @@ type readCell struct {
 	clone func(any) any
 }
 
-// RuntimeReadCell is the representation-opaque handoff from the P3 decoder to
-// the public Row. Application code cannot inspect or mutate its payload.
+// RuntimeReadCell is the representation-opaque handoff from the runtime
+// decoder to the public Row. Application code cannot inspect or mutate its payload.
 type RuntimeReadCell struct {
 	field FieldID
 	cell  readCell
 }
 
+// FieldID returns the field the cell belongs to.
 func (cell RuntimeReadCell) FieldID() FieldID { return cell.field }
 
 // RuntimeModelRow is the representation-opaque row assembled by the runtime
@@ -70,6 +85,7 @@ type RuntimeModelRow struct {
 	cdcExact bool
 }
 
+// ModelID returns the model the row belongs to.
 func (row RuntimeModelRow) ModelID() ModelID { return row.model }
 
 // RuntimeTransportValue is the representation-opaque GraphQL/code-generation
@@ -77,7 +93,12 @@ func (row RuntimeModelRow) ModelID() ModelID { return row.model }
 // masked/null versus present and clones mutable values on every read.
 type RuntimeTransportValue struct{ cell readCell }
 
+// State reports whether the cell is unselected, null, or present.
 func (value RuntimeTransportValue) State() ReadState { return value.cell.state }
+
+// Get returns a fresh copy of the cell's value and true when it is present,
+// and nil and false otherwise. A scalar list is returned as a
+// RuntimeScalarListValue.
 func (value RuntimeTransportValue) Get() (any, bool) {
 	if value.cell.state != ReadPresent {
 		return nil, false
@@ -89,12 +110,19 @@ func (value RuntimeTransportValue) Get() (any, bool) {
 	return raw, true
 }
 
+// RuntimeScalarListValue is a scalar list returned by
+// RuntimeTransportValue.Get, kept as its exact canonical JSON array. It is
+// used by the GraphQL layer; applications do not use it directly.
 type RuntimeScalarListValue struct{ canonical []byte }
 
+// CanonicalJSON returns a copy of the list's canonical JSON array encoding.
 func (value RuntimeScalarListValue) CanonicalJSON() []byte {
 	return append([]byte(nil), value.canonical...)
 }
 
+// RuntimeTransportField returns the transport view of one field cell of row. A
+// zero field yields an unselected value. It is called by the GraphQL layer;
+// applications do not call it directly.
 func RuntimeTransportField(row RuntimeModelRow, field FieldID) RuntimeTransportValue {
 	if field == (FieldID{}) {
 		return RuntimeTransportValue{}
@@ -102,6 +130,10 @@ func RuntimeTransportField(row RuntimeModelRow, field FieldID) RuntimeTransportV
 	return RuntimeTransportValue{cell: cloneReadCell(row.cells[field])}
 }
 
+// RuntimeTransportOccurrence returns the transport view of the relation result
+// stored for field at one GraphQL response occurrence. A zero field or
+// occurrence yields an unselected value. It is called by the GraphQL layer;
+// applications do not call it directly.
 func RuntimeTransportOccurrence(row RuntimeModelRow, field FieldID, occurrence RuntimeOccurrenceID) RuntimeTransportValue {
 	if field == (FieldID{}) || occurrence == 0 {
 		return RuntimeTransportValue{}
@@ -109,6 +141,11 @@ func RuntimeTransportOccurrence(row RuntimeModelRow, field FieldID, occurrence R
 	return RuntimeTransportValue{cell: cloneReadCell(row.occurrences[runtimeOccurrenceKey{field: field, occurrence: uint32(occurrence)}])}
 }
 
+// RuntimeTransportRelationCount returns the transport view of the to-many
+// relation count stored for field and relation at occurrence. Occurrence zero
+// addresses the ordinary projection. A zero field or relation yields an
+// unselected value. It is called by the GraphQL layer; applications do not
+// call it directly.
 func RuntimeTransportRelationCount(row RuntimeModelRow, field FieldID, relation RelationID, occurrence RuntimeOccurrenceID) RuntimeTransportValue {
 	if field == (FieldID{}) || relation == (RelationID{}) {
 		return RuntimeTransportValue{}
@@ -131,6 +168,10 @@ type runtimeOccurrenceKey struct {
 // reserved for the ordinary generated Go projection API.
 type RuntimeOccurrenceID uint32
 
+// RuntimeOccurrenceCell is the representation-opaque handoff for one relation
+// result addressed by a GraphQL response occurrence. Build it with
+// RuntimeNullOccurrenceCell, RuntimeToOneOccurrenceCell or
+// RuntimeToManyOccurrenceCell; applications do not use it directly.
 type RuntimeOccurrenceCell struct {
 	field      FieldID
 	occurrence RuntimeOccurrenceID
@@ -148,22 +189,36 @@ type RuntimeRelationCountCell struct {
 	cell       readCell
 }
 
+// RuntimePresentRelationCountCell records a selected relation count of value
+// for the ordinary projection. It is called by the golem runtime; applications
+// do not call it directly.
 func RuntimePresentRelationCountCell(field FieldID, relation RelationID, value int64) RuntimeRelationCountCell {
 	return RuntimeRelationCountCell{field: field, relation: relation, cell: readCell{state: ReadPresent, value: value}}
 }
 
+// RuntimeNullRelationCountCell records a selected relation count that is null
+// for the ordinary projection. It is called by the golem runtime; applications
+// do not call it directly.
 func RuntimeNullRelationCountCell(field FieldID, relation RelationID) RuntimeRelationCountCell {
 	return RuntimeRelationCountCell{field: field, relation: relation, cell: readCell{state: ReadNull}}
 }
 
+// RuntimePresentRelationCountOccurrenceCell records a selected relation count
+// of value at a GraphQL response occurrence. It is called by the golem
+// runtime; applications do not call it directly.
 func RuntimePresentRelationCountOccurrenceCell(field FieldID, relation RelationID, occurrence RuntimeOccurrenceID, value int64) RuntimeRelationCountCell {
 	return RuntimeRelationCountCell{field: field, relation: relation, occurrence: occurrence, cell: readCell{state: ReadPresent, value: value}}
 }
 
+// RuntimeNullRelationCountOccurrenceCell records a selected relation count
+// that is null at a GraphQL response occurrence. It is called by the golem
+// runtime; applications do not call it directly.
 func RuntimeNullRelationCountOccurrenceCell(field FieldID, relation RelationID, occurrence RuntimeOccurrenceID) RuntimeRelationCountCell {
 	return RuntimeRelationCountCell{field: field, relation: relation, occurrence: occurrence, cell: readCell{state: ReadNull}}
 }
 
+// RuntimeNullReadCell records a selected field whose value is null. It is
+// called by the golem runtime; applications do not call it directly.
 func RuntimeNullReadCell(field FieldID) RuntimeReadCell {
 	return RuntimeReadCell{field: field, cell: readCell{state: ReadNull}}
 }
@@ -293,18 +348,30 @@ func RuntimeToOneReadCell(field FieldID, value RuntimeModelRow) RuntimeReadCell 
 	return RuntimePresentReadCell(field, cloneRuntimeModelRow(value), cloneRuntimeModelRow)
 }
 
+// RuntimeToManyReadCell attaches copies of already hydrated related rows to a
+// to-many relation field, retaining their target model identity. It is called
+// by the golem runtime; applications do not call it directly.
 func RuntimeToManyReadCell(field FieldID, values []RuntimeModelRow) RuntimeReadCell {
 	return RuntimePresentReadCell(field, cloneRuntimeModelRows(values), cloneRuntimeModelRows)
 }
 
+// RuntimeNullOccurrenceCell records a null relation result for field at a
+// GraphQL response occurrence. It is called by the golem runtime; applications
+// do not call it directly.
 func RuntimeNullOccurrenceCell(field FieldID, occurrence RuntimeOccurrenceID) RuntimeOccurrenceCell {
 	return RuntimeOccurrenceCell{field: field, occurrence: occurrence, cell: readCell{state: ReadNull}}
 }
 
+// RuntimeToOneOccurrenceCell attaches a copy of one hydrated related row to
+// field at a GraphQL response occurrence. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeToOneOccurrenceCell(field FieldID, occurrence RuntimeOccurrenceID, value RuntimeModelRow) RuntimeOccurrenceCell {
 	return RuntimeOccurrenceCell{field: field, occurrence: occurrence, cell: readCell{state: ReadPresent, value: cloneRuntimeModelRow(value), clone: func(raw any) any { return cloneRuntimeModelRow(raw.(RuntimeModelRow)) }}}
 }
 
+// RuntimeToManyOccurrenceCell attaches copies of hydrated related rows to
+// field at a GraphQL response occurrence. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeToManyOccurrenceCell(field FieldID, occurrence RuntimeOccurrenceID, values []RuntimeModelRow) RuntimeOccurrenceCell {
 	return RuntimeOccurrenceCell{field: field, occurrence: occurrence, cell: readCell{state: ReadPresent, value: cloneRuntimeModelRows(values), clone: func(raw any) any { return cloneRuntimeModelRows(raw.([]RuntimeModelRow)) }}}
 }
@@ -539,6 +606,10 @@ func decimalFromJSONNumber(value JSONNumberValue) (Decimal, error) {
 	return NewDecimal(coefficient, uint8(-exponent))
 }
 
+// One reads a selected to-one relation of row as a typed row. The result is
+// unselected when the relation was not selected or the stored row does not
+// belong to the relation's target model, null when the relation was read as
+// null, and present otherwise. The returned row is a copy.
 func One[M, R any](row Row[M], field ToOne[M, R]) ReadValue[Row[R]] {
 	cell, ok := row.cells[field.fieldIdentity()]
 	if !ok {
@@ -564,6 +635,10 @@ func One[M, R any](row Row[M], field ToOne[M, R]) ReadValue[Row[R]] {
 	return ReadValue[Row[R]]{state: ReadPresent, value: cloneRow(typed), clone: cloneRow[R]}
 }
 
+// Many reads a selected to-many relation of row as typed rows. The result is
+// unselected when the relation was not selected or a stored row does not
+// belong to the relation's target model, null when the relation was read as
+// null, and present otherwise. The returned rows are copies.
 func Many[M, R any](row Row[M], field ToMany[M, R]) ReadValue[[]Row[R]] {
 	cell, ok := row.cells[field.fieldIdentity()]
 	if !ok {
@@ -627,6 +702,9 @@ func RelationCount[M, R any](row Row[M], field ToMany[M, R]) ReadValue[int64] {
 	return ReadValue[int64]{state: ReadPresent, value: value}
 }
 
+// RuntimeOccurrenceToOne reads the to-one relation result stored at a GraphQL
+// response occurrence, with the same states as One. It is part of the runtime
+// bridge; applications do not call it directly.
 func RuntimeOccurrenceToOne[M, R any](row Row[M], field ToOne[M, R], occurrence RuntimeOccurrenceID) ReadValue[Row[R]] {
 	cell, ok := row.occurrences[runtimeOccurrenceKey{field: field.fieldID, occurrence: uint32(occurrence)}]
 	if !ok {
@@ -643,6 +721,9 @@ func RuntimeOccurrenceToOne[M, R any](row Row[M], field ToOne[M, R], occurrence 
 	return ReadValue[Row[R]]{state: ReadPresent, value: typed, clone: cloneRow[R]}
 }
 
+// RuntimeOccurrenceToMany reads the to-many relation result stored at a
+// GraphQL response occurrence, with the same states as Many. It is part of the
+// runtime bridge; applications do not call it directly.
 func RuntimeOccurrenceToMany[M, R any](row Row[M], field ToMany[M, R], occurrence RuntimeOccurrenceID) ReadValue[[]Row[R]] {
 	cell, ok := row.occurrences[runtimeOccurrenceKey{field: field.fieldID, occurrence: uint32(occurrence)}]
 	if !ok {
@@ -665,6 +746,9 @@ func RuntimeOccurrenceToMany[M, R any](row Row[M], field ToMany[M, R], occurrenc
 	return ReadValue[[]Row[R]]{state: ReadPresent, value: cloneRows(typed), clone: cloneRows[R]}
 }
 
+// RuntimeOccurrenceRelationCount reads the relation count stored at a GraphQL
+// response occurrence, with the same states as RelationCount. It is part of
+// the runtime bridge; applications do not call it directly.
 func RuntimeOccurrenceRelationCount[M, R any](row Row[M], field ToMany[M, R], occurrence RuntimeOccurrenceID) ReadValue[int64] {
 	if field.relationID == (RelationID{}) || field.targetModel == (ModelID{}) {
 		return ReadValue[int64]{}
@@ -721,6 +805,10 @@ func (field ToMany[M, R]) readRelationInclusion(M) readSelectionNode {
 	return readSelectionNode{kind: readSelectionRelation, field: field.fieldID, relation: field.relationID, target: field.targetModel}
 }
 
+// RelationSelection selects one relation of M whose related rows are of model
+// R, with options for those rows. It is built by ToOne.Select, ToOne.Include,
+// ToOne.Omit, ToMany.Select and ToMany.Args, and is passed to Select or
+// Include on the parent read.
 type RelationSelection[M, R any] struct {
 	node readSelectionNode
 	_    func(M) R
@@ -742,6 +830,10 @@ func (selection RelationCountSelection[M, R]) readRelationInclusion(M) readSelec
 	return cloneReadSelection(selection.node)
 }
 
+// Count selects the number of related rows of this to-many relation that the
+// caller's read policy lets it see. Read the result with RelationCount.
+// options may contain only Where; any other option fails the read with
+// CodeBadUserInput.
 func (field ToMany[M, R]) Count(options ...ReadOption[R]) RelationCountSelection[M, R] {
 	nodes := make([]readOptionNode, len(options))
 	var witness R
@@ -763,6 +855,8 @@ func (selection RelationSelection[M, R]) readRelationInclusion(M) readSelectionN
 	return cloneReadSelection(selection.node)
 }
 
+// Select selects this to-one relation and projects the related row to exactly
+// fields. An empty or repeated selection fails the read with CodeBadUserInput.
 func (field ToOne[M, R]) Select(fields ...Selection[R]) RelationSelection[M, R] {
 	return RelationSelection[M, R]{node: readSelectionNode{
 		kind: readSelectionRelation, field: field.fieldID, relation: field.relationID, target: field.targetModel,
@@ -770,6 +864,9 @@ func (field ToOne[M, R]) Select(fields ...Selection[R]) RelationSelection[M, R] 
 	}}
 }
 
+// Include selects this to-one relation with the related model's default
+// projection plus the named relations or relation counts. Anything other than
+// a relation or relation count fails the read with CodeBadUserInput.
 func (field ToOne[M, R]) Include(relations ...RelationInclusion[R]) RelationSelection[M, R] {
 	return RelationSelection[M, R]{node: readSelectionNode{
 		kind: readSelectionRelation, field: field.fieldID, relation: field.relationID, target: field.targetModel,
@@ -777,6 +874,9 @@ func (field ToOne[M, R]) Include(relations ...RelationInclusion[R]) RelationSele
 	}}
 }
 
+// Omit selects this to-one relation with the related model's default
+// projection minus fields. An empty or repeated list fails the read with
+// CodeBadUserInput.
 func (field ToOne[M, R]) Omit(fields ...Column[R]) RelationSelection[M, R] {
 	return RelationSelection[M, R]{node: readSelectionNode{
 		kind: readSelectionRelation, field: field.fieldID, relation: field.relationID, target: field.targetModel,
@@ -784,10 +884,16 @@ func (field ToOne[M, R]) Omit(fields ...Column[R]) RelationSelection[M, R] {
 	}}
 }
 
+// Select selects this to-many relation and projects each related row to
+// exactly fields. It is shorthand for Args(Select(fields...)).
 func (field ToMany[M, R]) Select(fields ...Selection[R]) RelationSelection[M, R] {
 	return field.Args(Select(fields...))
 }
 
+// Args selects this to-many relation with read options for the related rows,
+// such as Where, OrderBy, Take, Skip, Distinct, Cursor and one projection. The
+// options are validated as a findMany on the related model; an invalid
+// combination fails the read with CodeBadUserInput.
 func (field ToMany[M, R]) Args(options ...ReadOption[R]) RelationSelection[M, R] {
 	nodes := make([]readOptionNode, len(options))
 	var witness R
@@ -859,6 +965,9 @@ func GeneratedSelectorComponent[V any](field FieldID, value V) selectorComponent
 	return selectorComponent{field: field, operand: operand}
 }
 
+// GeneratedNullableSelectorComponent is GeneratedSelectorComponent for a
+// nullable field. A null value is rejected when the selector is frozen. It is
+// called by generated code; applications do not call it directly.
 func GeneratedNullableSelectorComponent[V any](field FieldID, value Null[V]) selectorComponent {
 	if !value.Valid {
 		return selectorComponent{field: field, operand: noOperand()}
@@ -866,6 +975,9 @@ func GeneratedNullableSelectorComponent[V any](field FieldID, value Null[V]) sel
 	return GeneratedSelectorComponent(field, value.Value)
 }
 
+// GeneratedUniqueSelectorValue builds the unique selector for key of model
+// from copies of components. It is called by generated code; applications do
+// not call it directly.
 func GeneratedUniqueSelectorValue[M any](model ModelID, key KeyID, components ...selectorComponent) UniqueSelectorValue[M] {
 	result := UniqueSelectorValue[M]{model: model, key: key, components: make([]selectorComponent, len(components))}
 	for index, component := range components {
@@ -874,13 +986,17 @@ func GeneratedUniqueSelectorValue[M any](model ModelID, key KeyID, components ..
 	return result
 }
 
+// ReadOption is one option of a read on model M, such as Where, OrderBy, Take,
+// Skip, Distinct, Cursor, SeekAfter or a Projection. It is sealed. Each option kind may appear
+// at most once in one read; a repeat, a nil option or an invalid value fails
+// the read with CodeBadUserInput.
 type ReadOption[M any] interface {
 	readOption(M) readOptionNode
 }
 
 // Projection is the projection-only subset of ReadOption accepted by
-// single-row mutation results. It is additive to the P3 read ABI: every
-// Projection is still a ReadOption, while filters, ordering, pagination,
+// single-row mutation results: Select, Include and Omit. Every Projection is
+// still a ReadOption, while filters, ordering, pagination,
 // cursors, and distinct values cannot satisfy this sealed interface.
 type Projection[M any] interface {
 	ReadOption[M]
@@ -931,10 +1047,14 @@ func RuntimeTextSearchReadOptions[M any](predicates []Predicate[M], projections 
 	return result, nil
 }
 
+// Where restricts a read to rows that match predicate. The caller's read
+// policy still applies. An invalid predicate fails the read with
+// CodeBadUserInput.
 func Where[M any](predicate Predicate[M]) ReadOption[M] {
 	return readOptionValue[M]{node: readOptionNode{kind: readOptionWhere, freezePredicate: predicate.freezeForModel}}
 }
 
+// SortDirection is the direction of one OrderBy term.
 type SortDirection uint8
 
 const (
@@ -947,6 +1067,8 @@ type readOrderNode struct {
 	direction SortDirection
 }
 
+// OrderTerm is one sort key of OrderBy, built by a generated field's Asc or
+// Desc method.
 type OrderTerm[M any] struct {
 	node readOrderNode
 	_    func() M
@@ -956,6 +1078,8 @@ func orderTerm[M any](field FieldID, direction SortDirection) OrderTerm[M] {
 	return OrderTerm[M]{node: readOrderNode{field: field, direction: direction}}
 }
 
+// OrderBy sorts the rows by terms, the first term taking priority. An empty
+// list or a repeated field fails the read with CodeBadUserInput.
 func OrderBy[M any](terms ...OrderTerm[M]) ReadOption[M] {
 	orders := make([]readOrderNode, len(terms))
 	for index, term := range terms {
@@ -964,14 +1088,21 @@ func OrderBy[M any](terms ...OrderTerm[M]) ReadOption[M] {
 	return readOptionValue[M]{node: readOptionNode{kind: readOptionOrderBy, orders: orders}}
 }
 
+// Take limits the read to value rows. A negative value requires OrderBy;
+// without it the read fails with CodeBadUserInput.
 func Take[M any](value int) ReadOption[M] {
 	return readOptionValue[M]{node: readOptionNode{kind: readOptionTake, integer: value}}
 }
 
+// Skip skips the first value rows. A negative value fails the read with
+// CodeBadUserInput.
 func Skip[M any](value int) ReadOption[M] {
 	return readOptionValue[M]{node: readOptionNode{kind: readOptionSkip, integer: value}}
 }
 
+// Distinct keeps one row for each distinct combination of the values of
+// fields. An empty list or a repeated field fails the read with
+// CodeBadUserInput.
 func Distinct[M any](fields ...Column[M]) ReadOption[M] {
 	identities := make([]FieldID, len(fields))
 	for index, field := range fields {
@@ -992,10 +1123,15 @@ func Cursor[M any](selector UniqueSelectorValue[M]) ReadOption[M] {
 	return readOptionValue[M]{node: readOptionNode{kind: readOptionCursor, selectorModel: selector.model, selectorKey: selector.key, selectorValues: components}}
 }
 
+// Select projects each row to exactly fields: scalar columns, relation
+// selections and relation counts. It cannot be combined with Include or Omit.
+// Fields it leaves out read as unselected.
 func Select[M any](fields ...Selection[M]) Projection[M] {
 	return projectionValue[M]{node: projectionOption(fields)}
 }
 
+// Include keeps the model's default projection and adds the named relations or
+// relation counts. It cannot be combined with Select.
 func Include[M any](relations ...RelationInclusion[M]) Projection[M] {
 	return projectionValue[M]{node: includeOption(relations)}
 }
@@ -1011,12 +1147,15 @@ func includeOption[M any](relations []RelationInclusion[M]) readOptionNode {
 	return readOptionNode{kind: readOptionInclude, selection: selection}
 }
 
+// Omit removes fields from the model's default projection. It cannot be
+// combined with Select. An empty or repeated list fails the read with
+// CodeBadUserInput.
 func Omit[M any](fields ...Column[M]) Projection[M] {
 	return projectionValue[M]{node: omitOption(fields)}
 }
 
 // RuntimeProjectionReadOption is the narrow bridge used by the mutation
-// runtime to reuse P3's projection binder and result planner.
+// runtime to reuse the read projection binder and result planner.
 func RuntimeProjectionReadOption[M any](projection Projection[M]) ReadOption[M] {
 	if projection == nil {
 		return nil
@@ -1070,6 +1209,9 @@ func cloneReadOptionNodes(values []readOptionNode) []readOptionNode {
 	return result
 }
 
+// ErrorCode is the stable public category of an Error. An ErrorCode is itself
+// an error, so errors.Is(err, CodeNotFound) reports whether err is an *Error
+// with that code.
 type ErrorCode string
 
 const (
@@ -1083,8 +1225,12 @@ const (
 	CodeCommittedResultUnavailable ErrorCode = "COMMITTED_RESULT_UNAVAILABLE"
 )
 
+// Error returns the code text, such as "NOT_FOUND".
 func (code ErrorCode) Error() string { return string(code) }
 
+// Reason is the stable public explanation an Error may carry beside its Code.
+// A Reason is itself an error, so errors.Is(err, ReasonNotGranted) reports
+// whether err is an *Error with that reason.
 type Reason string
 
 const (
@@ -1101,8 +1247,12 @@ const (
 	ReasonResultNotReadable     Reason = "RESULT_NOT_READABLE"
 )
 
+// Error returns the reason text, such as "NOT_GRANTED".
 func (reason Reason) Error() string { return string(reason) }
 
+// Limit names the configured limit that an Error with CodeLimitExceeded
+// exceeded, or that made a committed result unavailable. Error.LimitMax holds
+// the maximum in force.
 type Limit string
 
 const (
@@ -1151,8 +1301,9 @@ func RuntimeReadError(code ErrorCode, operation string, model ModelID, field Fie
 }
 
 // RuntimeOperationError is the transport-neutral trusted-runtime constructor
-// shared by reads and mutations. RuntimeReadError remains as the P3-compatible
-// spelling.
+// shared by reads and mutations. A code other than BAD_USER_INPUT, NOT_FOUND,
+// UNAUTHENTICATED, FORBIDDEN, CONFLICT or LIMIT_EXCEEDED is replaced by
+// BAD_USER_INPUT. RuntimeReadError is an equivalent spelling.
 func RuntimeOperationError(code ErrorCode, operation string, model ModelID, field FieldID, message string, cause error) error {
 	if code != CodeBadUserInput && code != CodeNotFound && code != CodeUnauthenticated && code != CodeForbidden && code != CodeConflict && code != CodeLimitExceeded {
 		code = CodeBadUserInput
@@ -1160,22 +1311,38 @@ func RuntimeOperationError(code ErrorCode, operation string, model ModelID, fiel
 	return &Error{Code: code, Operation: operation, Model: model, Field: field, Message: message, cause: cause}
 }
 
+// RuntimeOperationErrorWithReason is RuntimeOperationError with reason set. It
+// is called by the golem runtime; applications do not call it directly.
 func RuntimeOperationErrorWithReason(code ErrorCode, reason Reason, operation string, model ModelID, field FieldID, message string, cause error) error {
 	failure := RuntimeOperationError(code, operation, model, field, message, cause).(*Error)
 	failure.Reason = reason
 	return failure
 }
 
+// InputError returns a BAD_USER_INPUT *Error with reason that refuses the
+// caller input named field. Application code uses it to refuse input it
+// validated itself, such as in a custom resolver. operation names the
+// operation and message is the public text. cause is kept for logs through
+// Unwrap and is never shown to the caller. Over GraphQL, field reaches the
+// client as extensions.field.
 func InputError(reason Reason, operation, field, message string, cause error) error {
 	failure := RuntimeOperationErrorWithReason(CodeBadUserInput, reason, operation, ModelID{}, FieldID{}, message, cause).(*Error)
 	failure.InputField = field
 	return failure
 }
 
+// RuntimeCommittedResultError returns a COMMITTED_RESULT_UNAVAILABLE *Error
+// for a write that committed but whose result cannot be returned. unreadable
+// is recorded in Error.Unreadable, and limit and limitMax name an exceeded
+// limit when there is one. It is called by the golem runtime; applications do
+// not call it directly.
 func RuntimeCommittedResultError(operation string, reason Reason, unreadable int, limit Limit, limitMax int, message string, cause error) error {
 	return &Error{Code: CodeCommittedResultUnavailable, Reason: reason, Operation: operation, Limit: limit, LimitMax: limitMax, Unreadable: unreadable, Message: message, cause: cause}
 }
 
+// RuntimeLimitError returns a LIMIT_EXCEEDED *Error with ReasonLimitExceeded
+// that names limit and its maximum. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeLimitError(operation string, model ModelID, limit Limit, maximum int, message string, cause error) error {
 	failure := RuntimeOperationError(CodeLimitExceeded, operation, model, FieldID{}, message, cause).(*Error)
 	failure.Reason = ReasonLimitExceeded
@@ -1184,6 +1351,8 @@ func RuntimeLimitError(operation string, model ModelID, limit Limit, maximum int
 	return failure
 }
 
+// Error returns "CODE: message". It never includes the cause. A nil *Error
+// returns the empty string.
 func (failure *Error) Error() string {
 	if failure == nil {
 		return ""
@@ -1191,6 +1360,7 @@ func (failure *Error) Error() string {
 	return string(failure.Code) + ": " + failure.Message
 }
 
+// Unwrap returns the internal cause, for trusted logs only.
 func (failure *Error) Unwrap() error {
 	if failure == nil {
 		return nil
@@ -1198,6 +1368,8 @@ func (failure *Error) Unwrap() error {
 	return failure.cause
 }
 
+// Is reports whether target is the error's ErrorCode or its non-empty Reason,
+// which lets errors.Is match codes and reasons.
 func (failure *Error) Is(target error) bool {
 	if failure == nil {
 		return false
@@ -1211,6 +1383,7 @@ func (failure *Error) Is(target error) bool {
 	return false
 }
 
+// ReadOperation identifies the kind of read a FrozenReadRequest performs.
 type ReadOperation uint8
 
 const (
@@ -1220,14 +1393,21 @@ const (
 	ReadCount
 )
 
+// FrozenReadOrder is one validated sort term of a FrozenReadRequest.
 type FrozenReadOrder struct {
 	field     FieldID
 	direction SortDirection
 }
 
-func (order FrozenReadOrder) FieldID() FieldID         { return order.field }
+// FieldID returns the field the term sorts by.
+func (order FrozenReadOrder) FieldID() FieldID { return order.field }
+
+// Direction returns the term's sort direction.
 func (order FrozenReadOrder) Direction() SortDirection { return order.direction }
 
+// FrozenReadSelection is one validated entry of a frozen Select or Include: a
+// scalar field, a relation with its child findMany request, or a relation
+// count with its child count request.
 type FrozenReadSelection struct {
 	kind       readSelectionKind
 	field      FieldID
@@ -1237,6 +1417,8 @@ type FrozenReadSelection struct {
 	request    *FrozenReadRequest
 }
 
+// ReadProjectionMode records how a FrozenReadRequest projects its rows: the
+// default projection, an explicit Select, or Include.
 type ReadProjectionMode uint8
 
 const (
@@ -1245,18 +1427,35 @@ const (
 	ProjectionInclude
 )
 
-func (selection FrozenReadSelection) FieldID() FieldID       { return selection.field }
+// FieldID returns the selected field.
+func (selection FrozenReadSelection) FieldID() FieldID { return selection.field }
+
+// RelationID returns the selected relation, or the zero identity for a scalar
+// field.
 func (selection FrozenReadSelection) RelationID() RelationID { return selection.relation }
+
+// TargetModelID returns the related model, or the zero identity for a scalar
+// field.
 func (selection FrozenReadSelection) TargetModelID() ModelID { return selection.target }
+
+// OccurrenceID returns the GraphQL response occurrence of the selection, or
+// zero for the ordinary projection.
 func (selection FrozenReadSelection) OccurrenceID() RuntimeOccurrenceID {
 	return selection.occurrence
 }
+
+// IsRelation reports whether the entry selects a relation's rows.
 func (selection FrozenReadSelection) IsRelation() bool {
 	return selection.kind == readSelectionRelation
 }
+
+// IsRelationCount reports whether the entry selects a relation count.
 func (selection FrozenReadSelection) IsRelationCount() bool {
 	return selection.kind == readSelectionRelationCount
 }
+
+// Request returns a copy of the child request of a relation or relation count,
+// and false for a scalar field.
 func (selection FrozenReadSelection) Request() (FrozenReadRequest, bool) {
 	if selection.request == nil {
 		return FrozenReadRequest{}, false
@@ -1264,8 +1463,8 @@ func (selection FrozenReadSelection) Request() (FrozenReadRequest, bool) {
 	return selection.request.clone(), true
 }
 
-// FrozenReadRequest is a schema-agnostic immutable read request. The P3 binder
-// validates every identity against the active fingerprinted schema.
+// FrozenReadRequest is a schema-agnostic immutable read request. The runtime
+// binder validates every identity against the active fingerprinted schema.
 type FrozenReadRequest struct {
 	operation  ReadOperation
 	model      ModelID
@@ -1283,33 +1482,47 @@ type FrozenReadRequest struct {
 	hydration  *frozenIdentityHydration
 }
 
+// FrozenUniqueSelector identifies the unique key used by a findUnique or a
+// Cursor.
 type FrozenUniqueSelector struct {
 	model  ModelID
 	key    KeyID
 	fields []FieldID
 }
 
+// ModelID returns the model the key belongs to.
 func (selector FrozenUniqueSelector) ModelID() ModelID { return selector.model }
-func (selector FrozenUniqueSelector) KeyID() KeyID     { return selector.key }
+
+// KeyID returns the unique key's identity.
+func (selector FrozenUniqueSelector) KeyID() KeyID { return selector.key }
+
+// Fields returns a copy of the key's fields, in selector order.
 func (selector FrozenUniqueSelector) Fields() []FieldID {
 	return append([]FieldID(nil), selector.fields...)
 }
 
+// FrozenReadCursor is a frozen Cursor: its unique selector and the equality
+// predicate on the selector's fields.
 type FrozenReadCursor struct {
 	selector  FrozenUniqueSelector
 	predicate FrozenPredicate
 }
 
+// Selector returns a copy of the cursor's unique selector.
 func (cursor FrozenReadCursor) Selector() FrozenUniqueSelector {
 	value := cursor.selector
 	value.fields = value.Fields()
 	return value
 }
 
+// Predicate returns the equality predicate that locates the cursor row.
 func (cursor FrozenReadCursor) Predicate() FrozenPredicate { return cursor.predicate }
 
+// Operation returns the kind of read.
 func (request FrozenReadRequest) Operation() ReadOperation { return request.operation }
-func (request FrozenReadRequest) ModelID() ModelID         { return request.model }
+
+// ModelID returns the model the read is on.
+func (request FrozenReadRequest) ModelID() ModelID { return request.model }
 
 // RuntimeIdentityCorrelation is the generated hydration bridge. The binder
 // must validate these fields against the active model's complete primary key;
@@ -1321,30 +1534,42 @@ func (request FrozenReadRequest) RuntimeIdentityCorrelation() (FrozenPredicate, 
 	return request.hydration.predicate, append([]FieldID(nil), request.hydration.fields...), true
 }
 
+// Where returns the request's filter and true, or false when it has none. For
+// a findUnique it is the selector's equality predicate.
 func (request FrozenReadRequest) Where() (FrozenPredicate, bool) {
 	if request.where == nil {
 		return FrozenPredicate{}, false
 	}
 	return *request.where, true
 }
+
+// OrderBy returns a copy of the sort terms, in priority order.
 func (request FrozenReadRequest) OrderBy() []FrozenReadOrder {
 	return append([]FrozenReadOrder(nil), request.orders...)
 }
+
+// Take returns the Take value and true, or false when the request has none.
 func (request FrozenReadRequest) Take() (int, bool) {
 	if request.take == nil {
 		return 0, false
 	}
 	return *request.take, true
 }
+
+// Skip returns the Skip value and true, or false when the request has none.
 func (request FrozenReadRequest) Skip() (int, bool) {
 	if request.skip == nil {
 		return 0, false
 	}
 	return *request.skip, true
 }
+
+// Distinct returns a copy of the Distinct fields.
 func (request FrozenReadRequest) Distinct() []FieldID {
 	return append([]FieldID(nil), request.distinct...)
 }
+
+// Selection returns copies of the Select or Include entries.
 func (request FrozenReadRequest) Selection() []FrozenReadSelection {
 	result := make([]FrozenReadSelection, len(request.selection))
 	for index, value := range request.selection {
@@ -1352,8 +1577,15 @@ func (request FrozenReadRequest) Selection() []FrozenReadSelection {
 	}
 	return result
 }
+
+// ProjectionMode returns how the request projects its rows.
 func (request FrozenReadRequest) ProjectionMode() ReadProjectionMode { return request.projection }
-func (request FrozenReadRequest) Omitted() []FieldID                 { return append([]FieldID(nil), request.omit...) }
+
+// Omitted returns a copy of the Omit fields.
+func (request FrozenReadRequest) Omitted() []FieldID { return append([]FieldID(nil), request.omit...) }
+
+// Cursor returns a copy of the request's cursor and true, or false when it has
+// none.
 func (request FrozenReadRequest) Cursor() (FrozenReadCursor, bool) {
 	if request.cursor == nil {
 		return FrozenReadCursor{}, false
@@ -1362,12 +1594,18 @@ func (request FrozenReadRequest) Cursor() (FrozenReadCursor, bool) {
 	value.selector.fields = value.selector.Fields()
 	return value, true
 }
+
+// Seek returns a copy of the request's seek boundary predicate and true, or
+// false when it has none.
 func (request FrozenReadRequest) Seek() (FrozenPredicate, bool) {
 	if request.seek == nil {
 		return FrozenPredicate{}, false
 	}
 	return cloneFrozenPredicate(*request.seek), true
 }
+
+// Selector returns a copy of a findUnique's unique selector and true, or false
+// for other reads.
 func (request FrozenReadRequest) Selector() (FrozenUniqueSelector, bool) {
 	if request.selector == nil {
 		return FrozenUniqueSelector{}, false
@@ -1423,10 +1661,20 @@ func (selection FrozenReadSelection) clone() FrozenReadSelection {
 	return selection
 }
 
+// FreezeFindMany validates options as a findMany on the descriptor's model and
+// returns the immutable request. It checks the request's shape only; the
+// runtime binder later validates its identities against the active schema.
+// Invalid options fail with a CodeBadUserInput *Error. Applications read
+// through the generated client rather than calling it.
 func FreezeFindMany[M any](descriptor ModelDescriptor[M], options ...ReadOption[M]) (FrozenReadRequest, error) {
 	return freezeReadRequest(ReadFindMany, descriptor, options)
 }
 
+// FreezeFindUnique validates a findUnique that locates one row by selector,
+// with options limited to a projection, and returns the immutable request. A
+// selector of another model, an incomplete selector or any other option fails
+// with a CodeBadUserInput *Error. Applications read through the generated
+// client rather than calling it.
 func FreezeFindUnique[M any](descriptor ModelDescriptor[M], selector UniqueSelectorValue[M], options ...ReadOption[M]) (FrozenReadRequest, error) {
 	model := descriptor.Metadata().ModelID()
 	metadata, predicate, err := freezeUniqueSelector[M](ReadFindUnique, model, selector.model, selector.key, selector.components)
@@ -1469,10 +1717,18 @@ func freezeUniqueSelector[M any](operation ReadOperation, model, selectorModel M
 	return FrozenUniqueSelector{model: model, key: key, fields: fields}, Predicate[M]{node: root}, nil
 }
 
+// FreezeFindFirst validates options as a findFirst on the descriptor's model
+// and returns the immutable request. Invalid options fail with a
+// CodeBadUserInput *Error. Applications read through the generated client
+// rather than calling it.
 func FreezeFindFirst[M any](descriptor ModelDescriptor[M], options ...ReadOption[M]) (FrozenReadRequest, error) {
 	return freezeReadRequest(ReadFindFirst, descriptor, options)
 }
 
+// FreezeCount validates options as a count on the descriptor's model and
+// returns the immutable request. Only Where is accepted; any other option
+// fails with a CodeBadUserInput *Error. Applications read through the
+// generated client rather than calling it.
 func FreezeCount[M any](descriptor ModelDescriptor[M], options ...ReadOption[M]) (FrozenReadRequest, error) {
 	return freezeReadRequest(ReadCount, descriptor, options)
 }

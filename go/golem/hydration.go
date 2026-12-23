@@ -61,6 +61,10 @@ func restoreReadHydration(original, transformed FrozenReadRequest) (FrozenReadRe
 	return transformed, nil
 }
 
+// RuntimeIdentityHydrationRequest derives from base, an unordered find-many
+// whose take equals the number of identities, a request that reads exactly the
+// rows with those identities, optionally narrowed by one filter.
+// It is called by the golem runtime; applications do not call it directly.
 func RuntimeIdentityHydrationRequest(base FrozenReadRequest, identities []RuntimeRowIdentity, filters ...FrozenPredicate) (FrozenReadRequest, error) {
 	if base.operation != ReadFindMany || base.model == (ModelID{}) || len(identities) == 0 || len(identities) > RuntimeIdentityHydrationLimit || len(filters) > 1 {
 		return FrozenReadRequest{}, fmt.Errorf("identity hydration: findMany request and identities are required")

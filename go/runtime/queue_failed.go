@@ -11,11 +11,19 @@ import (
 
 var errFailedLeaseLost = errors.New("QUEUE_LEASE_LOST: the job lease was lost before the failure committed")
 
+// JobFailed is a failure callback for one job type, built with OnJobFailed and
+// passed in Config.QueueFailed.
 type JobFailed[P, A any] struct {
 	name string
 	run  func(ctx context.Context, transaction *SystemTx[P, A], meta queue.Meta, payload []byte, code queue.FailureCode) error
 }
 
+// OnJobFailed returns a callback that runs when a job of jobType fails for the
+// last time. It runs in the system transaction that marks the job failed, so its
+// writes commit if and only if the job is recorded failed; if it returns an error
+// or panics, that transaction rolls back. A nil callback yields an empty value
+// that Open refuses with CodeConfigInvalid. The generated package wraps it with
+// its own SystemTx type.
 func OnJobFailed[P, A, T any](jobType queue.Type[T], callback func(context.Context, *SystemTx[P, A], queue.Failure[T]) error) JobFailed[P, A] {
 	if callback == nil {
 		return JobFailed[P, A]{}

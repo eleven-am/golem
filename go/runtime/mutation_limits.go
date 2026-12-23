@@ -21,12 +21,29 @@ const (
 // buffer of one outer mutation transaction. Zero selects the portable default,
 // which is also the hard ceiling. Applications may lower but never raise it.
 type MutationLimits struct {
-	MaxNestedDepth         int
-	MaxTouchedRows         int
-	MaxFacts               int
-	MaxOutboxBytes         int
+	// MaxNestedDepth is the deepest nesting of relation writes in one mutation.
+	// Zero means MaxMutationNestedDepth.
+	MaxNestedDepth int
+	// MaxTouchedRows is the most rows one mutation may write, cascades included.
+	// Zero means MaxMutationTouchedRows.
+	MaxTouchedRows int
+	// MaxFacts is the most change events one transaction may record. Zero means
+	// MaxMutationFacts.
+	MaxFacts int
+	// MaxOutboxBytes is the largest encoded size of the change events one
+	// transaction records. Zero means MaxMutationOutboxBytes.
+	MaxOutboxBytes int
+	// MaxStatementParameters is the most bind parameters in one mutation statement.
+	// Zero means MaxMutationStatementParameters.
 	MaxStatementParameters int
-	MaxUpsertAttempts      int
+	// MaxUpsertAttempts is the most attempts one upsert makes when concurrent writes
+	// interfere. Zero means MaxMutationUpsertAttempts.
+	MaxUpsertAttempts int
+	// MaxDeleteSnapshotBytes is the largest before-image snapshot kept in an
+	// updated or deleted event; a larger snapshot is dropped, the event carries
+	// the row identity only, and the snapshot is marked unverifiable. Zero means
+	// DefaultMutationDeleteSnapshotBytes; the ceiling is
+	// MaxMutationDeleteSnapshotBytes.
 	MaxDeleteSnapshotBytes int
 }
 

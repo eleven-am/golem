@@ -1,6 +1,16 @@
 package golem
 
+// Operations is the parameter of a schema package's DefineOperations function,
+// which declares transaction operations with TxOperation. golem generate reads
+// those declarations statically; the value has no run-time behavior.
 type Operations struct{ _ operationsMarker }
 type operationsMarker struct{}
 
+// TxOperation declares the transaction operation name, implemented by
+// operation, inside DefineOperations. operation must be a package-level
+// function of the schema package with the signature func(context.Context,
+// *CallerTx[P], Args) (R, error), and name must be a Go identifier unique in
+// the schema; mistakes fail golem generate with a P11_OPERATION diagnostic.
+// golem generate reads the call statically; calling it at run time has no
+// effect.
 func TxOperation[Operation any](_ *Operations, _ string, _ Operation) {}

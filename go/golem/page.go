@@ -14,6 +14,9 @@ import (
 // returns PageBatch[Item]. PageLimits and PageRevision are both required.
 func PageQuery[Resolver any](_ *GraphQLSchema, _ string, _ Resolver, _ ...PageOption) {}
 
+// PageOption is an option of a PageQuery declaration, created by PageLimits or
+// PageRevision. The golem compiler reads page options from source; they have no
+// run-time effect.
 type PageOption interface{ pageOption() }
 type pageOption struct{}
 
@@ -51,12 +54,27 @@ type PageRequest[A any] struct {
 	state     RuntimePageState
 }
 
-func (request PageRequest[A]) Arguments() A           { return request.arguments }
-func (request PageRequest[A]) Take() uint32           { return request.state.take }
+// Arguments returns the admitted resolver arguments.
+func (request PageRequest[A]) Arguments() A { return request.arguments }
+
+// Take returns the number of items requested for this page, with the
+// declaration's default applied when the client gave none.
+func (request PageRequest[A]) Take() uint32 { return request.state.take }
+
+// CandidateLimit returns the maximum number of candidates the resolver may
+// consume for this batch.
 func (request PageRequest[A]) CandidateLimit() uint32 { return request.state.candidates }
-func (request PageRequest[A]) Consumed() uint64       { return request.state.consumed }
-func (request PageRequest[A]) State() []byte          { return bytes.Clone(request.state.position) }
-func (request PageRequest[A]) Expires() time.Time     { return request.state.expires }
+
+// Consumed returns the number of candidates consumed by earlier batches of this
+// traversal.
+func (request PageRequest[A]) Consumed() uint64 { return request.state.consumed }
+
+// State returns a copy of the checkpoint the resolver returned with the
+// previous batch of this traversal.
+func (request PageRequest[A]) State() []byte { return bytes.Clone(request.state.position) }
+
+// Expires returns when the continuation chain of this traversal expires.
+func (request PageRequest[A]) Expires() time.Time { return request.state.expires }
 
 // PageBatch is a resolver result, distinct from the served GraphQL page. Only the
 // runtime can turn its private checkpoint into an authenticated continuation.
@@ -93,15 +111,24 @@ type RuntimePageState struct {
 	expires    time.Time
 }
 
+// RuntimePageStateValue returns the admitted traversal state for one page
+// request. It is called by the golem runtime; applications do not call it
+// directly.
 func RuntimePageStateValue(take, candidates uint32, consumed uint64, position []byte, expires time.Time) RuntimePageState {
 	return RuntimePageState{take: take, candidates: candidates, consumed: consumed, position: bytes.Clone(position), expires: expires}
 }
 
+// RuntimePageRequestValue returns the PageRequest passed to a resolver from its
+// arguments and admitted state. It is called by the golem runtime; applications
+// do not call it directly.
 func RuntimePageRequestValue[A any](arguments A, state RuntimePageState) PageRequest[A] {
 	state.position = bytes.Clone(state.position)
 	return PageRequest[A]{arguments: arguments, state: state}
 }
 
+// RuntimePageBatchParts returns copies of a batch's items, consumed count and
+// next checkpoint, and whether traversal continues. It is called by the golem
+// runtime; applications do not call it directly.
 func RuntimePageBatchParts[T any](batch PageBatch[T]) ([]T, uint32, []byte, bool) {
 	return append([]T(nil), batch.items...), batch.consumed, bytes.Clone(batch.next), batch.more
 }
@@ -113,11 +140,18 @@ type RuntimePageResult struct {
 	finalize func() (string, error)
 }
 
+// RuntimePageResultValue returns a page result holding items whose continuation
+// token is issued by finalize. It is called by the golem runtime; applications
+// do not call it directly.
 func RuntimePageResultValue(items []any, finalize func() (string, error)) RuntimePageResult {
 	return RuntimePageResult{items: append([]any(nil), items...), finalize: finalize}
 }
 
+// Items returns a copy of the page's items.
 func (result RuntimePageResult) Items() []any { return append([]any(nil), result.items...) }
+
+// Finalize returns the continuation token for the next page, or an error. It
+// fails when the result was not built by the golem runtime.
 func (result RuntimePageResult) Finalize() (string, error) {
 	if result.finalize == nil {
 		return "", fmt.Errorf("page result is not owned by a runtime execution")
@@ -133,10 +167,17 @@ type GeneratedPageQuery struct {
 	extensionID string
 }
 
+// GeneratedPageQueryOperation returns the registration of resolver as the page
+// query with extension ID extensionID. It is called by generated code;
+// applications do not call it directly.
 func GeneratedPageQueryOperation[R any](extensionID string, resolver R) GeneratedPageQuery {
 	return GeneratedPageQuery{reference: operationReferenceOf(resolver), extensionID: extensionID}
 }
 
+// GeneratedApplicationPageQueries returns bindings with queries as its page
+// queries, failing when bindings are unstamped, an extension ID or resolver
+// repeats, or a resolver is also a mutation or transaction operation. It is
+// called by generated code; applications do not call it directly.
 func GeneratedApplicationPageQueries[A any](bindings ApplicationBindings[A], queries ...GeneratedPageQuery) (ApplicationBindings[A], error) {
 	if bindings.generation == (SchemaDigest{}) {
 		return ApplicationBindings[A]{}, fmt.Errorf("generated page queries: application bindings are unstamped")
@@ -160,11 +201,15 @@ func GeneratedApplicationPageQueries[A any](bindings ApplicationBindings[A], que
 	return result, nil
 }
 
+// PageQuery returns the extension ID of resolver's page query registration, and
+// false when resolver is not a registered page query.
 func (bindings ApplicationBindings[A]) PageQuery(resolver any) (string, bool) {
 	query, ok := bindings.pages[operationReferenceOf(resolver).entry]
 	return query.extensionID, ok
 }
 
+// PageQueryInventory returns the extension IDs of all registered page queries,
+// sorted.
 func (bindings ApplicationBindings[A]) PageQueryInventory() []string {
 	ids := make([]string, 0, len(bindings.pages))
 	for _, query := range bindings.pages {

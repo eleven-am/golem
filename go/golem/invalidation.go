@@ -52,11 +52,20 @@ type RuntimeInvalidationDependency struct {
 	scopeBinding *frozenTemplateBinding
 }
 
-func (value RuntimeInvalidationDependency) Kind() string     { return value.kind }
+// Kind returns the dependency kind: readable rows or policy facts.
+func (value RuntimeInvalidationDependency) Kind() string { return value.kind }
+
+// ModelID returns the observed model.
 func (value RuntimeInvalidationDependency) ModelID() ModelID { return value.model }
+
+// Predicate returns the frozen row predicate. The second result is true only for
+// a readable-rows dependency.
 func (value RuntimeInvalidationDependency) Predicate() (FrozenPredicate, bool) {
 	return value.predicate, value.kind == invalidationcontract.ReadableRows
 }
+
+// FactScope returns the frozen fact-scope predicate and its template binding.
+// The last result is true only for a policy-facts dependency.
 func (value RuntimeInvalidationDependency) FactScope() (FrozenPredicate, FrozenTemplateBindingView, bool) {
 	if value.kind != invalidationcontract.PolicyFacts || value.scopeBinding == nil {
 		return FrozenPredicate{}, nil, false
@@ -64,6 +73,9 @@ func (value RuntimeInvalidationDependency) FactScope() (FrozenPredicate, FrozenT
 	return value.predicate, frozenTemplateBindingView{binding: value.scopeBinding}, true
 }
 
+// RuntimeInvalidationRowsValue freezes predicate into a readable-rows dependency
+// on model M, failing when the predicate cannot be frozen. It is called through
+// generated invalidation bindings; applications do not call it directly.
 func RuntimeInvalidationRowsValue[M any](descriptor ModelDescriptor[M], predicate Predicate[M]) (RuntimeInvalidationDependency, error) {
 	frozen, err := predicate.Freeze(descriptor)
 	if err != nil {
@@ -72,6 +84,10 @@ func RuntimeInvalidationRowsValue[M any](descriptor ModelDescriptor[M], predicat
 	return RuntimeInvalidationDependency{kind: invalidationcontract.ReadableRows, model: descriptor.Metadata().ModelID(), predicate: frozen}, nil
 }
 
+// RuntimeInvalidationFactsValue freezes a generated fact scope into a
+// policy-facts dependency on model M, failing when the scope is not generated or
+// not positive. It is called through generated invalidation bindings;
+// applications do not call it directly.
 func RuntimeInvalidationFactsValue[M any](descriptor ModelDescriptor[M], scope BoundFactScope[M]) (RuntimeInvalidationDependency, error) {
 	model := descriptor.Metadata().ModelID()
 	if model == (ModelID{}) || scope.binding == nil {
@@ -95,18 +111,29 @@ func RuntimeInvalidationFactsValue[M any](descriptor ModelDescriptor[M], scope B
 	return RuntimeInvalidationDependency{kind: invalidationcontract.PolicyFacts, model: model, predicate: FrozenPredicate{rootModel: model, root: root, canonical: canonical}, scopeBinding: binding}, nil
 }
 
+// RuntimeInvalidationBindingIdentity identifies one invalidation binder: its
+// custom operation, its dependency and the binder function's name.
 type RuntimeInvalidationBindingIdentity struct {
 	OperationID  string
 	DependencyID string
 	BinderName   string
 }
 
+// GeneratedInvalidationBinding is one registered invalidation binder for actor
+// type A, which turns an actor and an operation's arguments into a
+// RuntimeInvalidationDependency. Generated code builds it; applications do not
+// build it directly.
 type GeneratedInvalidationBinding[A any] struct {
 	identity  RuntimeInvalidationBindingIdentity
 	reference operationReference
 	bind      func(context.Context, A, map[string]any) (RuntimeInvalidationDependency, error)
 }
 
+// GeneratedInvalidationBinder builds the binding of one operation dependency.
+// binder is the application's binder function and serves as its identity; bind
+// produces the dependency. It fails when an identity is empty, binder is not a
+// function, or bind is nil. It is called by generated code; applications do not
+// call it directly.
 func GeneratedInvalidationBinder[A any](operationID, dependencyID string, binder any, bind func(context.Context, A, map[string]any) (RuntimeInvalidationDependency, error)) (GeneratedInvalidationBinding[A], error) {
 	reference := operationReferenceOf(binder)
 	if operationID == "" || dependencyID == "" || reference.entry == 0 || bind == nil {
@@ -115,9 +142,13 @@ func GeneratedInvalidationBinder[A any](operationID, dependencyID string, binder
 	return GeneratedInvalidationBinding[A]{identity: RuntimeInvalidationBindingIdentity{OperationID: operationID, DependencyID: dependencyID, BinderName: reference.name}, reference: reference, bind: bind}, nil
 }
 
+// Identity returns the binding's operation, dependency and binder name.
 func (binding GeneratedInvalidationBinding[A]) Identity() RuntimeInvalidationBindingIdentity {
 	return binding.identity
 }
+
+// Bind runs the binder for actor and the operation's own arguments, failing when
+// the binding is unavailable or the binder fails.
 func (binding GeneratedInvalidationBinding[A]) Bind(ctx context.Context, actor A, ownedArguments map[string]any) (RuntimeInvalidationDependency, error) {
 	if binding.reference.entry == 0 || binding.bind == nil {
 		return RuntimeInvalidationDependency{}, fmt.Errorf("invalidation binding is unavailable")
@@ -127,6 +158,11 @@ func (binding GeneratedInvalidationBinding[A]) Bind(ctx context.Context, actor A
 
 type invalidationBindingKey struct{ operation, dependency string }
 
+// GeneratedApplicationInvalidations attaches invalidation bindings to stamped
+// application bindings. It fails for unstamped bindings, an incomplete entry, a
+// repeated operation and dependency pair, or an operation with more dependencies
+// than allowed. It is called by generated code; applications do not call it
+// directly.
 func GeneratedApplicationInvalidations[A any](bindings ApplicationBindings[A], entries ...GeneratedInvalidationBinding[A]) (ApplicationBindings[A], error) {
 	if bindings.generation == (SchemaDigest{}) {
 		return ApplicationBindings[A]{}, fmt.Errorf("generated invalidation bindings are unstamped")
@@ -153,11 +189,15 @@ func GeneratedApplicationInvalidations[A any](bindings ApplicationBindings[A], e
 	return result, nil
 }
 
+// Invalidation returns the binding registered for an operation and dependency,
+// and whether one exists.
 func (bindings ApplicationBindings[A]) Invalidation(operationID, dependencyID string) (GeneratedInvalidationBinding[A], bool) {
 	entry, present := bindings.invalidations[invalidationBindingKey{operationID, dependencyID}]
 	return entry, present
 }
 
+// InvalidationInventory lists the identity of every registered invalidation
+// binding, sorted by operation and then dependency.
 func (bindings ApplicationBindings[A]) InvalidationInventory() []RuntimeInvalidationBindingIdentity {
 	result := make([]RuntimeInvalidationBindingIdentity, 0, len(bindings.invalidations))
 	for _, entry := range bindings.invalidations {

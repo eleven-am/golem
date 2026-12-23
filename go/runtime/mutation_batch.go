@@ -69,6 +69,9 @@ func callerUpdateMany[P, A, M any](ctx context.Context, caller *Caller[P, A], de
 	return executePublicBatch(ctx, caller.app, caller.executor, program, &hooks)
 }
 
+// CallerDeleteMany deletes every row matching where that caller may delete, runs
+// caller hooks, and returns the number deleted. Models with optimistic
+// concurrency are refused with CodeBadUserInput. Generated model clients call it.
 func CallerDeleteMany[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], where golem.Predicate[M]) (int64, error) {
 	return callerWrite(ctx, caller, operationConflict(descriptor.Metadata().ModelID(), "deleteMany", "batch mutation conflicted"), func(ctx context.Context, caller *Caller[P, A]) (int64, error) {
 		return callerDeleteMany(ctx, caller, descriptor, where)
@@ -107,6 +110,8 @@ func callerDeleteMany[P, A, M any](ctx context.Context, caller *Caller[P, A], de
 	return executePublicBatch(ctx, caller.app, caller.executor, program, &hooks)
 }
 
+// SystemUpdateMany is the unrestricted form of CallerUpdateMany: it applies no
+// caller policy and runs no caller hooks.
 func SystemUpdateMany[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], where golem.Predicate[M], input golem.UpdateManyInput[M]) (count int64, resultErr error) {
 	ctx = withoutOperationLease(ctx)
 	if callErr := system.executor.requireAdmitted(ctx); callErr != nil {
@@ -132,6 +137,8 @@ func SystemUpdateMany[P, A, M any](ctx context.Context, system System[P, A], des
 	return executePublicBatch[P, A](ctx, system.app, system.executor, program, nil)
 }
 
+// SystemDeleteMany is the unrestricted form of CallerDeleteMany: it applies no
+// caller policy and runs no caller hooks.
 func SystemDeleteMany[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], where golem.Predicate[M]) (count int64, resultErr error) {
 	ctx = withoutOperationLease(ctx)
 	if callErr := system.executor.requireAdmitted(ctx); callErr != nil {
@@ -157,6 +164,7 @@ func SystemDeleteMany[P, A, M any](ctx context.Context, system System[P, A], des
 	return executePublicBatch[P, A](ctx, system.app, system.executor, program, nil)
 }
 
+// CallerTxUpdateMany is CallerUpdateMany run on transaction.
 func CallerTxUpdateMany[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], where golem.Predicate[M], input golem.UpdateManyInput[M]) (int64, error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (int64, error) {
 		if transaction == nil || transaction.caller == nil {
@@ -166,6 +174,7 @@ func CallerTxUpdateMany[P, A, M any](ctx context.Context, transaction *CallerTx[
 	})
 }
 
+// CallerTxDeleteMany is CallerDeleteMany run on transaction.
 func CallerTxDeleteMany[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], where golem.Predicate[M]) (int64, error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (int64, error) {
 		if transaction == nil || transaction.caller == nil {
@@ -175,6 +184,7 @@ func CallerTxDeleteMany[P, A, M any](ctx context.Context, transaction *CallerTx[
 	})
 }
 
+// SystemTxUpdateMany is SystemUpdateMany run on transaction.
 func SystemTxUpdateMany[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], where golem.Predicate[M], input golem.UpdateManyInput[M]) (int64, error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (int64, error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -184,6 +194,7 @@ func SystemTxUpdateMany[P, A, M any](ctx context.Context, transaction *SystemTx[
 	})
 }
 
+// SystemTxDeleteMany is SystemDeleteMany run on transaction.
 func SystemTxDeleteMany[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], where golem.Predicate[M]) (int64, error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (int64, error) {
 		if transaction == nil || transaction.system.app == nil {
