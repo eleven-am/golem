@@ -1,6 +1,9 @@
 package social
 
-import "github.com/eleven-am/golem/go/golem"
+import (
+	"github.com/eleven-am/golem/go/golem"
+	"github.com/eleven-am/golem/go/identity/isis/capability"
+)
 
 // Principal is the authentication result passed to the generated application.
 // Actor is the immutable authorization view resolved for one caller execution.
@@ -13,7 +16,11 @@ type Principal struct {
 type Actor struct {
 	UserID        golem.UUID
 	Authenticated bool
+	Capabilities  capability.Set
 }
+
+// Moderate lets an authenticated caller read every post, published or not.
+const Moderate capability.Set = 1
 
 func DefineSchema(schema *golem.Schema) {
 	golem.SchemaName(schema, "golem_social_example")

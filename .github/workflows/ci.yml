@@ -85,6 +85,8 @@ jobs:
               - go/internal/tooling/go.sum
               - go/internal/integration/go.mod
               - go/internal/integration/go.sum
+              - go/identity/isis/go.mod
+              - go/identity/isis/go.sum
               - go.work
               - go.work.sum
       - name: Check release script syntax
@@ -153,6 +155,7 @@ jobs:
             go/cmd/golem/go.sum
             go/internal/tooling/go.sum
             go/internal/integration/go.sum
+            go/identity/isis/go.sum
             go/examples/social/go.sum
             go/examples/kernel/go.sum
             go/examples/loadmix/go.sum

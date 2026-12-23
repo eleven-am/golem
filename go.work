@@ -8,8 +8,9 @@ use (
 	./go/examples/kernel
 	./go/examples/loadmix
 	./go/examples/social
-	./go/internal/tooling
+	./go/identity/isis
 	./go/internal/integration
+	./go/internal/tooling
 	./go/provider/postgresql
 	./go/provider/sqlite
 )

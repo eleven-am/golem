@@ -34,6 +34,9 @@ func (Post) DefinePolicy(rules *golem.Rules[Post], actor Actor) {
 	}
 	owned := Posts.AuthorID.Eq(actor.UserID)
 	rules.CanRead(visible.Or(owned))
+	if actor.Capabilities.Has(Moderate) {
+		rules.CanRead(golem.All[Post]())
+	}
 	rules.CannotReadFields(golem.All[Post](), Posts.Body)
 	rules.CanReadFields(owned, Posts.Body)
 	rules.CanCreate(owned)

@@ -5,8 +5,15 @@ go 1.26.0
 require (
 	github.com/99designs/gqlgen v0.17.98
 	github.com/eleven-am/golem/go v0.11.5
+	github.com/eleven-am/isis-sdk/go v0.5.0
 	github.com/gorilla/websocket v1.5.3
 	github.com/vektah/gqlparser/v2 v2.5.64
+)
+
+require (
+	github.com/coreos/go-oidc/v3 v3.22.0 // indirect
+	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
+	golang.org/x/oauth2 v0.38.0 // indirect
 )
 
 require (
