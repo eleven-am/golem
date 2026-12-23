@@ -10,6 +10,10 @@ type RuntimeComputedRelationDependency struct {
 	Occurrence RuntimeOccurrenceID
 }
 
+// RuntimeComputedDependencyRow builds the row passed to a computed field
+// resolver from copies of source's selected scalars and relation occurrences,
+// failing when the source model is absent or a field is zero, unselected, or
+// duplicated. It is called by the golem runtime; applications do not call it directly.
 func RuntimeComputedDependencyRow(source RuntimeModelRow, scalars []FieldID, relations []RuntimeComputedRelationDependency) (RuntimeModelRow, error) {
 	if source.model == (ModelID{}) {
 		return RuntimeModelRow{}, fmt.Errorf("computed dependency row: source model is absent")

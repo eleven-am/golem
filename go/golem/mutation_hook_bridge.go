@@ -16,45 +16,70 @@ type RuntimeMutationHookRequest struct {
 	predicate *FrozenPredicate
 }
 
+// RuntimeCreateMutationHookRequest builds the request passed to create hooks,
+// copying input. It is called by the golem runtime; applications do not call it directly.
 func RuntimeCreateMutationHookRequest(model ModelID, input FrozenMutationInput) RuntimeMutationHookRequest {
 	value := cloneFrozenMutationInput(input)
 	return RuntimeMutationHookRequest{model: model, operation: HookCreate, input: &value}
 }
 
+// RuntimeUpdateMutationHookRequest builds the request passed to update hooks,
+// copying target and input. It is called by the golem runtime; applications do
+// not call it directly.
 func RuntimeUpdateMutationHookRequest(model ModelID, target FrozenMutationTarget, input FrozenMutationInput) RuntimeMutationHookRequest {
 	targetCopy, inputCopy := cloneFrozenMutationTarget(target), cloneFrozenMutationInput(input)
 	return RuntimeMutationHookRequest{model: model, operation: HookUpdate, input: &inputCopy, target: &targetCopy}
 }
 
+// RuntimeDeleteMutationHookRequest builds the request passed to delete hooks,
+// copying target. It is called by the golem runtime; applications do not call it directly.
 func RuntimeDeleteMutationHookRequest(model ModelID, target FrozenMutationTarget) RuntimeMutationHookRequest {
 	value := cloneFrozenMutationTarget(target)
 	return RuntimeMutationHookRequest{model: model, operation: HookDelete, target: &value}
 }
 
+// RuntimeUpdateManyMutationHookRequest builds the request passed to update-many
+// hooks, copying predicate and input. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeUpdateManyMutationHookRequest(model ModelID, predicate FrozenPredicate, input FrozenMutationInput) RuntimeMutationHookRequest {
 	whereCopy, inputCopy := cloneFrozenPredicate(predicate), cloneFrozenMutationInput(input)
 	return RuntimeMutationHookRequest{model: model, operation: HookUpdateMany, input: &inputCopy, predicate: &whereCopy}
 }
 
+// RuntimeDeleteManyMutationHookRequest builds the request passed to delete-many
+// hooks, copying predicate. It is called by the golem runtime; applications do
+// not call it directly.
 func RuntimeDeleteManyMutationHookRequest(model ModelID, predicate FrozenPredicate) RuntimeMutationHookRequest {
 	value := cloneFrozenPredicate(predicate)
 	return RuntimeMutationHookRequest{model: model, operation: HookDeleteMany, predicate: &value}
 }
 
-func (request RuntimeMutationHookRequest) ModelID() ModelID         { return request.model }
+// ModelID returns the mutated model.
+func (request RuntimeMutationHookRequest) ModelID() ModelID { return request.model }
+
+// Operation returns the hook operation.
 func (request RuntimeMutationHookRequest) Operation() HookOperation { return request.operation }
+
+// Input returns a copy of the create, update, or update-many input, and false
+// for delete and delete-many.
 func (request RuntimeMutationHookRequest) Input() (FrozenMutationInput, bool) {
 	if request.input == nil {
 		return FrozenMutationInput{}, false
 	}
 	return cloneFrozenMutationInput(*request.input), true
 }
+
+// Target returns a copy of the update or delete target, and false for other
+// operations.
 func (request RuntimeMutationHookRequest) Target() (FrozenMutationTarget, bool) {
 	if request.target == nil {
 		return FrozenMutationTarget{}, false
 	}
 	return cloneFrozenMutationTarget(*request.target), true
 }
+
+// Predicate returns a copy of the update-many or delete-many filter, and false
+// for other operations.
 func (request RuntimeMutationHookRequest) Predicate() (FrozenPredicate, bool) {
 	if request.predicate == nil {
 		return FrozenPredicate{}, false
@@ -73,43 +98,83 @@ type RuntimeMutationHookResult struct {
 	executor  HookExecutor
 }
 
+// RuntimeCreateMutationHookResult builds the result passed to create hooks,
+// carrying a copy of the created row. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeCreateMutationHookResult(model ModelID, after RuntimeModelRow) RuntimeMutationHookResult {
 	value := cloneRuntimeModelRow(after)
 	return RuntimeMutationHookResult{model: model, operation: HookCreate, after: &value}
 }
+
+// RuntimeUpdateMutationHookResult builds the result passed to update hooks,
+// carrying copies of the row before and after the update. It is called by the
+// golem runtime; applications do not call it directly.
 func RuntimeUpdateMutationHookResult(model ModelID, before, after RuntimeModelRow) RuntimeMutationHookResult {
 	beforeCopy, afterCopy := cloneRuntimeModelRow(before), cloneRuntimeModelRow(after)
 	return RuntimeMutationHookResult{model: model, operation: HookUpdate, before: &beforeCopy, after: &afterCopy}
 }
+
+// RuntimeDeleteMutationHookResult builds the result passed to delete hooks,
+// carrying a copy of the deleted row. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeDeleteMutationHookResult(model ModelID, before RuntimeModelRow) RuntimeMutationHookResult {
 	value := cloneRuntimeModelRow(before)
 	return RuntimeMutationHookResult{model: model, operation: HookDelete, before: &value}
 }
+
+// RuntimeUpdateManyMutationHookResult builds the result passed to update-many
+// hooks, carrying the number of rows updated. It is called by the golem
+// runtime; applications do not call it directly.
 func RuntimeUpdateManyMutationHookResult(model ModelID, count int64) RuntimeMutationHookResult {
 	return RuntimeMutationHookResult{model: model, operation: HookUpdateMany, count: count}
 }
+
+// RuntimeDeleteManyMutationHookResult builds the result passed to delete-many
+// hooks, carrying the number of rows deleted. It is called by the golem
+// runtime; applications do not call it directly.
 func RuntimeDeleteManyMutationHookResult(model ModelID, count int64) RuntimeMutationHookResult {
 	return RuntimeMutationHookResult{model: model, operation: HookDeleteMany, count: count}
 }
-func (result RuntimeMutationHookResult) ModelID() ModelID         { return result.model }
+
+// ModelID returns the mutated model.
+func (result RuntimeMutationHookResult) ModelID() ModelID { return result.model }
+
+// Operation returns the hook operation.
 func (result RuntimeMutationHookResult) Operation() HookOperation { return result.operation }
-func (result RuntimeMutationHookResult) Count() int64             { return result.count }
+
+// Count returns the affected row count of an update-many or delete-many, and
+// zero for other operations.
+func (result RuntimeMutationHookResult) Count() int64 { return result.count }
+
+// Before returns a copy of the row before an update or delete, and false for
+// other operations.
 func (result RuntimeMutationHookResult) Before() (RuntimeModelRow, bool) {
 	if result.before == nil {
 		return RuntimeModelRow{}, false
 	}
 	return cloneRuntimeModelRow(*result.before), true
 }
+
+// After returns a copy of the row after a create or update, and false for
+// other operations.
 func (result RuntimeMutationHookResult) After() (RuntimeModelRow, bool) {
 	if result.after == nil {
 		return RuntimeModelRow{}, false
 	}
 	return cloneRuntimeModelRow(*result.after), true
 }
+
+// RuntimeMutationHookResultWithExecutor returns result carrying executor, as
+// passed to transaction-after hooks. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeMutationHookResultWithExecutor(result RuntimeMutationHookResult, executor HookExecutor) RuntimeMutationHookResult {
 	result.executor = executor
 	return result
 }
+
+// RuntimeMutationHookResultWithoutExecutor returns result with no executor, as
+// passed to after-commit hooks. It is called by the golem runtime; applications
+// do not call it directly.
 func RuntimeMutationHookResultWithoutExecutor(result RuntimeMutationHookResult) RuntimeMutationHookResult {
 	result.executor = HookExecutor{}
 	return result

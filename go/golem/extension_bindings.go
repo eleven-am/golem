@@ -6,21 +6,34 @@ import (
 	"strings"
 )
 
+// RuntimeExtensionBinding pairs one extension method declaration with the
+// application's bound invocation of it. It is used by the golem runtime;
+// applications do not use it directly.
 type RuntimeExtensionBinding struct {
 	declaration operationReference
 	invoke      any
 }
 
+// RuntimeExtensionBindings is an application's validated set of extension
+// bindings, keyed by declaration. It is used by the golem runtime; applications
+// do not use it directly.
 type RuntimeExtensionBindings struct {
 	byDeclaration map[uintptr]RuntimeExtensionBinding
 }
 
+// RuntimeExtensionDeclaration names one extension method the schema contract
+// requires an application receiver for, by package path, receiver type, and
+// method. It is used by the golem runtime; applications do not use it directly.
 type RuntimeExtensionDeclaration struct {
 	PackagePath string
 	Receiver    string
 	Method      string
 }
 
+// RuntimeValidateExtensionBindings checks that bindings cover exactly the
+// required declarations, failing on an incomplete declaration, a binding the
+// contract does not declare or binds twice, or a missing binding.
+// It is called by the golem runtime; applications do not call it directly.
 func RuntimeValidateExtensionBindings(bindings RuntimeExtensionBindings, required []RuntimeExtensionDeclaration) error {
 	wanted := make(map[RuntimeExtensionDeclaration]bool, len(required))
 	identities := make(map[string]RuntimeExtensionDeclaration, len(required)*2)
@@ -54,6 +67,9 @@ func RuntimeValidateExtensionBindings(bindings RuntimeExtensionBindings, require
 	return nil
 }
 
+// RuntimeBindExtension binds invoke as the implementation of declaration,
+// failing when either is missing or their types differ. It is called by
+// generated code; applications do not call it directly.
 func RuntimeBindExtension[F any](declaration, invoke F) (RuntimeExtensionBinding, error) {
 	reference := operationReferenceOf(declaration)
 	value := reflect.ValueOf(invoke)
@@ -66,6 +82,9 @@ func RuntimeBindExtension[F any](declaration, invoke F) (RuntimeExtensionBinding
 	return RuntimeExtensionBinding{declaration: reference, invoke: invoke}, nil
 }
 
+// RuntimeExtensionBindingsOf collects supplied into a binding set, failing
+// when a binding is undeclared or repeated or an expected declaration is
+// unbound. It is called by generated code; applications do not call it directly.
 func RuntimeExtensionBindingsOf(expected []any, supplied ...RuntimeExtensionBinding) (RuntimeExtensionBindings, error) {
 	wanted := make(map[uintptr]operationReference, len(expected))
 	for _, declaration := range expected {
@@ -95,6 +114,10 @@ func RuntimeExtensionBindingsOf(expected []any, supplied ...RuntimeExtensionBind
 	return RuntimeExtensionBindings{byDeclaration: bound}, nil
 }
 
+// RuntimeResolveExtension returns the invocation bound to declaration, or
+// declaration itself when it has no binding, failing when declaration is
+// unavailable or its binding has another type. It is called by the golem
+// runtime; applications do not call it directly.
 func RuntimeResolveExtension[F any](bindings RuntimeExtensionBindings, declaration F) (F, error) {
 	reference := operationReferenceOf(declaration)
 	if reference.entry == 0 {

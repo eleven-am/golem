@@ -19,8 +19,15 @@ const (
 	EventExited  EventAction = "exited"
 )
 
+// EventID is the unique ID of one recorded event.
 type EventID [16]byte
+
+// CausationID identifies the transaction that recorded an event. Every event
+// recorded by one transaction carries the same CausationID.
 type CausationID [16]byte
+
+// EventSchemaDigest is the fixed-width digest of one model's generated event
+// payload schema.
 type EventSchemaDigest [32]byte
 
 // EventMetadata is the immutable public portion of a validated event. Its
@@ -66,14 +73,37 @@ func RuntimeValidatedEventMetadata(value metadatavalue.Value) (EventMetadata, er
 	return EventMetadata{eventID: eventID, action: action, causationID: causation, ordinal: ordinal, recordedAt: recordedAt, generation: generation, eventSchema: eventSchema, hasSchema: hasSchema, model: model, version: version}, nil
 }
 
-func (metadata EventMetadata) EventID() EventID               { return metadata.eventID }
-func (metadata EventMetadata) Action() EventAction            { return metadata.action }
-func (metadata EventMetadata) CausationID() CausationID       { return metadata.causationID }
-func (metadata EventMetadata) TransactionOrdinal() uint32     { return metadata.ordinal }
-func (metadata EventMetadata) RecordedAt() time.Time          { return metadata.recordedAt }
+// EventID returns the event's unique ID.
+func (metadata EventMetadata) EventID() EventID { return metadata.eventID }
+
+// Action returns whether the row was created, updated, deleted, or left the
+// stream.
+func (metadata EventMetadata) Action() EventAction { return metadata.action }
+
+// CausationID returns the ID shared by every event of the transaction that
+// recorded this event.
+func (metadata EventMetadata) CausationID() CausationID { return metadata.causationID }
+
+// TransactionOrdinal returns the event's position within its transaction. It
+// is always greater than zero.
+func (metadata EventMetadata) TransactionOrdinal() uint32 { return metadata.ordinal }
+
+// RecordedAt returns when the event was recorded, in UTC with microsecond
+// precision.
+func (metadata EventMetadata) RecordedAt() time.Time { return metadata.recordedAt }
+
+// GenerationDigest returns the schema generation digest the event was
+// recorded under.
 func (metadata EventMetadata) GenerationDigest() SchemaDigest { return metadata.generation }
-func (metadata EventMetadata) ModelID() ModelID               { return metadata.model }
-func (metadata EventMetadata) Version() int64                 { return metadata.version }
+
+// ModelID returns the model of the changed row.
+func (metadata EventMetadata) ModelID() ModelID { return metadata.model }
+
+// Version returns the row version the event reports. It is never negative.
+func (metadata EventMetadata) Version() int64 { return metadata.version }
+
+// EventSchemaDigest returns the event payload schema digest the event was
+// recorded with, and false when the event carries none.
 func (metadata EventMetadata) EventSchemaDigest() (EventSchemaDigest, bool) {
 	return metadata.eventSchema, metadata.hasSchema
 }
@@ -107,10 +137,19 @@ func (option eventOption[M]) eventOption(M) eventOptionNode[M] {
 	return result
 }
 
+// EventWhere returns an event option that delivers only events whose row
+// matches predicate. It may be given once per stream, and its conditions may
+// refer only to the model's stored fields and relations; otherwise opening the
+// stream fails with a GOLEM_SUBSCRIPTION_INVALID error.
 func EventWhere[M any](predicate Predicate[M]) EventOption[M] {
 	return eventOption[M]{node: eventOptionNode[M]{kind: eventOptionWhere, predicate: predicate}}
 }
 
+// EventSelect returns an event option that selects the fields read into the
+// Entity of each created or updated event. Without it, events carry no entity.
+// It may be given once per stream and must name at least one field, without
+// repeats, that is a stored field or relation of the model; otherwise opening
+// the stream fails with a GOLEM_SUBSCRIPTION_INVALID error.
 func EventSelect[M any](fields ...Field[M]) EventOption[M] {
 	identities := make([]FieldID, len(fields))
 	var witness M
@@ -125,16 +164,28 @@ func EventSelect[M any](fields ...Field[M]) EventOption[M] {
 
 const minimumEventRecheckInterval = time.Second
 
+// EventRecheck returns an event option that runs check every interval while
+// the stream is open, for revocation the policy cannot see. check must not be
+// nil and interval must be at least one second; the option may be given once
+// per stream. An error from check ends the stream with FORBIDDEN, unless it is
+// an events error carrying REVALIDATION, RESYNC or SOURCE_CLOSED, which is
+// passed on. A panic in check ends the stream with SOURCE_CLOSED.
 func EventRecheck[M any](interval time.Duration, check func(context.Context) error) EventOption[M] {
 	return eventOption[M]{node: eventOptionNode[M]{kind: eventOptionRecheck, interval: interval, check: check}}
 }
 
+// EventReadAfterReady returns an event option stating that the caller reads
+// its baseline state from the database after Events returns and applies later
+// events to that view. With EventDependencyEvidence enabled and a
+// process-local transport, golem can then suppress a delayed dependency resync
+// for a commit it proves was visible when the stream was admitted. It may be
+// given once per stream.
 func EventReadAfterReady[M any]() EventOption[M] {
 	return eventOption[M]{node: eventOptionNode[M]{kind: eventOptionReadAfterReady}}
 }
 
-// FrozenEventRequest is the representation-opaque, owned event request used by
-// later P7 runtime layers. It deliberately exposes no transport or publisher
+// FrozenEventRequest is the validated, owned form of a stream's event options,
+// produced by RuntimeFreezeEventOptions. It exposes no transport or publisher
 // capability.
 type FrozenEventRequest struct {
 	model          ModelID
@@ -145,6 +196,10 @@ type FrozenEventRequest struct {
 	readAfterReady bool
 }
 
+// RuntimeFreezeEventOptions validates options against descriptor and returns
+// the frozen request, failing with a GOLEM_SUBSCRIPTION_INVALID error on a nil,
+// repeated, or invalid option. It is called by the golem runtime; applications
+// do not call it directly.
 func RuntimeFreezeEventOptions[M any](descriptor ModelDescriptor[M], options ...EventOption[M]) (FrozenEventRequest, error) {
 	metadata := descriptor.Metadata()
 	model := metadata.ModelID()
@@ -256,17 +311,28 @@ func validateEventPredicateRoot(condition FrozenConditionView, storedFields map[
 	}
 }
 
-func (request FrozenEventRequest) ModelID() ModelID     { return request.model }
+// ModelID returns the subscribed model.
+func (request FrozenEventRequest) ModelID() ModelID { return request.model }
+
+// ReadAfterReady reports whether EventReadAfterReady was given.
 func (request FrozenEventRequest) ReadAfterReady() bool { return request.readAfterReady }
+
+// Where returns a copy of the stream filter, and false when none was given.
 func (request FrozenEventRequest) Where() (FrozenPredicate, bool) {
 	if request.where == nil {
 		return FrozenPredicate{}, false
 	}
 	return cloneFrozenPredicate(*request.where), true
 }
+
+// Selection returns a copy of the selected fields, or nil when no selection
+// was given.
 func (request FrozenEventRequest) Selection() []FieldID {
 	return append([]FieldID(nil), request.selection...)
 }
+
+// Recheck returns the recheck interval and check, and false when no
+// EventRecheck was given.
 func (request FrozenEventRequest) Recheck() (time.Duration, func(context.Context) error, bool) {
 	return request.interval, request.recheck, request.recheck != nil
 }
@@ -295,31 +361,54 @@ type EventModelMetadata struct {
 	identityType string
 }
 
+// GeneratedEventModelMetadata builds the event registry entry for one model
+// from its ID, event schema digest, identity fields, and generated payload and
+// identity type names. It is called by generated code; applications do not call it directly.
 func GeneratedEventModelMetadata(model ModelID, schema EventSchemaDigest, identity []FieldID, payloadType, identityType string) EventModelMetadata {
 	return EventModelMetadata{model: model, schema: schema, identity: append([]FieldID(nil), identity...), payloadType: payloadType, identityType: identityType}
 }
 
-func (metadata EventModelMetadata) ModelID() ModelID                     { return metadata.model }
+// ModelID returns the model ID.
+func (metadata EventModelMetadata) ModelID() ModelID { return metadata.model }
+
+// EventSchemaDigest returns the model's event payload schema digest.
 func (metadata EventModelMetadata) EventSchemaDigest() EventSchemaDigest { return metadata.schema }
+
+// IdentityFields returns a copy of the fields that form the event identity.
 func (metadata EventModelMetadata) IdentityFields() []FieldID {
 	return append([]FieldID(nil), metadata.identity...)
 }
-func (metadata EventModelMetadata) PayloadTypeName() string  { return metadata.payloadType }
+
+// PayloadTypeName returns the name of the generated event type, such as
+// NoteEvent.
+func (metadata EventModelMetadata) PayloadTypeName() string { return metadata.payloadType }
+
+// IdentityTypeName returns the name of the generated event identity type,
+// such as NoteEventIdentity.
 func (metadata EventModelMetadata) IdentityTypeName() string { return metadata.identityType }
+
 func (metadata EventModelMetadata) clone() EventModelMetadata {
 	return GeneratedEventModelMetadata(metadata.model, metadata.schema, metadata.identity, metadata.payloadType, metadata.identityType)
 }
 
+// PackageEventRegistry lists the event metadata of one generated package,
+// stamped with the package's generation digest.
 type PackageEventRegistry struct {
 	generation SchemaDigest
 	models     []EventModelMetadata
 }
 
+// EventRegistry is the application's event metadata across every generated
+// package. It is built by GeneratedEventRegistry and supplied to the runtime
+// configuration.
 type EventRegistry struct {
 	generation SchemaDigest
 	packages   []PackageEventRegistry
 }
 
+// GeneratedPackageEventRegistry builds one package's event registry from its
+// generation digest and a copy of each model entry. It is called by generated
+// code; applications do not call it directly.
 func GeneratedPackageEventRegistry(generation SchemaDigest, models ...EventModelMetadata) PackageEventRegistry {
 	result := PackageEventRegistry{generation: generation, models: make([]EventModelMetadata, len(models))}
 	for index, model := range models {
@@ -328,6 +417,10 @@ func GeneratedPackageEventRegistry(generation SchemaDigest, models ...EventModel
 	return result
 }
 
+// GeneratedEventRegistry combines package registries into the application
+// registry, returning a *GenerationDigestError when expected is zero or a
+// package carries another digest, and an error when a model repeats or has
+// incomplete metadata. It is called by generated code; applications do not call it directly.
 func GeneratedEventRegistry(expected SchemaDigest, packages ...PackageEventRegistry) (EventRegistry, error) {
 	digests := make([]SchemaDigest, len(packages))
 	for index, registry := range packages {
@@ -368,7 +461,10 @@ func validateEventModelMetadata(metadata EventModelMetadata) error {
 	return nil
 }
 
+// GenerationDigest returns the package's generation digest.
 func (registry PackageEventRegistry) GenerationDigest() SchemaDigest { return registry.generation }
+
+// Models returns copies of the package's model entries.
 func (registry PackageEventRegistry) Models() []EventModelMetadata {
 	result := make([]EventModelMetadata, len(registry.models))
 	for index, model := range registry.models {
@@ -376,7 +472,11 @@ func (registry PackageEventRegistry) Models() []EventModelMetadata {
 	}
 	return result
 }
+
+// GenerationDigest returns the application's generation digest.
 func (registry EventRegistry) GenerationDigest() SchemaDigest { return registry.generation }
+
+// Models returns copies of every model entry, in package order.
 func (registry EventRegistry) Models() []EventModelMetadata {
 	var result []EventModelMetadata
 	for _, pkg := range registry.packages {
@@ -384,6 +484,8 @@ func (registry EventRegistry) Models() []EventModelMetadata {
 	}
 	return result
 }
+
+// Lookup returns the entry for model, and false when model has no events.
 func (registry EventRegistry) Lookup(model ModelID) (EventModelMetadata, bool) {
 	for _, metadata := range registry.Models() {
 		if metadata.model == model {

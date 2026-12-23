@@ -2,12 +2,16 @@ package golem
 
 import "fmt"
 
+// SeekComponent is one field of a SeekAfter boundary, created by SeekValue or
+// SeekNull.
 type SeekComponent[M any] struct {
 	field   FieldID
 	operand frozenOperand
 	_       func() M
 }
 
+// SeekValue returns a boundary component holding value for field. A nil field
+// gives a zero component, which makes the read fail.
 func SeekValue[M any, V EqualValue](field ScalarColumn[M, V], value V) SeekComponent[M] {
 	if field == nil {
 		return SeekComponent[M]{}
@@ -15,6 +19,9 @@ func SeekValue[M any, V EqualValue](field ScalarColumn[M, V], value V) SeekCompo
 	return SeekComponent[M]{field: field.fieldIdentity(), operand: scalarOperand(value)}
 }
 
+// SeekNull returns a boundary component stating that the nullable field is null
+// at the boundary. A nil field gives a zero component, which makes the read
+// fail.
 func SeekNull[M any, V EqualValue](field ScalarColumn[M, V]) SeekComponent[M] {
 	if field == nil {
 		return SeekComponent[M]{}
@@ -22,6 +29,14 @@ func SeekNull[M any, V EqualValue](field ScalarColumn[M, V]) SeekComponent[M] {
 	return SeekComponent[M]{field: field.fieldIdentity(), operand: noOperand()}
 }
 
+// SeekAfter returns a read option that selects rows strictly after the boundary
+// given by components, compared in the read's effective order. Supply exactly
+// one component for each effective order field, including the primary-key
+// tie-breakers golem adds; a zero or repeated field makes the read fail. It works
+// with FindMany and FindFirst, including relation reads, and cannot be combined
+// with Cursor, Skip, Distinct, a negative Take, counts or semantic search. The
+// boundary is application data: it is not authenticated and does not freeze
+// changing rows.
 func SeekAfter[M any](components ...SeekComponent[M]) ReadOption[M] {
 	owned := make([]SeekComponent[M], len(components))
 	for index, component := range components {

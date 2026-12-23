@@ -7,7 +7,7 @@ import (
 
 // RuntimeCDCModelRow is the explicit trusted-adapter assertion that cells are
 // an exact persisted stored-scalar image, not an authorized/public projection.
-// The P7 CDC encoder still proves the complete compiler-owned field inventory,
+// The CDC event encoder still proves the complete compiler-owned field inventory,
 // field ownership, scalar kinds, nullability, and logical values before use.
 //
 // A CDC adapter is a trusted installation boundary. Calling this constructor

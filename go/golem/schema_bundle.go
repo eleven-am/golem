@@ -16,6 +16,7 @@ const SchemaBundleFormatVersion uint16 = 2
 // runtime registry.
 type SchemaDigest [32]byte
 
+// String returns the digest as lowercase hexadecimal.
 func (digest SchemaDigest) String() string { return hex.EncodeToString(digest[:]) }
 
 // GenerationDigestError reports a mixed, missing, or invalid package
@@ -27,6 +28,7 @@ type GenerationDigestError struct {
 	Actual       SchemaDigest
 }
 
+// Error describes the unstamped or mismatched generation digest.
 func (err *GenerationDigestError) Error() string {
 	if err.PackageIndex < 0 {
 		return fmt.Sprintf("generated %s registry has an unstamped expected generation digest", err.Registry)
@@ -56,14 +58,25 @@ type SchemaDocument struct {
 	payload          []byte
 }
 
+// GeneratedSchemaDocument builds a schema document from its format version,
+// canonical version, fingerprint, and a copy of payload. It is called by
+// generated code; applications do not call it directly.
 func GeneratedSchemaDocument(formatVersion, canonicalVersion uint32, fingerprint SchemaDigest, payload []byte) SchemaDocument {
 	return SchemaDocument{formatVersion: formatVersion, canonicalVersion: canonicalVersion, fingerprint: fingerprint, payload: append([]byte(nil), payload...)}
 }
 
-func (document SchemaDocument) FormatVersion() uint32     { return document.formatVersion }
-func (document SchemaDocument) CanonicalVersion() uint32  { return document.canonicalVersion }
+// FormatVersion returns the document's format version.
+func (document SchemaDocument) FormatVersion() uint32 { return document.formatVersion }
+
+// CanonicalVersion returns the version of the document's canonical encoding.
+func (document SchemaDocument) CanonicalVersion() uint32 { return document.canonicalVersion }
+
+// Fingerprint returns the document's fingerprint.
 func (document SchemaDocument) Fingerprint() SchemaDigest { return document.fingerprint }
-func (document SchemaDocument) Bytes() []byte             { return append([]byte(nil), document.payload...) }
+
+// Bytes returns a copy of the document's canonical bytes.
+func (document SchemaDocument) Bytes() []byte { return append([]byte(nil), document.payload...) }
+
 func (document SchemaDocument) clone() SchemaDocument {
 	return GeneratedSchemaDocument(document.formatVersion, document.canonicalVersion, document.fingerprint, document.payload)
 }
@@ -79,6 +92,9 @@ type ProviderSchemaDocument struct {
 	hasMigration      bool
 }
 
+// GeneratedProviderSchemaDocument builds a provider schema document without a
+// reviewed migration manifest. It is called by generated code; applications do
+// not call it directly.
 func GeneratedProviderSchemaDocument(provider Provider, systemFingerprint SchemaDigest, schema SchemaDocument) ProviderSchemaDocument {
 	return ProviderSchemaDocument{provider: provider, systemFingerprint: systemFingerprint, schema: schema.clone()}
 }
@@ -91,10 +107,15 @@ func GeneratedProviderSchemaDocumentWithMigration(provider Provider, systemFinge
 	return ProviderSchemaDocument{provider: provider, systemFingerprint: systemFingerprint, schema: schema.clone(), migration: migration.clone(), hasMigration: true}
 }
 
+// Provider returns the database provider the document describes.
 func (document ProviderSchemaDocument) Provider() Provider { return document.provider }
+
+// SystemFingerprint returns the provider's system schema fingerprint.
 func (document ProviderSchemaDocument) SystemFingerprint() SchemaDigest {
 	return document.systemFingerprint
 }
+
+// Schema returns a copy of the provider's physical schema document.
 func (document ProviderSchemaDocument) Schema() SchemaDocument { return document.schema.clone() }
 func (document ProviderSchemaDocument) clone() ProviderSchemaDocument {
 	if document.hasMigration {
@@ -119,6 +140,9 @@ type MigrationManifestDocument struct {
 const migrationManifestDocumentFormatVersion uint16 = 1
 const migrationManifestModelDocumentFormatVersion uint16 = 2
 
+// GeneratedMigrationManifestDocument builds a reviewed migration manifest bound
+// to generationDigest and provider. It is called by generated code;
+// applications do not call it directly.
 func GeneratedMigrationManifestDocument(generationDigest SchemaDigest, provider Provider, payload []byte) MigrationManifestDocument {
 	return MigrationManifestDocument{
 		formatVersion: migrationManifestDocumentFormatVersion, generationDigest: generationDigest,
@@ -127,6 +151,9 @@ func GeneratedMigrationManifestDocument(generationDigest SchemaDigest, provider 
 	}
 }
 
+// GeneratedMigrationManifestDocumentWithModel builds a reviewed migration
+// manifest that also binds the reviewed migration model bytes.
+// It is called by generated code; applications do not call it directly.
 func GeneratedMigrationManifestDocumentWithModel(generationDigest SchemaDigest, provider Provider, payload, reviewedModel []byte) MigrationManifestDocument {
 	document := GeneratedMigrationManifestDocument(generationDigest, provider, payload)
 	document.formatVersion = migrationManifestModelDocumentFormatVersion
@@ -203,6 +230,10 @@ type SchemaBundle struct {
 	preparation        *schemaBundlePreparation
 }
 
+// GeneratedSchemaBundle builds the application's schema bundle from its
+// generation digest, generator and template ABI versions, model and contract
+// documents, and provider documents, copying each. It is called by generated
+// code; applications do not call it directly.
 func GeneratedSchemaBundle(generationDigest SchemaDigest, generatorVersion, templateABIVersion string, model, contract SchemaDocument, providers ...ProviderSchemaDocument) SchemaBundle {
 	bundle := SchemaBundle{
 		preparation:   &schemaBundlePreparation{},
@@ -217,12 +248,27 @@ func GeneratedSchemaBundle(generationDigest SchemaDigest, generatorVersion, temp
 	return bundle
 }
 
-func (bundle SchemaBundle) FormatVersion() uint16          { return bundle.formatVersion }
+// FormatVersion returns the bundle's format version, SchemaBundleFormatVersion
+// for a bundle built by GeneratedSchemaBundle.
+func (bundle SchemaBundle) FormatVersion() uint16 { return bundle.formatVersion }
+
+// GenerationDigest returns the bundle's generation digest.
 func (bundle SchemaBundle) GenerationDigest() SchemaDigest { return bundle.generationDigest }
-func (bundle SchemaBundle) GeneratorVersion() string       { return bundle.generatorVersion }
-func (bundle SchemaBundle) TemplateABIVersion() string     { return bundle.templateABIVersion }
-func (bundle SchemaBundle) Model() SchemaDocument          { return bundle.model.clone() }
-func (bundle SchemaBundle) Contract() SchemaDocument       { return bundle.contract.clone() }
+
+// GeneratorVersion returns the version of the generator that produced the
+// bundle.
+func (bundle SchemaBundle) GeneratorVersion() string { return bundle.generatorVersion }
+
+// TemplateABIVersion returns the generated template ABI version.
+func (bundle SchemaBundle) TemplateABIVersion() string { return bundle.templateABIVersion }
+
+// Model returns a copy of the logical model document.
+func (bundle SchemaBundle) Model() SchemaDocument { return bundle.model.clone() }
+
+// Contract returns a copy of the contract document.
+func (bundle SchemaBundle) Contract() SchemaDocument { return bundle.contract.clone() }
+
+// Providers returns copies of the provider schema documents.
 func (bundle SchemaBundle) Providers() []ProviderSchemaDocument {
 	result := make([]ProviderSchemaDocument, len(bundle.providers))
 	for index, provider := range bundle.providers {
@@ -247,6 +293,10 @@ func (bundle SchemaBundle) MigrationManifest(provider Provider) ([]byte, error) 
 	return nil, fmt.Errorf("generated provider is absent")
 }
 
+// ReviewedMigrationModel returns a copy of the reviewed migration model bytes
+// for provider. It returns nil and no error when the provider has no reviewed
+// migration manifest or its manifest carries no model, and an error when the
+// provider is absent or its manifest fails the bundle's identity check.
 func (bundle SchemaBundle) ReviewedMigrationModel(provider Provider) ([]byte, error) {
 	for _, document := range bundle.providers {
 		if document.provider == provider {
@@ -262,6 +312,11 @@ func (bundle SchemaBundle) ReviewedMigrationModel(provider Provider) ([]byte, er
 	return nil, fmt.Errorf("generated provider is absent")
 }
 
+// RuntimePrepareSchemaBundle runs initialize at most once per bundle and slot
+// (active or historical, shared by copies of the bundle) and returns its cached
+// result; for a bundle not built by GeneratedSchemaBundle it runs initialize on
+// every call. It is called by the golem runtime; applications do not call it
+// directly.
 func RuntimePrepareSchemaBundle(bundle SchemaBundle, historical bool, initialize func() (any, error)) (any, error) {
 	if initialize == nil {
 		return nil, fmt.Errorf("schema bundle preparation requires an initializer")
@@ -277,6 +332,9 @@ func RuntimePrepareSchemaBundle(bundle SchemaBundle, historical bool, initialize
 	return slot.value, slot.err
 }
 
+// RuntimeSameSchemaBundle reports whether left and right are copies of one
+// bundle built by GeneratedSchemaBundle. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeSameSchemaBundle(left, right SchemaBundle) bool {
 	return left.preparation != nil && left.preparation == right.preparation
 }

@@ -7,8 +7,8 @@ import (
 	"slices"
 )
 
-// OperationID identifies one generated custom mutation resolver. It is
-// comparable and carries no capability of its own.
+// OperationID identifies one generated custom mutation resolver or transaction
+// operation. It is comparable and carries no capability of its own.
 type OperationID struct{ entry uintptr }
 
 type operationReference struct {
@@ -36,42 +36,73 @@ func operationReferenceOf(resolver any) operationReference {
 }
 
 // OperationRules records grants that apply only while the named custom
-// mutation resolver is running. An operation never adds a denial.
+// mutation or transaction operation is running. It offers no Cannot verbs: an
+// operation never adds a denial.
 type OperationRules[M any] struct {
 	rules     *Rules[M]
 	operation operationReference
 }
 
-// Within scopes the grants recorded through the returned value to the custom
-// mutation whose resolver is passed. Inside that operation, a write is
-// allowed when a Within grant covering it allows it or when the caller's own
-// policy allows it; every other write, including one to a field a Within field
-// grant does not name, is decided by the caller's policy alone. The resolver
-// must be a generated custom mutation; any other value fails the policy build.
+// Within scopes the grants recorded through the returned value to one
+// operation: resolver must be a generated custom mutation (golem.Mutation) or
+// transaction operation (golem.TxOperation), and CanCount and CanAggregate
+// require a transaction operation. The grants apply only while that operation
+// runs. Inside it, a write is allowed when a Within grant covering it allows it
+// or when the caller's own policy allows it; every other write, including one
+// to a field a Within field grant does not name, is decided by the caller's
+// policy alone. Field modes such as readonly, system and immutable still bind,
+// and Within grants never widen row reads. Naming any other function fails the
+// build of that model's policy, and each call that needs it is refused with
+// UNAUTHENTICATED.
 func Within[M, R any](rules *Rules[M], resolver R) *OperationRules[M] {
 	return &OperationRules[M]{rules: rules, operation: operationReferenceOf(resolver)}
 }
 
+// CanCreate allows the operation to create rows of M that match value, covering
+// every field of those rows.
 func (rules *OperationRules[M]) CanCreate(value Predicate[M]) {
 	rules.appendModelGrant(frozenActionCreate, value)
 }
+
+// CanUpdate allows the operation to update rows of M that match value, covering
+// every field of those rows.
 func (rules *OperationRules[M]) CanUpdate(value Predicate[M]) {
 	rules.appendModelGrant(frozenActionUpdate, value)
 }
+
+// CanDelete allows the operation to delete rows of M that match value.
 func (rules *OperationRules[M]) CanDelete(value Predicate[M]) {
 	rules.appendModelGrant(frozenActionDelete, value)
 }
+
+// CanCreateFields allows the operation to set the named fields when creating
+// rows that match value. Other fields stay under the caller's own policy.
 func (rules *OperationRules[M]) CanCreateFields(value Predicate[M], first Field[M], rest ...Field[M]) {
 	rules.appendFieldGrant(frozenActionCreate, value, first, rest)
 }
+
+// CanUpdateFields allows the operation to update the named fields on rows that
+// match value. Other fields stay under the caller's own policy.
 func (rules *OperationRules[M]) CanUpdateFields(value Predicate[M], first Field[M], rest ...Field[M]) {
 	rules.appendFieldGrant(frozenActionUpdate, value, first, rest)
 }
 
+// CanCount widens Count and Aggregate on the operation's transaction to also
+// cover rows of M that match value. It widens rows only: a filter or measure on
+// a field is still judged by the caller's own field policy. It never applies to
+// finds, includes, GroupBy, events, writes or link checks, and a base Cannot
+// rule does not narrow it. The operation must be a generated transaction
+// operation; any other function fails the policy build.
 func (rules *OperationRules[M]) CanCount(value Predicate[M]) {
 	operation := rules.operation
 	rules.rules.appendRule(ruleBuilder{action: frozenActionRead, effect: frozenEffectGrant, condition: value.node, operation: &operation, aggregate: true})
 }
+
+// CanAggregate is CanCount that also lets the named fields be filtered on and
+// measured over the granted rows. Naming a field discloses its values over those
+// rows, so name only the fields the operation must aggregate. The operation must
+// be a generated transaction operation; any other function fails the policy
+// build.
 func (rules *OperationRules[M]) CanAggregate(value Predicate[M], first Field[M], rest ...Field[M]) {
 	operation := rules.operation
 	rules.rules.appendRule(ruleBuilder{action: frozenActionRead, effect: frozenEffectGrant, condition: value.node, fields: ruleFieldIdentities(first, rest), operation: &operation, aggregate: true})
@@ -110,8 +141,9 @@ func mergeOperationPolicy(base FrozenPolicy, operation frozenOperationRules) (Fr
 	return FrozenPolicy{model: base.model, rules: rules, canonical: canonical, scope: base.scope, facts: base.facts, scopeBinding: base.scopeBinding}, nil
 }
 
-// GeneratedOperation is one generated custom mutation registration: the
-// resolver identity Within grants name, and its contract extension identity.
+// GeneratedOperation is one generated custom mutation or transaction operation
+// registration: the function identity Within grants name, and its contract
+// extension identity.
 type GeneratedOperation struct {
 	reference   operationReference
 	extensionID string
@@ -131,6 +163,9 @@ func GeneratedCustomMutationOperation[R any](extensionID string, resolver R) Gen
 	return GeneratedOperation{reference: operationReferenceOf(resolver), extensionID: extensionID, kind: generatedCustomMutation}
 }
 
+// GeneratedTxOperation registers operation as the transaction operation with the
+// given contract extension identity. It is called by generated code;
+// applications do not call it directly.
 func GeneratedTxOperation[O any](extensionID string, operation O) GeneratedOperation {
 	return GeneratedOperation{reference: operationReferenceOf(operation), extensionID: extensionID, kind: generatedTxOperation}
 }
@@ -141,9 +176,9 @@ type generatedOperation struct {
 	kind        generatedOperationKind
 }
 
-// GeneratedApplicationOperations attaches the generated custom mutation table
-// to stamped application bindings. Only a registered resolver can scope a
-// Within grant or enter an operation.
+// GeneratedApplicationOperations attaches the generated custom mutation and
+// transaction operation table to stamped application bindings. Only a
+// registered resolver can scope a Within grant or enter an operation.
 func GeneratedApplicationOperations[A any](bindings ApplicationBindings[A], operations ...GeneratedOperation) (ApplicationBindings[A], error) {
 	if bindings.generation == (SchemaDigest{}) {
 		return ApplicationBindings[A]{}, fmt.Errorf("generated operations: application bindings are unstamped")
@@ -181,6 +216,8 @@ func (bindings ApplicationBindings[A]) Operation(resolver any) (OperationID, boo
 	return bindings.operationOfKind(resolver, generatedCustomMutation)
 }
 
+// TxOperation reports the identity of operation when it is a generated
+// transaction operation of these bindings.
 func (bindings ApplicationBindings[A]) TxOperation(operation any) (OperationID, bool) {
 	return bindings.operationOfKind(operation, generatedTxOperation)
 }
@@ -230,6 +267,11 @@ func (set GeneratedPolicySet) OperationPolicies(operation OperationID) []FrozenP
 	return result
 }
 
+// GeneratedAggregatePolicies returns, for each transaction operation that holds
+// CanCount or CanAggregate grants in policy, the policy followed by those
+// grants. It fails when a grant names a function that is not a generated
+// transaction operation. It is called by the Golem runtime; applications do not
+// call it directly.
 func GeneratedAggregatePolicies[A any](bindings ApplicationBindings[A], policy FrozenPolicy) (map[OperationID]FrozenPolicy, error) {
 	grouped, err := buildAggregatePolicies(bindings, []FrozenPolicy{policy})
 	if err != nil {

@@ -5,8 +5,8 @@ import (
 	"fmt"
 )
 
-// RuntimeReadHookRequest is the immutable model-erased handoff used by P3
-// GraphQL execution. Generated hook bindings recover their concrete model type
+// RuntimeReadHookRequest is the immutable model-erased handoff used by read
+// execution. Generated hook bindings recover their concrete model type
 // without reflection and return a freshly frozen transformed request.
 type RuntimeReadHookRequest struct {
 	model     ModelID
@@ -14,6 +14,9 @@ type RuntimeReadHookRequest struct {
 	request   FrozenReadRequest
 }
 
+// RuntimeReadHookRequestFromFrozen wraps a frozen find-unique, find-first, or
+// find-many request for read hooks, failing for any other operation or an
+// absent model. It is called by the golem runtime; applications do not call it directly.
 func RuntimeReadHookRequestFromFrozen(request FrozenReadRequest) (RuntimeReadHookRequest, error) {
 	operation, ok := readHookOperation(request.Operation())
 	if !ok || request.ModelID() == (ModelID{}) {
@@ -22,8 +25,13 @@ func RuntimeReadHookRequestFromFrozen(request FrozenReadRequest) (RuntimeReadHoo
 	return RuntimeReadHookRequest{model: request.ModelID(), operation: operation, request: request.clone()}, nil
 }
 
-func (request RuntimeReadHookRequest) ModelID() ModelID         { return request.model }
+// ModelID returns the model read.
+func (request RuntimeReadHookRequest) ModelID() ModelID { return request.model }
+
+// Operation returns the read hook operation.
 func (request RuntimeReadHookRequest) Operation() HookOperation { return request.operation }
+
+// Request returns a copy of the frozen read request.
 func (request RuntimeReadHookRequest) Request() FrozenReadRequest {
 	return request.request.clone()
 }
@@ -37,15 +45,25 @@ type RuntimeReadHookResult struct {
 	found     bool
 }
 
+// RuntimeReadHookRows builds the result passed to read hooks for request from
+// copies of the masked rows read and whether a row was found. It is called by
+// the golem runtime; applications do not call it directly.
 func RuntimeReadHookRows(request RuntimeReadHookRequest, rows []RuntimeModelRow, found bool) RuntimeReadHookResult {
 	return RuntimeReadHookResult{model: request.model, operation: request.operation, rows: cloneRuntimeModelRows(rows), found: found}
 }
 
-func (result RuntimeReadHookResult) ModelID() ModelID         { return result.model }
+// ModelID returns the model read.
+func (result RuntimeReadHookResult) ModelID() ModelID { return result.model }
+
+// Operation returns the read hook operation.
 func (result RuntimeReadHookResult) Operation() HookOperation { return result.operation }
+
+// Rows returns copies of the masked rows read.
 func (result RuntimeReadHookResult) Rows() []RuntimeModelRow {
 	return cloneRuntimeModelRows(result.rows)
 }
+
+// Found reports whether the read found a row.
 func (result RuntimeReadHookResult) Found() bool { return result.found }
 
 type readBeforeBridge func(context.Context, RuntimeReadHookRequest) (RuntimeReadHookRequest, error)

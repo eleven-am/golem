@@ -15,6 +15,9 @@ type RuntimePredicateValue struct {
 	Value any
 }
 
+// RuntimePredicateOperand is the operand of one RuntimePredicateNode: a single
+// value, a list, a flag, or a JSON null kind, as Kind selects. It is used by
+// the golem runtime; applications do not use it directly.
 type RuntimePredicateOperand struct {
 	Kind     FrozenOperandKind
 	One      RuntimePredicateValue
@@ -43,6 +46,9 @@ type RuntimePredicateNode struct {
 // predicate compilers. JSONPath's ordinary zero value means no authored path.
 func RuntimeJSONRootPath() JSONPath { return jsonRootPath() }
 
+// RuntimeFreezePredicate validates root for model and returns the frozen
+// predicate, failing when model is absent, the tree is deeper than 256, or a
+// node is invalid. It is called by the golem runtime; applications do not call it directly.
 func RuntimeFreezePredicate(model ModelID, root RuntimePredicateNode) (FrozenPredicate, error) {
 	if model == (ModelID{}) {
 		return FrozenPredicate{}, fmt.Errorf("runtime predicate: model identity is absent")
@@ -211,9 +217,9 @@ func runtimePredicateType(value RuntimePredicateValue, expected string) error {
 }
 
 // RuntimeMutationTargetFromPredicate reconstructs a frozen unique target from
-// a P5/P4-bound equality predicate without passing through public names again.
-// The P4 binder remains responsible for validating the key and exact component
-// inventory against the active schema.
+// an already bound equality predicate without passing through public names
+// again. The runtime remains responsible for validating the key and exact
+// component inventory against the active schema.
 func RuntimeMutationTargetFromPredicate(model ModelID, key KeyID, fields []FieldID, predicate FrozenPredicate) (FrozenMutationTarget, error) {
 	if model == (ModelID{}) || key == (KeyID{}) || len(fields) == 0 || predicate.View().RootModelID() != model {
 		return FrozenMutationTarget{}, fmt.Errorf("runtime mutation target: model, key, fields, and predicate are required")

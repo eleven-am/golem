@@ -4,7 +4,7 @@ import "fmt"
 
 // RuntimeAnalyticsRequestInput is the model-erased handoff used by generated
 // GraphQL. Stable identities and exact values have already been bound, but the
-// request is validated and cloned here before entering the shared P6 planner.
+// request is validated and cloned here before entering the shared planner.
 type RuntimeAnalyticsRequestInput struct {
 	Operation  AnalyticsOperation
 	Model      ModelID
@@ -24,6 +24,11 @@ const (
 	RuntimeGroupNot     uint8 = 4
 )
 
+// RuntimeFreezeAnalyticsRequest validates input and returns the detached frozen
+// analytics request, failing when the operation or model is missing, a filter
+// or having clause belongs to another model, or the dimensions, take, skip, or
+// terms are invalid for the operation. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeFreezeAnalyticsRequest(input RuntimeAnalyticsRequestInput) (FrozenAnalyticsRequest, error) {
 	if input.Operation < AnalyticsAggregate || input.Operation > AnalyticsRelationGroupBy || input.Model == (ModelID{}) {
 		return FrozenAnalyticsRequest{}, fmt.Errorf("runtime analytics request: operation and model are required")
