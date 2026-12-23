@@ -28,6 +28,8 @@ func CallerExplainFindMany[P, A, M any](ctx context.Context, caller *Caller[P, A
 	})
 }
 
+// CallerExplainFindFirst is CallerExplainFindMany for the statement of a
+// CallerFindFirst.
 func CallerExplainFindFirst[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (queryplan.Report, error) {
 	return explainCaller(ctx, caller, descriptor.Metadata().ModelID(), func(explainContext context.Context) (queryplanreport.Report, error) {
 		prepared, err := prepareCallerFindFirst(explainContext, caller, descriptor, options)
@@ -38,6 +40,8 @@ func CallerExplainFindFirst[P, A, M any](ctx context.Context, caller *Caller[P, 
 	})
 }
 
+// CallerExplainFindUnique is CallerExplainFindMany for the statement of a
+// CallerFindUnique.
 func CallerExplainFindUnique[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], selector golem.UniqueSelectorValue[M], options ...golem.ReadOption[M]) (queryplan.Report, error) {
 	return explainCaller(ctx, caller, descriptor.Metadata().ModelID(), func(explainContext context.Context) (queryplanreport.Report, error) {
 		prepared, err := prepareCallerFindUnique(explainContext, caller, descriptor, selector, options)
@@ -48,6 +52,8 @@ func CallerExplainFindUnique[P, A, M any](ctx context.Context, caller *Caller[P,
 	})
 }
 
+// CallerExplainCount is CallerExplainFindMany for the statement of a
+// CallerCount.
 func CallerExplainCount[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (queryplan.Report, error) {
 	return explainCaller(ctx, caller, descriptor.Metadata().ModelID(), func(explainContext context.Context) (queryplanreport.Report, error) {
 		prepared, err := prepareCallerCount(caller, descriptor, options)
@@ -58,6 +64,8 @@ func CallerExplainCount[P, A, M any](ctx context.Context, caller *Caller[P, A], 
 	})
 }
 
+// CallerExplainAggregate is CallerExplainFindMany for the statement of a
+// CallerAggregate.
 func CallerExplainAggregate[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], request golem.AggregateRequest[M]) (queryplan.Report, error) {
 	return explainCaller(ctx, caller, descriptor.Metadata().ModelID(), func(explainContext context.Context) (queryplanreport.Report, error) {
 		frozen, err := golem.RuntimeFreezeAggregateRequest(request)
@@ -72,6 +80,8 @@ func CallerExplainAggregate[P, A, M any](ctx context.Context, caller *Caller[P, 
 	})
 }
 
+// CallerExplainGroupBy is CallerExplainFindMany for the statement of a
+// CallerGroupBy.
 func CallerExplainGroupBy[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], request golem.GroupRequest[M]) (queryplan.Report, error) {
 	return explainCaller(ctx, caller, descriptor.Metadata().ModelID(), func(explainContext context.Context) (queryplanreport.Report, error) {
 		frozen, err := golem.RuntimeFreezeGroupRequest(request)
@@ -86,6 +96,8 @@ func CallerExplainGroupBy[P, A, M any](ctx context.Context, caller *Caller[P, A]
 	})
 }
 
+// CallerExplainRelationGroupBy is CallerExplainFindMany for the statement of a
+// CallerRelationGroupBy.
 func CallerExplainRelationGroupBy[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], request golem.RelationGroupRequest[M]) (queryplan.Report, error) {
 	return explainCaller(ctx, caller, descriptor.Metadata().ModelID(), func(explainContext context.Context) (queryplanreport.Report, error) {
 		frozen, err := golem.RuntimeFreezeRelationGroupRequest(request)
@@ -100,6 +112,8 @@ func CallerExplainRelationGroupBy[P, A, M any](ctx context.Context, caller *Call
 	})
 }
 
+// CallerExplainScoped is CallerExplainFindMany for the statement of a
+// CallerScoped.
 func CallerExplainScoped[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], request golem.ScopedQuery[M]) (queryplan.Report, error) {
 	return explainCaller(ctx, caller, descriptor.Metadata().ModelID(), func(explainContext context.Context) (queryplanreport.Report, error) {
 		frozen, err := golem.RuntimeFreezeScopedQuery(request)

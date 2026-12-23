@@ -9,6 +9,9 @@ import (
 	providerhandle "github.com/eleven-am/golem/go/provider/sqlite/internal/handle"
 )
 
+// RestoreMode decides what PrepareRestore does with archived work: jobs that
+// had not finished and events that had not been delivered when the archive was
+// taken.
 type RestoreMode string
 
 const (
@@ -21,12 +24,27 @@ const (
 	RestoreAbandonAndResync RestoreMode = "abandon-and-resync"
 )
 
+// RestoreConfig configures PrepareRestore. Every field except
+// HistoricalEventBundles is required.
 type RestoreConfig struct {
-	Archive, Destination   string
-	ArchiveBundle          golem.SchemaBundle
-	TargetBundle           golem.SchemaBundle
+	// Archive is the path of the archived database: an immutable standalone
+	// regular SQLite file without sidecars. Destination is the local file the
+	// restore publishes, in a trusted, stable directory owned by the caller;
+	// an existing destination must be closed and checkpointed first.
+	Archive, Destination string
+	// ArchiveBundle is the schema bundle the archive was written with; it
+	// verifies the copied image.
+	ArchiveBundle golem.SchemaBundle
+	// TargetBundle is the schema bundle the published database must match. It
+	// must declare durable data identity.
+	TargetBundle golem.SchemaBundle
+	// HistoricalEventBundles supplies other schema bundles that produced
+	// events retained in the archive. It must not repeat ArchiveBundle or
+	// TargetBundle.
 	HistoricalEventBundles []golem.SchemaBundle
-	Mode                   RestoreMode
+	// Mode decides how archived unfinished jobs and undelivered events are
+	// reconciled.
+	Mode RestoreMode
 }
 
 // RestoreSession owns a private copy used for offline migration and domain

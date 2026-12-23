@@ -28,10 +28,16 @@ type TemplateArgument struct {
 	operand frozenOperand
 }
 
+// GeneratedTemplateArgument builds the named scalar argument of a generated
+// scope or fact template. It is called by generated code; applications do not
+// call it directly.
 func GeneratedTemplateArgument[V any](name string, value V) TemplateArgument {
 	return TemplateArgument{name: name, operand: frozenOperand{kind: FrozenOperandOne, one: scalarValueAny(value)}}
 }
 
+// GeneratedTemplateSetArgument builds the named set argument of a generated
+// scope or fact template. It is called by generated code; applications do not
+// call it directly.
 func GeneratedTemplateSetArgument[V any](name string, values []V) TemplateArgument {
 	items := make([]frozenValue, len(values))
 	for index, value := range values {
@@ -123,6 +129,8 @@ type FrozenTemplateBindingView interface {
 	CanonicalBytes() []byte
 }
 
+// FrozenTemplateArgumentView is a read-only view of one argument of a
+// generated template binding: its name and operand. It is sealed.
 type FrozenTemplateArgumentView interface {
 	sealedFrozenTemplateArgumentView()
 	Name() string

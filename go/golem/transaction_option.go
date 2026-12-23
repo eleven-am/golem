@@ -2,6 +2,9 @@ package golem
 
 import "fmt"
 
+// IsolationLevel is the isolation level of a transaction: ReadCommitted or
+// Serializable. On SQLite every transaction is already serializable, and the
+// level changes nothing.
 type IsolationLevel string
 
 const (
@@ -11,6 +14,8 @@ const (
 
 const maxTransactionAttempts = 10
 
+// TransactionOption configures the Transaction method of a generated Caller or
+// System. It is created by Isolation or RetryConflicts.
 type TransactionOption interface {
 	applyTransactionOption(*transactionSettings) error
 }
@@ -50,14 +55,26 @@ func (option retryConflictsOption) applyTransactionOption(settings *transactionS
 	return nil
 }
 
+// Isolation sets the transaction's isolation level. Only ReadCommitted and
+// Serializable are accepted; any other level, or setting the level twice, makes
+// Transaction fail before the callback runs. When the option is omitted, the
+// runtime chooses the level, normally ReadCommitted.
 func Isolation(level IsolationLevel) TransactionOption {
 	return isolationOption(level)
 }
 
+// RetryConflicts runs the transaction callback up to attempts times in all,
+// starting a new transaction only after a CONFLICT error. attempts must be from
+// 1 to 10 and may be set once; otherwise Transaction fails before the callback
+// runs. Without this option the callback runs exactly once. The callback must
+// be safe to run again.
 func RetryConflicts(attempts int) TransactionOption {
 	return retryConflictsOption(attempts)
 }
 
+// RuntimeTransactionOptions resolves options into an isolation level and
+// attempt count, defaulting to ReadCommitted and one attempt. It fails on a
+// nil, unsupported or repeated option. Applications do not call it directly.
 func RuntimeTransactionOptions(options []TransactionOption) (IsolationLevel, int, error) {
 	return RuntimeTransactionOptionsWithDefault(options, ReadCommitted)
 }

@@ -12,10 +12,24 @@ import (
 	internalvalue "github.com/eleven-am/golem/go/internal/observation"
 )
 
+// Kind names the area of Golem an Observation comes from, such as reads,
+// mutations, GraphQL, queue work or events.
 type Kind string
+
+// Phase names the step within an operation that an Observation reports, such
+// as start, finish, commit or retry.
 type Phase string
+
+// Outcome is the result an Observation reports, such as success, failure or
+// refused.
 type Outcome string
+
+// Reason classifies a non-success Outcome, such as authorization, conflict or
+// timeout. ReasonNone is the empty reason.
 type Reason string
+
+// Operation names the specific operation an Observation reports, such as
+// "queue.execute" or "cdc.receive".
 type Operation string
 
 const (
@@ -174,21 +188,57 @@ const (
 // runtime bridge.
 type Observation struct{ value internalvalue.Value }
 
-func (value Observation) Kind() Kind               { return Kind(value.value.KindValue) }
-func (value Observation) Phase() Phase             { return Phase(value.value.PhaseValue) }
-func (value Observation) Outcome() Outcome         { return Outcome(value.value.OutcomeValue) }
-func (value Observation) Reason() Reason           { return Reason(value.value.ReasonValue) }
-func (value Observation) Provider() golem.Provider { return value.value.ProviderValue }
-func (value Observation) ModelID() golem.ModelID   { return value.value.ModelIDValue }
-func (value Observation) Operation() Operation     { return Operation(value.value.OperationValue) }
-func (value Observation) Duration() time.Duration  { return value.value.DurationValue }
-func (value Observation) StatementCount() int      { return value.value.StatementCountValue }
-func (value Observation) Attempt() int             { return value.value.AttemptValue }
-func (value Observation) QueueDepth() int          { return value.value.QueueDepthValue }
-func (value Observation) QueueLimit() int          { return value.value.QueueLimitValue }
-func (value Observation) AggregateCount() int64    { return value.value.AggregateCountValue }
-func (value Observation) QueueType() string        { return value.value.QueueTypeValue }
+// Kind returns the area of Golem the observation comes from.
+func (value Observation) Kind() Kind { return Kind(value.value.KindValue) }
 
+// Phase returns the step the observation reports.
+func (value Observation) Phase() Phase { return Phase(value.value.PhaseValue) }
+
+// Outcome returns the result of the observed step.
+func (value Observation) Outcome() Outcome { return Outcome(value.value.OutcomeValue) }
+
+// Reason returns why the step did not succeed, or ReasonNone.
+func (value Observation) Reason() Reason { return Reason(value.value.ReasonValue) }
+
+// Provider returns the database provider, or the empty provider when none
+// applies.
+func (value Observation) Provider() golem.Provider { return value.value.ProviderValue }
+
+// ModelID returns the model the observation concerns, or the zero ID.
+func (value Observation) ModelID() golem.ModelID { return value.value.ModelIDValue }
+
+// Operation returns the observed operation.
+func (value Observation) Operation() Operation { return Operation(value.value.OperationValue) }
+
+// Duration returns how long the observed step took, or zero.
+func (value Observation) Duration() time.Duration { return value.value.DurationValue }
+
+// StatementCount returns the number of SQL statements the step ran.
+func (value Observation) StatementCount() int { return value.value.StatementCountValue }
+
+// Attempt returns the attempt number, or zero when the step is not retried.
+func (value Observation) Attempt() int { return value.value.AttemptValue }
+
+// QueueDepth returns the observed queue's length, or zero.
+func (value Observation) QueueDepth() int { return value.value.QueueDepthValue }
+
+// QueueLimit returns the observed queue's limit, or zero. When non-zero it is
+// at least QueueDepth.
+func (value Observation) QueueLimit() int { return value.value.QueueLimitValue }
+
+// AggregateCount returns the number of items the observation stands for, such
+// as rows or events.
+func (value Observation) AggregateCount() int64 { return value.value.AggregateCountValue }
+
+// QueueType returns the job type name for a KindQueue observation, and the
+// empty string otherwise.
+func (value Observation) QueueType() string { return value.value.QueueTypeValue }
+
+// Observer receives Golem's observations. Set it as the application Config's
+// Observer. ObserveGolem is called synchronously on Golem's own goroutines,
+// possibly many at once, with a context that has a 100ms deadline; a panic in
+// it is recovered and ignored. Return quickly, or wrap a slow observer with
+// NewDispatcher. The observe/slog and observe/otel adapters already queue.
 type Observer interface {
 	ObserveGolem(context.Context, Observation)
 }

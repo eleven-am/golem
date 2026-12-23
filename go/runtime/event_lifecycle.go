@@ -159,6 +159,8 @@ func (app *App[P, A]) EventCapabilities() events.Capabilities {
 	)
 }
 
+// EventOperator returns the event delivery control surface, or nil when no model
+// enables Subscriptions.
 func (app *App[P, A]) EventOperator() events.Operator {
 	if app == nil {
 		return nil
@@ -179,7 +181,9 @@ func (app *App[P, A]) wakeEventPublisher() {
 }
 
 // RunEventPublisher owns the durable outbox publisher and every configured CDC
-// adapter for the lifetime of ctx. Open performs no background work.
+// adapter for the lifetime of ctx. Open performs no background work. It fails
+// with CodeEventConfig when no model enables Subscriptions, and a second
+// concurrent call fails with CodeEventPublisherRunning.
 func (app *App[P, A]) RunEventPublisher(ctx context.Context) (resultErr error) {
 	if app == nil || ctx == nil || app.eventPublisher == nil {
 		return events.Failure(events.CodeEventConfig)

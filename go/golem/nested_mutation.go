@@ -191,6 +191,10 @@ func GeneratedNestedCreate[P, T any](parent ModelID, field FieldID, relation Rel
 	return nestedValue[P]{node: node}
 }
 
+// GeneratedNestedCreateMany builds a nested create-many of one or more child rows through a to-many
+// relation field; an invalid child input fails when the parent input is
+// frozen.
+// It is called by generated code; applications do not call it directly.
 func GeneratedNestedCreateMany[P, T any](parent ModelID, field FieldID, relation RelationID, target ModelID, first CreateInput[T], rest ...CreateInput[T]) NestedValue[P] {
 	inputs := append([]CreateInput[T]{first}, rest...)
 	node := nestedNode(parent, field, relation, target, MutationRelationCreateMany)
@@ -205,6 +209,9 @@ func GeneratedNestedCreateMany[P, T any](parent ModelID, field FieldID, relation
 	return nestedValue[P]{node: node}
 }
 
+// GeneratedNestedConnect builds a nested connect of one or more existing rows selected by
+// target; an invalid target fails when the parent input is frozen.
+// It is called by generated code; applications do not call it directly.
 func GeneratedNestedConnect[P, T any](parent ModelID, field FieldID, relation RelationID, target ModelID, first MutationTarget[T], rest ...MutationTarget[T]) NestedValue[P] {
 	targets := append([]MutationTarget[T]{first}, rest...)
 	node := nestedNode(parent, field, relation, target, MutationRelationConnect)
@@ -219,6 +226,10 @@ func GeneratedNestedConnect[P, T any](parent ModelID, field FieldID, relation Re
 	return nestedValue[P]{node: node}
 }
 
+// GeneratedNestedConnectOrCreate builds a nested connect-or-create that
+// connects the row selected by target, or creates it from create when it does
+// not exist. It is called by generated code; applications do not call it
+// directly.
 func GeneratedNestedConnectOrCreate[P, T any](parent ModelID, field FieldID, relation RelationID, targetModel ModelID, target MutationTarget[T], create CreateInput[T]) NestedValue[P] {
 	node := nestedNode(parent, field, relation, targetModel, MutationRelationConnectOrCreate)
 	selected, targetErr := freezeNestedTarget(target)
@@ -235,6 +246,9 @@ func GeneratedNestedConnectOrCreate[P, T any](parent ModelID, field FieldID, rel
 	return nestedValue[P]{node: node}
 }
 
+// GeneratedNestedDisconnect builds a nested disconnect of one or more related rows selected by
+// target through a to-many relation field.
+// It is called by generated code; applications do not call it directly.
 func GeneratedNestedDisconnect[P, T any](parent ModelID, field FieldID, relation RelationID, target ModelID, first MutationTarget[T], rest ...MutationTarget[T]) NestedUpdateValue[P] {
 	targets := append([]MutationTarget[T]{first}, rest...)
 	node := nestedNode(parent, field, relation, target, MutationRelationDisconnect)
@@ -257,6 +271,9 @@ func GeneratedNestedDisconnectOne[P, T any](parent ModelID, field FieldID, relat
 	return nestedUpdateValue[P]{node: node}
 }
 
+// GeneratedNestedSet builds a nested set that replaces a to-many relation's rows with the
+// rows selected by targets; no targets clears the relation.
+// It is called by generated code; applications do not call it directly.
 func GeneratedNestedSet[P, T any](parent ModelID, field FieldID, relation RelationID, target ModelID, targets ...MutationTarget[T]) NestedUpdateValue[P] {
 	node := nestedNode(parent, field, relation, target, MutationRelationSet)
 	if len(targets) == 0 {
@@ -272,6 +289,9 @@ func GeneratedNestedSet[P, T any](parent ModelID, field FieldID, relation Relati
 	return nestedUpdateValue[P]{node: node}
 }
 
+// GeneratedNestedUpdate builds a nested update of one related row with input, selected by
+// target, or the single related row of a to-one relation when target is nil.
+// It is called by generated code; applications do not call it directly.
 func GeneratedNestedUpdate[P, T any](parent ModelID, field FieldID, relation RelationID, targetModel ModelID, target MutationTarget[T], input UpdateInput[T]) NestedUpdateValue[P] {
 	node := nestedNode(parent, field, relation, targetModel, MutationRelationUpdate)
 	updated, inputErr := freezeNestedUpdateInput(input)
@@ -288,6 +308,8 @@ func GeneratedNestedUpdate[P, T any](parent ModelID, field FieldID, relation Rel
 	return nestedUpdateValue[P]{node: node}
 }
 
+// GeneratedNestedUpdateMany builds a nested update of every related row matching predicate.
+// It is called by generated code; applications do not call it directly.
 func GeneratedNestedUpdateMany[P, T any](parent ModelID, field FieldID, relation RelationID, target ModelID, predicate Predicate[T], input UpdateManyInput[T]) NestedUpdateValue[P] {
 	node := nestedNode(parent, field, relation, target, MutationRelationUpdateMany)
 	where, predicateErr := freezeNestedPredicate(target, predicate)
@@ -301,6 +323,10 @@ func GeneratedNestedUpdateMany[P, T any](parent ModelID, field FieldID, relation
 	return nestedUpdateValue[P]{node: node}
 }
 
+// GeneratedNestedUpsert builds a nested upsert that updates the related row selected by
+// target (the to-one related row when target is nil) or creates it from
+// create.
+// It is called by generated code; applications do not call it directly.
 func GeneratedNestedUpsert[P, T any](parent ModelID, field FieldID, relation RelationID, targetModel ModelID, target MutationTarget[T], create CreateInput[T], update UpdateInput[T]) NestedUpdateValue[P] {
 	node := nestedNode(parent, field, relation, targetModel, MutationRelationUpsert)
 	created, createErr := freezeNestedCreateInput(create)
@@ -325,6 +351,9 @@ func GeneratedNestedUpsert[P, T any](parent ModelID, field FieldID, relation Rel
 	return nestedUpdateValue[P]{node: node}
 }
 
+// GeneratedNestedDelete builds a nested delete of one related row selected by target, or
+// the single related row of a to-one relation when target is nil.
+// It is called by generated code; applications do not call it directly.
 func GeneratedNestedDelete[P, T any](parent ModelID, field FieldID, relation RelationID, targetModel ModelID, target MutationTarget[T]) NestedUpdateValue[P] {
 	node := nestedNode(parent, field, relation, targetModel, MutationRelationDelete)
 	var selected *FrozenMutationTarget
@@ -337,6 +366,8 @@ func GeneratedNestedDelete[P, T any](parent ModelID, field FieldID, relation Rel
 	return nestedUpdateValue[P]{node: node}
 }
 
+// GeneratedNestedDeleteMany builds a nested delete of every related row matching predicate.
+// It is called by generated code; applications do not call it directly.
 func GeneratedNestedDeleteMany[P, T any](parent ModelID, field FieldID, relation RelationID, target ModelID, predicate Predicate[T]) NestedUpdateValue[P] {
 	node := nestedNode(parent, field, relation, target, MutationRelationDeleteMany)
 	where, err := freezeNestedPredicate(target, predicate)
@@ -345,9 +376,10 @@ func GeneratedNestedDeleteMany[P, T any](parent ModelID, field FieldID, relation
 	return nestedUpdateValue[P]{node: node}
 }
 
-// FrozenNestedMutation is the detached schema-agnostic relation handoff to the
-// P4 binder. Every branch is an explicit typed target, predicate, or child
-// input; no map or provider payload survives this boundary.
+// FrozenNestedMutation is the detached, schema-agnostic form of one nested
+// relation operation, revalidated by the runtime before execution. Every branch
+// is an explicit typed target, predicate, or child input; no map or provider
+// payload survives this boundary.
 type FrozenNestedMutation struct {
 	parent   ModelID
 	field    FieldID
@@ -357,11 +389,22 @@ type FrozenNestedMutation struct {
 	branches []FrozenNestedMutationBranch
 }
 
-func (mutation FrozenNestedMutation) ParentModelID() ModelID         { return mutation.parent }
-func (mutation FrozenNestedMutation) FieldID() FieldID               { return mutation.field }
-func (mutation FrozenNestedMutation) RelationID() RelationID         { return mutation.relation }
-func (mutation FrozenNestedMutation) TargetModelID() ModelID         { return mutation.target }
+// ParentModelID returns the model that owns the relation field.
+func (mutation FrozenNestedMutation) ParentModelID() ModelID { return mutation.parent }
+
+// FieldID returns the relation field.
+func (mutation FrozenNestedMutation) FieldID() FieldID { return mutation.field }
+
+// RelationID returns the relation.
+func (mutation FrozenNestedMutation) RelationID() RelationID { return mutation.relation }
+
+// TargetModelID returns the related model.
+func (mutation FrozenNestedMutation) TargetModelID() ModelID { return mutation.target }
+
+// Action returns the nested operation.
 func (mutation FrozenNestedMutation) Action() MutationRelationAction { return mutation.action }
+
+// Branches returns copies of the operation's branches in order.
 func (mutation FrozenNestedMutation) Branches() []FrozenNestedMutationBranch {
 	result := make([]FrozenNestedMutationBranch, len(mutation.branches))
 	for index, branch := range mutation.branches {
@@ -370,6 +413,10 @@ func (mutation FrozenNestedMutation) Branches() []FrozenNestedMutationBranch {
 	return result
 }
 
+// FrozenNestedMutationBranch is one explicit path of a frozen nested
+// operation: the main branch, the create or update branch of an upsert, or the
+// connect or create branch of a connect-or-create. It carries a target, a
+// predicate, or a child input as its action requires.
 type FrozenNestedMutationBranch struct {
 	branch    MutationRelationBranch
 	model     ModelID
@@ -446,21 +493,34 @@ func (branch FrozenNestedMutationBranch) clone() FrozenNestedMutationBranch {
 	return result
 }
 
+// Branch returns which path of the nested operation the branch is.
 func (branch FrozenNestedMutationBranch) Branch() MutationRelationBranch { return branch.branch }
-func (branch FrozenNestedMutationBranch) ModelID() ModelID               { return branch.model }
+
+// ModelID returns the related model the branch acts on.
+func (branch FrozenNestedMutationBranch) ModelID() ModelID { return branch.model }
+
+// Action returns the branch's action.
 func (branch FrozenNestedMutationBranch) Action() MutationRelationAction { return branch.action }
+
+// Target returns a copy of the branch's row target, and false when it has
+// none.
 func (branch FrozenNestedMutationBranch) Target() (FrozenMutationTarget, bool) {
 	if branch.target == nil {
 		return FrozenMutationTarget{}, false
 	}
 	return cloneFrozenMutationTarget(*branch.target), true
 }
+
+// Predicate returns a copy of the branch's filter, and false when it has none.
 func (branch FrozenNestedMutationBranch) Predicate() (FrozenPredicate, bool) {
 	if branch.predicate == nil {
 		return FrozenPredicate{}, false
 	}
 	return cloneFrozenPredicate(*branch.predicate), true
 }
+
+// Input returns a copy of the branch's child input, and false when it has
+// none.
 func (branch FrozenNestedMutationBranch) Input() (FrozenMutationInput, bool) {
 	if branch.input == nil {
 		return FrozenMutationInput{}, false

@@ -12,18 +12,20 @@ import (
 	"github.com/eleven-am/golem/go/observe"
 )
 
-// CallerMutationModelAdapter is the generated, model-specific bridge required
-// to invoke generic P4 clients after GraphQL has erased the application's Go
-// model type. Only Caller-backed constructors exist; System has no GraphQL
-// mutation adapter.
+// CallerMutationModelAdapter lets the GraphQL layer run caller mutations for
+// one model after the application's Go model type has been erased. It is built
+// by CallerMutationModel from generated code. Only caller-backed adapters
+// exist; System has no GraphQL mutation adapter.
 type CallerMutationModelAdapter[P, A any] struct {
 	model   golem.ModelID
 	execute func(context.Context, *Caller[P, A], golem.RuntimeMutationRequest) (golem.RuntimeMutationResult, error)
 }
 
-// CallerMutationModel binds one generated descriptor to the existing P4
-// caller mutation engine. It adds no policy, SQL, hook, transaction,
-// invalidation, or fact behavior of its own.
+// CallerMutationModel returns the CallerMutationModelAdapter for the model of
+// descriptor. The adapter runs mutations through the ordinary caller mutation
+// path and adds no policy, SQL, hook, transaction, invalidation or fact behavior
+// of its own. It is called by generated code; applications do not call it
+// directly.
 func CallerMutationModel[P, A, M any](descriptor golem.ModelDescriptor[M]) CallerMutationModelAdapter[P, A] {
 	model := descriptor.Metadata().ModelID()
 	return CallerMutationModelAdapter[P, A]{
@@ -43,6 +45,9 @@ type CallerMutationExecution[P, A any] struct {
 	models map[golem.ModelID]CallerMutationModelAdapter[P, A]
 }
 
+// NewCallerMutationExecution combines caller with one adapter per generated
+// model, refusing an empty or duplicated adapter. It is called by generated code;
+// applications do not call it directly.
 func NewCallerMutationExecution[P, A any](caller *Caller[P, A], models ...CallerMutationModelAdapter[P, A]) (*CallerMutationExecution[P, A], error) {
 	if caller == nil || caller.app == nil {
 		return nil, fmt.Errorf("P5_RUNTIME_MUTATION: caller execution is unavailable")
@@ -60,6 +65,7 @@ func NewCallerMutationExecution[P, A any](caller *Caller[P, A], models ...Caller
 	return result, nil
 }
 
+// ExecuteFrozenRead runs a model-erased read as the execution's caller.
 func (execution *CallerMutationExecution[P, A]) ExecuteFrozenRead(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
 	if execution == nil || execution.caller == nil {
 		return nil, golem.RuntimeOperationError(golem.CodeUnauthenticated, "read", request.ModelID(), golem.FieldID{}, "caller execution is unavailable", nil)
@@ -67,6 +73,9 @@ func (execution *CallerMutationExecution[P, A]) ExecuteFrozenRead(ctx context.Co
 	return execution.caller.ExecuteFrozenRead(ctx, request)
 }
 
+// ExecuteFrozenMutation runs one model-erased mutation through the adapter for
+// its model, in its own transaction. A model without an adapter is refused with
+// CodeBadUserInput.
 func (execution *CallerMutationExecution[P, A]) ExecuteFrozenMutation(ctx context.Context, request golem.RuntimeMutationRequest) (golem.RuntimeMutationResult, error) {
 	if execution == nil || execution.caller == nil {
 		return golem.RuntimeMutationResult{}, golem.RuntimeOperationError(golem.CodeUnauthenticated, "mutation", request.ModelID(), golem.FieldID{}, "caller execution is unavailable", nil)

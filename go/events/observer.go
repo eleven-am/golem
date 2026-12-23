@@ -8,8 +8,17 @@ import (
 	internalvalue "github.com/eleven-am/golem/go/internal/event/value"
 )
 
+// ObservationKind names the event-pipeline stage an Observation reports, such
+// as a publisher attempt, a subscriber delivery or a suppressed event.
 type ObservationKind string
+
+// Outcome is the result an Observation reports: success, failure, suppressed
+// or cancelled.
 type Outcome string
+
+// SuppressionReason says why an event was not delivered to a subscriber or not
+// recorded, on an Observation whose Outcome is OutcomeSuppressed. It is empty
+// otherwise.
 type SuppressionReason string
 
 const (
@@ -56,23 +65,53 @@ const (
 	SuppressionCDCSuperseded        SuppressionReason = "cdc_superseded"
 )
 
+// Observation is one label-only telemetry record from the event pipeline,
+// passed to Observer.ObserveEvent. It holds no event contents, row identities or
+// principals. Fields that do not apply to its kind are zero.
 type Observation struct{ value internalvalue.Observation }
 
-func (observation Observation) ModelID() golem.ModelID    { return observation.value.ModelID() }
+// ModelID returns the model the observation concerns, or the zero ID.
+func (observation Observation) ModelID() golem.ModelID { return observation.value.ModelID() }
+
+// Action returns the event action, or the empty action.
 func (observation Observation) Action() golem.EventAction { return observation.value.Action() }
+
+// Kind returns the stage the observation reports.
 func (observation Observation) Kind() ObservationKind {
 	return ObservationKind(observation.value.Kind())
 }
+
+// Outcome returns the result of the observed step.
 func (observation Observation) Outcome() Outcome { return Outcome(observation.value.Outcome()) }
+
+// SuppressionReason returns why the event was suppressed, or the empty reason.
 func (observation Observation) SuppressionReason() SuppressionReason {
 	return SuppressionReason(observation.value.SuppressionReason())
 }
-func (observation Observation) Attempt() int            { return observation.value.Attempt() }
-func (observation Observation) QueueDepth() int         { return observation.value.QueueDepth() }
-func (observation Observation) QueueLimit() int         { return observation.value.QueueLimit() }
-func (observation Observation) Duration() time.Duration { return observation.value.Duration() }
-func (observation Observation) AggregateCount() int64   { return observation.value.AggregateCount() }
 
+// Attempt returns the publisher's attempt count for the causation, or zero.
+func (observation Observation) Attempt() int { return observation.value.Attempt() }
+
+// QueueDepth returns the observed queue's length, or zero.
+func (observation Observation) QueueDepth() int { return observation.value.QueueDepth() }
+
+// QueueLimit returns the observed queue's or pool's configured limit, or zero.
+func (observation Observation) QueueLimit() int { return observation.value.QueueLimit() }
+
+// Duration returns how long the observed step took, or zero.
+func (observation Observation) Duration() time.Duration { return observation.value.Duration() }
+
+// AggregateCount returns the number of items the observation stands for, such
+// as events in a batch or rows deleted.
+func (observation Observation) AggregateCount() int64 { return observation.value.AggregateCount() }
+
+// Observer receives event-pipeline observations. The runtime implements it by
+// forwarding to the application Config's observe.Observer; a transport that
+// reports its own telemetry, such as events/nats, takes one in its config.
+// ObserveEvent is called
+// synchronously from the publisher, subscription hubs and transports, possibly
+// from many goroutines at once, so it must be fast and safe for concurrent
+// use. A panic in it is recovered and ignored.
 type Observer interface {
 	ObserveEvent(context.Context, Observation)
 }

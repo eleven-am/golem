@@ -2,7 +2,7 @@ package golem
 
 import "fmt"
 
-// RuntimeMutationInputKind identifies the three public P4 input envelopes.
+// RuntimeMutationInputKind identifies the three public mutation input envelopes.
 // It exists for generated compiler/runtime adapters which cannot name an
 // application's generic model type. Ordinary application code should keep
 // using GeneratedCreateInput, GeneratedUpdateInput, and
@@ -16,7 +16,7 @@ const (
 )
 
 // RuntimeNestedMutationBranchValue is the model-erased construction shape for
-// one already-coerced nested branch. The P4 nested binder remains authoritative
+// one already-coerced nested branch. The nested mutation binder remains authoritative
 // for schema ownership, exposure, cardinality, requiredness, target binding,
 // predicate binding, and operation legality.
 type RuntimeNestedMutationBranchValue struct {
@@ -41,8 +41,8 @@ type RuntimeNestedMutationValue struct {
 }
 
 // RuntimeMutationInputFromValues is the narrow generated-adapter bridge into
-// P4's existing frozen mutation ABI. It validates structural invariants and
-// makes detached copies. The ordinary P4 binder still performs every
+// the frozen mutation input. It validates structural invariants and makes
+// detached copies. The ordinary mutation binder still performs every
 // schema-dependent validation before planning or database work.
 func RuntimeMutationInputFromValues(kind RuntimeMutationInputKind, model ModelID, fields []RuntimeMutationFieldValue, relations []RuntimeNestedMutationValue) (FrozenMutationInput, error) {
 	if model == (ModelID{}) || kind < RuntimeMutationCreateInput || kind > RuntimeMutationUpdateManyInput {

@@ -20,6 +20,8 @@ func RuntimeHookExecutor(execute func(context.Context, RuntimeHookExecutorReques
 	return HookExecutor{execute: execute}
 }
 
+// RuntimeHookExecutorOperation identifies the operation of a hook executor
+// request. It is used by the golem runtime; applications do not use it directly.
 type RuntimeHookExecutorOperation uint8
 
 const (
@@ -45,67 +47,114 @@ type RuntimeHookExecutorRequest struct {
 	pending   *queue.Pending
 }
 
+// RuntimeHookExecutorFindMany builds a hook executor request that reads rows
+// with request. It is called by HookFindManyRows; applications do not call it
+// directly.
 func RuntimeHookExecutorFindMany(request FrozenReadRequest) RuntimeHookExecutorRequest {
 	copy := request
 	return RuntimeHookExecutorRequest{operation: RuntimeHookExecutorFindManyOperation, model: request.ModelID(), read: &copy}
 }
+
+// RuntimeHookExecutorCreate builds a hook executor request that creates one
+// row of model. It is called by HookCreateRow; applications do not call it
+// directly.
 func RuntimeHookExecutorCreate(model ModelID, input FrozenMutationInput) RuntimeHookExecutorRequest {
 	copy := cloneFrozenMutationInput(input)
 	return RuntimeHookExecutorRequest{operation: RuntimeHookExecutorCreateOperation, model: model, input: &copy}
 }
+
+// RuntimeHookExecutorUpdate builds a hook executor request that updates the
+// row selected by target. It is called by HookUpdateRow; applications do not
+// call it directly.
 func RuntimeHookExecutorUpdate(model ModelID, target FrozenMutationTarget, input FrozenMutationInput) RuntimeHookExecutorRequest {
 	targetCopy, inputCopy := cloneFrozenMutationTarget(target), cloneFrozenMutationInput(input)
 	return RuntimeHookExecutorRequest{operation: RuntimeHookExecutorUpdateOperation, model: model, input: &inputCopy, target: &targetCopy}
 }
+
+// RuntimeHookExecutorDelete builds a hook executor request that deletes the
+// row selected by target. It is called by HookDeleteRow; applications do not
+// call it directly.
 func RuntimeHookExecutorDelete(model ModelID, target FrozenMutationTarget) RuntimeHookExecutorRequest {
 	copy := cloneFrozenMutationTarget(target)
 	return RuntimeHookExecutorRequest{operation: RuntimeHookExecutorDeleteOperation, model: model, target: &copy}
 }
+
+// RuntimeHookExecutorUpsert builds a hook executor request that updates the
+// row selected by target or creates it. It is called by HookUpsertRow;
+// applications do not call it directly.
 func RuntimeHookExecutorUpsert(model ModelID, target FrozenMutationTarget, create, update FrozenMutationInput) RuntimeHookExecutorRequest {
 	targetCopy, createCopy, updateCopy := cloneFrozenMutationTarget(target), cloneFrozenMutationInput(create), cloneFrozenMutationInput(update)
 	return RuntimeHookExecutorRequest{operation: RuntimeHookExecutorUpsertOperation, model: model, target: &targetCopy, input: &createCopy, update: &updateCopy}
 }
+
+// RuntimeHookExecutorUpdateMany builds a hook executor request that updates
+// every row matching predicate. It is called by HookUpdateManyRows;
+// applications do not call it directly.
 func RuntimeHookExecutorUpdateMany(model ModelID, predicate FrozenPredicate, input FrozenMutationInput) RuntimeHookExecutorRequest {
 	predicateCopy, inputCopy := cloneFrozenPredicate(predicate), cloneFrozenMutationInput(input)
 	return RuntimeHookExecutorRequest{operation: RuntimeHookExecutorUpdateManyOperation, model: model, predicate: &predicateCopy, input: &inputCopy}
 }
+
+// RuntimeHookExecutorDeleteMany builds a hook executor request that deletes
+// every row matching predicate. It is called by HookDeleteManyRows;
+// applications do not call it directly.
 func RuntimeHookExecutorDeleteMany(model ModelID, predicate FrozenPredicate) RuntimeHookExecutorRequest {
 	copy := cloneFrozenPredicate(predicate)
 	return RuntimeHookExecutorRequest{operation: RuntimeHookExecutorDeleteManyOperation, model: model, predicate: &copy}
 }
 
+// RuntimeHookExecutorEnqueue builds a hook executor request that enqueues
+// pending. It is called by HookEnqueue; applications do not call it directly.
 func RuntimeHookExecutorEnqueue(pending queue.Pending) RuntimeHookExecutorRequest {
 	return RuntimeHookExecutorRequest{operation: RuntimeHookExecutorEnqueueOperation, pending: &pending}
 }
 
+// Operation returns the requested operation.
 func (request RuntimeHookExecutorRequest) Operation() RuntimeHookExecutorOperation {
 	return request.operation
 }
+
+// ModelID returns the model the request reads or writes, or the zero ID for an
+// enqueue request.
 func (request RuntimeHookExecutorRequest) ModelID() ModelID { return request.model }
+
+// Read returns the find-many request, and false for other operations.
 func (request RuntimeHookExecutorRequest) Read() (FrozenReadRequest, bool) {
 	if request.read == nil {
 		return FrozenReadRequest{}, false
 	}
 	return *request.read, true
 }
+
+// Input returns a copy of the create, update, or update-many input (the create
+// input for an upsert), and false when the operation has none.
 func (request RuntimeHookExecutorRequest) Input() (FrozenMutationInput, bool) {
 	if request.input == nil {
 		return FrozenMutationInput{}, false
 	}
 	return cloneFrozenMutationInput(*request.input), true
 }
+
+// UpdateInput returns a copy of an upsert's update input, and false for other
+// operations.
 func (request RuntimeHookExecutorRequest) UpdateInput() (FrozenMutationInput, bool) {
 	if request.update == nil {
 		return FrozenMutationInput{}, false
 	}
 	return cloneFrozenMutationInput(*request.update), true
 }
+
+// Target returns a copy of the row target of an update, delete, or upsert, and
+// false for other operations.
 func (request RuntimeHookExecutorRequest) Target() (FrozenMutationTarget, bool) {
 	if request.target == nil {
 		return FrozenMutationTarget{}, false
 	}
 	return cloneFrozenMutationTarget(*request.target), true
 }
+
+// Predicate returns a copy of the filter of an update-many or delete-many, and
+// false for other operations.
 func (request RuntimeHookExecutorRequest) Predicate() (FrozenPredicate, bool) {
 	if request.predicate == nil {
 		return FrozenPredicate{}, false
@@ -113,6 +162,8 @@ func (request RuntimeHookExecutorRequest) Predicate() (FrozenPredicate, bool) {
 	return cloneFrozenPredicate(*request.predicate), true
 }
 
+// Pending returns the job of an enqueue request, and false for other
+// operations.
 func (request RuntimeHookExecutorRequest) Pending() (queue.Pending, bool) {
 	if request.pending == nil {
 		return queue.Pending{}, false
@@ -120,25 +171,42 @@ func (request RuntimeHookExecutorRequest) Pending() (queue.Pending, bool) {
 	return *request.pending, true
 }
 
+// RuntimeHookExecutorResult is the model-erased result of one hook executor
+// request: rows, an affected row count, or an enqueued job ID.
+// It is used by the golem runtime; applications do not use it directly.
 type RuntimeHookExecutorResult struct {
 	rows  []RuntimeModelRow
 	count int64
 	job   queue.JobID
 }
 
+// RuntimeHookExecutorRows builds a result carrying copies of rows.
+// It is called by the golem runtime; applications do not call it directly.
 func RuntimeHookExecutorRows(rows ...RuntimeModelRow) RuntimeHookExecutorResult {
 	return RuntimeHookExecutorResult{rows: cloneRuntimeModelRows(rows)}
 }
+
+// RuntimeHookExecutorCount builds a result carrying an affected row count.
+// It is called by the golem runtime; applications do not call it directly.
 func RuntimeHookExecutorCount(count int64) RuntimeHookExecutorResult {
 	return RuntimeHookExecutorResult{count: count}
 }
+
+// RuntimeHookExecutorJob builds a result carrying an enqueued job's ID.
+// It is called by the golem runtime; applications do not call it directly.
 func RuntimeHookExecutorJob(id queue.JobID) RuntimeHookExecutorResult {
 	return RuntimeHookExecutorResult{job: id}
 }
+
+// JobID returns the enqueued job's ID, or the empty ID for other results.
 func (result RuntimeHookExecutorResult) JobID() queue.JobID { return result.job }
+
+// Rows returns copies of the result rows.
 func (result RuntimeHookExecutorResult) Rows() []RuntimeModelRow {
 	return cloneRuntimeModelRows(result.rows)
 }
+
+// Count returns the affected row count.
 func (result RuntimeHookExecutorResult) Count() int64 { return result.count }
 
 func runHookExecutor(ctx context.Context, executor HookExecutor, request RuntimeHookExecutorRequest) (RuntimeHookExecutorResult, error) {
@@ -148,6 +216,13 @@ func runHookExecutor(ctx context.Context, executor HookExecutor, request Runtime
 	return executor.execute(ctx, request)
 }
 
+// HookEnqueue enqueues pending on the transaction of the transaction-after
+// hook that received executor, in its own savepoint, so the job exists only if
+// the write commits. It returns the new job's ID, or the ID of an active job
+// whose queue.Dedupe key matches. It fails when executor is used outside its
+// hook, and with queue.CodeConfigInvalid when the application has no
+// Config.Queue; a hook may handle the error and let the write commit without
+// the job.
 func HookEnqueue(ctx context.Context, executor HookExecutor, pending queue.Pending) (queue.JobID, error) {
 	result, err := runHookExecutor(ctx, executor, RuntimeHookExecutorEnqueue(pending))
 	if err != nil {
@@ -156,6 +231,10 @@ func HookEnqueue(ctx context.Context, executor HookExecutor, pending queue.Pendi
 	return result.JobID(), nil
 }
 
+// HookFindManyRows reads the rows of descriptor's model that options select,
+// on the transaction of the transaction-after hook that received executor and
+// as that hook's caller. It fails when options are invalid, when executor is
+// used outside its hook, or when the read fails.
 func HookFindManyRows[M any](ctx context.Context, executor HookExecutor, descriptor ModelDescriptor[M], options ...ReadOption[M]) ([]Row[M], error) {
 	frozen, err := FreezeFindMany(descriptor, options...)
 	if err != nil {
@@ -176,6 +255,11 @@ func HookFindManyRows[M any](ctx context.Context, executor HookExecutor, descrip
 	return rows, nil
 }
 
+// HookCreateRow creates one row of descriptor's model from input on the
+// transaction of the transaction-after hook that received executor, in its own
+// savepoint, and returns the created row. It fails with CodeBadUserInput when
+// input is invalid, when executor is used outside its hook, or when the write
+// fails.
 func HookCreateRow[M any](ctx context.Context, executor HookExecutor, descriptor ModelDescriptor[M], input CreateInput[M]) (Row[M], error) {
 	frozen, err := RuntimeFreezeCreateInput(input)
 	if err != nil {
@@ -183,6 +267,12 @@ func HookCreateRow[M any](ctx context.Context, executor HookExecutor, descriptor
 	}
 	return runHookMutationRow(ctx, executor, descriptor, RuntimeHookExecutorCreate(descriptor.Metadata().ModelID(), frozen))
 }
+
+// HookUpdateRow updates the row selected by target with input on the
+// transaction of the transaction-after hook that received executor, in its own
+// savepoint, and returns the updated row. It fails with CodeBadUserInput when
+// target or input is invalid, when executor is used outside its hook, or when
+// the write fails.
 func HookUpdateRow[M any](ctx context.Context, executor HookExecutor, descriptor ModelDescriptor[M], target MutationTarget[M], input UpdateInput[M]) (Row[M], error) {
 	frozenTarget, err := RuntimeFreezeMutationTarget(target)
 	if err != nil {
@@ -194,6 +284,11 @@ func HookUpdateRow[M any](ctx context.Context, executor HookExecutor, descriptor
 	}
 	return runHookMutationRow(ctx, executor, descriptor, RuntimeHookExecutorUpdate(descriptor.Metadata().ModelID(), frozenTarget, frozenInput))
 }
+
+// HookDeleteRow deletes the row selected by target on the transaction of the
+// transaction-after hook that received executor, in its own savepoint, and
+// returns the deleted row. It fails with CodeBadUserInput when target is
+// invalid, when executor is used outside its hook, or when the write fails.
 func HookDeleteRow[M any](ctx context.Context, executor HookExecutor, descriptor ModelDescriptor[M], target MutationTarget[M]) (Row[M], error) {
 	frozen, err := RuntimeFreezeMutationTarget(target)
 	if err != nil {
@@ -201,6 +296,13 @@ func HookDeleteRow[M any](ctx context.Context, executor HookExecutor, descriptor
 	}
 	return runHookMutationRow(ctx, executor, descriptor, RuntimeHookExecutorDelete(descriptor.Metadata().ModelID(), frozen))
 }
+
+// HookUpsertRow updates the row selected by target with update, or creates it
+// from create when it does not exist, on the transaction of the
+// transaction-after hook that received executor, in its own savepoint, and
+// returns the resulting row. It fails with CodeBadUserInput when target or an
+// input is invalid, when executor is used outside its hook, or when the write
+// fails.
 func HookUpsertRow[M any](ctx context.Context, executor HookExecutor, descriptor ModelDescriptor[M], target MutationTarget[M], create CreateInput[M], update UpdateInput[M]) (Row[M], error) {
 	frozenTarget, err := RuntimeFreezeMutationTarget(target)
 	if err != nil {
@@ -216,6 +318,12 @@ func HookUpsertRow[M any](ctx context.Context, executor HookExecutor, descriptor
 	}
 	return runHookMutationRow(ctx, executor, descriptor, RuntimeHookExecutorUpsert(descriptor.Metadata().ModelID(), frozenTarget, frozenCreate, frozenUpdate))
 }
+
+// HookUpdateManyRows updates every row matching where with input on the
+// transaction of the transaction-after hook that received executor, in its own
+// savepoint, and returns the number of rows updated. It fails when where or
+// input is invalid, when executor is used outside its hook, or when the write
+// fails.
 func HookUpdateManyRows[M any](ctx context.Context, executor HookExecutor, descriptor ModelDescriptor[M], where Predicate[M], input UpdateManyInput[M]) (int64, error) {
 	predicate, err := where.Freeze(descriptor)
 	if err != nil {
@@ -228,6 +336,11 @@ func HookUpdateManyRows[M any](ctx context.Context, executor HookExecutor, descr
 	result, err := runHookExecutor(ctx, executor, RuntimeHookExecutorUpdateMany(descriptor.Metadata().ModelID(), predicate, frozen))
 	return result.Count(), err
 }
+
+// HookDeleteManyRows deletes every row matching where on the transaction of
+// the transaction-after hook that received executor, in its own savepoint, and
+// returns the number of rows deleted. It fails when where is invalid, when
+// executor is used outside its hook, or when the write fails.
 func HookDeleteManyRows[M any](ctx context.Context, executor HookExecutor, descriptor ModelDescriptor[M], where Predicate[M]) (int64, error) {
 	predicate, err := where.Freeze(descriptor)
 	if err != nil {

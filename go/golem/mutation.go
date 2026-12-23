@@ -9,8 +9,8 @@ import (
 )
 
 // MutationFieldOperation is the closed portable scalar mutation vocabulary.
-// Relation operations use their own generated values and are expanded by the
-// P4 binder rather than smuggled through this scalar representation.
+// Relation operations use MutationRelationAction instead and are never
+// carried through this scalar representation.
 type MutationFieldOperation uint8
 
 const (
@@ -39,32 +39,39 @@ func (node mutationValueNode) clone() mutationValueNode {
 	return node
 }
 
-// CreateValue, UpdateValue, and UpdateManyValue are sealed, model-owned input
-// capabilities. Generated packages obtain implementations only from the
-// Generated* constructors below. UpdateManyValue is deliberately a subset of
-// UpdateValue so one generated scalar Set/Increment/Decrement method works in
-// both update shapes while nested values remain single-row only.
+// CreateValue is one sealed assignment in a create input of model M: a scalar
+// field value or a nested relation operation. Only generated field and
+// relation methods produce it.
 type CreateValue[M any] interface {
 	createMutationValue(M) mutationValueNode
 }
 
+// UpdateValue is one sealed assignment in a single-row update input of model
+// M: a scalar set, null, increment, or decrement, or a nested relation
+// operation. Only generated field and relation methods produce it.
 type UpdateValue[M any] interface {
 	updateMutationValue(M) mutationValueNode
 }
 
+// UpdateManyValue is an UpdateValue that is also legal in an update-many
+// input. Only scalar assignments satisfy it, so nested relation operations
+// cannot appear in an update-many input.
 type UpdateManyValue[M any] interface {
 	UpdateValue[M]
 	updateManyMutationValue(M) mutationValueNode
 }
 
-// NestedCreateValue and NestedUpdateValue reserve the narrower relation-owned
-// capabilities used by generated relation handles. P4's nested binder will
-// add their concrete values; scalar values cannot satisfy these interfaces.
+// NestedCreateValue is a nested relation operation legal in a create input of
+// model M. Only generated relation methods produce it; scalar values cannot
+// satisfy it.
 type NestedCreateValue[M any] interface {
 	CreateValue[M]
 	nestedCreateMutationValue(M) mutationValueNode
 }
 
+// NestedUpdateValue is a nested relation operation legal in a single-row
+// update input of model M. Only generated relation methods produce it; scalar
+// values cannot satisfy it.
 type NestedUpdateValue[M any] interface {
 	UpdateValue[M]
 	nestedUpdateMutationValue(M) mutationValueNode
@@ -127,7 +134,7 @@ func GeneratedCreateFieldValue[M, V any](model ModelID, field ScalarColumn[M, V]
 // GeneratedCreateNullFieldValue preserves GraphQL's explicit-null versus
 // omitted distinction for nullable create fields, including fields that have a
 // database default. Generated packages expose it only on nullable writable
-// fields; the P4 binder revalidates that proof against the active schema.
+// fields; the runtime revalidates that proof against the active schema.
 func GeneratedCreateNullFieldValue[M, V any](model ModelID, field ScalarColumn[M, V]) CreateValue[M] {
 	return createValue[M]{node: mutationValueNode{
 		model: model, field: scalarFieldIdentity(field), operation: MutationFieldNull,
@@ -150,9 +157,9 @@ func GeneratedNullFieldValue[M, V any](model ModelID, field ScalarColumn[M, V]) 
 	}}
 }
 
-// GeneratedIncrementFieldValue and GeneratedDecrementFieldValue are emitted
-// only for writable numeric fields. Their arithmetic remains a database
-// operation; this value merely preserves the exact typed operand.
+// GeneratedIncrementFieldValue constructs one typed increment by value. It is
+// emitted only for writable numeric fields; the arithmetic is a database
+// operation, and this value only preserves the exact typed operand.
 func GeneratedIncrementFieldValue[M, V any](model ModelID, field ScalarColumn[M, V], value V) UpdateManyValue[M] {
 	return scalarUpdateValue[M]{node: mutationValueNode{
 		model: model, field: scalarFieldIdentity(field), operation: MutationFieldIncrement,
@@ -160,6 +167,8 @@ func GeneratedIncrementFieldValue[M, V any](model ModelID, field ScalarColumn[M,
 	}}
 }
 
+// GeneratedDecrementFieldValue constructs one typed decrement by value, for
+// writable numeric fields. It is called by generated code; applications do not call it directly.
 func GeneratedDecrementFieldValue[M, V any](model ModelID, field ScalarColumn[M, V], value V) UpdateManyValue[M] {
 	return scalarUpdateValue[M]{node: mutationValueNode{
 		model: model, field: scalarFieldIdentity(field), operation: MutationFieldDecrement,
@@ -174,21 +183,28 @@ func scalarFieldIdentity[M, V any](field ScalarColumn[M, V]) FieldID {
 	return field.fieldIdentity()
 }
 
-// CreateInput, UpdateInput, and UpdateManyInput are immutable opaque input
-// values. Their zero values are intentionally invalid at the runtime freeze
-// boundary.
+// CreateInput is the immutable, opaque input of one create of model M, built
+// by the generated Create method from CreateValue assignments. Its zero value
+// is invalid and is refused when the input is frozen.
 type CreateInput[M any] struct {
 	model  ModelID
 	values []mutationValueNode
 	_      func() M
 }
 
+// UpdateInput is the immutable, opaque input of one single-row update of
+// model M, built by the generated Update method from UpdateValue assignments.
+// Its zero value is invalid and is refused when the input is frozen.
 type UpdateInput[M any] struct {
 	model  ModelID
 	values []mutationValueNode
 	_      func() M
 }
 
+// UpdateManyInput is the immutable, opaque input of one update-many of model
+// M, built by the generated UpdateMany method from UpdateManyValue
+// assignments. Its zero value is invalid and is refused when the input is
+// frozen.
 type UpdateManyInput[M any] struct {
 	model  ModelID
 	values []mutationValueNode
@@ -215,16 +231,22 @@ func cloneMutationNodes(values []mutationValueNode) []mutationValueNode {
 	return result
 }
 
+// GeneratedCreateInput builds the create input of model from copies of
+// values. It is called by generated code; applications do not call it directly.
 func GeneratedCreateInput[M any](model ModelID, values ...CreateValue[M]) CreateInput[M] {
 	var witness M
 	return CreateInput[M]{model: model, values: collectCreateValues(witness, values)}
 }
 
+// GeneratedUpdateInput builds the single-row update input of model from
+// copies of values. It is called by generated code; applications do not call it directly.
 func GeneratedUpdateInput[M any](model ModelID, values ...UpdateValue[M]) UpdateInput[M] {
 	var witness M
 	return UpdateInput[M]{model: model, values: collectUpdateValues(witness, values)}
 }
 
+// GeneratedUpdateManyInput builds the update-many input of model from copies
+// of values. It is called by generated code; applications do not call it directly.
 func GeneratedUpdateManyInput[M any](model ModelID, values ...UpdateManyValue[M]) UpdateManyInput[M] {
 	var witness M
 	return UpdateManyInput[M]{model: model, values: collectUpdateManyValues(witness, values)}
@@ -269,8 +291,13 @@ type FrozenMutationField struct {
 	hasValue  bool
 }
 
-func (field FrozenMutationField) FieldID() FieldID                  { return field.field }
+// FieldID returns the assigned field.
+func (field FrozenMutationField) FieldID() FieldID { return field.field }
+
+// Operation returns the assignment's operation.
 func (field FrozenMutationField) Operation() MutationFieldOperation { return field.operation }
+
+// Value returns a fresh copy of the operand, and false for a null assignment.
 func (field FrozenMutationField) Value() (any, bool) {
 	if !field.hasValue {
 		return nil, false
@@ -278,9 +305,10 @@ func (field FrozenMutationField) Value() (any, bool) {
 	return cloneMutationValue(field.value), true
 }
 
-// FrozenMutationInput is the schema-agnostic handoff to P4 binding. The binder
-// revalidates model, field, exposure, logical type, requiredness, and operation
-// legality against the active fingerprinted registry.
+// FrozenMutationInput is the detached, schema-agnostic form of a create,
+// update, or update-many input. The runtime revalidates its model, fields,
+// exposure, logical types, requiredness, and operations against the active
+// fingerprinted registry before executing it.
 type FrozenMutationInput struct {
 	model     ModelID
 	fields    []FrozenMutationField
@@ -298,6 +326,11 @@ type RuntimeMutationFieldValue struct {
 	HasValue  bool
 }
 
+// RuntimeMutationInputFromFields builds a frozen update input for model from
+// model-erased scalar assignments, failing with CodeBadUserInput when the
+// model or a field is absent, a field repeats, or an assignment has a create or
+// unknown operation, the wrong operand shape, or an engine policy value.
+// It is called by the golem runtime; applications do not call it directly.
 func RuntimeMutationInputFromFields(model ModelID, fields []RuntimeMutationFieldValue) (FrozenMutationInput, error) {
 	if model == (ModelID{}) {
 		return FrozenMutationInput{}, invalidMutation("runtime update", model, FieldID{}, "model identity is absent")
@@ -324,7 +357,10 @@ func RuntimeMutationInputFromFields(model ModelID, fields []RuntimeMutationField
 	return result, nil
 }
 
+// ModelID returns the input's model.
 func (input FrozenMutationInput) ModelID() ModelID { return input.model }
+
+// Fields returns copies of the input's scalar assignments in order.
 func (input FrozenMutationInput) Fields() []FrozenMutationField {
 	result := make([]FrozenMutationField, len(input.fields))
 	for index, field := range input.fields {
@@ -336,14 +372,26 @@ func (input FrozenMutationInput) Fields() []FrozenMutationField {
 	return result
 }
 
+// RuntimeFreezeCreateInput validates input and returns its detached frozen
+// form, failing with CodeBadUserInput on a zero input, a foreign or repeated
+// field, an invalid operation, or an invalid nested operation. It is called by
+// the golem runtime; applications do not call it directly.
 func RuntimeFreezeCreateInput[M any](input CreateInput[M]) (FrozenMutationInput, error) {
 	return freezeMutationInput("create", input.model, input.values, MutationFieldCreate, MutationFieldCreate)
 }
 
+// RuntimeFreezeUpdateInput validates input and returns its detached frozen
+// form, failing with CodeBadUserInput on a zero input, a foreign or repeated
+// field, an invalid operation, or an invalid nested operation. It is called by
+// the golem runtime; applications do not call it directly.
 func RuntimeFreezeUpdateInput[M any](input UpdateInput[M]) (FrozenMutationInput, error) {
 	return freezeMutationInput("update", input.model, input.values, MutationFieldSet, MutationFieldDecrement)
 }
 
+// RuntimeFreezeUpdateManyInput validates input and returns its detached frozen
+// form, failing with CodeBadUserInput on a zero input, a foreign or repeated
+// field, or an invalid operation. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeFreezeUpdateManyInput[M any](input UpdateManyInput[M]) (FrozenMutationInput, error) {
 	return freezeMutationInput("updateMany", input.model, input.values, MutationFieldSet, MutationFieldDecrement)
 }
@@ -439,6 +487,8 @@ func (target guardedMutationTarget[M]) mutationTarget(M) mutationTargetNode[M] {
 	return result
 }
 
+// And returns a mutation target that selects the row identified by selector
+// only if that row also matches guard. A guard can only narrow its selector.
 func (selector UniqueSelectorValue[M]) And(guard Predicate[M]) MutationTarget[M] {
 	cloned := guard
 	return guardedMutationTarget[M]{node: mutationTargetNode[M]{
@@ -454,6 +504,9 @@ type FrozenMutationTarget struct {
 	guard             *FrozenPredicate
 }
 
+// RuntimeSelectorValue is one field value of a decoded unique key, passed to
+// RuntimeMutationTargetFromIdentity. It is used by the golem runtime;
+// applications do not use it directly.
 type RuntimeSelectorValue struct {
 	Field FieldID
 	Value any
@@ -478,14 +531,21 @@ func RuntimeMutationTargetFromIdentity(model ModelID, key KeyID, values []Runtim
 	return FrozenMutationTarget{selector: selector, selectorPredicate: frozen}, nil
 }
 
+// Selector returns a copy of the target's unique selector.
 func (target FrozenMutationTarget) Selector() FrozenUniqueSelector {
 	result := target.selector
 	result.fields = target.selector.Fields()
 	return result
 }
+
+// SelectorPredicate returns a copy of the exact predicate the selector stands
+// for.
 func (target FrozenMutationTarget) SelectorPredicate() FrozenPredicate {
 	return cloneFrozenPredicate(target.selectorPredicate)
 }
+
+// Guard returns a copy of the guard predicate, and false when the target has
+// none.
 func (target FrozenMutationTarget) Guard() (FrozenPredicate, bool) {
 	if target.guard == nil {
 		return FrozenPredicate{}, false
@@ -493,6 +553,10 @@ func (target FrozenMutationTarget) Guard() (FrozenPredicate, bool) {
 	return cloneFrozenPredicate(*target.guard), true
 }
 
+// RuntimeFreezeMutationTarget validates target and returns its detached frozen
+// form, failing with CodeBadUserInput when target is nil or its selector or
+// guard is invalid. It is called by the golem runtime; applications do not call
+// it directly.
 func RuntimeFreezeMutationTarget[M any](target MutationTarget[M]) (FrozenMutationTarget, error) {
 	if target == nil {
 		return FrozenMutationTarget{}, invalidMutation("mutation", ModelID{}, FieldID{}, "mutation target is nil")
@@ -532,8 +596,12 @@ func cloneFrozenPredicate(value FrozenPredicate) FrozenPredicate {
 // BatchResult is the opaque result of a bounded batch mutation.
 type BatchResult struct{ count int64 }
 
+// RuntimeBatchResult builds a BatchResult reporting count affected rows.
+// It is reserved for the golem runtime; applications do not call it directly.
 func RuntimeBatchResult(count int64) BatchResult { return BatchResult{count: count} }
-func (result BatchResult) Count() int64          { return result.count }
+
+// Count returns the number of rows the batch mutation affected.
+func (result BatchResult) Count() int64 { return result.count }
 
 func invalidMutation(operation string, model ModelID, field FieldID, message string) error {
 	return &Error{Code: CodeBadUserInput, Operation: operation, Model: model, Field: field, Message: message}

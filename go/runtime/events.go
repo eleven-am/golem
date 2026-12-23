@@ -29,28 +29,43 @@ import (
 	"github.com/eleven-am/golem/go/internal/subscription"
 )
 
+// ValidatedEvent is a decoded event whose values have been checked against the
+// model's event schema. EventFactory.Build receives it.
 type ValidatedEvent = typedvalue.ValidatedEvent
 
+// EventFactory builds the typed event value for one subscription-enabled model.
+// Generated code implements it; applications do not implement it.
 type EventFactory interface {
 	ModelID() golem.ModelID
 	EventSchemaDigest() golem.EventSchemaDigest
 	Build(ValidatedEvent) (any, error)
 }
 
+// PackageEventFactories holds the event factories of one generated package,
+// tagged with its generation digest.
 type PackageEventFactories struct {
 	generation golem.SchemaDigest
 	factories  []EventFactory
 }
 
+// EventFactoryRegistry holds one event factory per subscription-enabled model of
+// one schema generation. Generated Open passes it in Config.EventFactories.
 type EventFactoryRegistry struct {
 	generation golem.SchemaDigest
 	factories  map[golem.ModelID]EventFactory
 }
 
+// GeneratedPackageEventFactories groups one generated package's event factories
+// under its generation digest. It is called by generated code; applications do
+// not call it directly.
 func GeneratedPackageEventFactories(generation golem.SchemaDigest, factories ...EventFactory) PackageEventFactories {
 	return PackageEventFactories{generation: generation, factories: append([]EventFactory(nil), factories...)}
 }
 
+// GeneratedEventFactoryRegistry merges package factories that share the expected
+// generation into one registry, failing with GOLEM_EVENT_CONFIG on a mismatch,
+// an incomplete factory or a duplicated model. It is called by generated code;
+// applications do not call it directly.
 func GeneratedEventFactoryRegistry(expected golem.SchemaDigest, packages ...PackageEventFactories) (EventFactoryRegistry, error) {
 	if expected == (golem.SchemaDigest{}) {
 		return EventFactoryRegistry{}, fmt.Errorf("GOLEM_EVENT_CONFIG: generated event factory generation is absent")
@@ -73,6 +88,7 @@ func GeneratedEventFactoryRegistry(expected golem.SchemaDigest, packages ...Pack
 	return result, nil
 }
 
+// GenerationDigest returns the schema generation the registry was built for.
 func (registry EventFactoryRegistry) GenerationDigest() golem.SchemaDigest {
 	return registry.generation
 }
@@ -91,10 +107,12 @@ func (registry EventFactoryRegistry) build(model golem.ModelID, input ValidatedE
 	return factory.Build(input)
 }
 
-// RuntimeBuildValidatedEvent is the model-erased handoff used by P7's
-// evaluator and generated adapters. The input is sealed by an internal
-// constructor; callers cannot supply raw model IDs, identity components, rows,
-// or bytes through this function.
+// RuntimeBuildValidatedEvent builds the typed event value for input using the
+// factory registered for its model in registry. It fails with
+// GOLEM_EVENT_CODEC when input is empty or no factory is registered. The input
+// is sealed by an internal constructor, so callers cannot supply raw model IDs,
+// identity components, rows or bytes. It is called by the golem event
+// evaluator and generated adapters; applications do not call it directly.
 func RuntimeBuildValidatedEvent(registry EventFactoryRegistry, input ValidatedEvent) (any, error) {
 	metadata := input.Metadata()
 	if metadata.EventID() == (golem.EventID{}) || metadata.ModelID() == (golem.ModelID{}) {
@@ -176,15 +194,15 @@ func CallerFrozenEvents[P, A, E any](ctx context.Context, caller *Caller[P, A], 
 	return callerFrozenReadEvents[P, A, E](ctx, caller, readRequest, entitySelected, frozenEventRecheck(request), request.ReadAfterReady())
 }
 
-// CallerFrozenReadEvents is the full-selection P5/P7 handoff used by the
-// generated GraphQL subscription adapter. The request is the ordinary sealed,
-// compiler-produced P3 read request and may contain relations and counts. Its
-// bound where predicate is retained separately and re-conjoined after every
-// read hook, so hooks cannot remove the subscription filter. This seam
-// fresh-reads the complete P3 dependency/hydration row. For each received
-// event, P7-F creates one fresh P5 computedExecution, encodes through the
-// existing operation encoder, and closes it before the next frame; computed
-// loaders never live in this hub or across events.
+// CallerFrozenReadEvents opens an event stream for caller that delivers each
+// change as a fresh read of readRequest, including its relations and counts.
+// The request's where predicate is kept separately and re-applied after every
+// read hook, so hooks cannot remove the subscription filter. Computed fields are
+// resolved per event and nothing is cached across events. When entitySelected
+// is true each event carries the read entity; otherwise it carries only the
+// row identity. It is called by the
+// generated GraphQL subscription adapter; applications do not call it
+// directly.
 func CallerFrozenReadEvents[P, A, E any](ctx context.Context, caller *Caller[P, A], readRequest golem.FrozenReadRequest, entitySelected bool) (golem.EventStream[E], error) {
 	return callerFrozenReadEvents[P, A, E](ctx, caller, readRequest, entitySelected, eventRecheck{}, false)
 }

@@ -12,7 +12,9 @@ type InputValue[T any] struct {
 }
 
 // IsSet includes both explicit null and non-null values.
-func (value InputValue[T]) IsSet() bool  { return value.set }
+func (value InputValue[T]) IsSet() bool { return value.set }
+
+// IsNull reports whether the input was present and explicitly null.
 func (value InputValue[T]) IsNull() bool { return value.set && value.null }
 
 // Get reports a value only when the input was present and non-null.
@@ -20,7 +22,9 @@ func (value InputValue[T]) Get() (T, bool) { return value.value, value.set && !v
 
 // InputValueOf constructs a present value for calls made directly in Go.
 func InputValueOf[T any](value T) InputValue[T] { return InputValue[T]{value: value, set: true} }
-func NullInputValue[T any]() InputValue[T]      { return InputValue[T]{set: true, null: true} }
+
+// NullInputValue constructs an explicit null for calls made directly in Go.
+func NullInputValue[T any]() InputValue[T] { return InputValue[T]{set: true, null: true} }
 
 type omittedInputValue struct{}
 

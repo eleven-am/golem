@@ -6,8 +6,8 @@ import (
 	"github.com/eleven-am/golem/go/internal/concurrencyclaim"
 )
 
-// RuntimeMutationOperation is the model-erased form of the six P4 root
-// mutation operations. Generated GraphQL adapters use it after every public
+// RuntimeMutationOperation is the model-erased form of the six root mutation
+// operations. Generated GraphQL adapters use it after every public
 // name and exact value has already been bound.
 type RuntimeMutationOperation uint8
 
@@ -20,9 +20,10 @@ const (
 	RuntimeMutationDeleteMany
 )
 
-// RuntimeMutationRequest is the immutable P5-to-P4 execution boundary. It
-// contains only frozen P4 inputs and a frozen P3 result projection. Runtime
-// execution rebinds all of them against the active schema before database work.
+// RuntimeMutationRequest is the immutable model-erased root mutation passed
+// from GraphQL execution to the runtime. It contains only frozen inputs and a
+// frozen result projection, which the runtime rebinds against the active
+// schema before database work.
 type RuntimeMutationRequest struct {
 	operation   RuntimeMutationOperation
 	model       ModelID
@@ -36,6 +37,9 @@ type RuntimeMutationRequest struct {
 	expectation *ConcurrencyExpectation
 }
 
+// RuntimeMutationRequestInput is the unfrozen argument of
+// RuntimeFreezeMutationRequest; which fields must be set depends on Operation.
+// It is used by the golem runtime; applications do not use it directly.
 type RuntimeMutationRequestInput struct {
 	Operation  RuntimeMutationOperation
 	Model      ModelID
@@ -56,6 +60,9 @@ type RuntimeVersionedMutationRequestInput struct {
 	ConcurrencyExpectation *ConcurrencyExpectation
 }
 
+// RuntimeFreezeMutationRequest checks that input's fields match its operation
+// and model and returns a detached frozen request. It is called by the golem
+// runtime; applications do not call it directly.
 func RuntimeFreezeMutationRequest(input RuntimeMutationRequestInput) (RuntimeMutationRequest, error) {
 	return runtimeFreezeMutationRequest(input, nil, nil)
 }
@@ -164,50 +171,77 @@ func runtimeFreezeMutationRequest(input RuntimeMutationRequestInput, existing *E
 	return result, nil
 }
 
+// Operation returns the root mutation operation.
 func (request RuntimeMutationRequest) Operation() RuntimeMutationOperation { return request.operation }
-func (request RuntimeMutationRequest) ModelID() ModelID                    { return request.model }
+
+// ModelID returns the mutated model.
+func (request RuntimeMutationRequest) ModelID() ModelID { return request.model }
+
+// Target returns a copy of the row target of an update, upsert, or delete, and
+// false for other operations.
 func (request RuntimeMutationRequest) Target() (FrozenMutationTarget, bool) {
 	if request.target == nil {
 		return FrozenMutationTarget{}, false
 	}
 	return cloneFrozenMutationTarget(*request.target), true
 }
+
+// Where returns a copy of the update-many or delete-many filter, and false for
+// other operations.
 func (request RuntimeMutationRequest) Where() (FrozenPredicate, bool) {
 	if request.where == nil {
 		return FrozenPredicate{}, false
 	}
 	return cloneFrozenPredicate(*request.where), true
 }
+
+// Input returns a copy of the create, update, or update-many input, and false
+// for other operations.
 func (request RuntimeMutationRequest) Input() (FrozenMutationInput, bool) {
 	if request.input == nil {
 		return FrozenMutationInput{}, false
 	}
 	return cloneFrozenMutationInput(*request.input), true
 }
+
+// CreateInput returns a copy of an upsert's create input, and false for other
+// operations.
 func (request RuntimeMutationRequest) CreateInput() (FrozenMutationInput, bool) {
 	if request.create == nil {
 		return FrozenMutationInput{}, false
 	}
 	return cloneFrozenMutationInput(*request.create), true
 }
+
+// UpdateInput returns a copy of an upsert's update input, and false for other
+// operations.
 func (request RuntimeMutationRequest) UpdateInput() (FrozenMutationInput, bool) {
 	if request.update == nil {
 		return FrozenMutationInput{}, false
 	}
 	return cloneFrozenMutationInput(*request.update), true
 }
+
+// Projection returns a copy of the result projection, and false for
+// update-many and delete-many.
 func (request RuntimeMutationRequest) Projection() (FrozenReadRequest, bool) {
 	if request.projection == nil {
 		return FrozenReadRequest{}, false
 	}
 	return request.projection.clone(), true
 }
+
+// ExistingVersion returns the existing-version claim of a versioned update or
+// delete, and false when the request has none.
 func (request RuntimeMutationRequest) ExistingVersion() (ExistingVersion, bool) {
 	if request.existing == nil {
 		return ExistingVersion{}, false
 	}
 	return *request.existing, true
 }
+
+// ConcurrencyExpectation returns the concurrency expectation of a versioned
+// upsert, and false when the request has none.
 func (request RuntimeMutationRequest) ConcurrencyExpectation() (ConcurrencyExpectation, bool) {
 	if request.expectation == nil {
 		return ConcurrencyExpectation{}, false
@@ -215,17 +249,25 @@ func (request RuntimeMutationRequest) ConcurrencyExpectation() (ConcurrencyExpec
 	return *request.expectation, true
 }
 
+// RuntimeMutationResult is the model-erased result of a root mutation: the
+// projected row, or the affected row count of an update-many or delete-many.
+// It is used by the golem runtime; applications do not use it directly.
 type RuntimeMutationResult struct {
 	row          *RuntimeModelRow
 	count        int64
 	countPresent bool
 }
 
+// RuntimeMutationRowResult builds a result carrying a copy of row.
+// It is called by the golem runtime; applications do not call it directly.
 func RuntimeMutationRowResult(row RuntimeModelRow) RuntimeMutationResult {
 	copy := cloneRuntimeModelRow(row)
 	return RuntimeMutationResult{row: &copy}
 }
 
+// RuntimeMutationCountResult builds a result carrying an affected row count,
+// failing when count is negative. It is called by the golem runtime;
+// applications do not call it directly.
 func RuntimeMutationCountResult(count int64) (RuntimeMutationResult, error) {
 	if count < 0 {
 		return RuntimeMutationResult{}, fmt.Errorf("runtime mutation result: count cannot be negative")
@@ -233,6 +275,7 @@ func RuntimeMutationCountResult(count int64) (RuntimeMutationResult, error) {
 	return RuntimeMutationResult{count: count, countPresent: true}, nil
 }
 
+// Row returns a copy of the projected row, and false for a count result.
 func (result RuntimeMutationResult) Row() (RuntimeModelRow, bool) {
 	if result.row == nil {
 		return RuntimeModelRow{}, false
@@ -240,6 +283,7 @@ func (result RuntimeMutationResult) Row() (RuntimeModelRow, bool) {
 	return cloneRuntimeModelRow(*result.row), true
 }
 
+// Count returns the affected row count, and false for a row result.
 func (result RuntimeMutationResult) Count() (int64, bool) {
 	return result.count, result.countPresent && result.row == nil
 }

@@ -41,6 +41,10 @@ func DispatchCallerOperation[P, A any](ctx context.Context, caller *Caller[P, A]
 	return runCallerOperation(ctx, caller, resolver, run)
 }
 
+// CallerOperationContext returns ctx carrying caller's actor, so code that reads
+// the actor from the context sees this caller. A nil caller returns ctx
+// unchanged. It is called by generated code; applications do not call it
+// directly.
 func CallerOperationContext[P, A any](ctx context.Context, caller *Caller[P, A]) context.Context {
 	if caller == nil {
 		return ctx

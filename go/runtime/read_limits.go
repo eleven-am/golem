@@ -15,14 +15,28 @@ import (
 // provider-neutral ceilings. This keeps acceptance portable between SQLite and
 // PostgreSQL.
 type ReadLimits struct {
-	MaxTake                int
-	MaxRelationFanout      int
-	MaxRelationDepth       int
-	MaxSelectedFields      int
+	// MaxTake is the largest take a read may request, and the row cap applied to a
+	// findMany without one. Zero means no limit. A model's own maximum can narrow it.
+	MaxTake int
+	// MaxRelationFanout caps the rows read through one to-many relation. Zero means
+	// no limit.
+	MaxRelationFanout int
+	// MaxRelationDepth is the most relation hops one read may follow. Zero means 5.
+	MaxRelationDepth int
+	// MaxSelectedFields is the most fields one read may select. Zero means 256.
+	MaxSelectedFields int
+	// MaxStatementParameters is the most bind parameters in one read statement.
+	// Zero means 999, which is also the ceiling.
 	MaxStatementParameters int
-	MaxStatementBytes      int
-	MaxStatementAliases    int
-	MaxLoaderKeys          int
+	// MaxStatementBytes is the largest rendered read statement in bytes. Zero means
+	// 1 MiB, which is also the ceiling.
+	MaxStatementBytes int
+	// MaxStatementAliases is the most SQL aliases in one read statement. Zero means
+	// 2,048, which is also the ceiling.
+	MaxStatementAliases int
+	// MaxLoaderKeys is the most distinct parent keys one batched relation load may
+	// carry. Zero means MaxBatchLoaderKeys, which is also the ceiling.
+	MaxLoaderKeys int
 }
 
 type normalizedReadLimits struct {

@@ -14,9 +14,14 @@ const maxExactDigits = 128
 // integer. Its representation is deliberately not exposed as math/big state.
 type ExactInteger struct{ canonical string }
 
+// NewExactInteger returns value as an ExactInteger.
 func NewExactInteger(value int64) ExactInteger {
 	return ExactInteger{canonical: strconv.FormatInt(value, 10)}
 }
+
+// ParseExactInteger parses base-ten text with an optional leading minus sign
+// into an ExactInteger. It fails on empty text, a leading plus sign, any other
+// non-digit character, or more than 128 digits.
 func ParseExactInteger(text string) (ExactInteger, error) {
 	integer := new(big.Int)
 	if strings.HasPrefix(text, "+") || text == "" {
@@ -32,6 +37,9 @@ func ParseExactInteger(text string) (ExactInteger, error) {
 	}
 	return ExactInteger{canonical: canonical}, nil
 }
+
+// MustParseExactInteger is like ParseExactInteger but panics when text is
+// invalid.
 func MustParseExactInteger(text string) ExactInteger {
 	value, err := ParseExactInteger(text)
 	if err != nil {
@@ -39,16 +47,24 @@ func MustParseExactInteger(text string) ExactInteger {
 	}
 	return value
 }
+
+// String returns the canonical base-ten form of value. The zero ExactInteger is
+// "0".
 func (value ExactInteger) String() string {
 	if value.canonical == "" {
 		return "0"
 	}
 	return value.canonical
 }
+
+// Int64 returns value as an int64 and true, or false when it does not fit.
 func (value ExactInteger) Int64() (int64, bool) {
 	result, err := strconv.ParseInt(value.String(), 10, 64)
 	return result, err == nil
 }
+
+// Cmp returns -1, 0 or +1 as value is less than, equal to, or greater than
+// other.
 func (value ExactInteger) Cmp(other ExactInteger) int {
 	left, _ := new(big.Int).SetString(value.String(), 10)
 	right, _ := new(big.Int).SetString(other.String(), 10)
@@ -60,7 +76,14 @@ func (value ExactInteger) Cmp(other ExactInteger) int {
 // larger than the portable Decimal envelope without losing precision.
 type ExactDecimal struct{ canonical string }
 
+// ExactDecimalFrom returns value as an ExactDecimal.
 func ExactDecimalFrom(value Decimal) ExactDecimal { return ExactDecimal{canonical: value.String()} }
+
+// ParseExactDecimal parses plain base-ten text with an optional leading minus
+// sign into an ExactDecimal. It fails on empty text, a leading plus sign, an
+// exponent, a missing integer part, more than 18 fractional digits, or more
+// than 128 significant digits. The result drops leading and trailing zeros, and
+// negative zero becomes 0.
 func ParseExactDecimal(text string) (ExactDecimal, error) {
 	if text == "" || strings.HasPrefix(text, "+") || strings.ContainsAny(text, "eE") {
 		return ExactDecimal{}, fmt.Errorf("P6_EXACT_DECIMAL: invalid decimal")
@@ -106,6 +129,9 @@ func ParseExactDecimal(text string) (ExactDecimal, error) {
 	}
 	return ExactDecimal{canonical: canonical}, nil
 }
+
+// MustParseExactDecimal is like ParseExactDecimal but panics when text is
+// invalid.
 func MustParseExactDecimal(text string) ExactDecimal {
 	value, err := ParseExactDecimal(text)
 	if err != nil {
@@ -113,22 +139,33 @@ func MustParseExactDecimal(text string) ExactDecimal {
 	}
 	return value
 }
+
+// String returns the canonical base-ten form of value. The zero ExactDecimal is
+// "0".
 func (value ExactDecimal) String() string {
 	if value.canonical == "" {
 		return "0"
 	}
 	return value.canonical
 }
+
+// Decimal returns value as a Decimal and true, or false when ParseDecimal does
+// not accept it.
 func (value ExactDecimal) Decimal() (Decimal, bool) {
 	parsed, err := ParseDecimal(value.String())
 	return parsed, err == nil
 }
+
+// Cmp returns -1, 0 or +1 as value is less than, equal to, or greater than
+// other.
 func (value ExactDecimal) Cmp(other ExactDecimal) int {
 	left, _ := new(big.Rat).SetString(value.String())
 	right, _ := new(big.Rat).SetString(other.String())
 	return left.Cmp(right)
 }
 
+// AggregateOperator identifies the aggregate a Measure computes: a row count, a
+// field count, or a sum, average, minimum or maximum.
 type AggregateOperator uint8
 
 const (
@@ -152,30 +189,50 @@ func (identity aggregateIdentity) key() string {
 	return fmt.Sprintf("%x:%x:%d:%s:%s", identity.model, identity.field, identity.operator, identity.relation, relationPathKey(identity.path))
 }
 
+// Dimension is a field of model M with Go type V used as a grouping key in
+// group requests. It also builds group filters and group orderings. A Dimension
+// compared or ordered in a request must also be one of its grouping keys.
 type Dimension[M, V any] struct {
 	identity aggregateIdentity
 	ordered  bool
 	_        func(M) V
 }
+
+// RelationDimension is a grouping key of model M with Go type V, reached
+// through a configured path of forward to-one relations. It is valid only in
+// relation group requests, and it also builds group filters and group
+// orderings.
 type RelationDimension[M, V any] struct {
 	identity aggregateIdentity
 	path     []RelationID
 	ordered  bool
 	_        func(M) V
 }
+
+// Measure is an aggregate over model M, such as a count, sum or average, whose
+// result has Go type V. Use it in aggregate and group selections, group filters
+// and group orderings.
 type Measure[M, V any] struct {
 	identity aggregateIdentity
 	_        func(M) V
 }
 
+// LocalGroupDimension is a grouping key accepted by a group request: a
+// Dimension of M.
 type LocalGroupDimension[M any] interface {
 	localGroupDimension(M)
 	analyticsIdentity() aggregateIdentity
 }
+
+// RelationGroupDimension is a grouping key accepted by a relation group
+// request: a Dimension or RelationDimension of M.
 type RelationGroupDimension[M any] interface {
 	relationGroupDimension(M)
 	analyticsIdentity() aggregateIdentity
 }
+
+// OrderedGroupDimension is a Dimension or RelationDimension that DimensionLT,
+// DimensionLTE, DimensionGT and DimensionGTE can compare.
 type OrderedGroupDimension[M, V any] interface {
 	orderedGroupDimension(M, V)
 	analyticsIdentity() aggregateIdentity
@@ -187,14 +244,23 @@ type OrderedGroupDimension[M, V any] interface {
 type OrderedAnalyticsValue interface {
 	~int16 | ~int32 | ~int64 | ~float32 | ~float64 | ~string | Decimal | Date | Time | time.Time
 }
+
+// AggregateMeasure is a Measure of M accepted in aggregate and group
+// selections.
 type AggregateMeasure[M any] interface {
 	aggregateMeasure(M)
 	analyticsIdentity() aggregateIdentity
 }
+
+// GroupCell is a Dimension or Measure whose value GroupValue reads from a
+// GroupRow.
 type GroupCell[M, V any] interface {
 	groupCell(M, V)
 	analyticsIdentity() aggregateIdentity
 }
+
+// RelationGroupCell is a Dimension, RelationDimension or Measure whose value
+// RelationGroupValue reads from a RelationGroupRow.
 type RelationGroupCell[M, V any] interface {
 	relationGroupCell(M, V)
 	analyticsIdentity() aggregateIdentity
@@ -215,16 +281,28 @@ func (Measure[M, V]) aggregateMeasure(M)                                   {}
 func (Measure[M, V]) groupCell(M, V)                                       {}
 func (Measure[M, V]) relationGroupCell(M, V)                               {}
 
+// GeneratedDimension returns field of model as a Dimension. It is called by
+// generated code; applications do not call it directly.
 func GeneratedDimension[M, V any](model ModelID, field ScalarColumn[M, V], ordered bool) Dimension[M, V] {
 	return Dimension[M, V]{identity: aggregateIdentity{model: model, field: field.fieldIdentity()}, ordered: ordered}
 }
+
+// GeneratedRelationDimension returns the named relation dimension of model that
+// follows path to the terminal field. It is called by generated code;
+// applications do not call it directly.
 func GeneratedRelationDimension[M, V any](model ModelID, name string, path []RelationID, terminal FieldID, ordered bool) RelationDimension[M, V] {
 	clonedPath := append([]RelationID(nil), path...)
 	return RelationDimension[M, V]{identity: aggregateIdentity{model: model, field: terminal, relation: name, path: clonedPath}, path: append([]RelationID(nil), clonedPath...), ordered: ordered}
 }
+
+// GeneratedMeasure returns the measure that applies operator to field of model.
+// It is called by generated code; applications do not call it directly.
 func GeneratedMeasure[M, Input, Output any](model ModelID, field ScalarColumn[M, Input], operator AggregateOperator) Measure[M, Output] {
 	return Measure[M, Output]{identity: aggregateIdentity{model: model, field: field.fieldIdentity(), operator: operator}}
 }
+
+// GeneratedCountAll returns the measure that counts the rows of model. It is
+// called by generated code; applications do not call it directly.
 func GeneratedCountAll[M any](model ModelID) Measure[M, int64] {
 	return Measure[M, int64]{identity: aggregateIdentity{model: model, operator: AggregateCountAll}}
 }
@@ -238,6 +316,9 @@ const (
 	groupNot
 )
 
+// GroupPredicate is a filter over the groups of a group request, applied after
+// grouping. Build it from Measure and Dimension comparisons and combine it with
+// AndGroup, OrGroup and NotGroup.
 type GroupPredicate[M any] struct {
 	kind     groupPredicateKind
 	identity aggregateIdentity
@@ -246,6 +327,9 @@ type GroupPredicate[M any] struct {
 	mode     FrozenComparisonMode
 	children []GroupPredicate[M]
 }
+
+// GroupOrder is one ordering term for group results, created by Asc or Desc on
+// a Measure, Dimension or RelationDimension. A request may not repeat a term.
 type GroupOrder[M any] struct {
 	identity   aggregateIdentity
 	descending bool
@@ -263,77 +347,150 @@ func textMeasureComparison[M any, V ~string](measure Measure[M, V], value V, mod
 	return GroupPredicate[M]{kind: groupCompare, identity: measure.identity, operator: operator, value: value, mode: comparison}
 }
 
+// TextMeasureContains matches groups whose text measure contains value. mode
+// must be DefaultComparison or ASCIIInsensitive; a nil mode makes the request
+// fail when it runs.
 func TextMeasureContains[M any, V ~string](measure Measure[M, V], value V, mode ComparisonMode) GroupPredicate[M] {
 	return textMeasureComparison(measure, value, mode, "contains")
 }
+
+// TextMeasureStartsWith matches groups whose text measure starts with value.
+// mode must be DefaultComparison or ASCIIInsensitive; a nil mode makes the
+// request fail when it runs.
 func TextMeasureStartsWith[M any, V ~string](measure Measure[M, V], value V, mode ComparisonMode) GroupPredicate[M] {
 	return textMeasureComparison(measure, value, mode, "startsWith")
 }
+
+// TextMeasureEndsWith matches groups whose text measure ends with value. mode
+// must be DefaultComparison or ASCIIInsensitive; a nil mode makes the request
+// fail when it runs.
 func TextMeasureEndsWith[M any, V ~string](measure Measure[M, V], value V, mode ComparisonMode) GroupPredicate[M] {
 	return textMeasureComparison(measure, value, mode, "endsWith")
 }
-func (m Measure[M, V]) Eq(v V) GroupPredicate[M]  { return groupComparison[M](m.identity, "eq", v) }
-func (m Measure[M, V]) Ne(v V) GroupPredicate[M]  { return groupComparison[M](m.identity, "ne", v) }
-func (m Measure[M, V]) LT(v V) GroupPredicate[M]  { return groupComparison[M](m.identity, "lt", v) }
+
+// Eq matches groups whose measure equals v.
+func (m Measure[M, V]) Eq(v V) GroupPredicate[M] { return groupComparison[M](m.identity, "eq", v) }
+
+// Ne matches groups whose measure does not equal v.
+func (m Measure[M, V]) Ne(v V) GroupPredicate[M] { return groupComparison[M](m.identity, "ne", v) }
+
+// LT matches groups whose measure is less than v.
+func (m Measure[M, V]) LT(v V) GroupPredicate[M] { return groupComparison[M](m.identity, "lt", v) }
+
+// LTE matches groups whose measure is less than or equal to v.
 func (m Measure[M, V]) LTE(v V) GroupPredicate[M] { return groupComparison[M](m.identity, "lte", v) }
-func (m Measure[M, V]) GT(v V) GroupPredicate[M]  { return groupComparison[M](m.identity, "gt", v) }
+
+// GT matches groups whose measure is greater than v.
+func (m Measure[M, V]) GT(v V) GroupPredicate[M] { return groupComparison[M](m.identity, "gt", v) }
+
+// GTE matches groups whose measure is greater than or equal to v.
 func (m Measure[M, V]) GTE(v V) GroupPredicate[M] { return groupComparison[M](m.identity, "gte", v) }
+
+// IsNull matches groups whose measure is null.
 func (m Measure[M, V]) IsNull() GroupPredicate[M] {
 	return groupComparison[M](m.identity, "isNull", true)
 }
+
+// IsNotNull matches groups whose measure is not null.
 func (m Measure[M, V]) IsNotNull() GroupPredicate[M] {
 	return groupComparison[M](m.identity, "isNotNull", true)
 }
+
+// Eq matches groups whose dimension value equals v.
 func (d Dimension[M, V]) Eq(v V) GroupPredicate[M] { return groupComparison[M](d.identity, "eq", v) }
+
+// Ne matches groups whose dimension value does not equal v.
 func (d Dimension[M, V]) Ne(v V) GroupPredicate[M] { return groupComparison[M](d.identity, "ne", v) }
+
+// IsNull matches groups whose dimension value is null.
 func (d Dimension[M, V]) IsNull() GroupPredicate[M] {
 	return groupComparison[M](d.identity, "isNull", true)
 }
+
+// IsNotNull matches groups whose dimension value is not null.
 func (d Dimension[M, V]) IsNotNull() GroupPredicate[M] {
 	return groupComparison[M](d.identity, "isNotNull", true)
 }
+
+// Eq matches groups whose relation dimension value equals v.
 func (d RelationDimension[M, V]) Eq(v V) GroupPredicate[M] {
 	return groupComparison[M](d.identity, "eq", v)
 }
+
+// Ne matches groups whose relation dimension value does not equal v.
 func (d RelationDimension[M, V]) Ne(v V) GroupPredicate[M] {
 	return groupComparison[M](d.identity, "ne", v)
 }
+
+// IsNull matches groups whose relation dimension value is null.
 func (d RelationDimension[M, V]) IsNull() GroupPredicate[M] {
 	return groupComparison[M](d.identity, "isNull", true)
 }
+
+// IsNotNull matches groups whose relation dimension value is not null.
 func (d RelationDimension[M, V]) IsNotNull() GroupPredicate[M] {
 	return groupComparison[M](d.identity, "isNotNull", true)
 }
+
+// DimensionLT matches groups whose value of the ordered dimension d is less
+// than v.
 func DimensionLT[M any, V OrderedAnalyticsValue](d OrderedGroupDimension[M, V], v V) GroupPredicate[M] {
 	return groupComparison[M](d.analyticsIdentity(), "lt", v)
 }
+
+// DimensionLTE matches groups whose value of the ordered dimension d is less
+// than or equal to v.
 func DimensionLTE[M any, V OrderedAnalyticsValue](d OrderedGroupDimension[M, V], v V) GroupPredicate[M] {
 	return groupComparison[M](d.analyticsIdentity(), "lte", v)
 }
+
+// DimensionGT matches groups whose value of the ordered dimension d is greater
+// than v.
 func DimensionGT[M any, V OrderedAnalyticsValue](d OrderedGroupDimension[M, V], v V) GroupPredicate[M] {
 	return groupComparison[M](d.analyticsIdentity(), "gt", v)
 }
+
+// DimensionGTE matches groups whose value of the ordered dimension d is greater
+// than or equal to v.
 func DimensionGTE[M any, V OrderedAnalyticsValue](d OrderedGroupDimension[M, V], v V) GroupPredicate[M] {
 	return groupComparison[M](d.analyticsIdentity(), "gte", v)
 }
+
+// AndGroup matches groups that satisfy every given predicate.
 func AndGroup[M any](first GroupPredicate[M], rest ...GroupPredicate[M]) GroupPredicate[M] {
 	return GroupPredicate[M]{kind: groupAnd, children: append([]GroupPredicate[M]{first}, rest...)}
 }
+
+// OrGroup matches groups that satisfy at least one given predicate.
 func OrGroup[M any](first GroupPredicate[M], rest ...GroupPredicate[M]) GroupPredicate[M] {
 	return GroupPredicate[M]{kind: groupOr, children: append([]GroupPredicate[M]{first}, rest...)}
 }
+
+// NotGroup matches groups that do not satisfy value.
 func NotGroup[M any](value GroupPredicate[M]) GroupPredicate[M] {
 	return GroupPredicate[M]{kind: groupNot, children: []GroupPredicate[M]{value}}
 }
+
+// Asc orders groups by the measure in ascending order.
 func (m Measure[M, V]) Asc() GroupOrder[M] { return GroupOrder[M]{identity: m.identity} }
+
+// Desc orders groups by the measure in descending order.
 func (m Measure[M, V]) Desc() GroupOrder[M] {
 	return GroupOrder[M]{identity: m.identity, descending: true}
 }
+
+// Asc orders groups by the dimension in ascending order.
 func (d Dimension[M, V]) Asc() GroupOrder[M] { return GroupOrder[M]{identity: d.identity} }
+
+// Desc orders groups by the dimension in descending order.
 func (d Dimension[M, V]) Desc() GroupOrder[M] {
 	return GroupOrder[M]{identity: d.identity, descending: true}
 }
+
+// Asc orders groups by the relation dimension in ascending order.
 func (d RelationDimension[M, V]) Asc() GroupOrder[M] { return GroupOrder[M]{identity: d.identity} }
+
+// Desc orders groups by the relation dimension in descending order.
 func (d RelationDimension[M, V]) Desc() GroupOrder[M] {
 	return GroupOrder[M]{identity: d.identity, descending: true}
 }
@@ -345,6 +502,8 @@ const (
 	aggregateSelect
 )
 
+// AggregateOption configures an aggregate request with a row filter or a
+// measure selection. Each kind of option may appear once.
 type AggregateOption[M any] interface {
 	aggregateOption(M) aggregateOptionValue[M]
 }
@@ -356,20 +515,33 @@ type aggregateOptionValue[M any] struct {
 
 func (value aggregateOptionValue[M]) aggregateOption(M) aggregateOptionValue[M] { return value }
 
+// AggregateRequest computes measures over all rows of model M that match its
+// filter. It must select at least one measure; an invalid, nil or repeated
+// option is reported when the request runs.
 type AggregateRequest[M any] struct {
 	model    ModelID
 	where    *Predicate[M]
 	measures []aggregateIdentity
 	err      error
 }
+
+// AggregateResult holds the measures computed by an aggregate request. Read
+// them with AggregateValue.
 type AggregateResult[M any] struct {
 	model ModelID
 	cells map[string]readCell
 }
 
+// GeneratedAggregateWhere returns the option that filters the rows an aggregate
+// request measures. It is called by generated code; applications do not call it
+// directly.
 func GeneratedAggregateWhere[M any](predicate Predicate[M]) AggregateOption[M] {
 	return aggregateOptionValue[M]{kind: aggregateWhere, where: &predicate}
 }
+
+// GeneratedAggregateSelect returns the option that selects an aggregate
+// request's measures. It is called by generated code; applications do not call
+// it directly.
 func GeneratedAggregateSelect[M any](first AggregateMeasure[M], rest ...AggregateMeasure[M]) AggregateOption[M] {
 	values := []AggregateMeasure[M]{first}
 	values = append(values, rest...)
@@ -379,6 +551,10 @@ func GeneratedAggregateSelect[M any](first AggregateMeasure[M], rest ...Aggregat
 	}
 	return aggregateOptionValue[M]{kind: aggregateSelect, measures: ids}
 }
+
+// GeneratedAggregate builds an aggregate request for model from options,
+// recording any option error for the request to report when it runs. It is
+// called by generated code; applications do not call it directly.
 func GeneratedAggregate[M any](model ModelID, options ...AggregateOption[M]) AggregateRequest[M] {
 	result := AggregateRequest[M]{model: model}
 	seen := map[aggregateOptionKind]bool{}
@@ -403,6 +579,10 @@ func GeneratedAggregate[M any](model ModelID, options ...AggregateOption[M]) Agg
 	}
 	return result
 }
+
+// AggregateValue returns measure's value from result. The value is present or
+// null, or unselected when measure belongs to another model, was not selected,
+// or does not convert to V.
 func AggregateValue[M, V any](result AggregateResult[M], measure Measure[M, V]) ReadValue[V] {
 	if result.model != measure.identity.model {
 		return ReadValue[V]{}
@@ -422,6 +602,9 @@ const (
 	groupSkip
 )
 
+// GroupOption configures a group request with its dimensions, measures, row
+// filter, group filter, order, take or skip. Each kind of option may appear
+// once.
 type GroupOption[M any] interface{ groupOption(M) groupOptionValue[M] }
 type groupOptionValue[M any] struct {
 	kind                 groupOptionKind
@@ -434,6 +617,10 @@ type groupOptionValue[M any] struct {
 
 func (value groupOptionValue[M]) groupOption(M) groupOptionValue[M] { return value }
 
+// GroupRequest groups the rows of model M by local dimensions and computes
+// measures per group. It requires at least one dimension; Take must not be zero
+// and Skip must not be negative. An invalid, nil or repeated option is reported
+// when the request runs.
 type GroupRequest[M any] struct {
 	model                ModelID
 	dimensions, measures []aggregateIdentity
@@ -443,11 +630,17 @@ type GroupRequest[M any] struct {
 	take, skip           *int
 	err                  error
 }
+
+// GroupRow is one group in a group result. Read its dimensions and measures
+// with GroupValue.
 type GroupRow[M any] struct {
 	model ModelID
 	cells map[string]readCell
 }
 
+// GeneratedGroupDimensions returns the option that sets a group request's
+// dimensions. It is called by generated code; applications do not call it
+// directly.
 func GeneratedGroupDimensions[M any](first LocalGroupDimension[M], rest ...LocalGroupDimension[M]) GroupOption[M] {
 	values := []LocalGroupDimension[M]{first}
 	values = append(values, rest...)
@@ -457,6 +650,10 @@ func GeneratedGroupDimensions[M any](first LocalGroupDimension[M], rest ...Local
 	}
 	return groupOptionValue[M]{kind: groupDimensions, dimensions: ids}
 }
+
+// GeneratedGroupMeasures returns the option that sets a group request's
+// measures. It is called by generated code; applications do not call it
+// directly.
 func GeneratedGroupMeasures[M any](values ...AggregateMeasure[M]) GroupOption[M] {
 	ids := make([]aggregateIdentity, len(values))
 	for i, v := range values {
@@ -464,21 +661,41 @@ func GeneratedGroupMeasures[M any](values ...AggregateMeasure[M]) GroupOption[M]
 	}
 	return groupOptionValue[M]{kind: groupMeasures, measures: ids}
 }
+
+// GeneratedGroupWhere returns the option that filters the rows a group request
+// groups. It is called by generated code; applications do not call it directly.
 func GeneratedGroupWhere[M any](value Predicate[M]) GroupOption[M] {
 	return groupOptionValue[M]{kind: groupWhere, where: &value}
 }
+
+// GeneratedGroupHaving returns the option that filters a group request's
+// groups. It is called by generated code; applications do not call it directly.
 func GeneratedGroupHaving[M any](value GroupPredicate[M]) GroupOption[M] {
 	return groupOptionValue[M]{kind: groupHaving, having: &value}
 }
+
+// GeneratedGroupOrderBy returns the option that orders a group request's
+// groups. It is called by generated code; applications do not call it directly.
 func GeneratedGroupOrderBy[M any](first GroupOrder[M], rest ...GroupOrder[M]) GroupOption[M] {
 	return groupOptionValue[M]{kind: groupOrdering, orders: append([]GroupOrder[M]{first}, rest...)}
 }
+
+// GeneratedGroupTake returns the option that limits the number of groups
+// returned. It is called by generated code; applications do not call it
+// directly.
 func GeneratedGroupTake[M any](value int) GroupOption[M] {
 	return groupOptionValue[M]{kind: groupTake, number: value}
 }
+
+// GeneratedGroupSkip returns the option that skips leading groups. It is called
+// by generated code; applications do not call it directly.
 func GeneratedGroupSkip[M any](value int) GroupOption[M] {
 	return groupOptionValue[M]{kind: groupSkip, number: value}
 }
+
+// GeneratedGroupBy builds a group request for model from options, recording any
+// option error for the request to report when it runs. It is called by
+// generated code; applications do not call it directly.
 func GeneratedGroupBy[M any](model ModelID, options ...GroupOption[M]) GroupRequest[M] {
 	result := GroupRequest[M]{model: model}
 	seen := map[groupOptionKind]bool{}
@@ -522,6 +739,10 @@ func GeneratedGroupBy[M any](model ModelID, options ...GroupOption[M]) GroupRequ
 	}
 	return result
 }
+
+// GroupValue returns cell's value from row. The value is present or null, or
+// unselected when cell belongs to another model, was not requested, or does not
+// convert to V.
 func GroupValue[M, V any](row GroupRow[M], cell GroupCell[M, V]) ReadValue[V] {
 	identity := cell.analyticsIdentity()
 	if row.model != identity.model {
@@ -530,6 +751,8 @@ func GroupValue[M, V any](row GroupRow[M], cell GroupCell[M, V]) ReadValue[V] {
 	return typedAnalyticsCell[V](row.cells[identity.key()])
 }
 
+// RelationGroupOption configures a relation group request. It accepts the same
+// kinds of option as GroupOption, and each kind may appear once.
 type RelationGroupOption[M any] interface{ relationGroupOption(M) groupOptionValue[M] }
 type relationGroupOptionValue[M any] struct{ groupOptionValue[M] }
 
@@ -537,12 +760,22 @@ func (value relationGroupOptionValue[M]) relationGroupOption(M) groupOptionValue
 	return value.groupOptionValue
 }
 
+// RelationGroupRequest groups the rows of model M by local dimensions and at
+// least one RelationDimension and computes measures over M per group. Measures
+// over related models are not supported. Errors in its options are reported
+// when the request runs.
 type RelationGroupRequest[M any] struct{ request GroupRequest[M] }
+
+// RelationGroupRow is one group in a relation group result. Read its cells with
+// RelationGroupValue.
 type RelationGroupRow[M any] struct {
 	model ModelID
 	cells map[string]readCell
 }
 
+// GeneratedRelationGroupDimensions returns the option that sets a relation
+// group request's dimensions. It is called by generated code; applications do
+// not call it directly.
 func GeneratedRelationGroupDimensions[M any](first RelationGroupDimension[M], rest ...RelationGroupDimension[M]) RelationGroupOption[M] {
 	values := []RelationGroupDimension[M]{first}
 	values = append(values, rest...)
@@ -552,6 +785,10 @@ func GeneratedRelationGroupDimensions[M any](first RelationGroupDimension[M], re
 	}
 	return relationGroupOptionValue[M]{groupOptionValue[M]{kind: groupDimensions, dimensions: ids}}
 }
+
+// GeneratedRelationGroupMeasures returns the option that sets a relation group
+// request's measures. It is called by generated code; applications do not call
+// it directly.
 func GeneratedRelationGroupMeasures[M any](values ...AggregateMeasure[M]) RelationGroupOption[M] {
 	ids := make([]aggregateIdentity, len(values))
 	for i, v := range values {
@@ -559,21 +796,44 @@ func GeneratedRelationGroupMeasures[M any](values ...AggregateMeasure[M]) Relati
 	}
 	return relationGroupOptionValue[M]{groupOptionValue[M]{kind: groupMeasures, measures: ids}}
 }
+
+// GeneratedRelationGroupWhere returns the option that filters the rows a
+// relation group request groups. It is called by generated code; applications
+// do not call it directly.
 func GeneratedRelationGroupWhere[M any](v Predicate[M]) RelationGroupOption[M] {
 	return relationGroupOptionValue[M]{groupOptionValue[M]{kind: groupWhere, where: &v}}
 }
+
+// GeneratedRelationGroupHaving returns the option that filters a relation group
+// request's groups. It is called by generated code; applications do not call it
+// directly.
 func GeneratedRelationGroupHaving[M any](v GroupPredicate[M]) RelationGroupOption[M] {
 	return relationGroupOptionValue[M]{groupOptionValue[M]{kind: groupHaving, having: &v}}
 }
+
+// GeneratedRelationGroupOrderBy returns the option that orders a relation group
+// request's groups. It is called by generated code; applications do not call it
+// directly.
 func GeneratedRelationGroupOrderBy[M any](first GroupOrder[M], rest ...GroupOrder[M]) RelationGroupOption[M] {
 	return relationGroupOptionValue[M]{groupOptionValue[M]{kind: groupOrdering, orders: append([]GroupOrder[M]{first}, rest...)}}
 }
+
+// GeneratedRelationGroupTake returns the option that limits the number of
+// groups returned. It is called by generated code; applications do not call it
+// directly.
 func GeneratedRelationGroupTake[M any](v int) RelationGroupOption[M] {
 	return relationGroupOptionValue[M]{groupOptionValue[M]{kind: groupTake, number: v}}
 }
+
+// GeneratedRelationGroupSkip returns the option that skips leading groups. It
+// is called by generated code; applications do not call it directly.
 func GeneratedRelationGroupSkip[M any](v int) RelationGroupOption[M] {
 	return relationGroupOptionValue[M]{groupOptionValue[M]{kind: groupSkip, number: v}}
 }
+
+// GeneratedRelationGroupBy builds a relation group request for model from
+// options, recording any option error for the request to report when it runs.
+// It is called by generated code; applications do not call it directly.
 func GeneratedRelationGroupBy[M any](model ModelID, options ...RelationGroupOption[M]) RelationGroupRequest[M] {
 	ordinary := make([]GroupOption[M], 0, len(options))
 	for _, option := range options {
@@ -587,6 +847,10 @@ type optionAdapter[M any] struct{ RelationGroupOption[M] }
 func (value optionAdapter[M]) groupOption(model M) groupOptionValue[M] {
 	return value.relationGroupOption(model)
 }
+
+// RelationGroupValue returns cell's value from row. The value is present or
+// null, or unselected when cell belongs to another model, was not requested, or
+// does not convert to V.
 func RelationGroupValue[M, V any](row RelationGroupRow[M], cell RelationGroupCell[M, V]) ReadValue[V] {
 	identity := cell.analyticsIdentity()
 	if row.model != identity.model {
@@ -613,18 +877,32 @@ type RuntimeAnalyticsCell struct {
 	value any
 }
 
+// RuntimePresentAnalyticsCell returns a cell holding value under key. It is
+// called by the golem runtime; applications do not call it directly.
 func RuntimePresentAnalyticsCell(key string, value any) RuntimeAnalyticsCell {
 	return RuntimeAnalyticsCell{key: key, state: ReadPresent, value: value}
 }
+
+// RuntimeNullAnalyticsCell returns a null cell under key. It is called by the
+// golem runtime; applications do not call it directly.
 func RuntimeNullAnalyticsCell(key string) RuntimeAnalyticsCell {
 	return RuntimeAnalyticsCell{key: key, state: ReadNull}
 }
+
+// RuntimeAggregateResult returns an AggregateResult for model holding cells. It
+// is called by the golem runtime; applications do not call it directly.
 func RuntimeAggregateResult[M any](model ModelID, cells ...RuntimeAnalyticsCell) AggregateResult[M] {
 	return AggregateResult[M]{model: model, cells: runtimeAnalyticsCells(cells)}
 }
+
+// RuntimeGroupRow returns a GroupRow for model holding cells. It is called by
+// the golem runtime; applications do not call it directly.
 func RuntimeGroupRow[M any](model ModelID, cells ...RuntimeAnalyticsCell) GroupRow[M] {
 	return GroupRow[M]{model: model, cells: runtimeAnalyticsCells(cells)}
 }
+
+// RuntimeRelationGroupRow returns a RelationGroupRow for model holding cells.
+// It is called by the golem runtime; applications do not call it directly.
 func RuntimeRelationGroupRow[M any](model ModelID, cells ...RuntimeAnalyticsCell) RelationGroupRow[M] {
 	return RelationGroupRow[M]{model: model, cells: runtimeAnalyticsCells(cells)}
 }
@@ -636,6 +914,8 @@ func runtimeAnalyticsCells(values []RuntimeAnalyticsCell) map[string]readCell {
 	return result
 }
 
+// AnalyticsOperation identifies the kind of request a FrozenAnalyticsRequest
+// holds: an aggregate, a group request, or a relation group request.
 type AnalyticsOperation uint8
 
 const (
@@ -644,6 +924,9 @@ const (
 	AnalyticsRelationGroupBy
 )
 
+// FrozenAnalyticsTerm is the validated identity of a dimension or measure.
+// Operator is zero for a dimension, Field is zero for a row count, and
+// RelationName and RelationPath are set only for a relation dimension.
 type FrozenAnalyticsTerm struct {
 	Model        ModelID
 	Field        FieldID
@@ -652,14 +935,22 @@ type FrozenAnalyticsTerm struct {
 	RelationPath []RelationID
 }
 
+// RuntimeAnalyticsTermKey returns the key that identifies term's cell within an
+// analytics result. It is called by the golem runtime; applications do not call
+// it directly.
 func RuntimeAnalyticsTermKey(term FrozenAnalyticsTerm) string {
 	return aggregateIdentity{model: term.Model, field: term.Field, operator: term.Operator, relation: term.RelationName, path: term.RelationPath}.key()
 }
 
+// FrozenAnalyticsOrder is one validated ordering term of a group request.
 type FrozenAnalyticsOrder struct {
 	Term       FrozenAnalyticsTerm
 	Descending bool
 }
+
+// FrozenGroupPredicate is one validated node of a group filter. A comparison
+// node carries Term, Operator, Value and Mode; an And, Or or Not node carries
+// Children.
 type FrozenGroupPredicate struct {
 	Kind     uint8
 	Term     FrozenAnalyticsTerm
@@ -668,6 +959,10 @@ type FrozenGroupPredicate struct {
 	Mode     FrozenComparisonMode
 	Children []FrozenGroupPredicate
 }
+
+// FrozenAnalyticsRequest is the validated form of an aggregate, group or
+// relation group request, produced by RuntimeFreezeAggregateRequest,
+// RuntimeFreezeGroupRequest or RuntimeFreezeRelationGroupRequest.
 type FrozenAnalyticsRequest struct {
 	operation            AnalyticsOperation
 	model                ModelID
@@ -678,26 +973,41 @@ type FrozenAnalyticsRequest struct {
 	take, skip           *int
 }
 
+// Operation returns the kind of request.
 func (r FrozenAnalyticsRequest) Operation() AnalyticsOperation { return r.operation }
-func (r FrozenAnalyticsRequest) ModelID() ModelID              { return r.model }
+
+// ModelID returns the model the request reads.
+func (r FrozenAnalyticsRequest) ModelID() ModelID { return r.model }
+
+// Where returns the row filter and true, or false when the request has none.
 func (r FrozenAnalyticsRequest) Where() (FrozenPredicate, bool) {
 	if r.where == nil {
 		return FrozenPredicate{}, false
 	}
 	return *r.where, true
 }
+
+// Dimensions returns a copy of the grouping dimensions in the order given. It
+// is empty for an aggregate request.
 func (r FrozenAnalyticsRequest) Dimensions() []FrozenAnalyticsTerm {
 	return cloneFrozenAnalyticsTerms(r.dimensions)
 }
+
+// Measures returns a copy of the measures in the order given.
 func (r FrozenAnalyticsRequest) Measures() []FrozenAnalyticsTerm {
 	return cloneFrozenAnalyticsTerms(r.measures)
 }
+
+// Having returns a copy of the group filter and true, or false when the request
+// has none.
 func (r FrozenAnalyticsRequest) Having() (FrozenGroupPredicate, bool) {
 	if r.having == nil {
 		return FrozenGroupPredicate{}, false
 	}
 	return cloneFrozenGroupPredicate(*r.having), true
 }
+
+// OrderBy returns a copy of the ordering terms in the order given.
 func (r FrozenAnalyticsRequest) OrderBy() []FrozenAnalyticsOrder {
 	result := make([]FrozenAnalyticsOrder, len(r.orders))
 	for index, order := range r.orders {
@@ -706,12 +1016,17 @@ func (r FrozenAnalyticsRequest) OrderBy() []FrozenAnalyticsOrder {
 	}
 	return result
 }
+
+// Take returns the group limit and true, or false when none was set.
 func (r FrozenAnalyticsRequest) Take() (int, bool) {
 	if r.take == nil {
 		return 0, false
 	}
 	return *r.take, true
 }
+
+// Skip returns the number of groups to skip and true, or false when none was
+// set.
 func (r FrozenAnalyticsRequest) Skip() (int, bool) {
 	if r.skip == nil {
 		return 0, false
@@ -719,6 +1034,9 @@ func (r FrozenAnalyticsRequest) Skip() (int, bool) {
 	return *r.skip, true
 }
 
+// RuntimeFreezeAggregateRequest validates request and returns its frozen form,
+// failing with any error recorded while it was built. It is called by the golem
+// runtime; applications do not call it directly.
 func RuntimeFreezeAggregateRequest[M any](request AggregateRequest[M]) (FrozenAnalyticsRequest, error) {
 	if request.err != nil {
 		return FrozenAnalyticsRequest{}, request.err
@@ -736,9 +1054,17 @@ func RuntimeFreezeAggregateRequest[M any](request AggregateRequest[M]) (FrozenAn
 	}
 	return result, nil
 }
+
+// RuntimeFreezeGroupRequest validates request and returns its frozen form,
+// failing with any error recorded while it was built. It is called by the golem
+// runtime; applications do not call it directly.
 func RuntimeFreezeGroupRequest[M any](request GroupRequest[M]) (FrozenAnalyticsRequest, error) {
 	return freezeGroupRequest(request, AnalyticsGroupBy)
 }
+
+// RuntimeFreezeRelationGroupRequest validates request and returns its frozen
+// form, failing with any error recorded while it was built. It is called by the
+// golem runtime; applications do not call it directly.
 func RuntimeFreezeRelationGroupRequest[M any](request RelationGroupRequest[M]) (FrozenAnalyticsRequest, error) {
 	return freezeGroupRequest(request.request, AnalyticsRelationGroupBy)
 }

@@ -47,44 +47,156 @@ import (
 // Config contains application infrastructure and generated artifacts. P is the
 // application's authenticated principal type; A is the actor type consumed by
 // model policy methods.
+//
+// Applications normally do not build a Config directly. The generated package's
+// Open takes a generated Config[P] and forwards its fields here, filling
+// ExtensionBindings, Bundle, Bindings, Descriptors, EventRegistry and
+// EventFactories from generated code. Open validates the whole value and
+// returns an error instead of an App when any field is missing or inconsistent.
 type Config[P, A any] struct {
-	ExtensionBindings       golem.RuntimeExtensionBindings
-	Database                *providerapi.Database
-	Embeddings              embedding.Registry
-	Bundle                  golem.SchemaBundle
-	Bindings                golem.ApplicationBindings[A]
-	Descriptors             golem.ApplicationDescriptors
-	ReadLimits              ReadLimits
-	MutationLimits          MutationLimits
-	AnalyticsLimits         AnalyticsLimits
-	EventRegistry           golem.EventRegistry
-	EventFactories          EventFactoryRegistry
-	EventLimits             events.Limits
-	EventTransport          events.EventTransport
+	// ExtensionBindings binds the extension methods the schema declares on
+	// receiver types to the application's receiver values. Generated Open fills
+	// it from the generated Config's Extensions field. Open refuses with
+	// P5_EXTENSION_BINDING when it does not cover the declared receivers.
+	ExtensionBindings golem.RuntimeExtensionBindings
+	// Database is the verified database handle the application runs on. It is
+	// required. Its connection pool must be idle while Open runs, and Open
+	// restores the pool settings the handle was opened with before checking
+	// schema, migrations and provider capabilities.
+	Database *providerapi.Database
+	// Embeddings maps each embedding space named by a semantic index to its
+	// provider. Every space used by the schema must be present with the
+	// generated dimensions, or Open fails with P9_SEMANTIC_CONFIG. The zero
+	// value is an empty registry, which is valid when the schema declares no
+	// semantic index.
+	Embeddings embedding.Registry
+	// Bundle is the generated schema bundle. Generated Open fills it.
+	Bundle golem.SchemaBundle
+	// Bindings holds the generated policy, hook and operation bindings for
+	// actor type A. Generated Open fills it. It must come from the same
+	// generation as Bundle and Descriptors, or Open fails with
+	// P3_RUNTIME_GENERATION.
+	Bindings golem.ApplicationBindings[A]
+	// Descriptors holds the generated model descriptors. Generated Open fills
+	// it. It must come from the same generation as Bundle and Bindings.
+	Descriptors golem.ApplicationDescriptors
+	// ReadLimits bounds each read. The zero value selects the defaults described
+	// on ReadLimits.
+	ReadLimits ReadLimits
+	// MutationLimits bounds each mutation transaction. The zero value selects
+	// the defaults described on MutationLimits.
+	MutationLimits MutationLimits
+	// AnalyticsLimits bounds aggregate, group and scoped queries. The zero value
+	// selects the defaults described on AnalyticsLimits.
+	AnalyticsLimits AnalyticsLimits
+	// EventRegistry describes the generated event models. Generated Open fills
+	// it. It must be empty when no model enables Subscriptions and must match
+	// the subscription-enabled models otherwise.
+	EventRegistry golem.EventRegistry
+	// EventFactories builds typed events for the subscription-enabled models.
+	// Generated Open fills it under the same rules as EventRegistry.
+	EventFactories EventFactoryRegistry
+	// EventLimits bounds the event publisher, subscriptions and encoded event
+	// sizes. Zero fields select the defaults of the events package. A positive
+	// MaxSubscriptionsPerPrincipal requires SubscriptionPrincipalKey.
+	EventLimits events.Limits
+	// EventTransport delivers published events to subscribers. It is required
+	// when any model enables Subscriptions, and it must report itself
+	// available. A cross-process transport additionally requires PostgreSQL,
+	// runtime binding and a payload limit no lower than
+	// EventLimits.MaxEncodedEventBytes. Open fails with GOLEM_EVENT_CONFIG
+	// otherwise.
+	EventTransport events.EventTransport
+	// EventDependencyEvidence enables the dependency evidence writer: create and
+	// update facts also carry committed relation keys, so streams that depend
+	// on related models can rule out unrelated changes instead of resyncing.
+	// The writer produces outbox facts that older readers cannot decode, so
+	// every publisher, subscriber and restore reader sharing the database must
+	// be updated first. golem.EventReadAfterReady requires it together with a
+	// process-local transport. The default is off. The generated Config exposes
+	// this field only when a model enables Subscriptions.
 	EventDependencyEvidence bool
-	Observer                observe.Observer
-	CDCAdapters             []events.CDCAdapter
-	ReportEventOperator     events.OperatorAudit
-	HistoricalEventBundles  []golem.SchemaBundle
-	AfterCommitError        func(context.Context, golem.AfterCommitFailure)
-	AuditPrincipal          func(P) string
-	ReportScopedQuery       func(context.Context, golem.ScopedAuditRecord)
-	ResolvePrincipal        func(context.Context, P) (A, error)
-	SnapshotPrincipal       func(P) (P, error)
+	// Observer receives runtime observations for opening, reads, mutations,
+	// queue work, events and migrations. Nil disables observation.
+	Observer observe.Observer
+	// CDCAdapters feed changes made outside Golem into the event outbox. They
+	// require a subscription-enabled model, are refused when the schema needs
+	// historical policy evidence that an adapter cannot supply, and run only
+	// while RunEventPublisher runs.
+	CDCAdapters []events.CDCAdapter
+	// ReportEventOperator receives one audit record for each event operator
+	// decision, such as resume, retire and retention. It is required when any
+	// model enables Subscriptions. A panic in it does not change the decision.
+	ReportEventOperator events.OperatorAudit
+	// HistoricalEventBundles supplies the schema bundles of older producer
+	// generations whose outbox facts may still need decoding. Nil means only
+	// the active generation is decoded.
+	HistoricalEventBundles []golem.SchemaBundle
+	// AfterCommitError receives failures of after-commit hooks. The committed
+	// mutation still succeeds. It is required when any after-commit hook is
+	// bound, or Open fails with P4_RUNTIME_CONFIG.
+	AfterCommitError func(context.Context, golem.AfterCommitFailure)
+	// AuditPrincipal returns the identity recorded for a principal in scoped
+	// query audit records. ForPrincipal calls it once per Caller. It is required
+	// when the schema enables scoped reads.
+	AuditPrincipal func(P) string
+	// ReportScopedQuery receives one audit record for each scoped query,
+	// including refused ones. A panic in it is recovered. It is required when
+	// the schema enables scoped reads.
+	ReportScopedQuery func(context.Context, golem.ScopedAuditRecord)
+	// ResolvePrincipal maps an authenticated principal to the actor that model
+	// policies receive. It is required. ForPrincipal and AuthenticatePrincipal
+	// call it on every call; an error is returned as CodeUnauthenticated and is
+	// never treated as system access.
+	ResolvePrincipal func(context.Context, P) (A, error)
+	// SnapshotPrincipal returns an owned copy of a principal that event streams
+	// and invalidation subscriptions keep to resolve the principal again later.
+	// When nil, the principal must be deeply immutable, or opening such a
+	// stream fails with CodeSubscriptionRevalidation.
+	SnapshotPrincipal func(P) (P, error)
 	// SnapshotActor transfers ownership of mutable actor shapes into one stable
 	// caller snapshot shared by policy construction and hooks. When omitted,
 	// ForPrincipal accepts only deeply immutable value actors.
 	SnapshotActor func(A) (A, error)
 	// Queue enables the durable job queue. When omitted, no job storage is
-	// created and every queue entry point refuses with CodeConfigInvalid.
-	Queue                    *QueueConfig
-	QueueFailed              []JobFailed[P, A]
-	PolicyCache              PolicyCacheConfig
-	PolicyCacheKey           func(A) (string, bool)
+	// created and every queue entry point refuses with CodeConfigInvalid. It is
+	// required when the schema declares a semantic index.
+	//
+	// Open clones Queue.Registry, so every job type must be registered before
+	// Open; later registrations are not seen. A handler that needs the
+	// application registers before Open with a closure over the application
+	// variable, which is assigned from Open's result and read only when the
+	// handler runs, for example by calling its System method.
+	Queue *QueueConfig
+	// QueueFailed lists failure callbacks built with OnJobFailed. Each must name
+	// a job type registered in Queue.Registry, at most one per type, and the
+	// list requires Queue. Open refuses violations with CodeConfigInvalid.
+	QueueFailed []JobFailed[P, A]
+	// PolicyCache configures the per-actor policy set cache. The zero value
+	// enables it with the defaults described on PolicyCacheConfig.
+	PolicyCache PolicyCacheConfig
+	// PolicyCacheKey returns the cache key for an actor, or false to build that
+	// actor's policy set without caching. Actors with equal keys share one
+	// policy set, so the key must capture everything the policies read. When
+	// nil and SnapshotActor is nil, an actor made only of booleans, numbers,
+	// strings, and structs, arrays and interfaces of them is keyed by value; any
+	// other actor, or any actor when SnapshotActor is set, is not cached.
+	PolicyCacheKey func(A) (string, bool)
+	// SubscriptionPrincipalKey groups principals for
+	// EventLimits.MaxSubscriptionsPerPrincipal. Returning false exempts that
+	// principal from the limit. It is required when that limit is positive.
 	SubscriptionPrincipalKey func(P) (string, bool)
-	Pages                    *PageConfig[A]
+	// Pages supplies continuation keys and scope for registered page queries.
+	// It is required when the schema registers a PageQuery and refused when it
+	// registers none; Open fails with P6_PAGE_CONFIG in either case. The
+	// generated Config exposes it only when a page query exists.
+	Pages *PageConfig[A]
 }
 
+// App is one opened application runtime, returned by Open. It owns the schema,
+// providers, policy cache, event runtime and job queue for one database and is
+// safe for concurrent use. Open starts no background work; run RunQueueWorker
+// and RunEventPublisher to process jobs and publish events.
 type App[P, A any] struct {
 	eventDependencyEvidence   bool
 	dependencyWriter          [16]byte
@@ -179,16 +291,27 @@ type PreparedRead struct {
 	executor *executionBinding
 }
 
+// ModelID returns the model the prepared read targets.
 func (prepared PreparedRead) ModelID() golem.ModelID {
 	return golem.ModelID(prepared.request.ModelID())
 }
+
+// Operation returns the read operation the prepared read performs.
 func (prepared PreparedRead) Operation() golem.ReadOperation {
 	return externalOperation(prepared.request.Operation())
 }
+
+// IsSystem reports whether the read was prepared by a System capability and so
+// carries no caller policy.
 func (prepared PreparedRead) IsSystem() bool { return prepared.system }
 
 // Open validates the complete generated artifact graph, fingerprints, provider
-// selection, and live provider capabilities before publishing an App.
+// selection, and live provider capabilities before publishing an App. ctx and
+// config.Database are required, and the database pool must be idle. Open
+// refuses a schema, migration ledger or managed tables that do not match the
+// generated bundle. When Queue is set it creates the job storage if absent, and
+// when the schema declares semantic indexes it may enqueue index jobs. It
+// starts no background work.
 func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A], resultErr error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("P3_RUNTIME_CONFIG: context and database are required")
@@ -565,6 +688,10 @@ func (app *App[P, A]) policySet(actor A) (*policyruntime.Set, error) {
 	return app.policyCache.get(key, build)
 }
 
+// InvalidatePolicies drops every cached policy set and ends every open event
+// stream with CodeSubscriptionResync and reason POLICY_CHANGED, so later callers
+// and replacement streams use current policies. Call it after changing data or
+// code that policies depend on. It is a no-op on a nil App.
 func (app *App[P, A]) InvalidatePolicies() {
 	if app == nil {
 		return
@@ -599,6 +726,9 @@ func (app *App[P, A]) resolveActor(ctx context.Context, principal P) (A, error) 
 	return actor, nil
 }
 
+// System returns the unrestricted capability for app. Reads and writes through it
+// apply no caller policy and run no caller hooks. A nil App yields a zero System
+// whose operations fail.
 func (app *App[P, A]) System() System[P, A] {
 	if app == nil {
 		return System[P, A]{}
@@ -631,6 +761,8 @@ func (caller *Caller[P, A]) Prepare(request golem.FrozenReadRequest) (PreparedRe
 	return PreparedRead{request: bound, policies: caller.policies, executor: caller.executor}, nil
 }
 
+// Prepare binds a read request to the schema without caller policy. It performs
+// no SQL. An invalid request is refused with CodeBadUserInput.
 func (system System[P, A]) Prepare(request golem.FrozenReadRequest) (PreparedRead, error) {
 	if system.app == nil {
 		return PreparedRead{}, fmt.Errorf("P3_RUNTIME_SYSTEM: system capability is unavailable")
@@ -700,6 +832,7 @@ func CallerExecuteFrozenRead[P, A any](ctx context.Context, caller *Caller[P, A]
 	return rows, nil
 }
 
+// ExecuteFrozenRead is the method form of CallerExecuteFrozenRead.
 func (caller *Caller[P, A]) ExecuteFrozenRead(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
 	return CallerExecuteFrozenRead(ctx, caller, request)
 }
@@ -752,6 +885,8 @@ func CallerFindMany[P, A, M any](ctx context.Context, caller *Caller[P, A], desc
 	return rows, nil
 }
 
+// SystemFindMany is the unrestricted form of CallerFindMany: it applies no caller
+// policy and runs no read hooks. Generated system model clients call it.
 func SystemFindMany[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (resultRows []golem.Row[M], resultErr error) {
 	ctx, observation := beginExecutionObservation(ctx, system.app, system.executor, descriptor.Metadata().ModelID(), observe.KindRead, observe.OperationReadFindMany)
 	defer func() { finishObservation(observation, resultErr) }()
@@ -766,6 +901,10 @@ func SystemFindMany[P, A, M any](ctx context.Context, system System[P, A], descr
 	return executeRows(ctx, system.app, prepared, descriptor)
 }
 
+// CallerFindFirst returns the first row of the model in descriptor that caller
+// may read and options select, and whether one was found. Caller policy and read
+// hooks apply. Generated model clients call it; application code normally calls
+// the client's FindFirst.
 func CallerFindFirst[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (resultRow golem.Row[M], resultFound bool, resultErr error) {
 	if caller == nil || caller.app == nil {
 		return golem.Row[M]{}, false, golem.RuntimeReadError(golem.CodeUnauthenticated, "findFirst", descriptor.Metadata().ModelID(), golem.FieldID{}, "caller execution is unavailable", nil)
@@ -793,6 +932,8 @@ func CallerFindFirst[P, A, M any](ctx context.Context, caller *Caller[P, A], des
 	return row, found, nil
 }
 
+// SystemFindFirst is the unrestricted form of CallerFindFirst: it applies no
+// caller policy and runs no read hooks.
 func SystemFindFirst[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (resultRow golem.Row[M], resultFound bool, resultErr error) {
 	ctx, observation := beginExecutionObservation(ctx, system.app, system.executor, descriptor.Metadata().ModelID(), observe.KindRead, observe.OperationReadFindFirst)
 	defer func() { finishObservation(observation, resultErr) }()
@@ -811,6 +952,9 @@ func SystemFindFirst[P, A, M any](ctx context.Context, system System[P, A], desc
 	return rows[0], true, nil
 }
 
+// CallerFindUnique returns the row selector identifies if caller may read it.
+// Caller policy and read hooks apply. It fails with CodeNotFound when no readable
+// row matches. Generated model clients call it.
 func CallerFindUnique[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], selector golem.UniqueSelectorValue[M], options ...golem.ReadOption[M]) (resultRow golem.Row[M], resultErr error) {
 	_, resultRow, resultErr = callerFindUniqueExecuted(ctx, caller, descriptor, selector, options...)
 	return resultRow, resultErr
@@ -843,6 +987,9 @@ func callerFindUniquePreparedExecuted[P, A, M any](ctx context.Context, caller *
 	return executed, row, prepared, nil
 }
 
+// SystemFindUnique is the unrestricted form of CallerFindUnique: it applies no
+// caller policy and runs no read hooks. It fails with CodeNotFound when no row
+// matches.
 func SystemFindUnique[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], selector golem.UniqueSelectorValue[M], options ...golem.ReadOption[M]) (resultRow golem.Row[M], resultErr error) {
 	_, resultRow, resultErr = systemFindUniqueExecuted(ctx, system, descriptor, selector, options...)
 	return resultRow, resultErr
@@ -875,6 +1022,8 @@ func systemFindUniquePreparedExecuted[P, A, M any](ctx context.Context, system S
 	return executed, row, prepared, nil
 }
 
+// CallerCount returns the number of rows caller may read that match options.
+// Generated model clients call it.
 func CallerCount[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (result int64, resultErr error) {
 	if caller == nil || caller.app == nil {
 		return 0, golem.RuntimeReadError(golem.CodeUnauthenticated, "count", descriptor.Metadata().ModelID(), golem.FieldID{}, "caller execution is unavailable", nil)
@@ -890,6 +1039,7 @@ func CallerCount[P, A, M any](ctx context.Context, caller *Caller[P, A], descrip
 	return executePreparedCount(ctx, caller.app, prepared)
 }
 
+// SystemCount is the unrestricted form of CallerCount.
 func SystemCount[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (result int64, resultErr error) {
 	ctx, observation := beginExecutionObservation(ctx, system.app, system.executor, descriptor.Metadata().ModelID(), observe.KindRead, observe.OperationReadCount)
 	defer func() { finishObservation(observation, resultErr) }()

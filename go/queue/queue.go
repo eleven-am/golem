@@ -367,22 +367,38 @@ func (pending Pending) MaxAttempts() int { return pending.maxAttempts }
 
 // Limits bound one worker. Zero-valued fields take the package defaults.
 type Limits struct {
+	// Concurrency is the most handlers this worker runs at once. Default 4;
+	// it must exceed ReservedInteractive. ReconfigureQueue can change it live.
 	Concurrency int
 	// ReservedInteractive keeps this many local slots unavailable to Normal
 	// admissions. Zero reserves none; it must be less than Concurrency.
 	// Reservation neither preempts work nor reserves shared resource capacity.
 	ReservedInteractive int
-	ClaimBatch          int
-	LeaseDuration       time.Duration
-	PollInterval        time.Duration
-	ShutdownGrace       time.Duration
+	// ClaimBatch is the most jobs the worker claims in one store call.
+	// Default 16, at most 256. ReconfigureQueue can change it live.
+	ClaimBatch int
+	// LeaseDuration is how long a claim leases a job; the worker renews the
+	// lease every third of it while the handler runs, and once it expires
+	// another worker may claim the job as a new attempt. Default 30s, within
+	// 1s..10m.
+	LeaseDuration time.Duration
+	// PollInterval is how long an idle worker waits before claiming again,
+	// and the base of its backoff after a store failure. Default 250ms, at
+	// most 24h.
+	PollInterval time.Duration
+	// ShutdownGrace is how long running handlers get to finish after the
+	// worker's context ends, before they are cancelled. Default 15s.
+	ShutdownGrace time.Duration
 	// AbandonGrace is how long the worker waits for a handler to return after
 	// cancelling it, on shutdown and on a per-type Timeout. Go cannot kill a
 	// goroutine: once the grace elapses the worker stops waiting and records
 	// the durable outcome while the handler may still be running, so an
 	// abandoned timed-out job can execute concurrently with its own retry.
 	// Handlers that must not run twice have to honour their context.
-	AbandonGrace    time.Duration
+	AbandonGrace time.Duration
+	// MaxPayloadBytes is the largest marshalled payload Enqueue accepts;
+	// a larger one fails with CodePayloadInvalid. Default and ceiling
+	// MaximumPayloadBytes (1 MiB).
 	MaxPayloadBytes int
 	// RetentionAge is how long a terminal job row survives automatic
 	// retention. It bounds only succeeded, failed and canceled rows; live work
@@ -392,7 +408,9 @@ type Limits struct {
 	// RetentionDisabled turns it off entirely and keeps every terminal row
 	// until an operator calls RunRetention.
 	RetentionEvery time.Duration
-	RetentionRows  int
+	// RetentionRows is the most terminal job rows one automatic retention
+	// pass deletes. Default 256, at most MaximumRetentionRows (4096).
+	RetentionRows int
 }
 
 // DefaultLimits returns the documented worker defaults. Automatic retention is

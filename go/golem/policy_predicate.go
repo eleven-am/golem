@@ -126,6 +126,8 @@ const (
 	frozenOperatorJSONArrayEndsWith    = FrozenOperatorJSONArrayEndsWith
 )
 
+// FrozenComparisonMode records how a frozen string comparison treats letter
+// case: exactly, or ignoring ASCII case.
 type FrozenComparisonMode uint8
 
 const (
@@ -133,6 +135,8 @@ const (
 	FrozenComparisonASCIIInsensitive FrozenComparisonMode = 2
 )
 
+// FrozenOperandKind is the shape of a frozen operand: none, one value, many
+// values, a Boolean flag, or a JSON null sentinel.
 type FrozenOperandKind uint8
 
 const (
@@ -143,6 +147,8 @@ const (
 	FrozenOperandJSONNull FrozenOperandKind = 5
 )
 
+// FrozenValueKind is the type of one frozen operand value. FrozenValueView
+// reports it through Kind.
 type FrozenValueKind uint8
 
 const (
@@ -162,6 +168,9 @@ const (
 	FrozenValueJSON     FrozenValueKind = 14
 )
 
+// FrozenJSONNullKind identifies the null sentinel of a JSON operand:
+// FrozenJSONDbNull for DBNull, FrozenJSONDocumentNull for JSONNull, and
+// FrozenJSONAnyNull for AnyNull.
 type FrozenJSONNullKind uint8
 
 const (
@@ -170,6 +179,8 @@ const (
 	FrozenJSONAnyNull      FrozenJSONNullKind = 3
 )
 
+// FrozenAction is the action a frozen policy rule governs: read, create,
+// update or delete.
 type FrozenAction uint8
 
 const (
@@ -179,6 +190,7 @@ const (
 	FrozenActionDelete FrozenAction = 4
 )
 
+// FrozenEffect is whether a frozen policy rule grants or denies its action.
 type FrozenEffect uint8
 
 const (
@@ -202,7 +214,10 @@ type FrozenRelationRef struct {
 	relation RelationID
 }
 
-func (reference FrozenRelationRef) FieldID() FieldID       { return reference.field }
+// FieldID returns the relation field.
+func (reference FrozenRelationRef) FieldID() FieldID { return reference.field }
+
+// RelationID returns the relation's identity.
 func (reference FrozenRelationRef) RelationID() RelationID { return reference.relation }
 
 // FrozenJSONPathView is reserved by the public seam even while JSON policy
@@ -248,6 +263,8 @@ type FrozenOperandView interface {
 	JSONNull() (FrozenJSONNullKind, bool)
 }
 
+// FrozenPredicateView is a read-only view of a FrozenPredicate: its encoding
+// version, root model, root condition and canonical bytes. It is sealed.
 type FrozenPredicateView interface {
 	sealedFrozenPredicateView()
 	Version() uint16
@@ -256,6 +273,9 @@ type FrozenPredicateView interface {
 	CanonicalBytes() []byte
 }
 
+// FrozenConditionView is a read-only view of one node of a frozen predicate.
+// Kind and Operator say which accessors carry data; FieldID, Relation and
+// FactName report false when the node has none. It is sealed.
 type FrozenConditionView interface {
 	sealedFrozenConditionView()
 	Kind() FrozenConditionKind
@@ -269,6 +289,10 @@ type FrozenConditionView interface {
 	FactName() (string, bool)
 }
 
+// FrozenRuleView is a read-only view of one frozen policy rule: its action,
+// effect and model, its condition (absent when the rule is unconditional), the
+// fields it covers (modelWide when it covers every field), and its position.
+// It is sealed.
 type FrozenRuleView interface {
 	sealedFrozenRuleView()
 	Action() FrozenAction
@@ -280,6 +304,9 @@ type FrozenRuleView interface {
 	Position() uint32
 }
 
+// FrozenPolicyView is a read-only view of a FrozenPolicy: its encoding
+// version, model, rules, named facts, fact scope with its generated binding,
+// and canonical bytes. It is sealed.
 type FrozenPolicyView interface {
 	sealedFrozenPolicyView()
 	Version() uint16
@@ -515,6 +542,7 @@ func scalarValueAny(value any) frozenValue {
 	}
 }
 
+// FreezeErrorCode classifies why a predicate or policy could not be frozen.
 type FreezeErrorCode string
 
 const (
@@ -526,6 +554,9 @@ const (
 	FreezeInvalidRule      FreezeErrorCode = "P2_FREEZE_INVALID_RULE"
 )
 
+// FreezeError reports a predicate or policy that could not be frozen. When
+// HasRule is true the failure belongs to the rule at RulePosition. Detail
+// describes the failure.
 type FreezeError struct {
 	Code         FreezeErrorCode
 	RulePosition uint32
@@ -533,6 +564,8 @@ type FreezeError struct {
 	Detail       string
 }
 
+// Error returns the code, the rule position when there is one, and the detail.
+// A nil *FreezeError returns the empty string.
 func (failure *FreezeError) Error() string {
 	if failure == nil {
 		return ""
@@ -554,6 +587,10 @@ type FrozenPredicate struct {
 	canonical []byte
 }
 
+// Freeze validates the predicate for root's model and returns its immutable,
+// canonically encoded form. It fails with a *FreezeError when the descriptor
+// has a zero identity or the predicate is invalid, for example a zero
+// predicate or an unsupported operand.
 func (predicate Predicate[M]) Freeze(root ModelDescriptor[M]) (FrozenPredicate, error) {
 	model := root.Metadata().ModelID()
 	return predicate.freezeForModel(model)
@@ -574,11 +611,16 @@ func (predicate Predicate[M]) freezeForModel(model ModelID) (FrozenPredicate, er
 	return FrozenPredicate{rootModel: model, root: condition, canonical: canonical}, nil
 }
 
+// View returns a read-only view of the predicate.
 func (predicate FrozenPredicate) View() FrozenPredicateView {
 	return frozenPredicateView{predicate: predicate}
 }
 
+// Version returns the encoding version of the predicate, which is higher when
+// it references named facts.
 func (predicate FrozenPredicate) Version() uint16 { return frozenPredicateVersion(predicate.root) }
+
+// CanonicalBytes returns a copy of the predicate's canonical encoding.
 func (predicate FrozenPredicate) CanonicalBytes() []byte {
 	return append([]byte(nil), predicate.canonical...)
 }
@@ -1111,6 +1153,8 @@ type frozenRule struct {
 	rowOnly       bool
 }
 
+// FrozenPolicy is the immutable, canonically encoded policy of one model,
+// produced by Rules.Freeze. Generated policy factories return it.
 type FrozenPolicy struct {
 	facts        []frozenFact
 	scope        *frozenCondition
@@ -1122,6 +1166,10 @@ type FrozenPolicy struct {
 	aggregates   []frozenOperationRules
 }
 
+// Freeze snapshots the rules, facts and scope declared so far and returns them
+// as the frozen policy of model. Generated policy factories call it after
+// DefinePolicy. It fails with a *FreezeError for a nil builder, a zero model,
+// or an invalid rule, fact, scope or template binding.
 func (rules *Rules[M]) Freeze(model ModelID) (FrozenPolicy, error) {
 	if rules == nil {
 		return FrozenPolicy{}, freezeFailure(FreezeInvalidRule, "nil rules builder")
@@ -1259,7 +1307,11 @@ func validEffect(effect FrozenEffect) bool {
 	return effect == FrozenEffectGrant || effect == FrozenEffectDeny
 }
 
+// View returns a read-only view of the policy.
 func (policy FrozenPolicy) View() FrozenPolicyView { return frozenPolicyView{policy: policy} }
+
+// Version returns the encoding version of the policy, which is higher when it
+// has named facts or a generated scope binding.
 func (policy FrozenPolicy) Version() uint16 {
 	if policy.scopeBinding != nil {
 		return frozenTemplatePolicyVersion
@@ -1269,6 +1321,8 @@ func (policy FrozenPolicy) Version() uint16 {
 	}
 	return frozenPolicyVersion
 }
+
+// CanonicalBytes returns a copy of the policy's canonical encoding.
 func (policy FrozenPolicy) CanonicalBytes() []byte {
 	return append([]byte(nil), policy.canonical...)
 }
