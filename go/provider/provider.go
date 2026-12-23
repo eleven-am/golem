@@ -12,6 +12,9 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+// Feature names a database capability that a provider proved when it opened
+// the database, such as advisory locks. Golem checks for the features a schema
+// or runtime behavior needs; read them from Capabilities.Features.
 type Feature string
 
 const (
@@ -27,24 +30,35 @@ const (
 	FeatureAnalyticsExact   Feature = "analytics-exact.v1"
 )
 
+// Version is a database server or library version.
 type Version struct {
 	Major uint32
 	Minor uint32
 	Patch uint32
 }
 
+// Capabilities is what a provider proved about an open database: its
+// provider, server version and features. It is an immutable snapshot.
 type Capabilities struct {
 	provider golem.Provider
 	version  Version
 	features []Feature
 }
 
+// Provider returns the database provider.
 func (value Capabilities) Provider() golem.Provider { return value.provider }
-func (value Capabilities) ServerVersion() Version   { return value.version }
+
+// ServerVersion returns the version of the database server or SQLite library.
+func (value Capabilities) ServerVersion() Version { return value.version }
+
+// Features returns a copy of the proved features, sorted and without
+// duplicates.
 func (value Capabilities) Features() []Feature {
 	return append([]Feature(nil), value.features...)
 }
 
+// PoolStatus reports the connection-pool settings a provider applied when it
+// opened the database. Zero for a duration means no limit.
 type PoolStatus struct {
 	maximumOpen               int
 	maximumIdle               int
@@ -52,11 +66,19 @@ type PoolStatus struct {
 	connectionMaximumIdleTime time.Duration
 }
 
+// MaximumOpen returns the most open connections the pool allows.
 func (value PoolStatus) MaximumOpen() int { return value.maximumOpen }
+
+// MaximumIdle returns the most idle connections the pool keeps.
 func (value PoolStatus) MaximumIdle() int { return value.maximumIdle }
+
+// ConnectionMaximumLifetime returns how long a connection may be reused.
 func (value PoolStatus) ConnectionMaximumLifetime() time.Duration {
 	return value.connectionMaximumLifetime
 }
+
+// ConnectionMaximumIdleTime returns how long a connection may sit idle before
+// it is closed.
 func (value PoolStatus) ConnectionMaximumIdleTime() time.Duration {
 	return value.connectionMaximumIdleTime
 }
@@ -67,10 +89,12 @@ func (value PoolStatus) ConnectionMaximumIdleTime() time.Duration {
 // this distinct public type.
 type Database providerhandle.Database
 
+// Provider returns the database's provider, golem.SQLite or golem.PostgreSQL.
 func (database *Database) Provider() golem.Provider {
 	return (*providerhandle.Database)(database).Provider()
 }
 
+// Capabilities returns what the provider proved about the database at Open.
 func (database *Database) Capabilities() Capabilities {
 	internal := (*providerhandle.Database)(database).Capabilities()
 	version := internal.ServerVersion()
@@ -86,6 +110,7 @@ func (database *Database) Capabilities() Capabilities {
 	}
 }
 
+// Pool returns the connection-pool settings in effect.
 func (database *Database) Pool() PoolStatus {
 	internal := (*providerhandle.Database)(database).Pool()
 	return PoolStatus{
@@ -103,10 +128,15 @@ func (database *Database) UnsafeSQLX() *sqlx.DB {
 	return (*providerhandle.Database)(database).UnsafeSQLX()
 }
 
+// Close closes the database and its connection pool. It is safe to call more
+// than once; every call
+// returns the first call's result, an error with CodeClose when closing
+// failed. A nil Database closes without error.
 func (database *Database) Close() error {
 	return (*providerhandle.Database)(database).Close()
 }
 
+// Code classifies a provider failure. Read it from an error with CodeOf.
 type Code string
 
 const (
@@ -123,6 +153,8 @@ const (
 	CodeRestorePublished Code = "PROVIDER_RESTORE_PUBLISHED"
 )
 
+// CodeOf returns the provider Code carried by err, and false when err is not a
+// provider failure.
 func CodeOf(err error) (Code, bool) {
 	code, ok := providerhandle.CodeOf(err)
 	if !ok {
@@ -131,4 +163,7 @@ func CodeOf(err error) (Code, bool) {
 	return Code(code), true
 }
 
+// Tooling is a provider's migration and schema backend for the golem command.
+// Obtain one from a provider's tooling package, such as sqlite/tooling.New;
+// applications do not use it at run time.
 type Tooling tooling.Handle

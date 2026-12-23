@@ -14,16 +14,28 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// Config configures New.
 type Config struct {
-	MeterProvider  metric.MeterProvider
+	// MeterProvider supplies the meter for Golem's metrics. It is required.
+	MeterProvider metric.MeterProvider
+	// TracerProvider supplies the tracer for Golem's spans. It is required.
 	TracerProvider trace.TracerProvider
-	QueueCapacity  int
+	// QueueCapacity is the number of observations queued for export. Zero
+	// means observe.DefaultQueueCapacity; otherwise it must be between 1 and
+	// observe.MaximumQueueCapacity.
+	QueueCapacity int
 }
 
+// Adapter is an observe.Observer that records each observation as one span
+// and a fixed set of metrics. It queues observations and exports them on a
+// background goroutine, so it never blocks Golem.
 type Adapter struct {
 	dispatcher *observe.Dispatcher
 }
 
+// New returns an Adapter that exports through config's providers. It fails
+// when a provider is nil, QueueCapacity is out of range, or the meter cannot
+// create the instruments. Call Shutdown to stop it.
 func New(config Config) (*Adapter, error) {
 	if config.MeterProvider == nil || config.TracerProvider == nil {
 		return nil, errors.New("GOLEM_OBSERVE_OTEL_CONFIG: meter and tracer providers are required")
@@ -39,12 +51,15 @@ func New(config Config) (*Adapter, error) {
 	return &Adapter{dispatcher: dispatcher}, nil
 }
 
+// ObserveGolem queues value for export without blocking; it is dropped and
+// counted in Dropped when the queue is full or the adapter has shut down.
 func (adapter *Adapter) ObserveGolem(ctx context.Context, value observe.Observation) {
 	if adapter != nil {
 		adapter.dispatcher.ObserveGolem(ctx, value)
 	}
 }
 
+// Dropped returns the number of observations dropped so far.
 func (adapter *Adapter) Dropped() uint64 {
 	if adapter == nil {
 		return 0
@@ -52,6 +67,9 @@ func (adapter *Adapter) Dropped() uint64 {
 	return adapter.dispatcher.Dropped()
 }
 
+// Shutdown stops the adapter as observe.Dispatcher.Shutdown does: queued
+// observations not yet exported are dropped. It does not shut down the
+// providers.
 func (adapter *Adapter) Shutdown(ctx context.Context) error {
 	if adapter == nil {
 		return nil
