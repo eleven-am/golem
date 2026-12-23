@@ -8,6 +8,9 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 )
 
+// ReadScope is a read-only view of one caller, handed to generated computed-field
+// resolvers. Reads through it run as that caller and stop when the scope is
+// closed or its context ends.
 type ReadScope[P, A any] struct {
 	caller *Caller[P, A]
 	ctx    context.Context
@@ -15,6 +18,9 @@ type ReadScope[P, A any] struct {
 	usage  *usageGate
 }
 
+// NewReadScope opens a read scope for caller bound to ctx. It fails when caller
+// is not an authorized execution or ctx is done. It is called by generated code;
+// applications do not call it directly.
 func NewReadScope[P, A any](ctx context.Context, caller *Caller[P, A]) (*ReadScope[P, A], error) {
 	if ctx == nil || caller == nil || caller.app == nil || caller.policies == nil || caller.executor == nil || caller.execution == 0 {
 		return nil, fmt.Errorf("computed read scope requires an authorized caller and execution context")
@@ -30,6 +36,8 @@ func newReadScope[P, A any](ctx context.Context, caller *Caller[P, A]) *ReadScop
 	return &ReadScope[P, A]{caller: caller, ctx: owned, cancel: cancel, usage: (&usageGate{}).init()}
 }
 
+// Close ends the scope: reads in progress are cancelled and later reads fail. It
+// is safe to call more than once and on a nil scope.
 func (scope *ReadScope[P, A]) Close() {
 	if scope == nil {
 		return
@@ -62,6 +70,7 @@ func (scope *ReadScope[P, A]) acquire(ctx context.Context) (context.Context, fun
 	return owned, func() { stop(); cancel(); scope.usage.leave() }, nil
 }
 
+// ReadScopeFindMany is CallerFindMany run through scope.
 func ReadScopeFindMany[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) ([]golem.Row[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -71,6 +80,7 @@ func ReadScopeFindMany[P, A, M any](ctx context.Context, scope *ReadScope[P, A],
 	return CallerFindMany(ctx, scope.caller, descriptor, options...)
 }
 
+// ReadScopeFindFirst is CallerFindFirst run through scope.
 func ReadScopeFindFirst[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (golem.Row[M], bool, error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -80,6 +90,7 @@ func ReadScopeFindFirst[P, A, M any](ctx context.Context, scope *ReadScope[P, A]
 	return CallerFindFirst(ctx, scope.caller, descriptor, options...)
 }
 
+// ReadScopeFindUnique is CallerFindUnique run through scope.
 func ReadScopeFindUnique[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], selector golem.UniqueSelectorValue[M], options ...golem.ReadOption[M]) (golem.Row[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -89,6 +100,7 @@ func ReadScopeFindUnique[P, A, M any](ctx context.Context, scope *ReadScope[P, A
 	return CallerFindUnique(ctx, scope.caller, descriptor, selector, options...)
 }
 
+// ReadScopeCount is CallerCount run through scope.
 func ReadScopeCount[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (int64, error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -98,6 +110,7 @@ func ReadScopeCount[P, A, M any](ctx context.Context, scope *ReadScope[P, A], de
 	return CallerCount(ctx, scope.caller, descriptor, options...)
 }
 
+// ReadScopeAggregate is CallerAggregate run through scope.
 func ReadScopeAggregate[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], request golem.AggregateRequest[M]) (golem.AggregateResult[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -107,6 +120,7 @@ func ReadScopeAggregate[P, A, M any](ctx context.Context, scope *ReadScope[P, A]
 	return CallerAggregate(ctx, scope.caller, descriptor, request)
 }
 
+// ReadScopeGroupBy is CallerGroupBy run through scope.
 func ReadScopeGroupBy[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], request golem.GroupRequest[M]) ([]golem.GroupRow[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -116,6 +130,7 @@ func ReadScopeGroupBy[P, A, M any](ctx context.Context, scope *ReadScope[P, A], 
 	return CallerGroupBy(ctx, scope.caller, descriptor, request)
 }
 
+// ReadScopeRelationGroupBy is CallerRelationGroupBy run through scope.
 func ReadScopeRelationGroupBy[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], request golem.RelationGroupRequest[M]) ([]golem.RelationGroupRow[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -125,6 +140,7 @@ func ReadScopeRelationGroupBy[P, A, M any](ctx context.Context, scope *ReadScope
 	return CallerRelationGroupBy(ctx, scope.caller, descriptor, request)
 }
 
+// ReadScopeScoped is CallerScoped run through scope.
 func ReadScopeScoped[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], request golem.ScopedQuery[M]) ([]golem.ScopedRow, error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -134,6 +150,7 @@ func ReadScopeScoped[P, A, M any](ctx context.Context, scope *ReadScope[P, A], d
 	return CallerScoped(ctx, scope.caller, descriptor, request)
 }
 
+// ReadScopeSearch is CallerSearch run through scope.
 func ReadScopeSearch[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -143,6 +160,7 @@ func ReadScopeSearch[P, A, M any](ctx context.Context, scope *ReadScope[P, A], d
 	return CallerSearch(ctx, scope.caller, descriptor, indexName, query, take, predicates...)
 }
 
+// ReadScopeSimilar is CallerSimilar run through scope.
 func ReadScopeSimilar[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], indexName string, source golem.UniqueSelectorValue[M], take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -152,6 +170,7 @@ func ReadScopeSimilar[P, A, M any](ctx context.Context, scope *ReadScope[P, A], 
 	return CallerSimilar(ctx, scope.caller, descriptor, indexName, source, take, predicates...)
 }
 
+// ReadScopeSearchByVector is CallerSearchByVector run through scope.
 func ReadScopeSearchByVector[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], indexName string, query embedding.QueryVector, take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -161,6 +180,7 @@ func ReadScopeSearchByVector[P, A, M any](ctx context.Context, scope *ReadScope[
 	return CallerSearchByVector(ctx, scope.caller, descriptor, indexName, query, take, predicates...)
 }
 
+// ReadScopeVectors is CallerVectors run through scope.
 func ReadScopeVectors[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], indexName string, sources ...golem.UniqueSelectorValue[M]) ([]golem.ReadValue[embedding.QueryVector], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -170,6 +190,7 @@ func ReadScopeVectors[P, A, M any](ctx context.Context, scope *ReadScope[P, A], 
 	return CallerVectors(ctx, scope.caller, descriptor, indexName, sources...)
 }
 
+// ReadScopeTextSearch is CallerTextSearch run through scope.
 func ReadScopeTextSearch[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, predicates ...golem.Predicate[M]) ([]golem.FullTextResult[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -179,6 +200,7 @@ func ReadScopeTextSearch[P, A, M any](ctx context.Context, scope *ReadScope[P, A
 	return CallerTextSearch(ctx, scope.caller, descriptor, indexName, query, take, predicates...)
 }
 
+// ReadScopeTextSearchSelect is CallerTextSearchSelect run through scope.
 func ReadScopeTextSearchSelect[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, projection golem.Projection[M], predicates ...golem.Predicate[M]) ([]golem.FullTextResult[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {
@@ -188,6 +210,7 @@ func ReadScopeTextSearchSelect[P, A, M any](ctx context.Context, scope *ReadScop
 	return CallerTextSearchSelect(ctx, scope.caller, descriptor, indexName, query, take, projection, predicates...)
 }
 
+// ReadScopeTextSearchWith is CallerTextSearchWith run through scope.
 func ReadScopeTextSearchWith[P, A, M any](ctx context.Context, scope *ReadScope[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, options golem.TextSearchOptions[M]) ([]golem.FullTextResult[M], error) {
 	ctx, release, err := scope.acquire(ctx)
 	if err != nil {

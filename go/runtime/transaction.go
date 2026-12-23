@@ -641,6 +641,7 @@ func CallerTxFindMany[P, A, M any](ctx context.Context, transaction *CallerTx[P,
 	})
 }
 
+// CallerTxFindFirst is CallerFindFirst run on transaction.
 func CallerTxFindFirst[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (golem.Row[M], bool, error) {
 	return foundRow(transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (foundRowResult[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -651,6 +652,7 @@ func CallerTxFindFirst[P, A, M any](ctx context.Context, transaction *CallerTx[P
 	}))
 }
 
+// CallerTxFindUnique is CallerFindUnique run on transaction.
 func CallerTxFindUnique[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], selector golem.UniqueSelectorValue[M], options ...golem.ReadOption[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -660,6 +662,7 @@ func CallerTxFindUnique[P, A, M any](ctx context.Context, transaction *CallerTx[
 	})
 }
 
+// CallerTxCount is CallerCount run on transaction.
 func CallerTxCount[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (int64, error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (int64, error) {
 		if transaction == nil || transaction.caller == nil {
@@ -669,6 +672,7 @@ func CallerTxCount[P, A, M any](ctx context.Context, transaction *CallerTx[P, A]
 	})
 }
 
+// SystemTxFindMany is SystemFindMany run on transaction.
 func SystemTxFindMany[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) ([]golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.Row[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -678,6 +682,7 @@ func SystemTxFindMany[P, A, M any](ctx context.Context, transaction *SystemTx[P,
 	})
 }
 
+// SystemTxFindFirst is SystemFindFirst run on transaction.
 func SystemTxFindFirst[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (golem.Row[M], bool, error) {
 	return foundRow(transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (foundRowResult[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -688,6 +693,7 @@ func SystemTxFindFirst[P, A, M any](ctx context.Context, transaction *SystemTx[P
 	}))
 }
 
+// SystemTxFindUnique is SystemFindUnique run on transaction.
 func SystemTxFindUnique[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], selector golem.UniqueSelectorValue[M], options ...golem.ReadOption[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -697,6 +703,7 @@ func SystemTxFindUnique[P, A, M any](ctx context.Context, transaction *SystemTx[
 	})
 }
 
+// SystemTxCount is SystemCount run on transaction.
 func SystemTxCount[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], options ...golem.ReadOption[M]) (int64, error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (int64, error) {
 		if transaction == nil || transaction.system.app == nil {

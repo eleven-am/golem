@@ -23,6 +23,8 @@ func CallerTextSearch[P, A, M any](ctx context.Context, caller *Caller[P, A], de
 	return CallerTextSearchWith(ctx, caller, descriptor, indexName, query, take, golem.TextSearchOptions[M]{Where: predicates})
 }
 
+// CallerTextSearchSelect is CallerTextSearch returning the fields projection
+// selects. A nil projection is refused.
 func CallerTextSearchSelect[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, projection golem.Projection[M], predicates ...golem.Predicate[M]) ([]golem.FullTextResult[M], error) {
 	if projection == nil {
 		return nil, publicFullTextQueryError(descriptor.Metadata().ModelID(), fulltextruntime.InvalidQuery("full-text search projection is nil"))
@@ -30,6 +32,8 @@ func CallerTextSearchSelect[P, A, M any](ctx context.Context, caller *Caller[P, 
 	return CallerTextSearchWith(ctx, caller, descriptor, indexName, query, take, golem.TextSearchOptions[M]{Where: predicates, Select: projection})
 }
 
+// CallerTextSearchWith is CallerTextSearch with its filters and projection given
+// as options. Generated model clients call the full-text functions.
 func CallerTextSearchWith[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, options golem.TextSearchOptions[M]) ([]golem.FullTextResult[M], error) {
 	if caller == nil || caller.app == nil || ctx == nil {
 		return nil, golem.RuntimeReadError(golem.CodeUnauthenticated, "textSearch", descriptor.Metadata().ModelID(), golem.FieldID{}, "caller execution is unavailable", nil)
@@ -50,6 +54,7 @@ func SystemTextSearch[P, A, M any](ctx context.Context, system System[P, A], des
 	return SystemTextSearchWith(ctx, system, descriptor, indexName, query, take, golem.TextSearchOptions[M]{Where: predicates})
 }
 
+// SystemTextSearchSelect is the unrestricted form of CallerTextSearchSelect.
 func SystemTextSearchSelect[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, projection golem.Projection[M], predicates ...golem.Predicate[M]) ([]golem.FullTextResult[M], error) {
 	if projection == nil {
 		return nil, publicFullTextQueryError(descriptor.Metadata().ModelID(), fulltextruntime.InvalidQuery("full-text search projection is nil"))
@@ -57,6 +62,7 @@ func SystemTextSearchSelect[P, A, M any](ctx context.Context, system System[P, A
 	return SystemTextSearchWith(ctx, system, descriptor, indexName, query, take, golem.TextSearchOptions[M]{Where: predicates, Select: projection})
 }
 
+// SystemTextSearchWith is the unrestricted form of CallerTextSearchWith.
 func SystemTextSearchWith[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, options golem.TextSearchOptions[M]) ([]golem.FullTextResult[M], error) {
 	if system.app == nil || ctx == nil {
 		return nil, fmt.Errorf("P9_FULLTEXT_RUNTIME: system execution is unavailable")
@@ -72,6 +78,7 @@ func SystemTextSearchWith[P, A, M any](ctx context.Context, system System[P, A],
 	return rankFullTextRows(ctx, system.app, descriptor, prepared, indexName, query, take, options)
 }
 
+// CallerTxTextSearch is CallerTextSearch run on transaction.
 func CallerTxTextSearch[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, predicates ...golem.Predicate[M]) ([]golem.FullTextResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.FullTextResult[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -81,6 +88,7 @@ func CallerTxTextSearch[P, A, M any](ctx context.Context, transaction *CallerTx[
 	})
 }
 
+// CallerTxTextSearchSelect is CallerTextSearchSelect run on transaction.
 func CallerTxTextSearchSelect[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, projection golem.Projection[M], predicates ...golem.Predicate[M]) ([]golem.FullTextResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.FullTextResult[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -90,6 +98,7 @@ func CallerTxTextSearchSelect[P, A, M any](ctx context.Context, transaction *Cal
 	})
 }
 
+// CallerTxTextSearchWith is CallerTextSearchWith run on transaction.
 func CallerTxTextSearchWith[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, options golem.TextSearchOptions[M]) ([]golem.FullTextResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.FullTextResult[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -99,6 +108,7 @@ func CallerTxTextSearchWith[P, A, M any](ctx context.Context, transaction *Calle
 	})
 }
 
+// SystemTxTextSearch is SystemTextSearch run on transaction.
 func SystemTxTextSearch[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, predicates ...golem.Predicate[M]) ([]golem.FullTextResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.FullTextResult[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -108,6 +118,7 @@ func SystemTxTextSearch[P, A, M any](ctx context.Context, transaction *SystemTx[
 	})
 }
 
+// SystemTxTextSearchSelect is SystemTextSearchSelect run on transaction.
 func SystemTxTextSearchSelect[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, projection golem.Projection[M], predicates ...golem.Predicate[M]) ([]golem.FullTextResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.FullTextResult[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -117,6 +128,7 @@ func SystemTxTextSearchSelect[P, A, M any](ctx context.Context, transaction *Sys
 	})
 }
 
+// SystemTxTextSearchWith is SystemTextSearchWith run on transaction.
 func SystemTxTextSearchWith[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, options golem.TextSearchOptions[M]) ([]golem.FullTextResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.FullTextResult[M], error) {
 		if transaction == nil || transaction.system.app == nil {

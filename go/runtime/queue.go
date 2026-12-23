@@ -13,9 +13,20 @@ import (
 // QueueConfig enables the durable job queue for one application. The registry
 // is the complete set of job types this process is willing to execute.
 type QueueConfig struct {
-	Registry                  *queue.Registry
-	Limits                    queue.Limits
-	Resources                 []queue.Resource
+	// Registry holds the job types this process runs. It is required. Open clones
+	// it, so register every type, including those whose handlers capture the
+	// application, before calling Open.
+	Registry *queue.Registry
+	// Limits bounds the worker and job storage. Zero fields select the queue
+	// package defaults.
+	Limits queue.Limits
+	// Resources declares fleet-wide concurrency budgets shared by job types. Nil
+	// declares none.
+	Resources []queue.Resource
+	// SemanticReconcileInterval schedules a periodic full reconciliation of each
+	// semantic index. Zero disables it; otherwise it must be a whole number of
+	// microseconds between one minute and 24 hours, or Open fails with
+	// CodeConfigInvalid.
 	SemanticReconcileInterval time.Duration
 }
 
@@ -89,6 +100,13 @@ func (app *App[P, A]) RunQueueWorker(ctx context.Context) error {
 	return app.queueWorker.Run(ctx)
 }
 
+// ReconfigureQueue applies plan to the live worker's concurrency, claim batch,
+// per-type caps and resource capacities and returns the resulting plan status.
+// A zero Concurrency or ClaimBatch, and any job type or resource the plan
+// omits, keeps its active value. A refused plan changes nothing
+// and returns CodeConfigInvalid, which is also returned when the queue is not
+// configured. The plan is held in memory only and works whether or not
+// RunQueueWorker is running.
 func (app *App[P, A]) ReconfigureQueue(ctx context.Context, plan queue.Plan) (queue.PlanStatus, error) {
 	if app == nil || ctx == nil || app.queueWorker == nil {
 		return queue.PlanStatus{}, queue.Fail(queue.CodeConfigInvalid, "queue worker is not configured")
@@ -96,6 +114,8 @@ func (app *App[P, A]) ReconfigureQueue(ctx context.Context, plan queue.Plan) (qu
 	return app.queueWorker.Apply(ctx, plan)
 }
 
+// QueuePlan returns the worker plan currently in effect, or CodeConfigInvalid
+// when the queue is not configured.
 func (app *App[P, A]) QueuePlan() (queue.PlanStatus, error) {
 	if app == nil || app.queueWorker == nil {
 		return queue.PlanStatus{}, queue.Fail(queue.CodeConfigInvalid, "queue worker is not configured")
@@ -167,6 +187,12 @@ func txEnqueue[P, A any](ctx context.Context, app *App[P, A], binding *execution
 	return queue.JobID(stored.ID), nil
 }
 
+// CallerTxCancelJob requests cancellation of job id inside transaction, so the
+// request commits or rolls back with the transaction's other writes. It reports
+// whether the job changed. A job that has not started is cancelled at once; a
+// running job is told at its next lease renewal and may finish first. Cancel only
+// an id read in the same transaction from a row the caller may read. It fails
+// with CodeConfigInvalid when the queue is not configured.
 func CallerTxCancelJob[P, A any](ctx context.Context, transaction *CallerTx[P, A], id queue.JobID) (bool, error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (bool, error) {
 		if transaction == nil || transaction.caller == nil {
@@ -176,6 +202,7 @@ func CallerTxCancelJob[P, A any](ctx context.Context, transaction *CallerTx[P, A
 	})
 }
 
+// SystemTxCancelJob is the unrestricted equivalent of CallerTxCancelJob.
 func SystemTxCancelJob[P, A any](ctx context.Context, transaction *SystemTx[P, A], id queue.JobID) (bool, error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (bool, error) {
 		if transaction == nil || transaction.system.app == nil {

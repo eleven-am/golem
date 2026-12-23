@@ -17,6 +17,10 @@ import (
 	"github.com/eleven-am/golem/go/observe"
 )
 
+// CallerAggregate computes request's measures over the rows of the model in
+// descriptor that caller may read and returns one result. An invalid request is
+// refused with CodeBadUserInput and an unauthorized one with CodeForbidden.
+// Generated model clients call it.
 func CallerAggregate[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], request golem.AggregateRequest[M]) (golem.AggregateResult[M], error) {
 	frozen, err := golem.RuntimeFreezeAggregateRequest(request)
 	if err != nil {
@@ -31,6 +35,8 @@ func CallerAggregate[P, A, M any](ctx context.Context, caller *Caller[P, A], des
 	}
 	return golem.RuntimeAggregateResult[M](frozen.ModelID(), rows[0]...), nil
 }
+
+// SystemAggregate is the unrestricted form of CallerAggregate.
 func SystemAggregate[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], request golem.AggregateRequest[M]) (golem.AggregateResult[M], error) {
 	frozen, err := golem.RuntimeFreezeAggregateRequest(request)
 	if err != nil {
@@ -45,6 +51,9 @@ func SystemAggregate[P, A, M any](ctx context.Context, system System[P, A], desc
 	}
 	return golem.RuntimeAggregateResult[M](frozen.ModelID(), rows[0]...), nil
 }
+
+// CallerGroupBy groups the rows caller may read by request's dimensions and
+// returns one row per group. Generated model clients call it.
 func CallerGroupBy[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], request golem.GroupRequest[M]) ([]golem.GroupRow[M], error) {
 	frozen, err := golem.RuntimeFreezeGroupRequest(request)
 	if err != nil {
@@ -60,6 +69,8 @@ func CallerGroupBy[P, A, M any](ctx context.Context, caller *Caller[P, A], descr
 	}
 	return result, nil
 }
+
+// SystemGroupBy is the unrestricted form of CallerGroupBy.
 func SystemGroupBy[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], request golem.GroupRequest[M]) ([]golem.GroupRow[M], error) {
 	frozen, err := golem.RuntimeFreezeGroupRequest(request)
 	if err != nil {
@@ -75,6 +86,10 @@ func SystemGroupBy[P, A, M any](ctx context.Context, system System[P, A], descri
 	}
 	return result, nil
 }
+
+// CallerRelationGroupBy groups the rows caller may read by dimensions reached
+// through relations and returns one row per group. Generated model clients call
+// it.
 func CallerRelationGroupBy[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], request golem.RelationGroupRequest[M]) ([]golem.RelationGroupRow[M], error) {
 	frozen, err := golem.RuntimeFreezeRelationGroupRequest(request)
 	if err != nil {
@@ -90,6 +105,8 @@ func CallerRelationGroupBy[P, A, M any](ctx context.Context, caller *Caller[P, A
 	}
 	return result, nil
 }
+
+// SystemRelationGroupBy is the unrestricted form of CallerRelationGroupBy.
 func SystemRelationGroupBy[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], request golem.RelationGroupRequest[M]) ([]golem.RelationGroupRow[M], error) {
 	frozen, err := golem.RuntimeFreezeRelationGroupRequest(request)
 	if err != nil {
@@ -106,6 +123,7 @@ func SystemRelationGroupBy[P, A, M any](ctx context.Context, system System[P, A]
 	return result, nil
 }
 
+// CallerTxAggregate is CallerAggregate run on tx.
 func CallerTxAggregate[P, A, M any](ctx context.Context, tx *CallerTx[P, A], descriptor golem.ModelDescriptor[M], request golem.AggregateRequest[M]) (golem.AggregateResult[M], error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) (golem.AggregateResult[M], error) {
 		if tx == nil || tx.caller == nil {
@@ -114,6 +132,8 @@ func CallerTxAggregate[P, A, M any](ctx context.Context, tx *CallerTx[P, A], des
 		return CallerAggregate(ctx, tx.caller, descriptor, request)
 	})
 }
+
+// SystemTxAggregate is SystemAggregate run on tx.
 func SystemTxAggregate[P, A, M any](ctx context.Context, tx *SystemTx[P, A], descriptor golem.ModelDescriptor[M], request golem.AggregateRequest[M]) (golem.AggregateResult[M], error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) (golem.AggregateResult[M], error) {
 		if tx == nil || tx.system.app == nil {
@@ -122,6 +142,8 @@ func SystemTxAggregate[P, A, M any](ctx context.Context, tx *SystemTx[P, A], des
 		return SystemAggregate(ctx, tx.system, descriptor, request)
 	})
 }
+
+// CallerTxGroupBy is CallerGroupBy run on tx.
 func CallerTxGroupBy[P, A, M any](ctx context.Context, tx *CallerTx[P, A], descriptor golem.ModelDescriptor[M], request golem.GroupRequest[M]) ([]golem.GroupRow[M], error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) ([]golem.GroupRow[M], error) {
 		if tx == nil || tx.caller == nil {
@@ -130,6 +152,8 @@ func CallerTxGroupBy[P, A, M any](ctx context.Context, tx *CallerTx[P, A], descr
 		return CallerGroupBy(ctx, tx.caller, descriptor, request)
 	})
 }
+
+// SystemTxGroupBy is SystemGroupBy run on tx.
 func SystemTxGroupBy[P, A, M any](ctx context.Context, tx *SystemTx[P, A], descriptor golem.ModelDescriptor[M], request golem.GroupRequest[M]) ([]golem.GroupRow[M], error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) ([]golem.GroupRow[M], error) {
 		if tx == nil || tx.system.app == nil {
@@ -138,6 +162,8 @@ func SystemTxGroupBy[P, A, M any](ctx context.Context, tx *SystemTx[P, A], descr
 		return SystemGroupBy(ctx, tx.system, descriptor, request)
 	})
 }
+
+// CallerTxRelationGroupBy is CallerRelationGroupBy run on tx.
 func CallerTxRelationGroupBy[P, A, M any](ctx context.Context, tx *CallerTx[P, A], descriptor golem.ModelDescriptor[M], request golem.RelationGroupRequest[M]) ([]golem.RelationGroupRow[M], error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) ([]golem.RelationGroupRow[M], error) {
 		if tx == nil || tx.caller == nil {
@@ -146,6 +172,8 @@ func CallerTxRelationGroupBy[P, A, M any](ctx context.Context, tx *CallerTx[P, A
 		return CallerRelationGroupBy(ctx, tx.caller, descriptor, request)
 	})
 }
+
+// SystemTxRelationGroupBy is SystemRelationGroupBy run on tx.
 func SystemTxRelationGroupBy[P, A, M any](ctx context.Context, tx *SystemTx[P, A], descriptor golem.ModelDescriptor[M], request golem.RelationGroupRequest[M]) ([]golem.RelationGroupRow[M], error) {
 	return transactionOperation(ctx, tx.binding(), func(ctx context.Context) ([]golem.RelationGroupRow[M], error) {
 		if tx == nil || tx.system.app == nil {

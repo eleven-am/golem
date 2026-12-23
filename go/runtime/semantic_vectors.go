@@ -25,6 +25,7 @@ func CallerVectors[P, A, M any](ctx context.Context, caller *Caller[P, A], descr
 	})
 }
 
+// SystemVectors is the unrestricted form of CallerVectors.
 func SystemVectors[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], indexName string, sources ...golem.UniqueSelectorValue[M]) ([]golem.ReadValue[embedding.QueryVector], error) {
 	if system.app == nil || ctx == nil {
 		return nil, fmt.Errorf("P9_SEMANTIC_RUNTIME: system execution is unavailable")
@@ -34,6 +35,7 @@ func SystemVectors[P, A, M any](ctx context.Context, system System[P, A], descri
 	})
 }
 
+// CallerTxVectors is CallerVectors run on transaction.
 func CallerTxVectors[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], indexName string, sources ...golem.UniqueSelectorValue[M]) ([]golem.ReadValue[embedding.QueryVector], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.ReadValue[embedding.QueryVector], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -43,6 +45,7 @@ func CallerTxVectors[P, A, M any](ctx context.Context, transaction *CallerTx[P, 
 	})
 }
 
+// SystemTxVectors is SystemVectors run on transaction.
 func SystemTxVectors[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], indexName string, sources ...golem.UniqueSelectorValue[M]) ([]golem.ReadValue[embedding.QueryVector], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.ReadValue[embedding.QueryVector], error) {
 		if transaction == nil || transaction.system.app == nil {

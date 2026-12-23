@@ -259,6 +259,7 @@ func callerDeleteVersioned[P, A, M any](ctx context.Context, caller *Caller[P, A
 	return executeCallerVersionedRootScalar(ctx, caller, descriptor, mutationir.Delete, nil, frozenTarget, claim, projection, mutationir.Delete)
 }
 
+// SystemUpdateVersioned is the unrestricted form of CallerUpdateVersioned.
 func SystemUpdateVersioned[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ExistingVersion, input golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	ctx = withoutOperationLease(ctx)
 	if callErr := system.executor.requireAdmitted(ctx); callErr != nil {
@@ -292,6 +293,7 @@ func SystemUpdateVersioned[P, A, M any](ctx context.Context, system System[P, A]
 	return executeSystemVersionedRootScalar(ctx, system, descriptor, mutationir.Update, &frozenInput, frozenTarget, claim, projection, mutationir.Update)
 }
 
+// SystemDeleteVersioned is the unrestricted form of CallerDeleteVersioned.
 func SystemDeleteVersioned[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ExistingVersion, projections ...golem.Projection[M]) (golem.Row[M], error) {
 	ctx = withoutOperationLease(ctx)
 	if callErr := system.executor.requireAdmitted(ctx); callErr != nil {
@@ -333,6 +335,7 @@ func executeSystemVersionedRootScalar[P, A, M any](ctx context.Context, system S
 	return executeVersionedScalarKernel(ctx, system.app, system.executor, descriptor, projection, program, claim, nil, func(context.Context, *sqlxUpsertAttempt) (mutationsql.Program, error) { return program, nil }, 1)
 }
 
+// CallerTxUpdateVersioned is CallerUpdateVersioned run on transaction.
 func CallerTxUpdateVersioned[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ExistingVersion, input golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -342,6 +345,7 @@ func CallerTxUpdateVersioned[P, A, M any](ctx context.Context, transaction *Call
 	})
 }
 
+// CallerTxDeleteVersioned is CallerDeleteVersioned run on transaction.
 func CallerTxDeleteVersioned[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ExistingVersion, projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -351,6 +355,7 @@ func CallerTxDeleteVersioned[P, A, M any](ctx context.Context, transaction *Call
 	})
 }
 
+// SystemTxUpdateVersioned is SystemUpdateVersioned run on transaction.
 func SystemTxUpdateVersioned[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ExistingVersion, input golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -360,6 +365,7 @@ func SystemTxUpdateVersioned[P, A, M any](ctx context.Context, transaction *Syst
 	})
 }
 
+// SystemTxDeleteVersioned is SystemDeleteVersioned run on transaction.
 func SystemTxDeleteVersioned[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ExistingVersion, projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -369,6 +375,11 @@ func SystemTxDeleteVersioned[P, A, M any](ctx context.Context, transaction *Syst
 	})
 }
 
+// CallerUpsertVersioned is CallerUpsert for a model with optimistic concurrency.
+// expected states whether the target row must be absent or must exist at one
+// exact version; with an existing-version expectation only the update branch
+// can run. It is refused when the model does not declare optimistic concurrency or expected is
+// invalid. Generated model clients call it.
 func CallerUpsertVersioned[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ConcurrencyExpectation, create golem.CreateInput[M], update golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return callerWrite(ctx, caller, operationConflict(descriptor.Metadata().ModelID(), "upsert", "mutation conflicted"), func(ctx context.Context, caller *Caller[P, A]) (golem.Row[M], error) {
 		return callerUpsertVersioned(ctx, caller, descriptor, target, expected, create, update, projections...)
@@ -402,6 +413,7 @@ func callerUpsertVersioned[P, A, M any](ctx context.Context, caller *Caller[P, A
 	return executeCallerAbsentVersionedUpsert(ctx, caller, descriptor, frozenTarget, frozenCreate, frozenUpdate, projection)
 }
 
+// SystemUpsertVersioned is the unrestricted form of CallerUpsertVersioned.
 func SystemUpsertVersioned[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ConcurrencyExpectation, create golem.CreateInput[M], update golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	ctx = withoutOperationLease(ctx)
 	if callErr := system.executor.requireAdmitted(ctx); callErr != nil {
@@ -431,6 +443,7 @@ func SystemUpsertVersioned[P, A, M any](ctx context.Context, system System[P, A]
 	return executeSystemAbsentVersionedUpsert(ctx, system, descriptor, frozenTarget, frozenCreate, frozenUpdate, projection)
 }
 
+// CallerTxUpsertVersioned is CallerUpsertVersioned run on transaction.
 func CallerTxUpsertVersioned[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ConcurrencyExpectation, create golem.CreateInput[M], update golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -440,6 +453,7 @@ func CallerTxUpsertVersioned[P, A, M any](ctx context.Context, transaction *Call
 	})
 }
 
+// SystemTxUpsertVersioned is SystemUpsertVersioned run on transaction.
 func SystemTxUpsertVersioned[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ConcurrencyExpectation, create golem.CreateInput[M], update golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) (golem.Row[M], error) {
 		if transaction == nil || transaction.system.app == nil {

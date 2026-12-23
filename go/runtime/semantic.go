@@ -56,6 +56,7 @@ func CallerSearchByVector[P, A, M any](ctx context.Context, caller *Caller[P, A]
 	})
 }
 
+// SystemSearchByVector is the unrestricted form of CallerSearchByVector.
 func SystemSearchByVector[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], indexName string, query embedding.QueryVector, take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	if system.app == nil || ctx == nil {
 		return nil, fmt.Errorf("P9_SEMANTIC_RUNTIME: system execution is unavailable")
@@ -80,6 +81,7 @@ func SystemSearchByVector[P, A, M any](ctx context.Context, system System[P, A],
 	})
 }
 
+// CallerTxSearchByVector is CallerSearchByVector run on transaction.
 func CallerTxSearchByVector[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], indexName string, query embedding.QueryVector, take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.SemanticResult[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -89,6 +91,7 @@ func CallerTxSearchByVector[P, A, M any](ctx context.Context, transaction *Calle
 	})
 }
 
+// SystemTxSearchByVector is SystemSearchByVector run on transaction.
 func SystemTxSearchByVector[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], indexName string, query embedding.QueryVector, take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.SemanticResult[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -168,6 +171,7 @@ func CallerSimilar[P, A, M any](ctx context.Context, caller *Caller[P, A], descr
 	})
 }
 
+// SystemSearch is the unrestricted form of CallerSearch.
 func SystemSearch[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	if system.app == nil || ctx == nil {
 		return nil, fmt.Errorf("P9_SEMANTIC_RUNTIME: system execution is unavailable")
@@ -195,6 +199,7 @@ func SystemSearch[P, A, M any](ctx context.Context, system System[P, A], descrip
 	})
 }
 
+// SystemSimilar is the unrestricted form of CallerSimilar.
 func SystemSimilar[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], indexName string, source golem.UniqueSelectorValue[M], take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	if system.app == nil || ctx == nil {
 		return nil, fmt.Errorf("P9_SEMANTIC_RUNTIME: system execution is unavailable")
@@ -231,6 +236,7 @@ func SystemSimilar[P, A, M any](ctx context.Context, system System[P, A], descri
 	})
 }
 
+// CallerTxSearch is CallerSearch run on transaction.
 func CallerTxSearch[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.SemanticResult[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -240,6 +246,7 @@ func CallerTxSearch[P, A, M any](ctx context.Context, transaction *CallerTx[P, A
 	})
 }
 
+// CallerTxSimilar is CallerSimilar run on transaction.
 func CallerTxSimilar[P, A, M any](ctx context.Context, transaction *CallerTx[P, A], descriptor golem.ModelDescriptor[M], indexName string, source golem.UniqueSelectorValue[M], take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.SemanticResult[M], error) {
 		if transaction == nil || transaction.caller == nil {
@@ -249,6 +256,7 @@ func CallerTxSimilar[P, A, M any](ctx context.Context, transaction *CallerTx[P, 
 	})
 }
 
+// SystemTxSearch is SystemSearch run on transaction.
 func SystemTxSearch[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], indexName, query string, take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.SemanticResult[M], error) {
 		if transaction == nil || transaction.system.app == nil {
@@ -258,6 +266,7 @@ func SystemTxSearch[P, A, M any](ctx context.Context, transaction *SystemTx[P, A
 	})
 }
 
+// SystemTxSimilar is SystemSimilar run on transaction.
 func SystemTxSimilar[P, A, M any](ctx context.Context, transaction *SystemTx[P, A], descriptor golem.ModelDescriptor[M], indexName string, source golem.UniqueSelectorValue[M], take int, predicates ...golem.Predicate[M]) ([]golem.SemanticResult[M], error) {
 	return transactionOperation(ctx, transaction.binding(), func(ctx context.Context) ([]golem.SemanticResult[M], error) {
 		if transaction == nil || transaction.system.app == nil {
