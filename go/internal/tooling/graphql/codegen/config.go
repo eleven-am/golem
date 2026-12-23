@@ -45,6 +45,7 @@ type Request struct {
 	ModuleDir           string
 	Env                 []string
 	SDL                 string
+	TypeOwners          map[string]string
 	ContractFingerprint ir.Fingerprint
 	Actor               ir.GoNamedTypeIR
 	MutationModels      []MutationModel

@@ -167,8 +167,8 @@ func TestEmitIsDeterministicValidGoAndCarriesCallerOnlyServerAssembly(t *testing
 	if string(first.Source) != string(second.Source) || first.SDLFingerprint != second.SDLFingerprint {
 		t.Fatal("GraphQL Go adapter generation is not byte deterministic")
 	}
-	if len(first.Files) != 3 || len(second.Files) != len(first.Files) {
-		t.Fatalf("generated gqlgen files = %d/%d", len(first.Files), len(second.Files))
+	if got, want := strings.Join(fileNames(first.Files), " "), strings.Join(unownedExecutableFiles, " "); got != want || len(second.Files) != len(first.Files) {
+		t.Fatalf("generated gqlgen files = %s (second run %d files), want %s", got, len(second.Files), want)
 	}
 	for index := range first.Files {
 		if first.Files[index].Filename != second.Files[index].Filename || !bytes.Equal(first.Files[index].Source, second.Files[index].Source) {

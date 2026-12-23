@@ -28,7 +28,7 @@ func ReachableTypes(compilation ir.CompilationIR) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, walk, err := walkReachable(assembled)
+	_, walk, err := walkReachable(assembled.sdl())
 	if err != nil {
 		return nil, err
 	}

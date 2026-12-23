@@ -57,7 +57,7 @@ func TestInspectSocialGoldenAndDeterminism(t *testing.T) {
 	// A compact golden pins the complete normalized JSON byte stream while the
 	// structural assertions below explain the contract it represents.
 	sum := sha256.Sum256(first.Bytes())
-	if got, want := hex.EncodeToString(sum[:]), "6dda3a0a1d1b88b6fefd6fe9cc5aa1cbfa116c88764c946837657b7fdab2e935"; got != want {
+	if got, want := hex.EncodeToString(sum[:]), "68b55a378057ab745d9e9d5935f4015fef838b83a1f41ae620f6277820339273"; got != want {
 		t.Fatalf("inspect golden digest = %s; want %s", got, want)
 	}
 	var output inspectOutput

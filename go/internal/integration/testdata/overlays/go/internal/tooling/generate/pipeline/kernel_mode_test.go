@@ -152,7 +152,7 @@ func TestKernelModeRunsNoGQLGenAndEmitsNoGraphQLArtifacts(t *testing.T) {
 	for _, artifact := range graphqlResult.Prospective.Artifacts {
 		kinds[artifact.Kind]++
 	}
-	if kinds[manifest.ArtifactGraphQLGo] != 4 || kinds[manifest.ArtifactGraphQLSDL] != 1 || kinds[manifest.ArtifactClientTS] != 1 {
+	if kinds[manifest.ArtifactGraphQLGo] != 9 || kinds[manifest.ArtifactGraphQLSDL] != 1 || kinds[manifest.ArtifactClientTS] != 1 {
 		t.Fatalf("GraphQL-mode artifact kinds = %v", kinds)
 	}
 }
@@ -222,8 +222,8 @@ func TestKernelArtifactsAreByteIdenticalAcrossModesWithAFixedDigest(t *testing.T
 		}
 		expected = append(expected, artifact)
 	}
-	if removed != 6 {
-		t.Fatalf("GraphQL mode emitted %d GraphQL artifacts, want 6", removed)
+	if removed != 11 {
+		t.Fatalf("GraphQL mode emitted %d GraphQL artifacts, want 11", removed)
 	}
 	if len(kernelArtifacts) != len(expected) {
 		t.Fatalf("kernel artifacts = %d, want %d", len(kernelArtifacts), len(expected))

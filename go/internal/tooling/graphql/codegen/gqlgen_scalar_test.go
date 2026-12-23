@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
@@ -29,8 +30,8 @@ func TestCustomScalarExecutableGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first.Files) != 3 || len(second.Files) != len(first.Files) {
-		t.Fatalf("generated artifact count = %d/%d", len(first.Files), len(second.Files))
+	if got, want := strings.Join(fileNames(first.Files), " "), strings.Join(unownedExecutableFiles, " "); got != want || len(second.Files) != len(first.Files) {
+		t.Fatalf("generated gqlgen files = %s (second run %d files), want %s", got, len(second.Files), want)
 	}
 	for index, file := range first.Files {
 		if _, err := parser.ParseFile(token.NewFileSet(), file.Filename, file.Source, parser.AllErrors); err != nil {

@@ -101,6 +101,16 @@ func executableKey(request Request, moduleDir string, module privateModule) ([sh
 	}
 	write(GQLGenVersion)
 	write(request.SDL)
+	owned := make([]string, 0, len(request.TypeOwners))
+	for name := range request.TypeOwners {
+		owned = append(owned, name)
+	}
+	sort.Strings(owned)
+	write(strconv.Itoa(len(owned)))
+	for _, name := range owned {
+		write(name)
+		write(request.TypeOwners[name])
+	}
 	write(request.GraphQLImportPath)
 	write(moduleDir)
 	write(string(module.source))
@@ -203,7 +213,7 @@ func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleD
 	// keeps the schema inline; a sibling name makes gqlgen emit a go:embed for a
 	// file the generated artifact inventory does not own.
 	cfg.Sources = []*gqlast.Source{{Name: "../" + SDLFilename, Input: rowVersionField.ReplaceAllString(request.SDL, "${1}"+rowVersionGenerationName+":")}}
-	cfg.Exec = config.ExecConfig{Filename: filepath.Join(directory, ExecutableFilename), Package: ExecutablePackageDirectory, WorkerLimit: 1}
+	cfg.Exec = config.ExecConfig{Layout: config.ExecLayoutFollowSchema, DirName: directory, FilenameTemplate: executableFileTemplate, Package: ExecutablePackageDirectory, WorkerLimit: 1}
 	cfg.Model = config.PackageConfig{Filename: filepath.Join(directory, ModelsFilename), Package: ExecutablePackageDirectory}
 	cfg.Resolver = config.ResolverConfig{Filename: filepath.Join(directory, ResolversFilename), Package: ExecutablePackageDirectory, Type: "Resolver", OmitTemplateComment: true}
 	cfg.SkipModTidy = true
@@ -244,14 +254,17 @@ func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleD
 		}
 	}
 
-	if err := runPinnedGQLGenPrivate(cfg, directory); err != nil {
+	if err := runPinnedGQLGenPrivate(cfg, directory, newTypeOwnerPlugin(request.TypeOwners)); err != nil {
 		return nil, err
 	}
-	files := []GeneratedFile{
-		{Filename: ExecutableFilename},
-		{Filename: ModelsFilename},
-		{Filename: ResolversFilename},
+	if err := publishRootExecutable(directory); err != nil {
+		return nil, err
 	}
+	files, err := executableFiles(directory)
+	if err != nil {
+		return nil, err
+	}
+	files = append(files, GeneratedFile{Filename: ModelsFilename}, GeneratedFile{Filename: ResolversFilename})
 	for index := range files {
 		source, err := os.ReadFile(filepath.Join(directory, files[index].Filename))
 		if os.IsNotExist(err) && files[index].Filename == ModelsFilename {
@@ -403,8 +416,8 @@ func mergeEnvironment(base, overrides []string) []string {
 	return result
 }
 
-func runPinnedGQLGenPrivate(cfg *config.Config, moduleDir string) (err error) {
-	return runPinnedGQLGenPrivateWith(cfg, moduleDir, func(value *config.Config) error { return api.Generate(value) })
+func runPinnedGQLGenPrivate(cfg *config.Config, moduleDir string, owners *typeOwnerPlugin) (err error) {
+	return runPinnedGQLGenPrivateWith(cfg, moduleDir, func(value *config.Config) error { return api.Generate(value, api.AddPlugin(owners)) })
 }
 
 func runPinnedGQLGenPrivateWith(cfg *config.Config, moduleDir string, generate func(*config.Config) error) (err error) {
