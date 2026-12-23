@@ -3375,9 +3375,9 @@ It runs in one of two modes:
   address is the request's `RemoteAddr`, so do not put middleware that rewrites
   it from `X-Forwarded-For` in front of the binding.
 - **`ModeResource`**: callers send a JWT access token issued for `Audience` as
-  a Bearer or DPoP credential; opaque tokens are rejected. A missing or
-  rejected token gets `401` with a `WWW-Authenticate` challenge naming the
-  resource metadata.
+  a Bearer or DPoP credential; opaque tokens are rejected. The isis SDK
+  answers a missing or rejected token with `401` and its `WWW-Authenticate`
+  challenges, which name the resource metadata.
 
 Declare the application's capabilities once, in the schema package, so the
 actor and the policies can use them. `capability` imports nothing, so the
@@ -3572,13 +3572,33 @@ with no capabilities. Other refusals:
 | Rejected credential, untrusted proxy or foreign origin | `401` |
 | Machine caller without `AllowMachines` | `403` |
 | Caller outside `RequiredGroup` | `403` |
+| Token holding none of the `Scopes` | `403` |
 | Caller left with no capability | `403` |
 | `IsOwner` or the resolver returned an error wrapping `isis.ErrDenied` | `403` |
 | `IsOwner` or the resolver returned any other error | `500` |
 | Issuer unreachable | `503` |
 
-Only a `401` in `ModeResource` carries a `WWW-Authenticate` challenge. Every
-`500` and `503` goes to `BindOptions.ReportError`.
+Every `500` and `503` goes to `BindOptions.ReportError`.
+
+In `ModeResource` the isis SDK writes the refusal of a missing or rejected
+token, with its status and its `WWW-Authenticate` challenges (RFC 6750,
+RFC 9449 and RFC 9728), each naming the resource metadata:
+
+| Credential | Challenges |
+| --- | --- |
+| None | `Bearer` and `DPoP`, without an error |
+| Rejected, presented as Bearer | `Bearer error="invalid_token"` |
+| Rejected, presented as DPoP | `DPoP error="invalid_token"` |
+| Bound to a key but presented as Bearer | `DPoP error="invalid_token"` |
+| Bound to a key, with a missing or invalid proof | `DPoP error="invalid_dpop_proof"` |
+
+`DPoP` challenges also list the accepted proof algorithms. A token holding none
+of the `Scopes` gets `403` with an `error="insufficient_scope"` challenge whose
+`scope` lists every granted scope in `Scopes` order, under the scheme the token
+was presented with. Any one of the listed scopes is enough to be offered a
+capability, though `Requirements` can still withhold it; the list names the
+alternatives, not scopes that are all required. Every other `403`, and every
+refusal in `ModeGate`, carries no challenge.
 
 A WebSocket upgrade refused with `401` or `403` is passed through without a
 principal, so golem closes the socket with its own unauthenticated code

@@ -8,7 +8,8 @@ import (
 
 // Resolver maps an admitted Decision to the application's principal type P,
 // for example by finding, linking or creating the user the Decision describes.
-// It is called once per request, and with an unauthenticated Decision that
+// ctx is the request's context bounded by Decision.Deadline. It is called
+// once per request, and with an unauthenticated Decision that
 // holds no capability for an anonymous request when AllowAnonymous is set.
 // Returning an error wrapping ErrDenied refuses the request with 403; any
 // other error refuses it with 500.
@@ -35,10 +36,12 @@ type Binding[P any] struct {
 
 type principalKey[P any] struct{ binding *Binding[P] }
 
-// Bind returns a Binding that admits callers with admission and resolves them
-// with resolve. It returns an error wrapping ErrConfig for an invalid
-// admission.
+// Bind returns a Binding that admits callers with a copy of admission, so a
+// later change to the caller's Scopes or Requirements has no effect, and
+// resolves them with resolve. It validates admission once and returns an
+// error wrapping ErrConfig when it is invalid.
 func Bind[P any](authenticator *Authenticator, admission Admission, resolve Resolver[P], options BindOptions) (*Binding[P], error) {
+	admission = admission.cloned()
 	if err := admission.validate(); err != nil {
 		return nil, err
 	}
@@ -47,7 +50,8 @@ func Bind[P any](authenticator *Authenticator, admission Admission, resolve Reso
 
 // Middleware authenticates each request, admits it with the Binding's
 // Admission, resolves its principal and calls next with a context that
-// carries the principal and the Decision's Deadline as its deadline.
+// carries the principal. Admission, IsOwner, the Resolver and next all run
+// under the request's context bounded by the Decision's Deadline.
 //
 // A refused ordinary request gets 401, 403, 500 or 503 and next is not
 // called. A WebSocket upgrade refused with 401 or 403 is passed to next
@@ -57,19 +61,26 @@ func Bind[P any](authenticator *Authenticator, admission Admission, resolve Reso
 func (binding *Binding[P]) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		upgrade := isWebSocketUpgrade(request)
-		decision, err := binding.decide(request, upgrade || acceptsEventStream(request))
-		if err != nil {
-			binding.refuse(writer, request, next, upgrade, statusOf(err), err)
+		identity, anonymous, refused := binding.authenticate(request)
+		if refused != nil {
+			binding.refuse(writer, request, next, upgrade, refused)
 			return
 		}
-		principal, err := binding.resolve(request.Context(), decision)
-		if err != nil {
-			binding.refuse(writer, request, next, upgrade, applicationStatusOf(err), err)
-			return
-		}
-		ctx, cancel := context.WithDeadline(context.WithValue(request.Context(), principalKey[P]{binding}, principal), decision.Deadline)
+		deadline := binding.authenticator.deadline(identity, upgrade || acceptsEventStream(request))
+		ctx, cancel := context.WithDeadline(request.Context(), deadline)
 		defer cancel()
-		next.ServeHTTP(writer, request.WithContext(ctx))
+		decision, refused := binding.admit(ctx, identity, anonymous)
+		if refused != nil {
+			binding.refuse(writer, request, next, upgrade, refused)
+			return
+		}
+		decision.Deadline = deadline
+		principal, err := binding.resolve(ctx, decision)
+		if err != nil {
+			binding.refuse(writer, request, next, upgrade, applicationRefusal(err))
+			return
+		}
+		next.ServeHTTP(writer, request.WithContext(context.WithValue(ctx, principalKey[P]{binding}, principal)))
 	})
 }
 
@@ -81,56 +92,35 @@ func (binding *Binding[P]) PrincipalFromContext(ctx context.Context) (P, bool) {
 	return principal, ok
 }
 
-func (binding *Binding[P]) decide(request *http.Request, live bool) (Decision, error) {
-	authenticator := binding.authenticator
-	identity, err := authenticator.Authenticate(request)
-	if errors.Is(err, ErrNoCredential) && binding.options.AllowAnonymous {
-		return Decision{Deadline: authenticator.deadline(Identity{}, live)}, nil
+func (binding *Binding[P]) authenticate(request *http.Request) (Identity, bool, *refusal) {
+	identity, err := binding.authenticator.Authenticate(request)
+	switch {
+	case errors.Is(err, ErrNoCredential) && binding.options.AllowAnonymous:
+		return Identity{}, true, nil
+	case err != nil:
+		return Identity{}, false, credentialRefusal(err)
 	}
+	return identity, false, nil
+}
+
+func (binding *Binding[P]) admit(ctx context.Context, identity Identity, anonymous bool) (Decision, *refusal) {
+	if anonymous {
+		return Decision{}, nil
+	}
+	decision, err := binding.admission.admit(ctx, identity)
 	if err != nil {
-		return Decision{}, err
+		return Decision{}, admissionRefusal(err)
 	}
-	decision, err := binding.admission.Admit(request.Context(), identity)
-	if err != nil {
-		return Decision{}, err
-	}
-	decision.Deadline = authenticator.deadline(identity, live)
 	return decision, nil
 }
 
-func (binding *Binding[P]) refuse(writer http.ResponseWriter, request *http.Request, next http.Handler, upgrade bool, status int, err error) {
-	if status >= http.StatusInternalServerError && binding.options.ReportError != nil {
-		binding.options.ReportError(request, err)
+func (binding *Binding[P]) refuse(writer http.ResponseWriter, request *http.Request, next http.Handler, upgrade bool, refused *refusal) {
+	if refused.status >= http.StatusInternalServerError && binding.options.ReportError != nil {
+		binding.options.ReportError(request, refused.cause)
 	}
-	if upgrade && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
+	if upgrade && (refused.status == http.StatusUnauthorized || refused.status == http.StatusForbidden) {
 		next.ServeHTTP(writer, request)
 		return
 	}
-	if status == http.StatusUnauthorized {
-		binding.authenticator.challenge(writer, request, err)
-	}
-	http.Error(writer, http.StatusText(status), status)
-}
-
-func statusOf(err error) int {
-	var ownership ownershipError
-	switch {
-	case errors.As(err, &ownership):
-		return applicationStatusOf(ownership.cause)
-	case errors.Is(err, ErrNoCredential), errors.Is(err, ErrRejected):
-		return http.StatusUnauthorized
-	case errors.Is(err, ErrDenied):
-		return http.StatusForbidden
-	case errors.Is(err, ErrUnavailable):
-		return http.StatusServiceUnavailable
-	default:
-		return http.StatusInternalServerError
-	}
-}
-
-func applicationStatusOf(err error) int {
-	if errors.Is(err, ErrDenied) {
-		return http.StatusForbidden
-	}
-	return http.StatusInternalServerError
+	binding.authenticator.answer(writer, request, refused)
 }

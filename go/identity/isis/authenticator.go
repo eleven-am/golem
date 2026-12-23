@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 
 	sdk "github.com/eleven-am/isis-sdk/go"
 )
@@ -48,17 +47,18 @@ func Open(ctx context.Context, config Config) (*Authenticator, error) {
 }
 
 // Authenticate verifies the credential request presents and returns its
-// Identity. It returns ErrNoCredential when the request presents none, an
-// error wrapping ErrRejected when the credential is invalid or, in ModeGate,
-// arrives from an untrusted peer or with a foreign Origin header, and an error
-// wrapping ErrUnavailable when the issuer's keys or replay protection cannot
-// be reached. In ModeGate the peer and Origin are checked before the assertion
-// is verified.
+// Identity. It returns an error wrapping ErrNoCredential when the request
+// presents none, an error wrapping ErrRejected when the credential is invalid
+// or, in ModeGate, arrives from an untrusted peer or with a foreign Origin
+// header, and an error wrapping ErrUnavailable when the issuer's keys or
+// replay protection cannot be reached. Each error also wraps the SDK's own
+// error, if any. In ModeGate the peer and Origin are checked before the
+// assertion is verified.
 func (authenticator *Authenticator) Authenticate(request *http.Request) (Identity, error) {
 	caller, err := authenticator.verify(request)
 	switch {
 	case errors.Is(err, sdk.ErrNoCredential):
-		return Identity{}, ErrNoCredential
+		return Identity{}, fmt.Errorf("%w: %w", ErrNoCredential, err)
 	case errors.Is(err, sdk.ErrKeysUnavailable), errors.Is(err, sdk.ErrReplayUnavailable):
 		return Identity{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	case errors.Is(err, ErrRejected):
@@ -71,7 +71,7 @@ func (authenticator *Authenticator) Authenticate(request *http.Request) (Identit
 
 func (authenticator *Authenticator) verify(request *http.Request) (sdk.Caller, error) {
 	if authenticator.resource != nil {
-		return authenticator.resource.Verify(request)
+		return authenticator.verifyAccessToken(request)
 	}
 	if request.Header.Get(assertionHeader) == "" {
 		return sdk.Caller{}, sdk.ErrNoCredential
@@ -82,6 +82,14 @@ func (authenticator *Authenticator) verify(request *http.Request) (sdk.Caller, e
 	return authenticator.gate.Verify(request)
 }
 
+func (authenticator *Authenticator) verifyAccessToken(request *http.Request) (sdk.Caller, error) {
+	caller, err := authenticator.resource.Verify(request)
+	if err == nil && caller.Credential == sdk.CredentialSession {
+		return sdk.Caller{}, errSessionAccessToken
+	}
+	return caller, err
+}
+
 func (authenticator *Authenticator) checkGatePath(request *http.Request) error {
 	if origin := request.Header.Get("Origin"); origin != "" && canonicalOrigin(origin) != authenticator.config.Origin {
 		return fmt.Errorf("%w: foreign origin %q", ErrRejected, origin)
@@ -90,20 +98,4 @@ func (authenticator *Authenticator) checkGatePath(request *http.Request) error {
 		return fmt.Errorf("%w: the assertion did not arrive from a trusted proxy", ErrRejected)
 	}
 	return nil
-}
-
-func (authenticator *Authenticator) challenge(writer http.ResponseWriter, request *http.Request, err error) {
-	if authenticator.resource == nil {
-		return
-	}
-	metadata := quoteChallengeValue(authenticator.resource.MetadataURL())
-	if errors.Is(err, ErrNoCredential) {
-		writer.Header().Set("WWW-Authenticate", "Bearer resource_metadata="+metadata)
-		return
-	}
-	writer.Header().Set("WWW-Authenticate", presentedScheme(request)+` error="invalid_token", resource_metadata=`+metadata)
-}
-
-func quoteChallengeValue(value string) string {
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value) + `"`
 }

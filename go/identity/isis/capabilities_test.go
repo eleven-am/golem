@@ -77,13 +77,14 @@ func TestResourceTokensGetTheCapabilitiesOfTheirScopes(t *testing.T) {
 		scopes       []string
 		status       int
 		capabilities capability.Set
+		challenge    string
 	}{
 		{name: "an owner's operate token gets operate alone", subject: ownerSubject, scopes: []string{"hermes.operate"}, status: http.StatusOK, capabilities: operate},
 		{name: "an operate token of a caller who is not the owner is forbidden", subject: guestSubject, scopes: []string{"hermes.operate"}, status: http.StatusForbidden},
 		{name: "a read token gets read", subject: guestSubject, scopes: []string{"hermes.read"}, status: http.StatusOK, capabilities: read},
 		{name: "a use token gets use", subject: guestSubject, scopes: []string{"hermes.use"}, status: http.StatusOK, capabilities: use},
 		{name: "two scopes give the union", subject: guestSubject, scopes: []string{"hermes.read", "hermes.use"}, status: http.StatusOK, capabilities: read | use},
-		{name: "an unmapped scope is forbidden", subject: ownerSubject, scopes: []string{"other.scope"}, status: http.StatusForbidden},
+		{name: "an unmapped scope is forbidden with the granted scopes", subject: ownerSubject, scopes: []string{"other.scope"}, status: http.StatusForbidden, challenge: `Bearer error="insufficient_scope", scope="hermes.read hermes.use hermes.operate", resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/v1"`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			records := &ownerRecords{owners: []string{ownerSubject}}
@@ -97,8 +98,8 @@ func TestResourceTokensGetTheCapabilitiesOfTheirScopes(t *testing.T) {
 			if seen.principal.capabilities != test.capabilities {
 				t.Fatalf("capabilities %b, want %b", seen.principal.capabilities, test.capabilities)
 			}
-			if challenge := recorder.Header().Get("WWW-Authenticate"); challenge != "" {
-				t.Fatalf("a verified caller must not be challenged, got %q", challenge)
+			if challenge := recorder.Header().Get("WWW-Authenticate"); challenge != test.challenge {
+				t.Fatalf("challenge %q, want %q", challenge, test.challenge)
 			}
 		})
 	}
@@ -137,5 +138,25 @@ func TestOwnerLookupFailuresMapToForbiddenAndInternalError(t *testing.T) {
 				t.Fatalf("a refusal should not be reported, got %v", reported)
 			}
 		})
+	}
+}
+
+func TestResourceDenialsThatMoreScopesCannotCureCarryNoChallenge(t *testing.T) {
+	fake := isistest.NewServer(t)
+	authenticator := openAuthenticator(t, fake, ModeResource, resourceURI)
+	admission := Admission{RequiredGroup: operators, Scopes: []ScopeGrant{{Scope: "hermes.read", Capabilities: read}}}
+	binding := mustBind(t, authenticator, admission, principalOf, BindOptions{})
+	machine := sdk.Caller{Subject: "svc", Kind: sdk.SubjectService, Credential: sdk.CredentialOAuth, ClientID: "svc", Scopes: []string{"hermes.read"}, Groups: []string{operators}}
+	machineRequest := httptest.NewRequest(http.MethodPost, resourceURI+"/graphql", nil)
+	machineRequest.Header.Set("Authorization", "Bearer "+fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: machine}))
+
+	for name, request := range map[string]*http.Request{
+		"a machine without AllowMachines": machineRequest,
+		"a caller outside RequiredGroup":  tokenRequest(fake, guestSubject, []string{"hermes.read"}),
+	} {
+		recorder, seen := serve(binding, request)
+		if challenges := recorder.Header().Values("WWW-Authenticate"); recorder.Code != http.StatusForbidden || seen.called || len(challenges) != 0 {
+			t.Fatalf("%s: status %d, next called %v, challenges %q, want 403 without a challenge", name, recorder.Code, seen.called, challenges)
+		}
 	}
 }

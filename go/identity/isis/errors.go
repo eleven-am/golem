@@ -1,6 +1,11 @@
 package isis
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+
+	sdk "github.com/eleven-am/isis-sdk/go"
+)
 
 var (
 	// ErrConfig reports an invalid Config or Admission. Open returns it for
@@ -17,14 +22,20 @@ var (
 	// an untrusted peer or carried a foreign Origin header.
 	ErrRejected = errors.New("isis: credential rejected")
 	// ErrDenied reports a verified caller that was refused: a machine without
-	// AllowMachines, a caller outside RequiredGroup, a caller left with no
-	// capability, or one the application refused. A Resolver or
+	// AllowMachines, a caller outside RequiredGroup, a token holding none of
+	// the granted scopes, a caller left with no capability, or one the
+	// application refused. A Resolver or
 	// Admission.IsOwner may wrap it to refuse a caller with 403.
 	ErrDenied = errors.New("isis: access denied")
 	// ErrUnavailable reports that the issuer's signing keys or the replay
 	// protection could not be reached, so no decision could be made.
 	ErrUnavailable = errors.New("isis: identity provider unavailable")
 )
+
+// errSessionAccessToken rejects an access token that claims the session
+// credential. Only the gate's signed assertion carries it, so such a token is
+// an invalid credential and is never offered Admission.Session.
+var errSessionAccessToken = fmt.Errorf("%w: an access token cannot carry the session credential", sdk.ErrInvalidToken)
 
 // ownershipError is a failure of Admission.IsOwner. It keeps the failure
 // apart from the package's own refusals, so that an application error is
@@ -39,4 +50,19 @@ func (failure ownershipError) Error() string {
 
 func (failure ownershipError) Unwrap() error {
 	return failure.cause
+}
+
+// missingScopeError refuses a token credential that holds none of the
+// Admission's granted scopes. granted lists those scopes in Admission order,
+// so that a resource can tell the caller which scopes to request.
+type missingScopeError struct {
+	granted []string
+}
+
+func (failure missingScopeError) Error() string {
+	return fmt.Sprintf("%v: the token holds none of the granted scopes %q", ErrDenied, failure.granted)
+}
+
+func (failure missingScopeError) Unwrap() error {
+	return ErrDenied
 }

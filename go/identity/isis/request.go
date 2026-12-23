@@ -78,11 +78,3 @@ func headerHasToken(header http.Header, name string, token string) bool {
 	}
 	return false
 }
-
-func presentedScheme(request *http.Request) string {
-	scheme, _, _ := strings.Cut(request.Header.Get("Authorization"), " ")
-	if strings.EqualFold(scheme, "DPoP") {
-		return "DPoP"
-	}
-	return "Bearer"
-}

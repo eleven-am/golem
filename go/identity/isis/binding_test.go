@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
-	"strings"
+	"slices"
 	"testing"
 	"time"
 
@@ -269,17 +269,58 @@ func TestResourceTokenUsesScopesAndCredentialExpiry(t *testing.T) {
 	}
 }
 
-func TestResourceRefusalCarriesChallenge(t *testing.T) {
+func TestResourceCredentialRefusalsCarryTheSDKChallenges(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
+	bound := fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: sdk.Caller{Subject: "user-2", Kind: sdk.SubjectUser, Credential: sdk.CredentialOAuth, ClientID: "cli", Scopes: []string{"api.read"}}, Thumbprint: "bound-key"})
+	const metadata = `resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/v1"`
+	const algorithms = `algs="ES256 RS256 EdDSA"`
 
-	request := httptest.NewRequest(http.MethodPost, resourceURI+"/graphql", nil)
-	request.Header.Set("Authorization", "Bearer forged")
-	recorder, _ := serve(binding, request)
+	for _, test := range []struct {
+		name          string
+		authorization string
+		challenges    []string
+	}{
+		{name: "no credential gets a Bearer and a DPoP challenge", challenges: []string{"Bearer " + metadata, "DPoP " + algorithms + ", " + metadata}},
+		{name: "a forged Bearer token gets Bearer invalid_token", authorization: "Bearer forged", challenges: []string{`Bearer error="invalid_token", ` + metadata}},
+		{name: "a forged DPoP token gets DPoP invalid_token", authorization: "DPoP forged", challenges: []string{`DPoP error="invalid_token", ` + algorithms + ", " + metadata}},
+		{name: "a bound token without its proof gets invalid_dpop_proof", authorization: "DPoP " + bound, challenges: []string{`DPoP error="invalid_dpop_proof", ` + algorithms + ", " + metadata}},
+		{name: "a bound token sent as Bearer gets DPoP invalid_token", authorization: "Bearer " + bound, challenges: []string{`DPoP error="invalid_token", ` + algorithms + ", " + metadata}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, resourceURI+"/graphql", nil)
+			if test.authorization != "" {
+				request.Header.Set("Authorization", test.authorization)
+			}
+			recorder, seen := serve(binding, request)
 
-	challenge := recorder.Header().Get("WWW-Authenticate")
-	if recorder.Code != http.StatusUnauthorized || !strings.HasPrefix(challenge, `Bearer error="invalid_token", resource_metadata="`) {
-		t.Fatalf("status %d, challenge %q", recorder.Code, challenge)
+			challenges := recorder.Header().Values("WWW-Authenticate")
+			if recorder.Code != http.StatusUnauthorized || seen.called || !slices.Equal(challenges, test.challenges) {
+				t.Fatalf("status %d, next called %v, challenges %q, want 401 with %q", recorder.Code, seen.called, challenges, test.challenges)
+			}
+		})
+	}
+}
+
+func TestGateRefusalsCarryNoChallenge(t *testing.T) {
+	fake := isistest.NewServer(t)
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
+	machine := sdk.Caller{Subject: "svc", Kind: sdk.SubjectService, Credential: sdk.CredentialSession, ClientID: "svc"}
+
+	for _, test := range []struct {
+		name    string
+		request *http.Request
+		status  int
+	}{
+		{name: "no credential", request: gateRequest("", false), status: http.StatusUnauthorized},
+		{name: "forged assertion", request: gateRequest("forged", false), status: http.StatusUnauthorized},
+		{name: "denied machine", request: gateRequest(fake.AssertionFor(appOrigin, machine), false), status: http.StatusForbidden},
+	} {
+		recorder, seen := serve(binding, test.request)
+		challenges := recorder.Header().Values("WWW-Authenticate")
+		if recorder.Code != test.status || seen.called || len(challenges) != 0 {
+			t.Fatalf("%s: status %d, next called %v, challenges %q, want %d without a challenge", test.name, recorder.Code, seen.called, challenges, test.status)
+		}
 	}
 }
 
@@ -339,5 +380,51 @@ func TestOpenRefusesInvalidConfig(t *testing.T) {
 		if _, err := Open(context.Background(), config); !errors.Is(err, ErrConfig) {
 			t.Fatalf("%s: expected ErrConfig, got %v", name, err)
 		}
+	}
+}
+
+func TestOwnerLookupAndResolverRunUnderTheRequestDeadline(t *testing.T) {
+	fake := isistest.NewServer(t)
+	authenticator := openAuthenticator(t, fake, ModeGate, appOrigin)
+	var ownerDeadline, resolverDeadline time.Time
+	admission := Admission{
+		Session:      use | operate,
+		Scopes:       hermesGrants,
+		Requirements: []Requirement{{Capabilities: operate, OwnerOnly: true}},
+		IsOwner: func(ctx context.Context, _ Identity) (bool, error) {
+			ownerDeadline, _ = ctx.Deadline()
+			return true, nil
+		},
+	}
+	resolve := func(ctx context.Context, decision Decision) (principal, error) {
+		resolverDeadline, _ = ctx.Deadline()
+		return principalOf(ctx, decision)
+	}
+	binding := mustBind(t, authenticator, admission, resolve, BindOptions{})
+
+	before := time.Now()
+	recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, person()), false))
+
+	if recorder.Code != http.StatusOK || seen.deadline.IsZero() || seen.deadline.After(before.Add(DefaultRequestWindow+time.Second)) {
+		t.Fatalf("status %d, request deadline %s, want the request window", recorder.Code, seen.deadline)
+	}
+	if !ownerDeadline.Equal(seen.deadline) || !resolverDeadline.Equal(seen.deadline) {
+		t.Fatalf("IsOwner saw deadline %s and the resolver %s, want the request deadline %s", ownerDeadline, resolverDeadline, seen.deadline)
+	}
+}
+
+func TestBindKeepsItsOwnCopyOfTheAdmission(t *testing.T) {
+	fake := isistest.NewServer(t)
+	authenticator := openAuthenticator(t, fake, ModeResource, resourceURI)
+	scopes := []ScopeGrant{{Scope: "hermes.read", Capabilities: read}}
+	requirements := []Requirement{{Capabilities: read, Group: operators}}
+	binding := mustBind(t, authenticator, Admission{Scopes: scopes, Requirements: requirements}, principalOf, BindOptions{})
+
+	scopes[0].Scope = "hermes.other"
+	requirements[0].Group = "nobody"
+	recorder, seen := serve(binding, tokenRequest(fake, guestSubject, []string{"hermes.read"}, operators))
+
+	if recorder.Code != http.StatusOK || seen.principal.capabilities != read {
+		t.Fatalf("status %d, capabilities %b, want read from the Admission as bound", recorder.Code, seen.principal.capabilities)
 	}
 }
