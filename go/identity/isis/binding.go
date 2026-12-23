@@ -8,9 +8,10 @@ import (
 
 // Resolver maps an admitted Decision to the application's principal type P,
 // for example by finding, linking or creating the user the Decision describes.
-// It is called once per request, and with an unauthenticated Decision for an
-// anonymous request when AllowAnonymous is set. Returning an error wrapping
-// ErrDenied refuses the request with 403; any other error refuses it with 500.
+// It is called once per request, and with an unauthenticated Decision that
+// holds no capability for an anonymous request when AllowAnonymous is set.
+// Returning an error wrapping ErrDenied refuses the request with 403; any
+// other error refuses it with 500.
 type Resolver[P any] func(ctx context.Context, decision Decision) (P, error)
 
 // BindOptions configures Bind.
@@ -23,27 +24,30 @@ type BindOptions struct {
 	ReportError func(*http.Request, error)
 }
 
-// Binding authenticates, admits and resolves requests for one Surface and
+// Binding authenticates, admits and resolves requests with one Admission and
 // carries the resolved principal to Golem. It is safe for concurrent use.
 type Binding[P any] struct {
 	authenticator *Authenticator
 	admission     Admission
-	surface       Surface
 	resolve       Resolver[P]
 	options       BindOptions
 }
 
 type principalKey[P any] struct{ binding *Binding[P] }
 
-// Bind returns a Binding that admits callers on surface with admission and
-// resolves them with resolve.
-func Bind[P any](authenticator *Authenticator, admission Admission, surface Surface, resolve Resolver[P], options BindOptions) *Binding[P] {
-	return &Binding[P]{authenticator: authenticator, admission: admission, surface: surface, resolve: resolve, options: options}
+// Bind returns a Binding that admits callers with admission and resolves them
+// with resolve. It returns an error wrapping ErrConfig for an invalid
+// admission.
+func Bind[P any](authenticator *Authenticator, admission Admission, resolve Resolver[P], options BindOptions) (*Binding[P], error) {
+	if err := admission.validate(); err != nil {
+		return nil, err
+	}
+	return &Binding[P]{authenticator: authenticator, admission: admission, resolve: resolve, options: options}, nil
 }
 
-// Middleware authenticates each request, admits it on the Binding's Surface,
-// resolves its principal and calls next with a context that carries the
-// principal and the Decision's Deadline as its deadline.
+// Middleware authenticates each request, admits it with the Binding's
+// Admission, resolves its principal and calls next with a context that
+// carries the principal and the Decision's Deadline as its deadline.
 //
 // A refused ordinary request gets 401, 403, 500 or 503 and next is not
 // called. A WebSocket upgrade refused with 401 or 403 is passed to next
@@ -60,7 +64,7 @@ func (binding *Binding[P]) Middleware(next http.Handler) http.Handler {
 		}
 		principal, err := binding.resolve(request.Context(), decision)
 		if err != nil {
-			binding.refuse(writer, request, next, upgrade, resolverStatusOf(err), err)
+			binding.refuse(writer, request, next, upgrade, applicationStatusOf(err), err)
 			return
 		}
 		ctx, cancel := context.WithDeadline(context.WithValue(request.Context(), principalKey[P]{binding}, principal), decision.Deadline)
@@ -86,7 +90,7 @@ func (binding *Binding[P]) decide(request *http.Request, live bool) (Decision, e
 	if err != nil {
 		return Decision{}, err
 	}
-	decision, err := binding.admission.Admit(identity, binding.surface)
+	decision, err := binding.admission.Admit(request.Context(), identity)
 	if err != nil {
 		return Decision{}, err
 	}
@@ -109,7 +113,10 @@ func (binding *Binding[P]) refuse(writer http.ResponseWriter, request *http.Requ
 }
 
 func statusOf(err error) int {
+	var ownership ownershipError
 	switch {
+	case errors.As(err, &ownership):
+		return applicationStatusOf(ownership.cause)
 	case errors.Is(err, ErrNoCredential), errors.Is(err, ErrRejected):
 		return http.StatusUnauthorized
 	case errors.Is(err, ErrDenied):
@@ -121,7 +128,7 @@ func statusOf(err error) int {
 	}
 }
 
-func resolverStatusOf(err error) int {
+func applicationStatusOf(err error) int {
 	if errors.Is(err, ErrDenied) {
 		return http.StatusForbidden
 	}

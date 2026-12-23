@@ -3379,7 +3379,31 @@ It runs in one of two modes:
   rejected token gets `401` with a `WWW-Authenticate` challenge naming the
   resource metadata.
 
-Configure it once, then bind it to the generated GraphQL config:
+Declare the application's capabilities once, in the schema package, so the
+actor and the policies can use them. `capability` imports nothing, so the
+schema package does not load the isis SDK:
+
+```go
+// hermes/capabilities.go
+package hermes
+
+import "github.com/eleven-am/golem/go/identity/isis/capability"
+
+const (
+	Use capability.Set = 1 << iota
+	Read
+	Operate
+)
+
+type Actor struct {
+	UserID        string
+	Authenticated bool
+	Capabilities  capability.Set
+}
+```
+
+Then configure the authenticator, say who gets which capability, and bind it
+to the generated GraphQL config:
 
 ```go
 authenticator, err := isis.Open(ctx, isis.Config{
@@ -3391,15 +3415,31 @@ authenticator, err := isis.Open(ctx, isis.Config{
 if err != nil {
 	return err
 }
-binding := isis.Bind(authenticator,
-	isis.Admission{RequiredGroup: "app-users", Roles: []isis.GroupRole{{Group: "app-admins", Role: "admin"}}, DefaultRole: "member"},
-	isis.Surface{Name: "api", ReadScope: "notes.read", WriteScope: "notes.write", SessionAccess: isis.AccessReadWrite},
+admission := isis.Admission{
+	RequiredGroup: "hermes-users",
+	Session:       hermes.Use | hermes.Operate,
+	Scopes: []isis.ScopeGrant{
+		{Scope: "hermes.read", Capabilities: hermes.Read},
+		{Scope: "hermes.use", Capabilities: hermes.Use},
+		{Scope: "hermes.operate", Capabilities: hermes.Operate},
+	},
+	Requirements: []isis.Requirement{
+		{Capabilities: hermes.Operate, Group: "hermes-operators", OwnerOnly: true},
+	},
+	IsOwner: func(ctx context.Context, identity isis.Identity) (bool, error) {
+		return users.IsOwner(ctx, identity.AuditID())
+	},
+}
+binding, err := isis.Bind(authenticator, admission,
 	func(ctx context.Context, decision isis.Decision) (Principal, error) {
 		return users.FindOrCreate(ctx, decision)
 	},
 	isis.BindOptions{})
+if err != nil {
+	return err
+}
 
-server, err := application.GraphQL(notes.GraphQLConfig[Principal]{
+server, err := application.GraphQL(hermes.GraphQLConfig[Principal]{
 	PrincipalFromContext: binding.PrincipalFromContext,
 })
 if err != nil {
@@ -3408,49 +3448,137 @@ if err != nil {
 http.Handle("/graphql", binding.Middleware(server))
 ```
 
+Each entry point that admits callers differently gets its own `Admission` and
+its own `Bind`.
+
 **What the application still owns.** Your resolver turns a `Decision` into a
 `Principal`. That is where you find, link or create the user (by
-`decision.Identity.AuditID()`, then by a verified email) and apply your own
-roles. Carry `decision.Access` into the principal and refuse writes in your
-policies when it is `isis.AccessRead`: the binding reports access, it does not
-enforce it. Return an error wrapping `isis.ErrDenied` to refuse with `403`. Any
-other error refuses with `500` and goes to `BindOptions.ReportError`.
+`decision.Identity.AuditID()`, then by a verified email). Carry
+`decision.Capabilities` into the principal, and from the principal into the
+actor:
 
-**Admission.** `Admission.Admit` decides before your resolver runs:
+```go
+type Principal struct {
+	UserID        string
+	Authenticated bool
+	Capabilities  capability.Set
+}
 
-- Machine callers are refused unless `AllowMachines` is set. A machine is
-  either a service subject or a subject ending in `MachineSubjectSuffix`.
-- A caller outside `RequiredGroup` is refused. Groups the issuer did not state
-  count as outside.
-- Access comes from the surface. A session credential gets `SessionAccess`. A
-  token gets `AccessRead` with `ReadScope`, and `AccessReadWrite` with
-  `WriteScope`, or with `ReadScope` alone when the surface sets no
-  `WriteScope`. An empty scope requires nothing: with neither scope set, every
-  token gets `AccessReadWrite`. A caller with no access is refused.
-- `Role` is the first matching `GroupRole`, else `DefaultRole`. When the issuer
-  did not state groups, `RoleStated` is false; keep the user's existing role.
+ResolvePrincipal: func(_ context.Context, principal Principal) (hermes.Actor, error) {
+	return hermes.Actor{UserID: principal.UserID, Authenticated: principal.Authenticated, Capabilities: principal.Capabilities}, nil
+},
+```
 
-**Deadlines.** Middleware sets the request context's deadline, which is the
-socket deadline described above:
+The binding reports capabilities; it does not enforce them. Your policies do:
+
+```go
+func (Job) DefinePolicy(rules *golem.Rules[Job], actor Actor) {
+	if actor.Capabilities.Has(Read) || actor.Capabilities.Has(Use) {
+		rules.CanRead(golem.All[Job]())
+	}
+	if actor.Capabilities.Has(Operate) {
+		rules.CanUpdate(golem.All[Job]())
+		rules.CanDelete(golem.All[Job]())
+	}
+}
+```
+
+Return an error wrapping `isis.ErrDenied` from the resolver to refuse with
+`403`. Any other error refuses with `500` and goes to
+`BindOptions.ReportError`.
+
+**Admission.** `Admission.Admit` decides before your resolver runs, in this
+order:
+
+1. **Who may enter.** Machine callers are refused unless `AllowMachines` is
+   set. A machine is either a service subject or a subject ending in
+   `MachineSubjectSuffix`. A caller outside `RequiredGroup` is refused; groups
+   the issuer did not state count as outside. isis states only the caller's
+   groups that are assigned to the application in isis, so every group named
+   in `RequiredGroup` or a `Requirement` must be assigned to the application
+   there, or no caller ever holds it.
+2. **What the credential offers.** A token is offered the capabilities of
+   every `ScopeGrant` whose scope it holds, so two scopes give the union. A
+   browser session is a gate assertion in `ModeGate` with the `session`
+   credential, whose scopes are the user's entitlement on the application. It
+   is offered the capabilities of `Session` that the `ScopeGrant`s of those
+   scopes supply: `Session` and the entitlement together, never more than
+   either. The gate also signs assertions for personal keys (`user_key`, with
+   the key's scopes) and OAuth tokens (`oauth`, with the grant's resource
+   scopes); those are offered by their scopes, like any token, and never
+   `Session`. In `ModeResource` only access tokens are accepted, so an access
+   token that claims the session credential is rejected with `401` and
+   `error="invalid_token"`, and is never offered `Session`.
+3. **What the requirements withhold.** A `Requirement` guards capabilities
+   with a `Group`, with `OwnerOnly`, or with both. A caller that fails it
+   loses those capabilities and keeps the rest; a requirement never refuses a
+   caller by itself. Groups the issuer did not state fail a `Group`. When
+   several requirements name one capability, the caller must meet all of them.
+   Sessions and tokens go through the same requirements.
+4. **Whether anything is left.** A caller left with no capability is refused.
+
+In the example, an owner in `hermes-operators` entitled to `hermes.use` and
+`hermes.operate` signs in through the browser and holds `Use|Operate`; without
+the `hermes.operate` entitlement the same owner holds `Use`. Anyone else in
+`hermes-users` entitled to `hermes.use` holds `Use`. A token
+with `hermes.operate` holds `Operate` for that same owner and is refused for
+anyone else, and a token whose scopes match no `ScopeGrant` is refused.
+
+`IsOwner` asks your own records whether the caller is an owner. It is called
+at most once per request, and only when the caller was offered an owner-only
+capability and met the group of every requirement on it: an owner outside
+`hermes-operators` costs no lookup. If it returns an error wrapping
+`isis.ErrDenied` the request is refused with `403`; any other error refuses
+with `500` and goes to `BindOptions.ReportError`.
+
+`Bind` returns an error wrapping `isis.ErrConfig` when the `Admission`:
+
+- has no `Scopes`, since every capability, including those in `Session`, is
+  offered through a `ScopeGrant`;
+- has a `ScopeGrant` with an empty scope, a scope listed twice, or no
+  capabilities;
+- has a capability in `Session` that no `ScopeGrant` supplies, since a session
+  could never be offered it;
+- has a `Requirement` with no capabilities, with neither `Group` nor
+  `OwnerOnly`, or on a capability no `ScopeGrant` supplies;
+- has an `OwnerOnly` requirement and no `IsOwner`.
+
+**Deadlines.** Middleware bounds the request context by a deadline, which is
+the socket deadline described above. `IsOwner`, the resolver and the GraphQL
+server all run under that context, and `Decision.Deadline` reports it:
 
 - An ordinary request gets `RequestWindow` (15m by default).
 - A WebSocket upgrade or a request accepting `text/event-stream` gets
-  `SocketLifetime` (10m by default, at least 1m).
+  `SocketLifetime` (10m by default, at least 1m). The client chooses this by
+  its `Accept` header, so an ordinary request can ask for `SocketLifetime`
+  instead of `RequestWindow`; the two need no particular order.
 - In `ModeResource` the token's expiry plus `Leeway` (30s) can end either one
   sooner. A gate assertion's own one-minute expiry does not bound the socket,
   because the proxy signs a fresh assertion on every reconnect.
 
 No principal is marked with `WithoutCredentialExpiry`.
 
+**Capabilities last as long as the socket.** Admission runs once, when the
+request arrives. A WebSocket or event stream keeps the capabilities it was
+admitted with until its deadline; a change to the caller's groups, scopes or
+ownership takes effect on the next request or reconnect.
+
 **Refusals.** An ordinary request with no credential gets `401`, unless
-`AllowAnonymous` passes it to your resolver as an unauthenticated `Decision`.
-Other refusals:
+`AllowAnonymous` passes it to your resolver as an unauthenticated `Decision`
+with no capabilities. Other refusals:
 
 | Cause | Status |
 | --- | --- |
 | Rejected credential, untrusted proxy or foreign origin | `401` |
-| Refused admission | `403` |
+| Machine caller without `AllowMachines` | `403` |
+| Caller outside `RequiredGroup` | `403` |
+| Caller left with no capability | `403` |
+| `IsOwner` or the resolver returned an error wrapping `isis.ErrDenied` | `403` |
+| `IsOwner` or the resolver returned any other error | `500` |
 | Issuer unreachable | `503` |
+
+Only a `401` in `ModeResource` carries a `WWW-Authenticate` challenge. Every
+`500` and `503` goes to `BindOptions.ReportError`.
 
 A WebSocket upgrade refused with `401` or `403` is passed through without a
 principal, so golem closes the socket with its own unauthenticated code

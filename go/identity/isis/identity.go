@@ -19,12 +19,16 @@ type Identity struct {
 	// Machine reports a service or client-credentials caller rather than a
 	// person.
 	Machine bool
-	// Session reports a browser session credential, which carries no OAuth
-	// scopes of its own.
+	// Session reports a browser session: a gate assertion in ModeGate whose
+	// credential is session. Other gate assertions carry a personal key or an
+	// OAuth token and are not sessions. An Authenticator never reports Session
+	// in ModeResource, where an access token claiming it is rejected.
 	Session bool
 	// ClientID is the OAuth client the credential was issued to.
 	ClientID string
-	// Scopes are the OAuth scopes the credential grants.
+	// Scopes are the scopes the credential grants: a token's or personal
+	// key's scopes or, for a session, the user's entitlement on the
+	// application.
 	Scopes []string
 	// Groups are the caller's groups linked to this application.
 	Groups []string

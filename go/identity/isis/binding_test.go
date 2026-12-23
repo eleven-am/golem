@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eleven-am/golem/go/identity/isis/capability"
 	sdk "github.com/eleven-am/isis-sdk/go"
 	"github.com/eleven-am/isis-sdk/go/isistest"
 )
@@ -21,9 +22,22 @@ const (
 )
 
 type principal struct {
-	subject string
-	access  Access
-	role    string
+	subject       string
+	authenticated bool
+	capabilities  capability.Set
+}
+
+func principalOf(_ context.Context, decision Decision) (principal, error) {
+	return principal{subject: decision.Identity.Subject, authenticated: decision.Authenticated, capabilities: decision.Capabilities}, nil
+}
+
+func mustBind(t *testing.T, authenticator *Authenticator, admission Admission, resolve Resolver[principal], options BindOptions) *Binding[principal] {
+	t.Helper()
+	binding, err := Bind(authenticator, admission, resolve, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return binding
 }
 
 func openAuthenticator(t *testing.T, fake *isistest.Server, mode Mode, audience string, adjust ...func(*Config)) *Authenticator {
@@ -47,15 +61,13 @@ func openAuthenticator(t *testing.T, fake *isistest.Server, mode Mode, audience 
 }
 
 func person() sdk.Caller {
-	return sdk.Caller{Subject: "user-1", Kind: sdk.SubjectUser, Credential: sdk.CredentialSession, ClientID: "web", Groups: []string{"members"}, GroupsStated: true, Person: &sdk.Person{Email: "ada@example.com", EmailVerified: true, Name: "Ada"}}
+	return sdk.Caller{Subject: "user-1", Kind: sdk.SubjectUser, Credential: sdk.CredentialSession, ClientID: "web", Scopes: hermesEntitlement, Groups: []string{"members"}, GroupsStated: true, Person: &sdk.Person{Email: "ada@example.com", EmailVerified: true, Name: "Ada"}}
 }
 
-func bindForTest(authenticator *Authenticator, options BindOptions) *Binding[principal] {
-	surface := Surface{Name: "api", ReadScope: "api.read", WriteScope: "api.write", SessionAccess: AccessReadWrite}
-	admission := Admission{Roles: []GroupRole{{Group: "members", Role: "member"}}}
-	return Bind(authenticator, admission, surface, func(_ context.Context, decision Decision) (principal, error) {
-		return principal{subject: decision.Identity.Subject, access: decision.Access, role: decision.Role}, nil
-	}, options)
+func bindForTest(t *testing.T, authenticator *Authenticator, options BindOptions) *Binding[principal] {
+	t.Helper()
+	admission := Admission{Session: use, Scopes: []ScopeGrant{{Scope: "api.read", Capabilities: read}, {Scope: "hermes.use", Capabilities: use}}}
+	return mustBind(t, authenticator, admission, principalOf, options)
 }
 
 type observed struct {
@@ -92,7 +104,7 @@ func gateRequest(assertion string, upgrade bool) *http.Request {
 
 func TestGateRequestResolvesPrincipalWithRequestWindowDeadline(t *testing.T) {
 	fake := isistest.NewServer(t)
-	binding := bindForTest(openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
 
 	before := time.Now()
 	recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, person()), false))
@@ -100,7 +112,7 @@ func TestGateRequestResolvesPrincipalWithRequestWindowDeadline(t *testing.T) {
 	if recorder.Code != http.StatusOK || !seen.found {
 		t.Fatalf("status %d, principal found %v", recorder.Code, seen.found)
 	}
-	if seen.principal != (principal{subject: "user-1", access: AccessReadWrite, role: "member"}) {
+	if seen.principal != (principal{subject: "user-1", authenticated: true, capabilities: use}) {
 		t.Fatalf("principal %+v", seen.principal)
 	}
 	if seen.deadline.Before(before.Add(DefaultRequestWindow)) || seen.deadline.After(time.Now().Add(DefaultRequestWindow)) {
@@ -111,7 +123,7 @@ func TestGateRequestResolvesPrincipalWithRequestWindowDeadline(t *testing.T) {
 func TestGateLiveConnectionsOutliveTheOneMinuteAssertion(t *testing.T) {
 	fake := isistest.NewServer(t)
 	socketLifetime, requestWindow := 7*time.Minute, 20*time.Minute
-	binding := bindForTest(openAuthenticator(t, fake, ModeGate, appOrigin, func(config *Config) {
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin, func(config *Config) {
 		config.SocketLifetime, config.RequestWindow = socketLifetime, requestWindow
 	}), BindOptions{})
 	stream := gateRequest(fake.AssertionFor(appOrigin, person()), false)
@@ -132,7 +144,7 @@ func TestGateLiveConnectionsOutliveTheOneMinuteAssertion(t *testing.T) {
 
 func TestGateAcceptsTheConfiguredOriginInAnySpelling(t *testing.T) {
 	fake := isistest.NewServer(t)
-	binding := bindForTest(openAuthenticator(t, fake, ModeGate, appOrigin+"/"), BindOptions{})
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin+"/"), BindOptions{})
 
 	for _, origin := range []string{appOrigin, "https://App.Example.com", appOrigin + ":443"} {
 		request := gateRequest(fake.AssertionFor(appOrigin, person()), false)
@@ -145,7 +157,7 @@ func TestGateAcceptsTheConfiguredOriginInAnySpelling(t *testing.T) {
 
 func TestGateTrustsMappedAndIPv6ProxyAddresses(t *testing.T) {
 	fake := isistest.NewServer(t)
-	binding := bindForTest(openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
 
 	for _, address := range []string{"[::ffff:192.0.2.10]:4000", "[2001:db8::7]:4000"} {
 		request := gateRequest(fake.AssertionFor(appOrigin, person()), false)
@@ -159,9 +171,7 @@ func TestGateTrustsMappedAndIPv6ProxyAddresses(t *testing.T) {
 func TestDeniedCallerGetsForbiddenButADeniedUpgradeReachesGolem(t *testing.T) {
 	fake := isistest.NewServer(t)
 	authenticator := openAuthenticator(t, fake, ModeGate, appOrigin)
-	binding := Bind(authenticator, Admission{RequiredGroup: "admins"}, Surface{Name: "api", SessionAccess: AccessReadWrite}, func(_ context.Context, decision Decision) (principal, error) {
-		return principal{subject: decision.Identity.Subject}, nil
-	}, BindOptions{})
+	binding := mustBind(t, authenticator, Admission{RequiredGroup: "admins", Session: use, Scopes: hermesGrants}, principalOf, BindOptions{})
 	var seen observed
 	handler := binding.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		seen.called = true
@@ -182,7 +192,7 @@ func TestDeniedCallerGetsForbiddenButADeniedUpgradeReachesGolem(t *testing.T) {
 func TestPrincipalsDoNotLeakBetweenBindings(t *testing.T) {
 	fake := isistest.NewServer(t)
 	authenticator := openAuthenticator(t, fake, ModeGate, appOrigin)
-	first, second := bindForTest(authenticator, BindOptions{}), bindForTest(authenticator, BindOptions{})
+	first, second := bindForTest(t, authenticator, BindOptions{}), bindForTest(t, authenticator, BindOptions{})
 	var foundInSecond bool
 	handler := first.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		_, foundInSecond = second.PrincipalFromContext(r.Context())
@@ -196,7 +206,7 @@ func TestPrincipalsDoNotLeakBetweenBindings(t *testing.T) {
 
 func TestGateRejectsUntrustedPeerAndForeignOrigin(t *testing.T) {
 	fake := isistest.NewServer(t)
-	binding := bindForTest(openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
 
 	untrusted := gateRequest(fake.AssertionFor(appOrigin, person()), false)
 	untrusted.RemoteAddr = "203.0.113.5:4000"
@@ -213,7 +223,7 @@ func TestGateRejectsUntrustedPeerAndForeignOrigin(t *testing.T) {
 
 func TestRefusedWebSocketUpgradeReachesGolemWithoutPrincipal(t *testing.T) {
 	fake := isistest.NewServer(t)
-	binding := bindForTest(openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
 
 	recorder, seen := serve(binding, gateRequest("not-a-jwt", true))
 
@@ -229,20 +239,20 @@ func TestAnonymousRequestsFollowAllowAnonymous(t *testing.T) {
 	fake := isistest.NewServer(t)
 	authenticator := openAuthenticator(t, fake, ModeGate, appOrigin)
 
-	recorder, seen := serve(bindForTest(authenticator, BindOptions{}), gateRequest("", false))
+	recorder, seen := serve(bindForTest(t, authenticator, BindOptions{}), gateRequest("", false))
 	if recorder.Code != http.StatusUnauthorized || seen.called {
 		t.Fatalf("without AllowAnonymous: status %d, next called %v", recorder.Code, seen.called)
 	}
 
-	recorder, seen = serve(bindForTest(authenticator, BindOptions{AllowAnonymous: true}), gateRequest("", false))
-	if recorder.Code != http.StatusOK || !seen.found || seen.principal.subject != "" || seen.deadline.IsZero() {
+	recorder, seen = serve(bindForTest(t, authenticator, BindOptions{AllowAnonymous: true}), gateRequest("", false))
+	if recorder.Code != http.StatusOK || !seen.found || seen.principal != (principal{}) || seen.deadline.IsZero() {
 		t.Fatalf("with AllowAnonymous: status %d, principal %+v found %v deadline %s", recorder.Code, seen.principal, seen.found, seen.deadline)
 	}
 }
 
 func TestResourceTokenUsesScopesAndCredentialExpiry(t *testing.T) {
 	fake := isistest.NewServer(t)
-	binding := bindForTest(openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
 	reader := sdk.Caller{Subject: "user-2", Kind: sdk.SubjectUser, Credential: sdk.CredentialOAuth, ClientID: "cli", Scopes: []string{"api.read"}, Person: &sdk.Person{Email: "b@example.com"}}
 	token := fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: reader, Lifetime: 2 * time.Minute})
 
@@ -251,7 +261,7 @@ func TestResourceTokenUsesScopesAndCredentialExpiry(t *testing.T) {
 	before := time.Now()
 	recorder, seen := serve(binding, request)
 
-	if recorder.Code != http.StatusOK || seen.principal.access != AccessRead {
+	if recorder.Code != http.StatusOK || seen.principal.capabilities != read {
 		t.Fatalf("status %d, principal %+v", recorder.Code, seen.principal)
 	}
 	if limit := before.Add(2*time.Minute + DefaultLeeway + time.Second); seen.deadline.After(limit) {
@@ -261,7 +271,7 @@ func TestResourceTokenUsesScopesAndCredentialExpiry(t *testing.T) {
 
 func TestResourceRefusalCarriesChallenge(t *testing.T) {
 	fake := isistest.NewServer(t)
-	binding := bindForTest(openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
 
 	request := httptest.NewRequest(http.MethodPost, resourceURI+"/graphql", nil)
 	request.Header.Set("Authorization", "Bearer forged")
@@ -275,7 +285,7 @@ func TestResourceRefusalCarriesChallenge(t *testing.T) {
 
 func TestResourceTokenExpiryShortensASocket(t *testing.T) {
 	fake := isistest.NewServer(t)
-	binding := bindForTest(openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
 	reader := sdk.Caller{Subject: "user-2", Kind: sdk.SubjectUser, Credential: sdk.CredentialOAuth, ClientID: "cli", Scopes: []string{"api.read"}}
 	token := fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: reader, Lifetime: 2 * time.Minute})
 
@@ -306,7 +316,7 @@ func TestResolverFailuresMapToForbiddenAndInternalError(t *testing.T) {
 		{err: failure, status: http.StatusInternalServerError},
 		{err: errors.Join(ErrRejected, failure), status: http.StatusInternalServerError},
 	} {
-		binding := Bind(authenticator, Admission{}, Surface{Name: "api", SessionAccess: AccessReadWrite}, func(context.Context, Decision) (principal, error) {
+		binding := mustBind(t, authenticator, Admission{Session: use, Scopes: hermesGrants}, func(context.Context, Decision) (principal, error) {
 			return principal{}, test.err
 		}, options)
 		recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, person()), false))

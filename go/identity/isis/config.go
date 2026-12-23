@@ -65,8 +65,10 @@ type Config struct {
 	MachineSubjectSuffix string
 	// Leeway is the clock skew tolerated on expiry. Zero means DefaultLeeway.
 	Leeway time.Duration
-	// SocketLifetime bounds a WebSocket or server-sent event stream admitted
-	// by Bind. Zero means DefaultSocketLifetime; smaller than
+	// SocketLifetime bounds a WebSocket upgrade, or any request whose Accept
+	// header names text/event-stream, admitted by Bind. The client chooses
+	// it by that header, so it need not be shorter or longer than
+	// RequestWindow. Zero means DefaultSocketLifetime; smaller than
 	// MinimumSocketLifetime is invalid.
 	SocketLifetime time.Duration
 	// RequestWindow bounds the deadline of an ordinary request. Zero means
