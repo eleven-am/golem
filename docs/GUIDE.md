@@ -3359,6 +3359,106 @@ func resolveAPIKey(ctx context.Context, key string) (context.Context, error) {
 
 `RevalidateEvery` has no default; unset, a marked principal is refused.
 
+<a id="application-isis"></a>
+
+##### Authenticating with isis
+
+When isis is the identity provider, the separate module
+`github.com/eleven-am/golem/go/identity/isis` verifies credentials and gives
+each request its principal and its deadline, so the application writes neither.
+It runs in one of two modes:
+
+- **`ModeGate`**: the app sits behind the isis proxy, which signs an
+  `X-Isis-Assertion` for every request. The assertion is accepted only from an
+  address in `TrustedProxies`, and only when the `Origin` header is absent or
+  names the same origin as `Origin` (default: the origin of `Audience`). The
+  address is the request's `RemoteAddr`, so do not put middleware that rewrites
+  it from `X-Forwarded-For` in front of the binding.
+- **`ModeResource`**: callers send a JWT access token issued for `Audience` as
+  a Bearer or DPoP credential; opaque tokens are rejected. A missing or
+  rejected token gets `401` with a `WWW-Authenticate` challenge naming the
+  resource metadata.
+
+Configure it once, then bind it to the generated GraphQL config:
+
+```go
+authenticator, err := isis.Open(ctx, isis.Config{
+	Issuer:         "https://isis.example.com",
+	Mode:           isis.ModeGate,
+	Audience:       "https://app.example.com",
+	TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
+})
+if err != nil {
+	return err
+}
+binding := isis.Bind(authenticator,
+	isis.Admission{RequiredGroup: "app-users", Roles: []isis.GroupRole{{Group: "app-admins", Role: "admin"}}, DefaultRole: "member"},
+	isis.Surface{Name: "api", ReadScope: "notes.read", WriteScope: "notes.write", SessionAccess: isis.AccessReadWrite},
+	func(ctx context.Context, decision isis.Decision) (Principal, error) {
+		return users.FindOrCreate(ctx, decision)
+	},
+	isis.BindOptions{})
+
+server, err := application.GraphQL(notes.GraphQLConfig[Principal]{
+	PrincipalFromContext: binding.PrincipalFromContext,
+})
+if err != nil {
+	return err
+}
+http.Handle("/graphql", binding.Middleware(server))
+```
+
+**What the application still owns.** Your resolver turns a `Decision` into a
+`Principal`. That is where you find, link or create the user (by
+`decision.Identity.AuditID()`, then by a verified email) and apply your own
+roles. Carry `decision.Access` into the principal and refuse writes in your
+policies when it is `isis.AccessRead`: the binding reports access, it does not
+enforce it. Return an error wrapping `isis.ErrDenied` to refuse with `403`. Any
+other error refuses with `500` and goes to `BindOptions.ReportError`.
+
+**Admission.** `Admission.Admit` decides before your resolver runs:
+
+- Machine callers are refused unless `AllowMachines` is set. A machine is
+  either a service subject or a subject ending in `MachineSubjectSuffix`.
+- A caller outside `RequiredGroup` is refused. Groups the issuer did not state
+  count as outside.
+- Access comes from the surface. A session credential gets `SessionAccess`. A
+  token gets `AccessRead` with `ReadScope`, and `AccessReadWrite` with
+  `WriteScope`, or with `ReadScope` alone when the surface sets no
+  `WriteScope`. An empty scope requires nothing: with neither scope set, every
+  token gets `AccessReadWrite`. A caller with no access is refused.
+- `Role` is the first matching `GroupRole`, else `DefaultRole`. When the issuer
+  did not state groups, `RoleStated` is false; keep the user's existing role.
+
+**Deadlines.** Middleware sets the request context's deadline, which is the
+socket deadline described above:
+
+- An ordinary request gets `RequestWindow` (15m by default).
+- A WebSocket upgrade or a request accepting `text/event-stream` gets
+  `SocketLifetime` (10m by default, at least 1m).
+- In `ModeResource` the token's expiry plus `Leeway` (30s) can end either one
+  sooner. A gate assertion's own one-minute expiry does not bound the socket,
+  because the proxy signs a fresh assertion on every reconnect.
+
+No principal is marked with `WithoutCredentialExpiry`.
+
+**Refusals.** An ordinary request with no credential gets `401`, unless
+`AllowAnonymous` passes it to your resolver as an unauthenticated `Decision`.
+Other refusals:
+
+| Cause | Status |
+| --- | --- |
+| Rejected credential, untrusted proxy or foreign origin | `401` |
+| Refused admission | `403` |
+| Issuer unreachable | `503` |
+
+A WebSocket upgrade refused with `401` or `403` is passed through without a
+principal, so golem closes the socket with its own unauthenticated code
+(`4401`) instead of failing the upgrade; a client sees a denied socket as
+unauthenticated. The middleware must therefore wrap golem's GraphQL server, or
+a handler that checks `PrincipalFromContext` itself. An upgrade refused with
+`500` or `503` fails with that status.
+
 <a id="application-event-transports"></a>
 
 ### Event transports
