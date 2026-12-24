@@ -811,7 +811,7 @@ func prepareCallerVersionedScalarExecution[P, A, M any](caller *Caller[P, A], de
 				return fmt.Errorf("optimistic-concurrency before hook changed the immutable target")
 			}
 			if transformedInput != nil {
-				if refusal := refuseVersionedNestedWrites(mutationir.Update, *transformedInput); refusal != nil {
+				if refusal := refuseVersionedNestedWrites(operation, *transformedInput); refusal != nil {
 					return refusal
 				}
 			}
