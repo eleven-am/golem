@@ -78,7 +78,7 @@ func modelInputCapabilitiesWithout(model ir.ModelDeclIR, contract ir.ModelContra
 		if field.Relation != nil {
 			relationCreate, relationUpdate := clientRelationInputs(field, fc, model, contract, relations)
 			create = create || relationCreate
-			update = update || model.OptimisticConcurrency == nil && relationUpdate
+			update = update || relationUpdate
 		}
 	}
 	if model.OptimisticConcurrency != nil {
@@ -89,12 +89,22 @@ func modelInputCapabilitiesWithout(model ir.ModelDeclIR, contract ir.ModelContra
 
 // clientRelationInputs reports whether the relation field offers clients any
 // nested write action in the create and in the update input of its model. A
-// relation whose correlation fields hooks own at create offers nothing there.
+// relation whose correlation fields hooks own at create offers nothing there,
+// and a model without relation updates offers nothing in its update input, so
+// its correlation fields stay ordinary update fields.
 func clientRelationInputs(field ir.FieldIR, fieldContract ir.FieldContractIR, model ir.ModelDeclIR, contract ir.ModelContractIR, relations map[ir.RelationID]ir.RelationIR) (create, update bool) {
 	rule := fieldContract.RelationWriteRule()
 	create = rule.Allowed(ir.AudienceClient, ir.ParentCreate).Any() && !hookOwnedCreateRelation(field, model, contract, relations)
-	update = rule.Allowed(ir.AudienceClient, ir.ParentUpdate).Any()
+	update = offersRelationUpdates(model) && rule.Allowed(ir.AudienceClient, ir.ParentUpdate).Any()
 	return create, update
+}
+
+// offersRelationUpdates reports whether the update input of model may carry
+// nested relation writes. A model with optimistic concurrency offers none,
+// because nested relation writes carry no per-row expectation; its update is
+// guarded by one expected version instead.
+func offersRelationUpdates(model ir.ModelDeclIR) bool {
+	return model.OptimisticConcurrency == nil
 }
 
 func hookOwnedCreateField(contract ir.ModelContractIR, field ir.FieldID) bool {

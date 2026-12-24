@@ -67,6 +67,69 @@ func TestOptimisticConcurrencyGraphQLClaimsFreezeIntoExactRuntimeRequests(t *tes
 	}
 }
 
+func TestVersionedUpdateRepointsAToOneRelationThroughItsForeignKey(t *testing.T) {
+	compilation := optimisticConcurrencySocial(t)
+	document, err := graphqlschema.Build(compilation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema, err := gqlparser.LoadSchema(&ast.Source{Name: "generated.graphql", Input: document.SDL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := contractNamed(t, compilation.Contract, "Post")
+	selector := selectorNameForField(t, post, "id")
+	query, queryErrors := gqlparser.LoadQuery(schema, `mutation Repoint($id: UUID!, $author: UUID!, $expected: BigInt!) {
+  moved: `+post.Roots.Update+`(where: { `+selector+`: $id }, expectedVersion: $expected, data: { authorID: { set: $author } }) { id version }
+}`)
+	if len(queryErrors) != 0 {
+		t.Fatalf("a versioned update cannot set the author's foreign key: %v", queryErrors)
+	}
+	compiler, err := New(compilation, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiled, err := compiler.Compile(query, query.Operations.ForName("Repoint"), map[string]any{
+		"id":       "00000000-0000-0000-0000-000000000011",
+		"author":   "00000000-0000-0000-0000-000000000002",
+		"expected": int64(7),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(compiled.Mutations) != 1 {
+		t.Fatalf("mutations = %d", len(compiled.Mutations))
+	}
+	claim, ok := compiled.Mutations[0].Frozen.ExistingVersion()
+	if !ok || claim != golem.ExpectVersion(7) {
+		t.Fatalf("repointing update existing claim = %#v/%v, want the expected version", claim, ok)
+	}
+	var authorID compilerir.FieldID
+	for _, model := range compilation.Model.Models {
+		for _, field := range model.Fields {
+			if model.ID == post.ModelID && field.GoName == "AuthorID" {
+				authorID = field.ID
+			}
+		}
+	}
+	if authorID == "" {
+		t.Fatal("the Post model has no AuthorID field")
+	}
+	authorField, err := publicFieldID(authorID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, ok := compiled.Mutations[0].Frozen.Input()
+	if !ok || len(input.Fields()) != 1 {
+		t.Fatalf("repointing update input = %#v/%v, want exactly the author field", input, ok)
+	}
+	field := input.Fields()[0]
+	value, _ := field.Value()
+	if field.FieldID() != authorField || field.Operation() != golem.MutationFieldSet || value != (golem.UUID{15: 2}) {
+		t.Fatalf("repointing update authored field %v operation %d value %#v, want set AuthorID to the second author", field.FieldID(), field.Operation(), value)
+	}
+}
+
 func TestOptimisticConcurrencyGraphQLExpectationOneOfRejectsEveryInvalidShape(t *testing.T) {
 	compilation := optimisticConcurrencySocial(t)
 	binder, err := New(compilation, Limits{})
