@@ -52,8 +52,8 @@ func Open(ctx context.Context, config Config) (*Authenticator, error) {
 // or, in ModeGate, arrives from an untrusted peer or with a foreign Origin
 // header, and an error wrapping ErrUnavailable when the issuer's keys or
 // replay protection cannot be reached. Each error also wraps the SDK's own
-// error, if any. In ModeGate the peer and Origin are checked before the
-// assertion is verified.
+// error, if any. In ModeGate the peer is checked before the assertion is
+// verified, and a browser session's Origin after it.
 func (authenticator *Authenticator) Authenticate(request *http.Request) (Identity, error) {
 	caller, err := authenticator.verify(request)
 	switch {
@@ -76,10 +76,17 @@ func (authenticator *Authenticator) verify(request *http.Request) (sdk.Caller, e
 	if request.Header.Get(assertionHeader) == "" {
 		return sdk.Caller{}, sdk.ErrNoCredential
 	}
-	if err := authenticator.checkGatePath(request); err != nil {
+	if !fromTrustedPeer(request, authenticator.config.TrustedProxies) {
+		return sdk.Caller{}, fmt.Errorf("%w: the assertion did not arrive from a trusted proxy", ErrRejected)
+	}
+	caller, err := authenticator.gate.Verify(request)
+	if err != nil {
 		return sdk.Caller{}, err
 	}
-	return authenticator.gate.Verify(request)
+	if err := authenticator.checkSessionOrigin(request, caller); err != nil {
+		return sdk.Caller{}, err
+	}
+	return caller, nil
 }
 
 func (authenticator *Authenticator) verifyAccessToken(request *http.Request) (sdk.Caller, error) {
@@ -90,12 +97,16 @@ func (authenticator *Authenticator) verifyAccessToken(request *http.Request) (sd
 	return caller, err
 }
 
-func (authenticator *Authenticator) checkGatePath(request *http.Request) error {
+// checkSessionOrigin refuses a browser session whose request names another
+// origin, which is how a cross-site request rides a session. Tokens and
+// personal keys are presented deliberately by their holder, from any origin,
+// so their Origin is not checked.
+func (authenticator *Authenticator) checkSessionOrigin(request *http.Request, caller sdk.Caller) error {
+	if caller.Credential != sdk.CredentialSession {
+		return nil
+	}
 	if origin := request.Header.Get("Origin"); origin != "" && canonicalOrigin(origin) != authenticator.config.Origin {
 		return fmt.Errorf("%w: foreign origin %q", ErrRejected, origin)
-	}
-	if !fromTrustedPeer(request, authenticator.config.TrustedProxies) {
-		return fmt.Errorf("%w: the assertion did not arrive from a trusted proxy", ErrRejected)
 	}
 	return nil
 }

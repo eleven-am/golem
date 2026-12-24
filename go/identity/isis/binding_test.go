@@ -221,6 +221,20 @@ func TestGateRejectsUntrustedPeerAndForeignOrigin(t *testing.T) {
 	}
 }
 
+func TestGateAcceptsATokenFromAForeignOrigin(t *testing.T) {
+	fake := isistest.NewServer(t)
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
+	caller := person()
+	caller.Credential = sdk.CredentialOAuth
+	request := gateRequest(fake.AssertionFor(appOrigin, caller), false)
+	request.Header.Set("Origin", "https://cli.example.com")
+
+	recorder, seen := serve(binding, request)
+	if recorder.Code != http.StatusOK || !seen.found {
+		t.Fatalf("token from a foreign origin: status %d, principal found %v; only browser sessions are bound to the app's origin", recorder.Code, seen.found)
+	}
+}
+
 func TestRefusedWebSocketUpgradeReachesGolemWithoutPrincipal(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
