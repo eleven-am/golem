@@ -87,7 +87,7 @@ func compileWithMethods(ctx context.Context, raw ir.RawDeclIR, metadata []schema
 	if len(metadata) != 0 && metadata[0].ModuleDir != "" {
 		moduleDir = metadata[0].ModuleDir
 	}
-	buildFlags, cleanup, err := gomodfile.IsolatedBuildFlags(ctx, moduleDir, nil)
+	buildFlags, cleanup, err := gomodfile.BuildFlags(ctx, moduleDir, nil)
 	if err != nil {
 		return Result{Diagnostics: []ir.Diagnostic{ir.NewError("P1_METHOD_LOAD", err.Error(), raw.Root.Span)}}
 	}

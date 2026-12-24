@@ -89,7 +89,7 @@ func resolvePrivateGQLGenModule(request Request, consumerModuleDir string) (priv
 // rewritten; a failure carries the go command's own explanation.
 func resolveConsumerModules(directory string, requestedEnvironment []string, packages []string) ([]selectedModule, error) {
 	ctx := context.Background()
-	buildFlags, cleanup, err := gomodfile.IsolatedBuildFlags(ctx, directory, requestedEnvironment)
+	buildFlags, cleanup, err := gomodfile.BuildFlags(ctx, directory, requestedEnvironment)
 	if err != nil {
 		return nil, err
 	}

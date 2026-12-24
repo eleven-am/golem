@@ -24,6 +24,7 @@ import (
 	"github.com/99designs/gqlgen/codegen/config"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
+	"github.com/eleven-am/golem/go/internal/tooling/scratch"
 	gqlast "github.com/vektah/gqlparser/v2/ast"
 	"golang.org/x/tools/go/ast/astutil"
 )
@@ -145,7 +146,7 @@ func writeSourceTree(root string, write func(string)) error {
 			if path == root {
 				return nil
 			}
-			if name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || strings.HasPrefix(name, "golemgqlgentmp") {
+			if name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
 				return filepath.SkipDir
 			}
 			if _, statErr := os.Stat(filepath.Join(path, "go.mod")); statErr == nil {
@@ -199,7 +200,7 @@ func generateExecutable(request Request, schema *gqlast.Schema) ([]GeneratedFile
 }
 
 // generateUnstampedExecutable runs the pinned gqlgen for the schema in a
-// private module created under moduleDir and returns the executable, model and
+// private module created in scratch space outside moduleDir and returns the executable, model and
 // resolver files of the executable package without the generation stamp. It
 // fails with the go command's explanation when the private module cannot load.
 // The files are canonical: gqlgen sees the SDL under its final name relative
@@ -211,11 +212,12 @@ func generateExecutable(request Request, schema *gqlast.Schema) ([]GeneratedFile
 // interfaces are spelled any, and the temporary package name and the
 // row version field name are restored.
 func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleDir string, module privateModule) ([]GeneratedFile, error) {
-	directory, err := os.MkdirTemp(moduleDir, "golemgqlgentmp")
+	workspace, err := scratch.New(moduleDir, "golemgqlgentmp")
 	if err != nil {
-		return nil, fmt.Errorf("create gqlgen prospective workspace: %w", err)
+		return nil, err
 	}
-	defer os.RemoveAll(directory)
+	defer func() { _ = workspace.Remove() }()
+	directory := workspace.Path()
 	if err := module.write(directory); err != nil {
 		return nil, err
 	}

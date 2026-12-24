@@ -313,9 +313,18 @@ whether the note is untitled or the field was never fetched.
   what golem derived before you generate.
 - `golem check --schema ./notes --app-out ./notes` verifies generated code still matches the
   schema. Run it in CI: it fails when someone edits a `zz_golem_*.gen.go`
-  file or changes the schema without regenerating.
+  file or changes the schema without regenerating. When an interrupted
+  `golem generate` has left a publication pending, `check`, `inspect`,
+  `migration plan` and `doctor` fail and say so rather than repair it; run
+  `golem generate` to recover it.
 - `golem doctor --schema ./notes --provider sqlite --dsn "file:notes.db"` reports whether a
-  live database matches the migrations.
+  live database matches the migrations. A diagnostic can carry a `cause`, a
+  `message`, and the module-relative `file`, `line` and `column` it concerns:
+  a schema that does not compile names the compiler code and source position,
+  and `GOLEM_DOCTOR_GENERATION_INCOMPATIBLE` names the reason (for example
+  `artifact-edited`) and the generated file. Every golem command prints
+  paths inside the module relative to it and replaces any URL in an error
+  with `<redacted>`, because a data source name can carry credentials.
 - [REACT.md](#react-server) builds a live React front end on the application you
   just made.
 <!-- /chapter:quickstart -->
@@ -4351,6 +4360,8 @@ a refused mutation has no effect.
 | `golem is built with go1.x.y, but the go command in PATH answers for go1.a.b` | the `go` first in `PATH` does not select toolchains, because it predates Go 1.21 or wraps a fixed release; put a newer `go` first in `PATH`, or reinstall the CLI with that `go` |
 | `requires go >= 1.x.y (running go 1.a.b; GOTOOLCHAIN=local)` | a `go` line in your module, workspace or a required module is newer than the Go release golem is built with, and golem never switches toolchains; reinstall the CLI with Go 1.x.y or newer |
 | `golem is built with "go1.x.y X:…", which is not a Go release` | the CLI was built with a development or experiment toolchain; reinstall it with a released Go 1.26 or Go 1.27 |
+| `an interrupted generation is pending (.golem/generation-journal.json); run golem generate to recover it` | a `generate` or `migration` command stopped part-way through publishing; `check`, `inspect` and `migration plan` never repair it, `golem generate` does |
+| `GOLEM_DOCTOR_PUBLICATION_INTERRUPTED` | `golem doctor` found the same pending publication; run `golem generate`, then `golem doctor` again |
 | `CONFLICT: mutation conflicted` | a unique constraint rejected the write, or on PostgreSQL a concurrent write touched the same rows, which a retry resolves |
 | `Field "create" is not defined by type "UserAttachmentsUpdateRelationInput"` or `Field "attachments" is not defined by type "UserUpdateInput"` | the relation does not offer that nested write to clients (see [Nested writes from GraphQL clients](#application-nested-writes-from-graphql-clients)) |
 | `FORBIDDEN: operation is not granted` | the caller's policy grants no update, delete or create on the model at all (see [Write rules](#application-write-rules)) |

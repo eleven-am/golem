@@ -107,7 +107,8 @@ type buildDiagnosticsOutput struct {
 	Diagnostics   []ir.Diagnostic `json:"diagnostics"`
 }
 
-func run(ctx context.Context, directory string, args []string, stdout, stderr io.Writer) int {
+func run(ctx context.Context, directory string, args []string, stdout, standardError io.Writer) int {
+	stderr := newErrorStream(standardError, directory)
 	if len(args) == 0 {
 		writeError(stderr, errors.New(usage))
 		return 2
@@ -145,7 +146,7 @@ func runInspect(ctx context.Context, directory string, args []string, stdout, st
 		writeError(stderr, err)
 		return 1
 	}
-	if err := publication.Recover(ctx, module.directory); err != nil {
+	if err := publication.RequireSettled(ctx, module.directory); err != nil {
 		writeError(stderr, err)
 		return 1
 	}
@@ -163,7 +164,7 @@ func runInspect(ctx context.Context, directory string, args []string, stdout, st
 	request.Compile.PreviousModel = head
 	result, err := pipeline.Build(ctx, request)
 	if err != nil {
-		return writeBuildFailure(stdout, stderr, err)
+		return writeBuildFailure(stdout, stderr, module.directory, err)
 	}
 	providers := make([]inspectProvider, len(result.Providers))
 	for index, provider := range result.Providers {
@@ -236,16 +237,7 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 		writeError(stderr, err)
 		return 1
 	}
-	if mode == publication.ModeCheck {
-		if err := recoverMigrationHistoryIfPresent(ctx, module.directory, migrationRoot, migrationsExplicit); err != nil {
-			writeError(stderr, err)
-			return 1
-		}
-	}
-	// Recovery is the documented exception to check's ordinary read-only
-	// behavior and must happen before resolving output, reading history, or
-	// compiling new output.
-	if err := publication.Recover(ctx, module.directory); err != nil {
+	if err := settlePublication(ctx, module.directory, mode); err != nil {
 		writeError(stderr, err)
 		return 1
 	}
@@ -269,19 +261,19 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 	request.Compile.PreviousModel = head
 	analysis, err := pipeline.Analyze(ctx, request)
 	if err != nil {
-		return writeBuildFailure(stdout, stderr, err)
+		return writeBuildFailure(stdout, stderr, module.directory, err)
 	}
 	reviewed, historyErr := generationHistory(ctx, module.directory, migrationRoot, analysis)
 	if historyErr != nil {
 		if _, err := analysis.Build(ctx, nil); err != nil {
-			return writeBuildFailure(stdout, stderr, err)
+			return writeBuildFailure(stdout, stderr, module.directory, err)
 		}
 		writeError(stderr, historyErr)
 		return 1
 	}
 	result, err := analysis.Build(ctx, reviewed)
 	if err != nil {
-		return writeBuildFailure(stdout, stderr, err)
+		return writeBuildFailure(stdout, stderr, module.directory, err)
 	}
 	baseline, err := nestedwrites.ReadBaseline(result.ModuleDir, previous)
 	if err != nil {
@@ -312,22 +304,51 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 	return 0
 }
 
+// settlePublication prepares the module for a generation command before it
+// resolves output, reads history or compiles. Publishing recovers an
+// interrupted publication; checking only reads, and fails while one is pending.
+func settlePublication(ctx context.Context, moduleDir string, mode publication.Mode) error {
+	if mode == publication.ModeCheck {
+		return publication.RequireSettled(ctx, moduleDir)
+	}
+	return publication.Recover(ctx, moduleDir)
+}
+
+// errNoReviewedHistory reports that the module has no reviewed migration
+// history to generate from.
+var errNoReviewedHistory = errors.New("generated applications require a reviewed non-empty migration history for every declared provider; create the initial migration before generating")
+
+// generationHistory loads the reviewed migration history and verifies that it
+// matches the analysed schema, returning the migrations a generation embeds.
 func generationHistory(ctx context.Context, moduleDir, migrationRoot string, analysis *pipeline.Analysis) ([]pipeline.ReviewedMigration, error) {
-	exists, err := migrationPublicationExists(moduleDir, migrationRoot)
+	state, err := loadGenerationHistory(ctx, moduleDir, migrationRoot, analysis)
 	if err != nil {
 		return nil, err
 	}
+	return reviewGenerationHistory(analysis, state)
+}
+
+// loadGenerationHistory loads the reviewed migration history of the analysed
+// providers. It fails with errNoReviewedHistory when the module has none.
+func loadGenerationHistory(ctx context.Context, moduleDir, migrationRoot string, analysis *pipeline.Analysis) (workflow.State, error) {
+	exists, err := migrationPublicationExists(moduleDir, migrationRoot)
+	if err != nil {
+		return workflow.State{}, err
+	}
 	if !exists {
-		return nil, errors.New("generated applications require a reviewed non-empty migration history for every declared provider; create the initial migration before generating")
+		return workflow.State{}, errNoReviewedHistory
 	}
 	providers, err := migrationProviders(analysis.Providers())
 	if err != nil {
-		return nil, err
+		return workflow.State{}, err
 	}
-	state, err := workflow.Load(ctx, moduleDir, migrationRoot, providers)
-	if err != nil {
-		return nil, err
-	}
+	return workflow.Load(ctx, moduleDir, migrationRoot, providers)
+}
+
+// reviewGenerationHistory verifies that the loaded history's head matches the
+// analysed model and every provider schema, and returns the migrations a
+// generation embeds.
+func reviewGenerationHistory(analysis *pipeline.Analysis, state workflow.State) ([]pipeline.ReviewedMigration, error) {
 	storageFingerprint, err := analysis.MigrationModelFingerprint()
 	if err != nil {
 		return nil, err
@@ -395,12 +416,12 @@ func pipelineRequest(directory string, options commonOptions, app modelcodegen.P
 	}
 }
 
-func writeBuildFailure(stdout, stderr io.Writer, err error) int {
+func writeBuildFailure(stdout, stderr io.Writer, moduleDir string, err error) int {
 	var diagnostics *pipeline.DiagnosticsError
 	if errors.As(err, &diagnostics) {
 		if encodeErr := encodeJSON(stdout, buildDiagnosticsOutput{
 			FormatVersion: buildDiagnosticsOutputFormatVersion,
-			Diagnostics:   diagnostics.Diagnostics,
+			Diagnostics:   renderDiagnostics(moduleDir, diagnostics.Diagnostics),
 		}); encodeErr != nil {
 			writeError(stderr, encodeErr)
 		}

@@ -30,6 +30,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/tooling/gomodfile"
 	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
 	graphqlcodegen "github.com/eleven-am/golem/go/internal/tooling/graphql/codegen"
+	"github.com/eleven-am/golem/go/internal/tooling/scratch"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -168,10 +169,8 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 	if prospective.GenerationDigest != provisional.GenerationDigest {
 		return Result{}, fmt.Errorf("generation digest changed after stamping final artifacts")
 	}
-	if !request.ReadOnlyDiagnostics || request.ProspectiveModfileDir != "" {
-		if err := compileProspective(ctx, compiled, request, prospective.Artifacts); err != nil {
-			return Result{}, err
-		}
+	if err := compileProspective(ctx, compiled, request, prospective.Artifacts); err != nil {
+		return Result{}, err
 	}
 	return Result{
 		Prospective: prospective, Compilation: compilation, ModelFingerprint: modelFingerprint,
@@ -206,7 +205,7 @@ func discoverBindings(ctx context.Context, request Request, compiled compile.Res
 	if err != nil {
 		return bindings.Result{}, fmt.Errorf("emit generated surface: %w", err)
 	}
-	buildFlags, cleanup, err := gomodfile.IsolatedBuildFlags(ctx, compiled.ModuleDir, request.Env)
+	buildFlags, cleanup, err := gomodfile.BuildFlags(ctx, compiled.ModuleDir, request.Env)
 	if err != nil {
 		return bindings.Result{}, err
 	}
@@ -734,15 +733,16 @@ func compileProspective(ctx context.Context, compiled compile.Result, request Re
 		orderedPatterns = append(orderedPatterns, pattern)
 	}
 	sort.Strings(orderedPatterns)
-	overrides := request.Env
-	if request.ProspectiveModfileDir != "" {
-		owned, err := gomodfile.OwnedWorkspace(ctx, compiled.ModuleDir, overrides, request.ProspectiveModfileDir)
-		if err != nil {
-			return err
-		}
-		overrides = owned
+	workspace, err := scratch.New(compiled.ModuleDir, "golem-workspace-")
+	if err != nil {
+		return err
 	}
-	buildFlags, cleanupModfile, err := gomodfile.BuildFlags(ctx, compiled.ModuleDir, overrides, request.ProspectiveModfileDir)
+	defer func() { _ = workspace.Remove() }()
+	overrides, err := gomodfile.OwnedWorkspace(ctx, compiled.ModuleDir, request.Env, workspace.Path())
+	if err != nil {
+		return err
+	}
+	buildFlags, cleanupModfile, err := gomodfile.BuildFlags(ctx, compiled.ModuleDir, overrides)
 	if err != nil {
 		return err
 	}

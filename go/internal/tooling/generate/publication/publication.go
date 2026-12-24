@@ -62,6 +62,9 @@ func apply(ctx context.Context, request Request) (Result, error) {
 	if request.FileMode == 0 {
 		request.FileMode = 0o644
 	}
+	if request.Mode == ModeCheck {
+		return check(ctx, moduleDir, manifestPath, request)
+	}
 	lock, err := acquireLock(moduleDir)
 	if err != nil {
 		return Result{}, err
@@ -77,13 +80,6 @@ func apply(ctx context.Context, request Request) (Result, error) {
 	plan, result, err := makePlan(moduleDir, manifestPath, previous, previousBytes, request)
 	if err != nil {
 		return Result{}, err
-	}
-	if request.Mode == ModeCheck {
-		result.Checked = true
-		if len(result.Changed) != 0 || len(result.Stale) != 0 {
-			return result, fmt.Errorf("generated artifacts are stale: changed=%v stale=%v", result.Changed, result.Stale)
-		}
-		return result, nil
 	}
 	if len(result.Changed) == 0 && len(result.Stale) == 0 {
 		return result, nil
@@ -430,32 +426,6 @@ func finishCommitted(moduleDir string, value journal) error {
 		}
 	}
 	return removeJournal(moduleDir)
-}
-
-type generationLock struct {
-	file   *os.File
-	unlock func() error
-}
-
-func acquireLock(moduleDir string) (*generationLock, error) {
-	path := filepath.Join(moduleDir, filepath.FromSlash(lockPath))
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, err
-	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	unlock, err := lockGenerationFile(file)
-	if err != nil {
-		file.Close()
-		return nil, fmt.Errorf("another generation process holds %s", lockPath)
-	}
-	return &generationLock{file: file, unlock: unlock}, nil
-}
-func (lock *generationLock) close() {
-	_ = lock.unlock()
-	_ = lock.file.Close()
 }
 
 func writeSibling(moduleDir, relative string, content []byte, mode os.FileMode) error {

@@ -21,7 +21,6 @@ import (
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/physical"
 	"github.com/eleven-am/golem/go/internal/tooling/codegen/manifest"
-	"github.com/eleven-am/golem/go/internal/tooling/generate/publication"
 )
 
 type refusingWriter struct{}
@@ -762,105 +761,6 @@ func TestInspectDoesNotBypassProviderExtensionFailure(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, manifest.DefaultPath)); !os.IsNotExist(err) {
 		t.Fatalf("failed provider lowering wrote a manifest: %v", err)
-	}
-}
-
-func TestCheckRecoversInterruptedPublicationBeforeOutputValidation(t *testing.T) {
-	module := t.TempDir()
-	if err := os.WriteFile(filepath.Join(module, "go.mod"), []byte("module example.test/recovery\n\ngo 1.26.0\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	build := func(body string) manifest.Result {
-		t.Helper()
-		result, err := manifest.Build(manifest.Request{
-			ModelFingerprint: ir.Fingerprint("model"), ContractFingerprint: ir.Fingerprint("contract"),
-			Artifacts: []manifest.Artifact{{
-				Path: "generated/value.gen.go", Kind: manifest.ArtifactModelGo,
-				Content: []byte(manifest.GeneratedHeader + "\npackage generated\n" + body), GeneratedHeader: manifest.GeneratedHeader,
-			}},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return result
-	}
-	if _, err := publication.Apply(context.Background(), publication.Request{ModuleDir: module, Prospective: build("const Value = 1\n")}); err != nil {
-		t.Fatal(err)
-	}
-	injected := false
-	_, err := publication.Apply(context.Background(), publication.Request{
-		ModuleDir: module, Prospective: build("const Value = 2\n"),
-		Inject: func(step publication.Step, _ string) error {
-			if !injected && step == publication.StepJournaled {
-				injected = true
-				return errors.New("simulated crash")
-			}
-			return nil
-		},
-	})
-	if err == nil || !injected {
-		t.Fatalf("interrupted publication was not created: %v", err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	outside := filepath.Join(filepath.Dir(module), "outside")
-	code := run(context.Background(), module, []string{"check", "--schema", ".", "--app-out", outside}, &stdout, &stderr)
-	if code != 1 || !strings.Contains(stderr.String(), "must be inside module") {
-		t.Fatalf("code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
-	}
-	if _, err := os.Stat(filepath.Join(module, ".golem", "generation-journal.json")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("journal was not recovered before output validation: %v", err)
-	}
-	content, err := os.ReadFile(filepath.Join(module, "generated", "value.gen.go"))
-	if err != nil || !bytes.Contains(content, []byte("Value = 1")) {
-		t.Fatalf("recovery did not restore the old generation: content=%q err=%v", content, err)
-	}
-}
-
-func TestCheckRoutesRecoveryForAnotherPublicationOwner(t *testing.T) {
-	t.Parallel()
-	module := writeSingleProviderModule(t)
-	createInitialReviewedMigration(t, module)
-	var stdout, stderr bytes.Buffer
-	if code := runGolem(t, module, []string{"generate", "--app-out", "./app"}, &stdout, &stderr); code != 0 {
-		t.Fatalf("generate code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
-	}
-	other, err := manifest.Build(manifest.Request{
-		ModelFingerprint:    ir.Fingerprint(strings.Repeat("a", 64)),
-		ContractFingerprint: ir.Fingerprint(strings.Repeat("b", 64)),
-		Artifacts: []manifest.Artifact{{
-			Path: "other/value.gen.go", Kind: manifest.ArtifactModelGo,
-			Content: []byte(manifest.GeneratedHeader + "\npackage other\n"), GeneratedHeader: manifest.GeneratedHeader,
-		}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	injected := false
-	_, err = publication.Apply(context.Background(), publication.Request{
-		ModuleDir: module, ManifestPath: "other/manifest.json", Prospective: other,
-		Inject: func(step publication.Step, _ string) error {
-			if !injected && step == publication.StepJournaled {
-				injected = true
-				return errors.New("simulated unrelated publication crash")
-			}
-			return nil
-		},
-	})
-	if err == nil || !injected {
-		t.Fatalf("interrupted unrelated publication was not created: %v", err)
-	}
-
-	stdout.Reset()
-	stderr.Reset()
-	if code := runGolem(t, module, []string{"check", "--app-out", "./app"}, &stdout, &stderr); code != 0 {
-		t.Fatalf("check did not route recovery code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
-	}
-	if _, err := os.Stat(filepath.Join(module, ".golem", "generation-journal.json")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("routed command recovery left journal: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(module, "other", "manifest.json")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("rolled-back unrelated inventory remains: %v", err)
 	}
 }
 
