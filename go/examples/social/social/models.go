@@ -1,9 +1,7 @@
 // Package social is a complete Golem application authored only through the
 // public API. The zz_golem_*.gen.go files beside this source are generated.
-//
-// Its Actor uses github.com/eleven-am/golem/go/identity/isis/capability, a
-// module that is not yet tagged, so the example builds only inside the Golem
-// repository's Go workspace (go.work) until go/identity/isis is released.
+// Its Actor holds the caller's capability set from
+// github.com/eleven-am/golem/go/identity/isis/capability.
 package social
 
 import (

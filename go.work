@@ -15,12 +15,14 @@ use (
 	./go/provider/sqlite
 )
 
-replace github.com/eleven-am/golem/go v0.11.5 => ./go
+replace github.com/eleven-am/golem/go v0.12.0 => ./go
 
-replace github.com/eleven-am/golem/go/provider/sqlite v0.11.5 => ./go/provider/sqlite
+replace github.com/eleven-am/golem/go/provider/sqlite v0.12.0 => ./go/provider/sqlite
 
-replace github.com/eleven-am/golem/go/provider/postgresql v0.11.5 => ./go/provider/postgresql
+replace github.com/eleven-am/golem/go/provider/postgresql v0.12.0 => ./go/provider/postgresql
 
-replace github.com/eleven-am/golem/go/cmd/golem v0.11.5 => ./go/cmd/golem
+replace github.com/eleven-am/golem/go/cmd/golem v0.12.0 => ./go/cmd/golem
 
-replace github.com/eleven-am/golem/go/internal/tooling v0.11.5 => ./go/internal/tooling
+replace github.com/eleven-am/golem/go/internal/tooling v0.12.0 => ./go/internal/tooling
+
+replace github.com/eleven-am/golem/go/identity/isis v0.1.0 => ./go/identity/isis
