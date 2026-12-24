@@ -8071,6 +8071,53 @@ server. Go callers, hooks and the system client are unchanged. The compiled
 contract format is now 9, so an application must be regenerated before it
 starts on v0.12.
 
+<a id="upgrading-v0-12-toolchain"></a>
+
+#### Upgrading to v0.12: one Go release for generation
+
+`golem generate`, `check`, `inspect`, `doctor` and `migration` run every go
+command with the Go release that built the CLI, and never download a
+toolchain. Generated code is now identical under Go 1.26 and Go 1.27. Install
+the CLI with the same Go series your application builds with. A `go` line newer
+than the CLI's Go release now fails with `requires go >= …
+(GOTOOLCHAIN=local)`; reinstall the CLI with that Go. Generation never writes
+your `go.mod` or `go.sum`, and your `GOFLAGS` (including those saved with
+`go env -w`) are merged, not replaced.
+
+<a id="upgrading-v0-12-read-only-commands"></a>
+
+#### Upgrading to v0.12: read-only commands
+
+`check`, `inspect`, `migration plan` and `doctor` no longer write anything in
+the module, so they run on a read-only checkout. After an interrupted
+`generate` they fail with `an interrupted generation is pending …; run golem
+generate to recover it` (`doctor`: `GOLEM_DOCTOR_PUBLICATION_INTERRUPTED`)
+instead of repairing it. A CI job that relied on `check` repairing must run
+`golem generate` first. `doctor` diagnostics can carry `cause`, `message`,
+`file`, `line` and `column`; `formatVersion` stays 1. A go command that cannot
+run in your environment is reported as `P1_GO_ENVIRONMENT` (`doctor`:
+`GOLEM_DOCTOR_GO_ENVIRONMENT_UNUSABLE`), naming the unusable setting.
+Printed errors show module-relative paths and redact URLs and secrets.
+
+<a id="upgrading-v0-12-live-queries"></a>
+
+#### Upgrading to v0.12: live queries
+
+A dependency that changes while a live query opens now ends the subscription
+with `GOLEM_SUBSCRIPTION_RESYNC` (`DEPENDENCY_CHANGED`) after its ack, instead
+of failing the open. A subscription opened with an already-ended context ends
+`CANCELLED`, not `INVALID`. Refetch and resubscribe on `RESYNC`, as for any
+other resync.
+
+<a id="upgrading-v0-12-isis"></a>
+
+#### New in v0.12: isis identity
+
+`github.com/eleven-am/golem/go/identity/isis` v0.1.0 is a separate module that
+admits isis gate assertions and resource tokens and turns them into a
+capability set for your actor. Adopting it is optional; an application that
+wires isis-sdk itself is unaffected. See its package documentation.
+
 ### go/v0.11.5
 
 Upgrade the core, selected provider, and CLI together. This example uses SQLite.
