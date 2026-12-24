@@ -82,6 +82,12 @@ func TestRenderErrorRedactsSecretsBeforeRelativisingModulePaths(t *testing.T) {
 		{module: "/w/app", input: "connect password = hunter2 host=db", want: "connect password = <redacted> host=db"},
 		{module: "/w/app", input: `config {"password":"hunter2","host":"db"}`, want: `config {"password":<redacted>,"host":"db"}`},
 		{module: "/w/app", input: "syntax error: unexpected token: ident", want: "syntax error: unexpected token: ident"},
+		{module: "/w/app", input: "connect DB_PASSWORD=hunter2 host=db", want: "connect DB_PASSWORD=<redacted> host=db"},
+		{module: "/w/app", input: "env API_TOKEN_V2=abc123 set", want: "env API_TOKEN_V2=<redacted> set"},
+		{module: "/w/app", input: `config {"db_password":"hunter2","host":"db"}`, want: `config {"db_password":<redacted>,"host":"db"}`},
+		{module: "/w/app", input: "invalid operation: accessToken == nil (mismatched types)", want: "invalid operation: accessToken == nil (mismatched types)"},
+		{module: "/w/app", input: "connect password='a b", want: "connect password=<redacted>"},
+		{module: "/w/app", input: `config {"password":"a b`, want: `config {"password":<redacted>`},
 	} {
 		got := renderError(test.module, test.input)
 		if test.want != "" && got != test.want {
