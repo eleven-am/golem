@@ -3511,14 +3511,40 @@ It runs in one of two modes:
 
 - **`ModeGate`**: the app sits behind the isis proxy, which signs an
   `X-Isis-Assertion` for every request. The assertion is accepted only from an
-  address in `TrustedProxies`, and only when the `Origin` header is absent or
-  names the same origin as `Origin` (default: the origin of `Audience`). The
+  address in `TrustedProxies`, which must list IPv4 networks as IPv4 prefixes,
+  never as IPv4-mapped IPv6 ones. A browser session is also refused when its
+  `Origin` header names another origin than `Origin` (default: the origin of
+  `Audience`); OAuth tokens and personal keys may come from any origin. The
   address is the request's `RemoteAddr`, so do not put middleware that rewrites
-  it from `X-Forwarded-For` in front of the binding.
-- **`ModeResource`**: callers send a JWT access token issued for `Audience` as
-  a Bearer or DPoP credential; opaque tokens are rejected. The isis SDK
-  answers a missing or rejected token with `401` and its `WWW-Authenticate`
-  challenges, which name the resource metadata.
+  it from `X-Forwarded-For` in front of the binding. One `ModeGate` binding
+  covers browser sessions, OAuth tokens and personal keys: the proxy checks a
+  token on the paths a registered isis resource serves and signs an assertion
+  for it.
+- **`ModeResource`**: callers send an access token issued for `Audience` as a
+  Bearer or DPoP credential, without passing the proxy. Use it only when the
+  app is reachable without the gate. The isis SDK answers a missing or
+  rejected token with `401` and its `WWW-Authenticate` challenges, which name
+  the resource metadata. Three optional `Config` fields apply in this mode
+  only; `ModeGate` rejects them with `isis.ErrConfig`:
+  - `Introspection` asks the issuer about every token, so a revoked token is
+    refused before it expires and an opaque token is accepted. A socket
+    already open is not asked about again; it ends at the token's expiry,
+    which isis states in every introspection answer. While the introspection
+    endpoint is unreachable, or its client is misconfigured, requests are
+    refused with `503`.
+    Without it, tokens are verified offline and opaque tokens are rejected.
+  - `ReplayStore` remembers DPoP proofs. Share one store between the app's
+    processes to refuse a proof replayed to another process; the default
+    store is per process.
+  - `PublicURL` returns the URL the client addressed, for a proxy that
+    rewrites the path or host. DPoP proofs are checked against it.
+
+**Before you bind: register an isis resource.** Register the app as an isis
+resource whose URI path covers the GraphQL endpoint. Without one a browser
+session carries no scopes and is refused with `403`, since every capability
+comes through a `ScopeGrant`, and a scoped personal key is refused by isis
+with `key_not_accepted`. isis refuses personal keys outright on an app with a
+re-check or passkey rule.
 
 Declare the application's capabilities once, in the schema package, so the
 actor and the policies can use them. `capability` imports nothing, so the
@@ -3594,7 +3620,8 @@ its own `Bind`.
 
 **What the application still owns.** Your resolver turns a `Decision` into a
 `Principal`. That is where you find, link or create the user (by
-`decision.Identity.AuditID()`, then by a verified email). Carry
+`decision.Identity.AuditID()`, then by a verified
+`decision.Identity.Caller.Person.Email`). Carry
 `decision.Capabilities` into the principal, and from the principal into the
 actor:
 
@@ -3637,7 +3664,10 @@ order:
    the issuer did not state count as outside. isis states only the caller's
    groups that are assigned to the application in isis, so every group named
    in `RequiredGroup` or a `Requirement` must be assigned to the application
-   there, or no caller ever holds it.
+   there, or no caller ever holds it. Prefer group rules in isis itself: limit
+   a resource scope, such as `hermes.operate`, to a group there, and isis
+   never puts that scope in the session, key or token of anyone outside it.
+   Keep `Requirement` for what only the app knows, such as `OwnerOnly`.
 2. **What the credential offers.** A token is offered the capabilities of
    every `ScopeGrant` whose scope it holds, so two scopes give the union. A
    browser session is a gate assertion in `ModeGate` with the `session`
@@ -3672,6 +3702,16 @@ capability and met the group of every requirement on it: an owner outside
 `isis.ErrDenied` the request is refused with `403`; any other error refuses
 with `500` and goes to `BindOptions.ReportError`.
 
+**The identity.** A `Decision` and `IsOwner` both receive an `isis.Identity`.
+`Identity.Caller` is the caller the isis SDK verified: `Subject`, `ClientID`,
+`Scopes`, `Groups`, `Expires`, `CredentialExpires`, `Person` (email, name) for a user, and
+`Service` for a machine, whose `OwnerID` lets a service account count as its
+owner's in `IsOwner`. It also carries the `Actor` of a delegated token,
+`AuthTime`, `ACR`, `TokenID`, and `Caller.Claims` for any other verified
+claim. `Identity` adds only what this module derives: `Issuer`, `Machine`,
+`Session`, `Picture` (the person's picture URL, empty when unknown or for a
+machine), and the helpers `AuditID`, `HasScope` and `HasGroup`.
+
 `Bind` returns an error wrapping `isis.ErrConfig` when the `Admission`:
 
 - has no `Scopes`, since every capability, including those in `Session`, is
@@ -3693,9 +3733,23 @@ server all run under that context, and `Decision.Deadline` reports it:
   `SocketLifetime` (10m by default, at least 1m). The client chooses this by
   its `Accept` header, so an ordinary request can ask for `SocketLifetime`
   instead of `RequestWindow`; the two need no particular order.
-- In `ModeResource` the token's expiry plus `Leeway` (30s) can end either one
-  sooner. A gate assertion's own one-minute expiry does not bound the socket,
-  because the proxy signs a fresh assertion on every reconnect.
+- A live request can end sooner than that, at the credential's own end plus
+  `Leeway` (30s). In `ModeResource` that end is the token's expiry. In
+  `ModeGate` it is `Identity.Caller.CredentialExpires`, which isis states in
+  the assertion; when it states none, the time is unknown and the socket is
+  bounded by `SocketLifetime` alone. An ordinary request already admitted runs
+  to its window, so a credential expiring mid-request cannot cut a mutation
+  short.
+- A gate assertion's own one-minute expiry does not bound the socket, because
+  the proxy signs a fresh assertion on every reconnect. Only
+  `CredentialExpires` does, and an assertion that does not state it leaves the
+  credential's end unknown, never unlimited. So in `ModeGate` also set
+  `SocketLifetime` no longer than the app's isis check-in interval, and no
+  longer than its re-check interval if it has one. Both apply to every
+  credential the gate passes: browser sessions, OAuth and assistant (MCP)
+  tokens, and personal keys. If the app has an isis idle lock, a browser
+  session's socket should also be no longer than the idle limit; the idle lock
+  applies only to browser sessions, never to tokens or personal keys.
 
 No principal is marked with `WithoutCredentialExpiry`.
 
@@ -3710,14 +3764,14 @@ with no capabilities. Other refusals:
 
 | Cause | Status |
 | --- | --- |
-| Rejected credential, untrusted proxy or foreign origin | `401` |
+| Rejected credential, untrusted proxy, or a browser session from a foreign origin | `401` |
 | Machine caller without `AllowMachines` | `403` |
 | Caller outside `RequiredGroup` | `403` |
 | Token holding none of the `Scopes` | `403` |
 | Caller left with no capability | `403` |
 | `IsOwner` or the resolver returned an error wrapping `isis.ErrDenied` | `403` |
 | `IsOwner` or the resolver returned any other error | `500` |
-| Issuer unreachable | `503` |
+| Issuer, DPoP replay store or token introspection unreachable | `503` |
 
 Every `500` and `503` goes to `BindOptions.ReportError`.
 
@@ -3735,11 +3789,12 @@ RFC 9449 and RFC 9728), each naming the resource metadata:
 
 `DPoP` challenges also list the accepted proof algorithms. A token holding none
 of the `Scopes` gets `403` with an `error="insufficient_scope"` challenge whose
-`scope` lists every granted scope in `Scopes` order, under the scheme the token
-was presented with. Any one of the listed scopes is enough to be offered a
-capability, though `Requirements` can still withhold it; the list names the
-alternatives, not scopes that are all required. Every other `403`, and every
-refusal in `ModeGate`, carries no challenge.
+`scope` names the first scope in `Scopes`, under the scheme the token was
+presented with. That scope alone is enough to be offered a capability, though
+`Requirements` can still withhold it; a list would read as all of them being
+required. Declare the least-privileged scope first, so clients ask for the
+narrowest scope that works. Every other `403`, and every refusal in
+`ModeGate`, carries no challenge.
 
 A WebSocket upgrade refused with `401` or `403` is passed through without a
 principal, so golem closes the socket with its own unauthenticated code
@@ -8143,6 +8198,39 @@ other resync.
 admits isis gate assertions and resource tokens and turns them into a
 capability set for your actor. Adopting it is optional; an application that
 wires isis-sdk itself is unaffected. See its package documentation.
+
+isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
+
+- A token holding none of the `Scopes` is challenged for the first scope in
+  `Scopes` alone, not for all of them. Declare the least-privileged scope
+  first.
+- In `ModeGate` only a browser session is refused for a foreign `Origin`;
+  OAuth tokens and personal keys are accepted from any origin.
+- Moving to the isis SDK v0.6.0, the `ModeGate` checks of `TrustedProxies` and
+  `Origin` are the SDK's own: `TrustedProxies` must list IPv4 as IPv4 prefixes,
+  and an IPv4-mapped IPv6 prefix is refused by `Open` with `ErrConfig`. An
+  `Origin` must be an absolute `http` or `https` origin, or `null`; `Open`
+  refuses any other value with `ErrConfig`, where v0.1.0 accepted it. A peer
+  is compared without its IPv6 zone, so `fe80::1%eth0` matches a listed
+  `fe80::/10`, which v0.1.0 refused. A live
+  request in `ModeGate` also ends at the `CredentialExpires` the assertion
+  states. An assertion whose `credential_exp` is malformed is refused as a
+  rejected credential, with `401`.
+- In `ModeResource` an ordinary request runs to `RequestWindow` even when its
+  token expires sooner; live sockets still end at the token's expiry.
+- `Config` gains `Introspection`, `ReplayStore` and `PublicURL` for
+  `ModeResource`. Unset, they change nothing.
+- `Identity` now holds the verified isis caller in `Identity.Caller` instead
+  of copies of its fields. Read `identity.Subject`, `ClientID`, `Scopes`,
+  `Groups`, `GroupsStated` and `Expires` as `identity.Caller.…`, `Email` and
+  `EmailVerified` from `identity.Caller.Person`, and `Name` from
+  `Caller.Person` or `Caller.Service`. `AuditID`, `HasScope` and `HasGroup`
+  are unchanged.
+- `Identity.Picture` is the person's picture URL from the isis profile, empty
+  when isis states none or the caller is a machine.
+- Register an isis resource covering the GraphQL endpoint, and in `ModeGate`
+  keep `SocketLifetime` within the app's isis check-in and re-check
+  intervals. See [Authenticating with isis](#application-isis).
 
 ### go/v0.11.5
 

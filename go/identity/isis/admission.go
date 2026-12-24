@@ -34,7 +34,9 @@ type Admission struct {
 	// access token, or a gate assertion for a personal key or an OAuth token,
 	// is offered the capabilities of every entry whose Scope it holds. They
 	// also bound what a session is offered from Session, so an Admission
-	// needs at least one. Each Scope may appear once.
+	// needs at least one. Each Scope may appear once. Declare the
+	// least-privileged scope first: a token holding none of them is told to
+	// request the first.
 	Scopes []ScopeGrant
 	// Requirements withhold offered capabilities from callers that do not
 	// meet them, for session and token credentials alike.

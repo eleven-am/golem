@@ -5,8 +5,8 @@ go 1.26.0
 require (
 	github.com/99designs/gqlgen v0.17.98
 	github.com/eleven-am/golem/go v0.12.1
-	github.com/eleven-am/golem/go/identity/isis v0.1.0
-	github.com/eleven-am/isis-sdk/go v0.5.0
+	github.com/eleven-am/golem/go/identity/isis v0.2.0
+	github.com/eleven-am/isis-sdk/go v0.6.0
 	github.com/gorilla/websocket v1.5.3
 	github.com/vektah/gqlparser/v2 v2.5.64
 )
