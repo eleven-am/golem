@@ -409,14 +409,17 @@ writes. On first use it runs one lookup,
 `GOTOOLCHAIN=<linked release> GOPROXY=off go env GOROOT`, with the `go` in
 `PATH`: the go command answers with its own GOROOT when it is that release and
 otherwise with an installed copy's, and `GOPROXY=off` makes a download
-impossible. A missing toolchain or a release outside the supported series is an
+impossible. The same lookup reports `GOVERSION`; a go command that answers for
+another release, such as one older than Go 1.21 or a wrapper of a fixed
+release, is an error. A missing toolchain or a release outside the supported series is an
 error, never a fallback to the `go` in `PATH`. A version string that is not a release, such as `go1.26.3 X:exp`, is an
 error too. It then pins the process once: that GOROOT, its `bin` directory first
 in `PATH`, and `GOTOOLCHAIN=local`. The pin is process-wide because
 `packages.Load` and gqlgen's own package loads only look `go` up in `PATH`.
 Tooling starts go commands with `gotoolchain.Command`, which runs
-`<GOROOT>/bin/go` by path, and loads packages with the environment from
-`gotoolchain.PinnedEnvironment`; neither `exec.Command` with `go` nor a
+`<GOROOT>/bin/go` by path, runs them with `gotoolchain.Output`, whose error
+carries the go command's standard error, and loads packages with the
+environment from `gotoolchain.PinnedEnvironment`; neither `exec.Command` with `go` nor a
 hand-built environment belongs in `internal/tooling`. Every `Env` field and
 `environment` parameter in the tooling holds overrides in `NAME=value` form
 applied over the process environment; only those two functions produce a
@@ -439,7 +442,9 @@ workspace the `go.sum` of every used module and the `go.work.sum`. The private
 module's `go` line is the linked release's language version. Its go commands,
 the load check and gqlgen's own loads, use the request's environment overrides
 with `GOWORK=off` and the request's `GOFLAGS` minus `-mod` and `-modfile`, plus
-`-mod=mod`. A consumer whose own build is complete
+`-mod=mod`. Those `GOFLAGS` are the ones `go env GOFLAGS` reports under the
+request's overrides, so flags saved with `go env -w` are kept too. A consumer
+whose own build is complete
 therefore generates offline. A fresh application that has not yet recorded
 gqlgen's checksums resolves them online into the throwaway module file, as the
 prospective type-check already does; its `go.mod` and `go.sum` are not written.
@@ -448,9 +453,12 @@ module that cannot load fails with the go command's text instead of gqlgen's
 `unable to find type`.
 
 `scripts/verify.sh generation-identity` builds the CLI, checks both examples
-against their checked-in generated files and runs the generated fixture tests,
+against their checked-in generated files, builds a second CLI with the
+`go.mod` toolchain release and checks the social example with it while the `go`
+in `PATH` is the job's own, and runs the generated fixture tests,
 the toolchain owner's tests and the GraphQL code generation tests. CI runs it
-under Go 1.27.x as an additional leg of the Go matrix; every other leg uses the
+under Go 1.27.x as an additional leg of the Go matrix, where that second check
+runs a Go 1.26 CLI with Go 1.27 first in `PATH`; every other leg uses the
 `go.mod` toolchain. `TestCustomScalarListExecutableBytesAreTheSameUnderEverySupportedGoRelease`
 pins the digests of an executable with list-of-custom-scalar fields and
 arguments. Take new digests from the `go.mod` toolchain when gqlgen changes, and

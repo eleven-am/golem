@@ -17,10 +17,10 @@ if [ "$GOPROXY" != off ]; then
 fi
 case "$GOTOOLCHAIN" in
 go1.27.5)
-	echo /toolchains/path
+	printf '%s\n%s\n' go1.27.5 /toolchains/path
 	;;
 go1.26.12)
-	echo /toolchains/go1.26.12
+	printf '%s\n%s\n' go1.26.12 /toolchains/go1.26.12
 	;;
 *)
 	echo "go: download $GOTOOLCHAIN for linux/amd64: toolchain not available" >&2
@@ -107,27 +107,34 @@ func TestLocateFindsTheReleaseThatRunsThisTest(t *testing.T) {
 	}
 }
 
+const pinChildMode = "GOLEM_GOTOOLCHAIN_PIN_CHILD"
+
 func TestCommandRunsThePinnedReleaseAfterPathChanges(t *testing.T) {
-	if err := Pin(); err != nil {
-		t.Fatal(err)
+	if os.Getenv(pinChildMode) == t.Name() {
+		if _, err := PinnedEnvironment(nil); err != nil {
+			t.Fatal(err)
+		}
+		usePathGo(t, "#!/bin/sh\necho go1.0.0\n")
+		command, err := Command(context.Background(), []string{"GOTOOLCHAIN=go1.0.0"}, "env", "GOVERSION")
+		if err != nil {
+			t.Fatal(err)
+		}
+		output, err := Output(command)
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.Stdout.WriteString("pinned go command: " + strings.TrimSpace(string(output)) + "\n")
+		return
 	}
-	usePathGo(t, "#!/bin/sh\necho go1.0.0\n")
-	command, err := Command(context.Background(), []string{"GOTOOLCHAIN=go1.0.0"}, "env", "GOVERSION")
-	if err != nil {
-		t.Fatal(err)
-	}
-	output, err := command.Output()
-	if err != nil {
-		t.Fatalf("run %s: %v", command.Path, err)
-	}
-	if got := strings.TrimSpace(string(output)); got != runtime.Version() {
-		t.Fatalf("pinned go command is %s, want the linked %s", got, runtime.Version())
+	output := runPinChild(t, os.Getenv("PATH"))
+	if want := "pinned go command: " + runtime.Version() + "\n"; !strings.Contains(output, want) {
+		t.Fatalf("child process output:\n%s\nwant a line %q", output, want)
 	}
 }
 
 func TestPinPutsTheLinkedReleaseFirstInPathForLibraries(t *testing.T) {
-	if os.Getenv("GOLEM_GOTOOLCHAIN_PIN_CHILD") == "1" {
-		if err := Pin(); err != nil {
+	if os.Getenv(pinChildMode) == t.Name() {
+		if _, err := PinnedEnvironment(nil); err != nil {
 			t.Fatal(err)
 		}
 		inPath, err := exec.LookPath("go")
@@ -142,18 +149,36 @@ func TestPinPutsTheLinkedReleaseFirstInPathForLibraries(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := t.TempDir()
-	script := "#!/bin/sh\ncase \"$GOTOOLCHAIN\" in\n" + runtime.Version() + ") echo '" + linked + "' ;;\n*) exit 1 ;;\nesac\n"
+	script := "#!/bin/sh\ncase \"$GOTOOLCHAIN\" in\n" + runtime.Version() + ") printf '%s\\n%s\\n' " + runtime.Version() + " '" + linked + "' ;;\n*) exit 1 ;;\nesac\n"
 	if err := os.WriteFile(filepath.Join(other, "go"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	child := exec.Command(os.Args[0], "-test.run=^TestPinPutsTheLinkedReleaseFirstInPathForLibraries$", "-test.count=1")
-	child.Env = append(os.Environ(), "GOLEM_GOTOOLCHAIN_PIN_CHILD=1", "PATH="+other+string(os.PathListSeparator)+os.Getenv("PATH"))
+	output := runPinChild(t, other+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if want := "go in PATH: " + filepath.Join(linked, "bin", "go") + "\n"; !strings.Contains(output, want) {
+		t.Fatalf("child process output:\n%s\nwant a line %q", output, want)
+	}
+}
+
+func runPinChild(t *testing.T, path string) string {
+	t.Helper()
+	child := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$", "-test.count=1", "-test.v")
+	child.Env = append(os.Environ(), pinChildMode+"="+t.Name(), "PATH="+path)
 	output, err := child.CombinedOutput()
 	if err != nil {
 		t.Fatalf("pin in a child process: %v\n%s", err, output)
 	}
-	want := "go in PATH: " + filepath.Join(linked, "bin", "go") + "\n"
-	if !strings.Contains(string(output), want) {
-		t.Fatalf("child process output:\n%s\nwant a line %q", output, want)
+	return string(output)
+}
+
+func TestLocateRejectsAGoCommandThatAnswersForAnotherRelease(t *testing.T) {
+	usePathGo(t, "#!/bin/sh\nprintf '%s\\n%s\\n' go1.20.14 /toolchains/old\n")
+	goroot, err := locate("go1.26.12")
+	if err == nil {
+		t.Fatalf("locate = %q; want an error for a go command that ignores the requested release", goroot)
+	}
+	for _, want := range []string{"built with go1.26.12", "go1.20.14", "GOTOOLCHAIN=go1.26.12 go version"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not contain %q", err, want)
+		}
 	}
 }

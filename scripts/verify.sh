@@ -366,8 +366,17 @@ format() {
 }
 
 check_example() {
-	(cd "$GO_DIR/examples/$1" && "$GO_DIR/bin/golem" check \
+	(cd "$GO_DIR/examples/$1" && "$2" check \
 		--schema "./$1" --app-out "./$1" --migrations migrations)
+}
+
+check_example_with_toolchain_cli() {
+	local toolchain binary
+	toolchain="$(sed -n 's/^toolchain //p' "$GO_DIR/go.mod")"
+	binary="$GO_DIR/bin/golem-$toolchain"
+	(cd "$GO_DIR/cmd/golem" && GOWORK="$ROOT/go.work" GOTOOLCHAIN="$toolchain" \
+		"$GO" build -trimpath -o "$binary" .) || return 1
+	check_example "$1" "$binary"
 }
 
 generated_fixtures() {
@@ -377,10 +386,10 @@ generated_fixtures() {
 
 gate() {
 	make -C "$ROOT" --no-print-directory GO="$GO" go-build || return 1
-	check_example social || return 1
+	check_example social "$GO_DIR/bin/golem" || return 1
 	workspace_go vet ./examples/social/... || return 1
 	go_test -p=1 -count=1 -timeout=30m ./examples/social/... || return 1
-	check_example kernel || return 1
+	check_example kernel "$GO_DIR/bin/golem" || return 1
 	workspace_go vet ./examples/kernel/... || return 1
 	go_test -p=1 -count=1 -timeout=30m ./examples/kernel/... || return 1
 	generated_fixtures || return 1
@@ -389,8 +398,9 @@ gate() {
 
 generation_identity() {
 	make -C "$ROOT" --no-print-directory GO="$GO" go-build || return 1
-	check_example social || return 1
-	check_example kernel || return 1
+	check_example social "$GO_DIR/bin/golem" || return 1
+	check_example kernel "$GO_DIR/bin/golem" || return 1
+	check_example_with_toolchain_cli social || return 1
 	generated_fixtures || return 1
 	go_test -count=1 "${GENERATION_PACKAGES[@]}"
 }

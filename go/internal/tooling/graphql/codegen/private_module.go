@@ -8,10 +8,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
-	"strings"
 
 	"github.com/eleven-am/golem/go/internal/tooling/gomodfile"
 	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
@@ -102,9 +100,9 @@ func resolveConsumerModules(directory string, requestedEnvironment []string, pac
 		return nil, err
 	}
 	command.Dir = directory
-	output, err := command.Output()
+	output, err := gotoolchain.Output(command)
 	if err != nil {
-		return nil, fmt.Errorf("resolve the modules the consumer selects for private gqlgen generation: %w", goCommandFailure(err))
+		return nil, fmt.Errorf("resolve the modules the consumer selects for private gqlgen generation: %w", err)
 	}
 	byPath := map[string]selectedModule{}
 	decoder := json.NewDecoder(bytes.NewReader(output))
@@ -177,12 +175,4 @@ func (module privateModule) write(directory string) error {
 		return fmt.Errorf("write private gqlgen module sums: %w", err)
 	}
 	return nil
-}
-
-func goCommandFailure(err error) error {
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(exit.Stderr)))
-	}
-	return err
 }

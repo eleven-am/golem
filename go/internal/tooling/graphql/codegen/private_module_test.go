@@ -86,7 +86,7 @@ func TestPrivateModuleFollowsTheConsumerWorkspaceAndLoadsOffline(t *testing.T) {
 		"GOMODCACHE=" + moduleCache, "GOPROXY=off", "GOSUMDB=sum.golang.org", "GONOSUMDB=", "GONOSUMCHECK=", "GOPRIVATE=", "GOFLAGS=",
 		"HTTPS_PROXY=http://127.0.0.1:9", "HTTP_PROXY=http://127.0.0.1:9",
 	}
-	if err := verifyPrivateModuleLoads(private, privateModuleEnvironment(offline), bindPackages(request)); err != nil {
+	if err := verifyPrivateModuleLoads(private, privateModuleEnvironmentFor(t, offline), bindPackages(request)); err != nil {
 		t.Fatalf("the private module of a workspace consumer does not load offline: %v", err)
 	}
 	unchanged, err := os.ReadFile(filepath.Join(consumer, "go.mod"))

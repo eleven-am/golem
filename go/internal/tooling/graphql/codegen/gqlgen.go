@@ -219,7 +219,10 @@ func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleD
 	if err := module.write(directory); err != nil {
 		return nil, err
 	}
-	environment := privateModuleEnvironment(request.Env)
+	environment, err := privateModuleEnvironment(request.Env)
+	if err != nil {
+		return nil, err
+	}
 	if err := verifyPrivateModuleLoads(directory, environment, bindPackages(request)); err != nil {
 		return nil, err
 	}

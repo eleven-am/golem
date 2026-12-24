@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -102,4 +103,31 @@ func TestExecutableGenerationKeepsTheProcessGoFlags(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), overlay) {
 		t.Fatalf("generation error = %v; want the go command to read the process's overlay %s", err, overlay)
 	}
+}
+
+func TestExecutableGenerationKeepsTheGoFlagsOfTheGoEnvironmentFile(t *testing.T) {
+	request, schema, module := privateModuleGenerationInputs(t)
+	overlay := filepath.Join(t.TempDir(), "missing-overlay.json")
+	environmentFile := filepath.Join(t.TempDir(), "go.env")
+	if err := os.WriteFile(environmentFile, []byte("GOFLAGS=-overlay="+overlay+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOENV", environmentFile)
+	t.Setenv("GOFLAGS", "")
+	if err := os.Unsetenv("GOFLAGS"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := generateUnstampedExecutable(request, schema, request.ModuleDir, module)
+	if err == nil || !strings.Contains(err.Error(), overlay) {
+		t.Fatalf("generation error = %v; want the go command to read the overlay saved in the go environment file %s", err, overlay)
+	}
+}
+
+func privateModuleEnvironmentFor(t *testing.T, requestEnvironment []string) []string {
+	t.Helper()
+	environment, err := privateModuleEnvironment(requestEnvironment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return environment
 }

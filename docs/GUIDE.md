@@ -4245,6 +4245,7 @@ a refused mutation has no effect.
 | `P1_BINDING_POLICY_REQUIRED` | an exposed model has no `DefinePolicy` |
 | `generated applications require a reviewed non-empty migration history` | `generate` ran before `migration new` |
 | `golem is built with go1.x.y, which the go command in PATH cannot find installed` | the CLI and the `go` in `PATH` are different Go releases and the CLI's is not installed; run `GOTOOLCHAIN=go1.x.y go version` once to install it, or reinstall the CLI with the `go` in `PATH` |
+| `golem is built with go1.x.y, but the go command in PATH answers for go1.a.b` | the `go` first in `PATH` does not select toolchains, because it predates Go 1.21 or wraps a fixed release; put a newer `go` first in `PATH`, or reinstall the CLI with that `go` |
 | `requires go >= 1.x.y (running go 1.a.b; GOTOOLCHAIN=local)` | a `go` line in your module, workspace or a required module is newer than the Go release golem is built with, and golem never switches toolchains; reinstall the CLI with Go 1.x.y or newer |
 | `golem is built with "go1.x.y X:…", which is not a Go release` | the CLI was built with a development or experiment toolchain; reinstall it with a released Go 1.26 or Go 1.27 |
 | `CONFLICT: mutation conflicted` | a unique constraint rejected the write, or on PostgreSQL a concurrent write touched the same rows, which a retry resolves |

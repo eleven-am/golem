@@ -21,7 +21,7 @@ func ActiveWorkspacePath(ctx context.Context, moduleDir string, overrides []stri
 		return "", fmt.Errorf("resolve prospective Go workspace: %w", err)
 	}
 	command.Dir = moduleDir
-	output, err := command.Output()
+	output, err := gotoolchain.Output(command)
 	if err != nil {
 		return "", fmt.Errorf("resolve prospective Go workspace: %w", err)
 	}

@@ -252,7 +252,7 @@ func TestPinnedGQLGenRestoresWorkingDirectoryAfterSuccessAndFailure(t *testing.T
 	failure.Exec.Filename = filepath.Join(outside, "failure", "exec.go")
 	failure.Model.Filename = filepath.Join(outside, "failure", "models.go")
 	failure.Resolver.Filename = filepath.Join(outside, "failure", "resolvers.go")
-	if err := runPinnedGQLGenPrivate(failure, moduleDirectory, privateModuleEnvironment(nil), newTypeOwnerPlugin(nil)); err == nil {
+	if err := runPinnedGQLGenPrivate(failure, moduleDirectory, privateModuleEnvironmentFor(t, nil), newTypeOwnerPlugin(nil)); err == nil {
 		t.Fatal("incomplete gqlgen configuration unexpectedly succeeded")
 	}
 	assertWorkingDirectory(t, outside)
@@ -301,7 +301,7 @@ func TestPrivatePinnedGQLGenRestoresProcessStateAfterSuccessErrorAndPanic(t *tes
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			err := runPinnedGQLGenPrivateWith(NewConfig(), private, privateModuleEnvironment(nil), test.generate)
+			err := runPinnedGQLGenPrivateWith(NewConfig(), private, privateModuleEnvironmentFor(t, nil), test.generate)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("private generation error=%v wantErr=%t", err, test.wantErr)
 			}

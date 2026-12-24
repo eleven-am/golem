@@ -20,20 +20,14 @@ type pin struct {
 
 var pinned = sync.OnceValues(pinProcess)
 
-// Pin makes every go command this process starts from now on run the Go
-// release linked into this binary, including the commands that libraries start
-// through PATH. It changes the process environment once: the release's GOROOT,
-// its bin directory first in PATH, and GOTOOLCHAIN=local so that no go.mod or
-// go.work toolchain line selects another release. The first call decides the
-// outcome for the process; it fails when the release is not a supported,
-// installed Go release.
-func Pin() error {
-	_, err := pinned()
-	return err
-}
-
 // PinnedEnvironment pins the process and returns the complete environment of a
-// go command: the process environment, then overrides in NAME=value form, then
+// go command. Pinning makes every go command this process starts from then on,
+// including those libraries start through PATH, run the Go release linked into
+// this binary: it sets that release's GOROOT, puts its bin directory first in
+// PATH, and sets GOTOOLCHAIN=local so that no go.mod or go.work toolchain line
+// selects another release. The first pin decides the outcome for the process;
+// it fails when the release is not a supported, installed Go release. The
+// environment is the process environment, then overrides in NAME=value form, then
 // the pin, which overrides cannot replace. A later entry for a name wins, as it
 // does for os/exec.
 func PinnedEnvironment(overrides []string) ([]string, error) {
