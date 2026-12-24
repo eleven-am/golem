@@ -54,8 +54,8 @@ func applicationStatusOf(err error) int {
 // answer to a failed authentication, with its status, body and challenges,
 // and to a token that holds none of the granted scopes, with a 403
 // insufficient_scope challenge naming the one scope missingScopeError says to
-// request. Every other refusal, and
-// every refusal in ModeGate, is answered with its bare status.
+// request. Every other refusal, and every refusal in ModeGate, is answered
+// with its bare status.
 func (authenticator *Authenticator) answer(writer http.ResponseWriter, request *http.Request, refused *refusal) {
 	resource := authenticator.resource
 	switch {
