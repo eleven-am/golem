@@ -108,24 +108,7 @@ func TestRenderDependentsSearchesForeignKeyIndexSQLite(t *testing.T) {
 				t.Fatal(err)
 			}
 			text, arguments := renderDependentsPlanStatement(t, test, policyir.ProviderSQLite)
-			var plan []string
-			rows, err := database.QueryxContext(ctx, "EXPLAIN QUERY PLAN "+text, arguments...)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer rows.Close()
-			for rows.Next() {
-				var identifier, parent, unused int
-				var detail string
-				if err := rows.Scan(&identifier, &parent, &unused, &detail); err != nil {
-					t.Fatal(err)
-				}
-				plan = append(plan, detail)
-			}
-			if err := rows.Err(); err != nil {
-				t.Fatal(err)
-			}
-			joined := strings.Join(plan, "\n")
+			joined := explainSQLitePlan(t, ctx, database, text, arguments)
 			if !strings.Contains(joined, "SEARCH "+test.childAlias+" USING INDEX "+test.index) {
 				t.Fatalf("child was not searched through %s:\n%s\n%s", test.index, text, joined)
 			}
@@ -175,4 +158,26 @@ func explainPostgreSQLWithoutSequentialScans(t *testing.T, ctx context.Context, 
 		t.Fatal(err)
 	}
 	return strings.Join(lines, "\n")
+}
+
+func explainSQLitePlan(t *testing.T, ctx context.Context, database *sqlx.DB, text string, arguments []any) string {
+	t.Helper()
+	rows, err := database.QueryxContext(ctx, "EXPLAIN QUERY PLAN "+text, arguments...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan []string
+	for rows.Next() {
+		var identifier, parent, unused int
+		var detail string
+		if err := rows.Scan(&identifier, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, detail)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(plan, "\n")
 }

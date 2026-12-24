@@ -31,9 +31,11 @@ type RowsRequest struct {
 }
 
 // RenderDependents renders the dependent capture of a delete effect: the child
-// rows whose foreign key matches any listed parent identity. The match is a
-// membership test on the child key columns, so both providers can search an
-// index on those columns instead of scanning the child table.
+// rows whose foreign key matches any listed parent identity. The parents drive
+// a join into the child, so both providers can search an index on the child key
+// columns instead of scanning the child table: CROSS JOIN fixes that join order
+// on SQLite and is an ordinary inner join on PostgreSQL. Repeated parent identities are
+// collapsed so each child row is returned once.
 func RenderDependents(request DependentsRequest) ([]Statement, error) {
 	if request.MaxRows == 0 || request.MaxParameters == 0 || len(request.Parents) == 0 {
 		return nil, fail(CodeInput, request.Parent, policyir.FieldID{}, "dependent capture requires parents and positive bounds", nil)
@@ -46,16 +48,14 @@ func RenderDependents(request DependentsRequest) ([]Statement, error) {
 	if err != nil {
 		return nil, err
 	}
-	childKey := make([]string, 0, len(request.Effect.Correlation()))
-	parentKey := make([]string, 0, len(request.Effect.Correlation()))
+	correlations := make([]string, 0, len(request.Effect.Correlation()))
 	for _, pair := range request.Effect.Correlation() {
 		parentField, parentOK := parent.resolver.Field(parent.provider, parent.logical, policyir.FieldID(pair.ParentFieldID()))
 		childField, childOK := child.resolver.Field(child.provider, child.logical, policyir.FieldID(pair.ChildFieldID()))
 		if !parentOK || !childOK {
 			return nil, fail(CodeSchema, child.logical, policyir.FieldID(pair.ChildFieldID()), "dependent correlation field has no physical descriptor", nil)
 		}
-		childKey = append(childKey, child.qualified(childField.Column))
-		parentKey = append(parentKey, parent.qualified(parentField.Column))
+		correlations = append(correlations, parent.qualified(parentField.Column)+" = "+child.qualified(childField.Column))
 	}
 	fields, columns, err := child.completeColumns()
 	if err != nil {
@@ -69,6 +69,8 @@ func RenderDependents(request DependentsRequest) ([]Statement, error) {
 	if err != nil {
 		return nil, err
 	}
+	identities = distinctIdentities(identities)
+	join := parent.dialect.Table(parent.model) + " AS " + parent.dialect.Quote(parent.alias) + " CROSS JOIN " + child.dialect.Table(child.model) + " AS " + child.dialect.Quote(child.alias)
 	var statements []Statement
 	for start := 0; start < len(identities); start += chunk {
 		end := min(start+chunk, len(identities))
@@ -76,19 +78,28 @@ func RenderDependents(request DependentsRequest) ([]Statement, error) {
 		if whereErr != nil {
 			return nil, whereErr
 		}
-		text := "SELECT " + strings.Join(fields, ", ") + " FROM " + child.dialect.Table(child.model) + " AS " + child.dialect.Quote(child.alias) +
-			" WHERE " + keyTuple(childKey) + " IN (SELECT " + strings.Join(parentKey, ", ") + " FROM " + parent.dialect.Table(parent.model) + " AS " + parent.dialect.Quote(parent.alias) + " WHERE " + where + ")" +
+		text := "SELECT " + strings.Join(fields, ", ") + " FROM " + join +
+			" WHERE (" + where + ") AND " + strings.Join(correlations, " AND ") +
 			" ORDER BY " + child.orderBy() + fmt.Sprintf(" LIMIT %d", uint64(request.MaxRows)+1)
 		statements = append(statements, Statement{role: CaptureDependents, text: text, bindings: bindings, columns: columns, cardinality: AtMostSentinelRows})
 	}
 	return statements, nil
 }
 
-func keyTuple(columns []string) string {
-	if len(columns) == 1 {
-		return columns[0]
+// distinctIdentities drops repeated parent identities, preserving first-seen
+// order, so a parent listed twice cannot return its children twice.
+func distinctIdentities(identities [][]any) [][]any {
+	seen := make(map[string]struct{}, len(identities))
+	distinct := make([][]any, 0, len(identities))
+	for _, identity := range identities {
+		key := fmt.Sprintf("%T%v", identity, identity)
+		if _, repeated := seen[key]; repeated {
+			continue
+		}
+		seen[key] = struct{}{}
+		distinct = append(distinct, identity)
 	}
-	return "(" + strings.Join(columns, ", ") + ")"
+	return distinct
 }
 
 func RenderRows(request RowsRequest) ([]Statement, error) {
