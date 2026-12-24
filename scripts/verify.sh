@@ -179,6 +179,7 @@ cache_compatibility() (
 	cat "$GO_DIR/go.sum" "$GO_DIR/compatibility/testdata/framesgqlgen/go.sum" > "$generator_dir/go.sum"
 	printf '%s\n' 'package compatibilitycache' 'import _ "github.com/eleven-am/golem/go/graphql"' > "$generator_dir/cache.go"
 	(cd "$generator_dir" && "$GO" mod edit "-replace=github.com/eleven-am/golem/go=$GO_DIR" && "$GO" list -mod=mod -m all && "$GO" mod tidy && "$GO" mod download all)
+	(cd "$GO_DIR/.." && GOWORK="$PWD/go.work" "$GO" mod download all)
 	pond_version=$(sed -nE 's/^const sessionConsumerPondVersion = "(v[^\"]+)"$/\1/p' "$GO_DIR/internal/integration/testdata/overlays/go/internal/tooling/generate/pipeline/session_acceptance_test.go")
 	[[ "$pond_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'invalid shared-session dependency pin' >&2; exit 1; }
 	printf '%s\n' 'module example.test/sessioncache' '' 'go 1.26' > "$session_dir/go.mod"
