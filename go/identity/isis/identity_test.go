@@ -1,0 +1,64 @@
+package isis
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	sdk "github.com/eleven-am/isis-sdk/go"
+	"github.com/eleven-am/isis-sdk/go/isistest"
+)
+
+const serviceOwner = "user-owner"
+
+func ownedService() sdk.Caller {
+	return sdk.Caller{
+		Subject:    "svc-deploy",
+		Kind:       sdk.SubjectService,
+		Credential: sdk.CredentialOAuth,
+		ClientID:   "deploy",
+		Scopes:     []string{"hermes.operate"},
+		Service:    &sdk.Service{Name: "Deploy", Slug: "deploy", OwnerID: serviceOwner},
+		Actor:      "user-delegate",
+	}
+}
+
+func TestIdentityCarriesTheVerifiedSDKCaller(t *testing.T) {
+	fake := isistest.NewServer(t)
+	authenticator := openAuthenticator(t, fake, ModeResource, resourceURI)
+	authenticated := time.Now().Add(-time.Minute).Truncate(time.Second)
+	token := fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: ownedService(), AuthTime: authenticated, ACR: "phr"})
+
+	identity, err := authenticator.Authenticate(bearer(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := identity.Caller
+	if caller.Service == nil || caller.Service.Slug != "deploy" || caller.Service.OwnerID != serviceOwner {
+		t.Fatalf("service %+v, want the slug and owner isis stated", caller.Service)
+	}
+	if caller.Actor != "user-delegate" || caller.ACR != "phr" || !caller.AuthTime.Equal(authenticated) || caller.Subject != identity.Subject {
+		t.Fatalf("caller %+v, want the actor, ACR, auth time and subject isis stated", caller)
+	}
+}
+
+func TestOwnerOnlyAdmitsAServiceAccountThroughItsOwner(t *testing.T) {
+	fake := isistest.NewServer(t)
+	authenticator := openAuthenticator(t, fake, ModeResource, resourceURI)
+	admission := Admission{
+		AllowMachines: true,
+		Scopes:        hermesGrants,
+		Requirements:  []Requirement{{Capabilities: operate, OwnerOnly: true}},
+		IsOwner: func(_ context.Context, identity Identity) (bool, error) {
+			return identity.Caller.Service != nil && identity.Caller.Service.OwnerID == serviceOwner, nil
+		},
+	}
+	binding := mustBind(t, authenticator, admission, principalOf, BindOptions{})
+	token := fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: ownedService()})
+
+	recorder, seen := serve(binding, bearer(token))
+	if recorder.Code != http.StatusOK || seen.principal.capabilities != operate {
+		t.Fatalf("status %d, principal %+v, want operate for a service its owner runs", recorder.Code, seen.principal)
+	}
+}

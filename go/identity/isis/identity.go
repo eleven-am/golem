@@ -44,6 +44,12 @@ type Identity struct {
 	Name string
 	// Expires is when the credential stops being valid.
 	Expires time.Time
+	// Caller is the verified caller as the isis SDK reports it. It carries
+	// what the fields above do not: a service's Slug and OwnerID, so that
+	// IsOwner can recognise a service account by its owner, the Actor of a
+	// delegated token, AuthTime, ACR, TokenID, and Caller.Claims for any
+	// other verified claim.
+	Caller sdk.Caller
 }
 
 // AuditID returns "issuer#subject", a stable caller identity suitable for an
@@ -73,6 +79,7 @@ func identityOf(issuer string, machineSuffix string, caller sdk.Caller) Identity
 		Groups:       slices.Clone(caller.Groups),
 		GroupsStated: caller.GroupsStated,
 		Expires:      caller.Expires,
+		Caller:       caller,
 	}
 	switch {
 	case caller.Person != nil:
