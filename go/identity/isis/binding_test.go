@@ -250,7 +250,7 @@ func TestAnonymousRequestsFollowAllowAnonymous(t *testing.T) {
 	}
 }
 
-func TestResourceTokenUsesScopesAndCredentialExpiry(t *testing.T) {
+func TestResourceTokenUsesScopesAndAnOrdinaryRequestOutlivesItsExpiry(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
 	reader := sdk.Caller{Subject: "user-2", Kind: sdk.SubjectUser, Credential: sdk.CredentialOAuth, ClientID: "cli", Scopes: []string{"api.read"}, Person: &sdk.Person{Email: "b@example.com"}}
@@ -264,8 +264,8 @@ func TestResourceTokenUsesScopesAndCredentialExpiry(t *testing.T) {
 	if recorder.Code != http.StatusOK || seen.principal.capabilities != read {
 		t.Fatalf("status %d, principal %+v", recorder.Code, seen.principal)
 	}
-	if limit := before.Add(2*time.Minute + DefaultLeeway + time.Second); seen.deadline.After(limit) {
-		t.Fatalf("deadline %s outlives the token's expiry plus leeway", seen.deadline)
+	if seen.deadline.Before(before.Add(DefaultRequestWindow)) {
+		t.Fatalf("deadline %s cuts an ordinary request short at the token's expiry instead of the request window", seen.deadline)
 	}
 }
 
