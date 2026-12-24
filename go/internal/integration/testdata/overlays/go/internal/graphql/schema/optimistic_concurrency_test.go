@@ -125,31 +125,14 @@ func contractFieldByIdentity(t *testing.T, contract compilerir.ModelContractIR, 
 }
 
 func TestVersionedInverseRelationWithNoLegalCreateBranchIsOmittedAtomically(t *testing.T) {
-	compiled := compile.Compile(context.Background(), compile.Config{Dir: "../../tooling/compiler/compile/testdata/social", Pattern: "."})
-	if len(compiled.Diagnostics) != 0 || compiled.Compilation == nil {
-		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
-	}
-	compilation := *compiled.Compilation
-	versionID := compilerir.FieldID("f0000000000000000000000000000092")
-	var postID compilerir.ModelID
-	for index := range compilation.Model.Models {
-		model := &compilation.Model.Models[index]
-		if model.LogicalName != "Post" {
-			continue
-		}
-		postID = model.ID
-		model.Fields = append(model.Fields, compilerir.FieldIR{ID: versionID, GoName: "Version", LogicalName: "version", DeclarationOrder: 100, Kind: compilerir.FieldScalar, Scalar: &compilerir.ScalarFieldIR{Column: "version", Type: compilerir.LogicalTypeIR{Kind: compilerir.TypeInt64}}})
-		model.OptimisticConcurrency = &versionID
-	}
+	compilation := versionedPostCompilation(t)
 	for index := range compilation.Contract.Models {
 		contract := &compilation.Contract.Models[index]
-		if contract.ModelID != postID {
+		if contract.GraphQLName != "Post" {
 			continue
 		}
-		contract.OptimisticConcurrency = &versionID
-		contract.Fields = append(contract.Fields, compilerir.FieldContractIR{FieldID: versionID, GraphQLName: "version", Modes: []compilerir.FieldMode{compilerir.ModeVisible}})
 		for fieldIndex := range contract.Fields {
-			if contract.Fields[fieldIndex].FieldID != versionID {
+			if contract.Fields[fieldIndex].FieldID != *contract.OptimisticConcurrency {
 				contract.Fields[fieldIndex].Modes = append(contract.Fields[fieldIndex].Modes, compilerir.ModeReadOnly)
 			}
 		}

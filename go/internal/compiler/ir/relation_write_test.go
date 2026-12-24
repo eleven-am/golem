@@ -204,3 +204,13 @@ func TestUnevaluatedPermissionAndUnknownInputsRefuseEveryAction(t *testing.T) {
 		}
 	}
 }
+
+func TestModelOffersRelationUpdatesOnlyWithoutOptimisticConcurrency(t *testing.T) {
+	version := FieldID("f0000000000000000000000000000001")
+	if !(ModelDeclIR{}).OffersRelationUpdates() {
+		t.Error("an unversioned model must offer relation updates")
+	}
+	if (ModelDeclIR{OptimisticConcurrency: &version}).OffersRelationUpdates() {
+		t.Error("a versioned model must not offer relation updates")
+	}
+}
