@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"time"
 
 	sdk "github.com/eleven-am/isis-sdk/go"
@@ -82,6 +83,23 @@ type Config struct {
 	// AllowInsecureIssuer permits an http:// issuer, for local development
 	// and tests only.
 	AllowInsecureIssuer bool
+	// Introspection, in ModeResource, checks every token with the issuer's
+	// introspection endpoint, so a revoked token is refused before it expires
+	// and an opaque token is accepted. A request is refused with
+	// ErrUnavailable while the endpoint cannot be reached. Nil verifies tokens
+	// offline only. Invalid in ModeGate.
+	Introspection *sdk.Introspection
+	// ReplayStore, in ModeResource, remembers the DPoP proofs it has seen.
+	// Share one store between the application's processes to refuse a proof
+	// replayed to another process. Nil means the SDK's in-process store.
+	// Invalid in ModeGate.
+	ReplayStore sdk.ReplayStore
+	// PublicURL, in ModeResource, returns the URL the client addressed, for
+	// a proxy that rewrites the request's path or host before it reaches the
+	// application. DPoP proofs are checked against it. Nil means the
+	// Audience's scheme and host with the request's own path. Invalid in
+	// ModeGate.
+	PublicURL func(*http.Request) *url.URL
 }
 
 func (config Config) normalized() (Config, error) {
@@ -93,6 +111,9 @@ func (config Config) normalized() (Config, error) {
 	}
 	if config.Mode == ModeGate && len(config.TrustedProxies) == 0 {
 		return Config{}, fmt.Errorf("%w: ModeGate requires TrustedProxies", ErrConfig)
+	}
+	if config.Mode == ModeGate && (config.Introspection != nil || config.ReplayStore != nil || config.PublicURL != nil) {
+		return Config{}, fmt.Errorf("%w: Introspection, ReplayStore and PublicURL apply only to ModeResource", ErrConfig)
 	}
 	if config.Origin == "" {
 		config.Origin = config.Audience
@@ -127,6 +148,9 @@ func (config Config) sdkOptions() []sdk.Option {
 	}
 	if config.AllowInsecureIssuer {
 		options = append(options, sdk.WithAllowInsecureRequests())
+	}
+	if config.ReplayStore != nil {
+		options = append(options, sdk.WithReplayStore(config.ReplayStore))
 	}
 	return options
 }

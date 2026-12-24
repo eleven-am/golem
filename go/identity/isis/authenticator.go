@@ -38,7 +38,12 @@ func Open(ctx context.Context, config Config) (*Authenticator, error) {
 	case ModeGate:
 		authenticator.gate, err = issuer.Gate(config.Audience)
 	case ModeResource:
-		authenticator.resource, err = issuer.Resource(sdk.ResourceConfig{URI: config.Audience, Audience: config.Audience})
+		authenticator.resource, err = issuer.Resource(sdk.ResourceConfig{
+			URI:           config.Audience,
+			Audience:      config.Audience,
+			Introspection: config.Introspection,
+			PublicURL:     config.PublicURL,
+		})
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConfig, err)
@@ -50,8 +55,8 @@ func Open(ctx context.Context, config Config) (*Authenticator, error) {
 // Identity. It returns an error wrapping ErrNoCredential when the request
 // presents none, an error wrapping ErrRejected when the credential is invalid
 // or, in ModeGate, arrives from an untrusted peer or with a foreign Origin
-// header, and an error wrapping ErrUnavailable when the issuer's keys or
-// replay protection cannot be reached. Each error also wraps the SDK's own
+// header, and an error wrapping ErrUnavailable when the issuer's keys,
+// replay protection or token introspection cannot be reached. Each error also wraps the SDK's own
 // error, if any. In ModeGate the peer is checked before the assertion is
 // verified, and a browser session's Origin after it.
 func (authenticator *Authenticator) Authenticate(request *http.Request) (Identity, error) {
@@ -59,7 +64,7 @@ func (authenticator *Authenticator) Authenticate(request *http.Request) (Identit
 	switch {
 	case errors.Is(err, sdk.ErrNoCredential):
 		return Identity{}, fmt.Errorf("%w: %w", ErrNoCredential, err)
-	case errors.Is(err, sdk.ErrKeysUnavailable), errors.Is(err, sdk.ErrReplayUnavailable):
+	case errors.Is(err, sdk.ErrKeysUnavailable), errors.Is(err, sdk.ErrReplayUnavailable), errors.Is(err, sdk.ErrIntrospectionUnavailable):
 		return Identity{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	case errors.Is(err, ErrRejected):
 		return Identity{}, err
