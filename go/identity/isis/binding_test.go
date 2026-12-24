@@ -28,7 +28,7 @@ type principal struct {
 }
 
 func principalOf(_ context.Context, decision Decision) (principal, error) {
-	return principal{subject: decision.Identity.Subject, authenticated: decision.Authenticated, capabilities: decision.Capabilities}, nil
+	return principal{subject: decision.Identity.Caller.Subject, authenticated: decision.Authenticated, capabilities: decision.Capabilities}, nil
 }
 
 func mustBind(t *testing.T, authenticator *Authenticator, admission Admission, resolve Resolver[principal], options BindOptions) *Binding[principal] {
@@ -221,17 +221,20 @@ func TestGateRejectsUntrustedPeerAndForeignOrigin(t *testing.T) {
 	}
 }
 
-func TestGateAcceptsATokenFromAForeignOrigin(t *testing.T) {
+func TestGateAcceptsTokensAndPersonalKeysFromAForeignOrigin(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
-	caller := person()
-	caller.Credential = sdk.CredentialOAuth
-	request := gateRequest(fake.AssertionFor(appOrigin, caller), false)
-	request.Header.Set("Origin", "https://cli.example.com")
 
-	recorder, seen := serve(binding, request)
-	if recorder.Code != http.StatusOK || !seen.found {
-		t.Fatalf("token from a foreign origin: status %d, principal found %v; only browser sessions are bound to the app's origin", recorder.Code, seen.found)
+	for _, credential := range []sdk.Credential{sdk.CredentialOAuth, sdk.CredentialUserKey} {
+		caller := person()
+		caller.Credential = credential
+		request := gateRequest(fake.AssertionFor(appOrigin, caller), false)
+		request.Header.Set("Origin", "https://cli.example.com")
+
+		recorder, seen := serve(binding, request)
+		if recorder.Code != http.StatusOK || !seen.found {
+			t.Fatalf("%s from a foreign origin: status %d, principal found %v; only browser sessions are bound to the app's origin", credential, recorder.Code, seen.found)
+		}
 	}
 }
 

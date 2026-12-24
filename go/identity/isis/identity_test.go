@@ -38,7 +38,7 @@ func TestIdentityCarriesTheVerifiedSDKCaller(t *testing.T) {
 	if caller.Service == nil || caller.Service.Slug != "deploy" || caller.Service.OwnerID != serviceOwner {
 		t.Fatalf("service %+v, want the slug and owner isis stated", caller.Service)
 	}
-	if caller.Actor != "user-delegate" || caller.ACR != "phr" || !caller.AuthTime.Equal(authenticated) || caller.Subject != identity.Subject {
+	if caller.Actor != "user-delegate" || caller.ACR != "phr" || !caller.AuthTime.Equal(authenticated) || identity.AuditID() != fake.URL()+"#svc-deploy" {
 		t.Fatalf("caller %+v, want the actor, ACR, auth time and subject isis stated", caller)
 	}
 }
