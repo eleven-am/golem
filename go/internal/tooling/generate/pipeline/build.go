@@ -61,6 +61,9 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if _, err := gotoolchain.PinnedEnvironment(nil); err != nil {
+		return nil, err
+	}
 	compiled := compile.Compile(ctx, request.Compile)
 	if len(compiled.Diagnostics) != 0 {
 		return nil, diagnosticsError(compiled.Diagnostics)

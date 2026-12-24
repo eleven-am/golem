@@ -77,6 +77,11 @@ func TestRenderErrorRedactsSecretsBeforeRelativisingModulePaths(t *testing.T) {
 		{module: "/w/app", input: "vendor /x/w/app/z.go", want: "vendor /x/w/app/z.go"},
 		{module: "/w/app", input: "connect password=hunter2 host=db", want: "connect password=<redacted> host=db"},
 		{module: "/w/app", input: "dial u:pw@db.internal:5432 refused", forbidden: []string{"u:pw"}},
+		{module: `C:\w\app`, input: `C:\Users\me\go\pkg\mod\github.com\x\y@v1.2.3\f.go:3: undefined`, want: `C:\Users\me\go\pkg\mod\github.com\x\y@v1.2.3\f.go:3: undefined`},
+		{module: "/w/app", input: "connect password='a b' host=db", want: "connect password=<redacted> host=db"},
+		{module: "/w/app", input: "connect password = hunter2 host=db", want: "connect password = <redacted> host=db"},
+		{module: "/w/app", input: `config {"password":"hunter2","host":"db"}`, want: `config {"password":<redacted>,"host":"db"}`},
+		{module: "/w/app", input: "syntax error: unexpected token: ident", want: "syntax error: unexpected token: ident"},
 	} {
 		got := renderError(test.module, test.input)
 		if test.want != "" && got != test.want {
