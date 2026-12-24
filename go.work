@@ -25,4 +25,4 @@ replace github.com/eleven-am/golem/go/cmd/golem v0.12.1 => ./go/cmd/golem
 
 replace github.com/eleven-am/golem/go/internal/tooling v0.12.1 => ./go/internal/tooling
 
-replace github.com/eleven-am/golem/go/identity/isis v0.1.0 => ./go/identity/isis
+replace github.com/eleven-am/golem/go/identity/isis v0.2.0 => ./go/identity/isis
