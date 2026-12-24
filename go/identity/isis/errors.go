@@ -19,7 +19,8 @@ var (
 	// ErrNoCredential reports a request that presented no credential at all.
 	ErrNoCredential = errors.New("isis: no credential presented")
 	// ErrRejected reports a credential that failed verification, arrived from
-	// an untrusted peer or carried a foreign Origin header.
+	// an untrusted peer, or is a browser session whose request carried a
+	// foreign Origin header.
 	ErrRejected = errors.New("isis: credential rejected")
 	// ErrDenied reports a verified caller that was refused: a machine without
 	// AllowMachines, a caller outside RequiredGroup, a token holding none of
@@ -27,8 +28,10 @@ var (
 	// application refused. A Resolver or
 	// Admission.IsOwner may wrap it to refuse a caller with 403.
 	ErrDenied = errors.New("isis: access denied")
-	// ErrUnavailable reports that the issuer's signing keys or the replay
-	// protection could not be reached, so no decision could be made.
+	// ErrUnavailable reports that the issuer's signing keys, the replay
+	// protection or token introspection could not be reached, so no decision
+	// could be made. A misconfigured introspection client is reported the
+	// same way.
 	ErrUnavailable = errors.New("isis: identity provider unavailable")
 )
 
@@ -53,10 +56,16 @@ func (failure ownershipError) Unwrap() error {
 }
 
 // missingScopeError refuses a token credential that holds none of the
-// Admission's granted scopes. granted lists those scopes in Admission order,
-// so that a resource can tell the caller which scopes to request.
+// Admission's granted scopes. granted lists those scopes in Admission order.
 type missingScopeError struct {
 	granted []string
+}
+
+// requested is the one scope a caller is told to request: the first granted
+// scope, which alone is enough to be offered a capability. Naming every
+// granted scope would read as all of them being required.
+func (failure missingScopeError) requested() string {
+	return failure.granted[0]
 }
 
 func (failure missingScopeError) Error() string {

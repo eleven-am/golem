@@ -72,15 +72,19 @@ func (store *sharedReplays) Remember(_ context.Context, key string, _ time.Time)
 	return true, nil
 }
 
-func TestResourceIntrospectionRefusesARevokedTokenBeforeItExpires(t *testing.T) {
-	fake := isistest.NewServer(t)
-	var revoked atomic.Bool
+func activeIntrospection(fake *isistest.Server, revoked *atomic.Bool, expires time.Time) {
 	fake.SetIntrospection(func(string) map[string]any {
 		if revoked.Load() {
 			return map[string]any{"active": false}
 		}
-		return map[string]any{"active": true, "iss": fake.URL(), "aud": []string{resourceURI}, "sub": "user-2", "client_id": "cli", "scope": "api.read", "subject_type": "user"}
+		return map[string]any{"active": true, "iss": fake.URL(), "aud": []string{resourceURI}, "sub": "user-2", "client_id": "cli", "scope": "api.read", "subject_type": "user", "exp": expires.Unix()}
 	})
+}
+
+func TestResourceIntrospectionRefusesARevokedTokenBeforeItExpires(t *testing.T) {
+	fake := isistest.NewServer(t)
+	var revoked atomic.Bool
+	activeIntrospection(fake, &revoked, time.Now().Add(time.Hour))
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeResource, resourceURI, introspecting(fake, "api-secret")), BindOptions{})
 	token := fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: reader(), Lifetime: time.Hour})
 
@@ -93,7 +97,24 @@ func TestResourceIntrospectionRefusesARevokedTokenBeforeItExpires(t *testing.T) 
 	}
 }
 
-func TestResourceIntrospectionOutageIsRefusedAsUnavailable(t *testing.T) {
+func TestResourceIntrospectedExpiryStillShortensASocket(t *testing.T) {
+	fake := isistest.NewServer(t)
+	var revoked atomic.Bool
+	expires := time.Now().Add(2 * time.Minute)
+	activeIntrospection(fake, &revoked, expires)
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeResource, resourceURI, introspecting(fake, "api-secret")), BindOptions{})
+	request := bearer(fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: reader(), Lifetime: 2 * time.Minute}))
+	request.Method = http.MethodGet
+	request.Header.Set("Connection", "Upgrade")
+	request.Header.Set("Upgrade", "websocket")
+
+	_, seen := serve(binding, request)
+	if !seen.found || seen.deadline.After(expires.Add(DefaultLeeway+time.Second)) {
+		t.Fatalf("principal found %v, socket deadline %s outlives the introspected expiry %s", seen.found, seen.deadline, expires)
+	}
+}
+
+func TestResourceIntrospectionThatFailsIsRefusedAsUnavailable(t *testing.T) {
 	fake := isistest.NewServer(t)
 	authenticator := openAuthenticator(t, fake, ModeResource, resourceURI, introspecting(fake, "not-the-secret"))
 	token := fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: reader()})

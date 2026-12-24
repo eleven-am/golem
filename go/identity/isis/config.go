@@ -46,8 +46,10 @@ type Config struct {
 	// Audience is the application origin the proxy asserts for in ModeGate,
 	// or the resource URI tokens are issued for in ModeResource. Required.
 	Audience string
-	// Origin is the browser origin allowed in a request's Origin header in
-	// ModeGate. A request with a different, non-empty Origin is rejected.
+	// Origin is the browser origin allowed in a browser session's Origin
+	// header in ModeGate. A session request with a different, non-empty
+	// Origin is rejected; OAuth tokens and personal keys are presented
+	// deliberately and are accepted from any origin.
 	// Origins are compared after lowercasing the scheme and host and dropping
 	// a default port and a trailing slash. Empty means the origin of Audience.
 	Origin string

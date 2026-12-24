@@ -3526,8 +3526,11 @@ It runs in one of two modes:
   the resource metadata. Three optional `Config` fields apply in this mode
   only; `ModeGate` rejects them with `isis.ErrConfig`:
   - `Introspection` asks the issuer about every token, so a revoked token is
-    refused before it expires and an opaque token is accepted. While the
-    introspection endpoint is unreachable, requests are refused with `503`.
+    refused before it expires and an opaque token is accepted. A socket
+    already open is not asked about again; it ends at the token's expiry,
+    which isis states in every introspection answer. While the introspection
+    endpoint is unreachable, or its client is misconfigured, requests are
+    refused with `503`.
     Without it, tokens are verified offline and opaque tokens are rejected.
   - `ReplayStore` remembers DPoP proofs. Share one store between the app's
     processes to refuse a proof replayed to another process; the default
@@ -3616,7 +3619,8 @@ its own `Bind`.
 
 **What the application still owns.** Your resolver turns a `Decision` into a
 `Principal`. That is where you find, link or create the user (by
-`decision.Identity.AuditID()`, then by a verified email). Carry
+`decision.Identity.AuditID()`, then by a verified
+`decision.Identity.Caller.Person.Email`). Carry
 `decision.Capabilities` into the principal, and from the principal into the
 actor:
 
@@ -3690,17 +3694,21 @@ the `hermes.operate` entitlement the same owner holds `Use`. Anyone else in
 with `hermes.operate` holds `Operate` for that same owner and is refused for
 anyone else, and a token whose scopes match no `ScopeGrant` is refused.
 
-`IsOwner` asks your own records whether the caller is an owner. Its
-`identity.Caller` is the caller the isis SDK verified, with what the other
-`Identity` fields leave out: a service's `Slug` and `OwnerID`, so a service
-account can count as its owner's, the `Actor` of a delegated token,
-`AuthTime`, `ACR`, `TokenID`, and `Caller.Claims` for any other verified claim.
-It is called
+`IsOwner` asks your own records whether the caller is an owner. It is called
 at most once per request, and only when the caller was offered an owner-only
 capability and met the group of every requirement on it: an owner outside
 `hermes-operators` costs no lookup. If it returns an error wrapping
 `isis.ErrDenied` the request is refused with `403`; any other error refuses
 with `500` and goes to `BindOptions.ReportError`.
+
+**The identity.** A `Decision` and `IsOwner` both receive an `isis.Identity`.
+`Identity.Caller` is the caller the isis SDK verified: `Subject`, `ClientID`,
+`Scopes`, `Groups`, `Expires`, `Person` (email, name) for a user, and
+`Service` for a machine, whose `OwnerID` lets a service account count as its
+owner's in `IsOwner`. It also carries the `Actor` of a delegated token,
+`AuthTime`, `ACR`, `TokenID`, and `Caller.Claims` for any other verified
+claim. `Identity` adds only what this module derives: `Issuer`, `Machine`,
+`Session`, and the helpers `AuditID`, `HasScope` and `HasGroup`.
 
 `Bind` returns an error wrapping `isis.ErrConfig` when the `Admission`:
 
@@ -8190,8 +8198,13 @@ isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
 - In `ModeResource` an ordinary request runs to `RequestWindow` even when its
   token expires sooner; live sockets still end at the token's expiry.
 - `Config` gains `Introspection`, `ReplayStore` and `PublicURL` for
-  `ModeResource`, and `Identity.Caller` carries the full verified isis caller.
-  Unset, the new fields change nothing.
+  `ModeResource`. Unset, they change nothing.
+- `Identity` now holds the verified isis caller in `Identity.Caller` instead
+  of copies of its fields. Read `identity.Subject`, `ClientID`, `Scopes`,
+  `Groups`, `GroupsStated` and `Expires` as `identity.Caller.…`, `Email` and
+  `EmailVerified` from `identity.Caller.Person`, and `Name` from
+  `Caller.Person` or `Caller.Service`. `AuditID`, `HasScope` and `HasGroup`
+  are unchanged.
 - Register an isis resource covering the GraphQL endpoint, and in `ModeGate`
   keep `SocketLifetime` within the app's isis check-in and re-check
   intervals. See [Authenticating with isis](#application-isis).

@@ -33,7 +33,7 @@ func admissionRefusal(err error) *refusal {
 	case errors.As(err, &ownership):
 		return &refusal{status: applicationStatusOf(ownership.cause), cause: err}
 	case errors.As(err, &missing):
-		return &refusal{status: http.StatusForbidden, cause: err, requestScope: missing.granted[0]}
+		return &refusal{status: http.StatusForbidden, cause: err, requestScope: missing.requested()}
 	default:
 		return &refusal{status: applicationStatusOf(err), cause: err}
 	}
@@ -53,10 +53,8 @@ func applicationStatusOf(err error) int {
 // answer writes the response for refused. In ModeResource the SDK owns the
 // answer to a failed authentication, with its status, body and challenges,
 // and to a token that holds none of the granted scopes, with a 403
-// insufficient_scope challenge naming the first granted scope in Admission
-// order. That scope alone is enough to be offered a capability; naming every
-// granted scope would read as all of them being required, so an Admission
-// should declare its least-privileged scope first. Every other refusal, and
+// insufficient_scope challenge naming the one scope missingScopeError says to
+// request. Every other refusal, and
 // every refusal in ModeGate, is answered with its bare status.
 func (authenticator *Authenticator) answer(writer http.ResponseWriter, request *http.Request, refused *refusal) {
 	resource := authenticator.resource
