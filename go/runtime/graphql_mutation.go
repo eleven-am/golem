@@ -132,8 +132,8 @@ func executeCallerFrozenMutation[P, A, M any](ctx context.Context, caller *Calle
 			if claimErr != nil {
 				return golem.RuntimeMutationResult{}, publicMutationPreparationError(mutationir.Update, model, claimErr)
 			}
-			if len(input.Relations()) != 0 {
-				return golem.RuntimeMutationResult{}, publicMutationPreparationError(mutationir.Update, model, fmt.Errorf("versioned nested mutation requires an expectation for every written row"))
+			if refusal := refuseVersionedNestedWrites(mutationir.Update, input); refusal != nil {
+				return golem.RuntimeMutationResult{}, publicMutationPreparationError(mutationir.Update, model, refusal)
 			}
 			return rowResult(executeCallerVersionedRootScalar(ctx, caller, descriptor, mutationir.Update, &input, target, claim, projection, mutationir.Update))
 		}
@@ -146,8 +146,8 @@ func executeCallerFrozenMutation[P, A, M any](ctx context.Context, caller *Calle
 			return golem.RuntimeMutationResult{}, frozenMutationShape(model)
 		}
 		if versioned {
-			if len(create.Relations()) != 0 || len(update.Relations()) != 0 {
-				return golem.RuntimeMutationResult{}, publicMutationPreparationError(mutationir.Upsert, model, fmt.Errorf("versioned nested upsert requires an expectation for every written row"))
+			if refusal := refuseVersionedNestedWrites(mutationir.Upsert, create, update); refusal != nil {
+				return golem.RuntimeMutationResult{}, publicMutationPreparationError(mutationir.Upsert, model, refusal)
 			}
 			if _, bindErr := mutationbind.CreateInput(create, caller.app.registry); bindErr != nil {
 				return golem.RuntimeMutationResult{}, publicMutationPreparationError(mutationir.Upsert, model, bindErr)
