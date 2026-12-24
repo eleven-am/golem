@@ -128,7 +128,7 @@ func runMigrationNewMode(ctx context.Context, directory string, args []string, s
 	request.Compile.PreviousModel = previousModel
 	result, err := pipeline.Build(ctx, request)
 	if err != nil {
-		return writeBuildFailure(stdout, stderr, err)
+		return writeBuildFailure(stdout, stderr, module.directory, err)
 	}
 	providers, err := migrationProviders(result.Providers)
 	if err != nil {
@@ -520,30 +520,4 @@ func optionalMigrationHead(moduleDir, root string, required bool) (*ir.ModelIR, 
 		return nil, nil
 	}
 	return workflow.ReadModelHead(moduleDir, root)
-}
-
-func recoverMigrationHistoryIfPresent(ctx context.Context, moduleDir, root string, required bool) error {
-	// Publication recovery is global to the module and journal-routed. It must
-	// precede even history-presence validation so an interrupted first migration
-	// (or another publication owner) cannot be stranded by an early return.
-	if err := publication.Recover(ctx, moduleDir); err != nil {
-		return err
-	}
-	rootPath := filepath.Join(moduleDir, filepath.FromSlash(root))
-	if _, err := os.Stat(rootPath); errors.Is(err, os.ErrNotExist) {
-		if required {
-			return fmt.Errorf("migration history %q does not exist", root)
-		}
-		return nil
-	} else if err != nil {
-		return err
-	}
-	exists, err := migrationPublicationExists(moduleDir, root)
-	if err != nil {
-		return err
-	}
-	if required && !exists {
-		return fmt.Errorf("migration history %q does not exist", root)
-	}
-	return nil
 }

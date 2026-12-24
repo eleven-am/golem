@@ -130,11 +130,6 @@ func TestKernelModeRunsNoGQLGenAndEmitsNoGraphQLArtifacts(t *testing.T) {
 			t.Fatalf("kernel artifact %s references the GraphQL adapter", artifact.Path)
 		}
 	}
-	readOnly := request
-	readOnly.ReadOnlyDiagnostics = true
-	if _, err := Build(context.Background(), readOnly); err != nil {
-		t.Fatal(err)
-	}
 	if got := cache.Generations(); got != 0 {
 		t.Fatalf("kernel-mode generations = %d, want 0", got)
 	}

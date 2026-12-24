@@ -91,8 +91,20 @@ func compileWithMethods(ctx context.Context, raw ir.RawDeclIR, metadata []schema
 	if err != nil {
 		return Result{Diagnostics: []ir.Diagnostic{ir.NewError("P1_METHOD_LOAD", err.Error(), raw.Root.Span)}}
 	}
-	defer cleanup()
-	for attempt := 0; candidate != nil && attempt < surfaceAttempts; attempt++ {
+	compiled := compileAgainstSurface(ctx, raw, metadata, dir, candidate, buildFlags)
+	if err := cleanup(); err != nil {
+		compiled.Diagnostics = append(compiled.Diagnostics, ir.NewError("P1_METHOD_LOAD", err.Error(), raw.Root.Span))
+	}
+	return compiled
+}
+
+// compileAgainstSurface recompiles the declarations against the generated
+// surface of candidate, loading with buildFlags, until the surface is stable,
+// and returns that compilation or the first failed one. It fails with
+// P1_METHOD_SURFACE_UNSTABLE when the surface still changes after
+// surfaceAttempts.
+func compileAgainstSurface(ctx context.Context, raw ir.RawDeclIR, metadata []schema.PackageMetadata, dir string, candidate *ir.CompilationIR, buildFlags []string) Result {
+	for attempt := 0; attempt < surfaceAttempts; attempt++ {
 		retried, _ := compileMethodsAttempt(ctx, raw, metadata, dir, candidate, buildFlags)
 		if hasErrors(retried.Diagnostics) || retried.Compilation == nil {
 			return retried
@@ -106,10 +118,7 @@ func compileWithMethods(ctx context.Context, raw ir.RawDeclIR, metadata []schema
 		}
 		candidate = retried.Compilation
 	}
-	if candidate != nil {
-		return Result{Diagnostics: []ir.Diagnostic{ir.NewError("P1_METHOD_SURFACE_UNSTABLE", "the generated surface the declarations produce changes each time they are type-checked against it", raw.Root.Span)}}
-	}
-	return result
+	return Result{Diagnostics: []ir.Diagnostic{ir.NewError("P1_METHOD_SURFACE_UNSTABLE", "the generated surface the declarations produce changes each time they are type-checked against it", raw.Root.Span)}}
 }
 
 func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []schema.PackageMetadata, dir string, surfaceFrom *ir.CompilationIR, buildFlags []string) (Result, *ir.CompilationIR) {

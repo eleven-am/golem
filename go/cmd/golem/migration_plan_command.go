@@ -5,8 +5,6 @@ import (
 	"errors"
 	"flag"
 	"io"
-	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -15,6 +13,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/migration/explain"
 	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
 	"github.com/eleven-am/golem/go/internal/tooling/generate/pipeline"
+	"github.com/eleven-am/golem/go/internal/tooling/generate/publication"
 	"github.com/eleven-am/golem/go/internal/tooling/migration/workflow"
 )
 
@@ -47,6 +46,12 @@ func runMigrationPlan(ctx context.Context, directory string, args []string, stdo
 		writeError(stderr, errors.New("migration plan module could not be resolved"))
 		return 1
 	}
+	settled, err := publication.RequireSettled(ctx, module.directory)
+	if err != nil {
+		migrationPlanWriteError(stderr, redactMigrationPlanError(module.directory, err))
+		return 1
+	}
+	defer settled.Release()
 	before, err := snapshotMigrationPlanTree(module.directory)
 	if err != nil {
 		writeError(stderr, err)
@@ -146,25 +151,7 @@ func buildMigrationPlanReport(ctx context.Context, directory, moduleDir, migrati
 	}
 	request := pipelineRequest(directory, commonOptions{schemaPattern: options.schema, root: options.root}, modelcodegen.PackageSpec{}, nil)
 	request.Compile.PreviousModel = previousModel
-	request.ReadOnlyDiagnostics = true
-	workspace, err := makeMigrationPlanBuildWorkspace(moduleDir)
-	if err != nil {
-		return explain.Report{}, err
-	}
-	cleaned := false
-	defer func() {
-		if !cleaned {
-			_ = workspace.cleanup()
-		}
-	}()
-	request.ProspectiveModfileDir = workspace.directory
-	result, buildErr := pipeline.Build(ctx, request)
-	cleanupErr := workspace.cleanup()
-	if cleanupErr != nil {
-		return explain.Report{}, cleanupErr
-	}
-	cleaned = true
-	err = buildErr
+	result, err := pipeline.Build(ctx, request)
 	if err != nil {
 		return explain.Report{}, err
 	}
@@ -232,15 +219,11 @@ func buildReviewedMigrationPlan(ctx context.Context, moduleDir, migrationRoot st
 	return explain.BuildReviewedAll(inputs)
 }
 
+// redactMigrationPlanError renders err with renderError and hideOutsidePaths.
+// Plan output is a review artifact meant to be shared, so it names no path
+// outside the module.
 func redactMigrationPlanError(moduleDir string, err error) error {
-	message := err.Error()
-	if moduleDir != "" {
-		message = strings.ReplaceAll(message, strings.TrimRight(moduleDir, `/\`)+string(filepath.Separator), "")
-		message = strings.ReplaceAll(message, moduleDir, ".")
-	}
-	message = regexp.MustCompile(`(?i)[a-z][a-z0-9+.-]*://[^[:space:]"'<>]+`).ReplaceAllString(message, "<redacted>")
-	message = regexp.MustCompile(`(^|[^A-Za-z0-9._~/\\-])(?:[A-Za-z]:[\\/]|\.\.[\\/]|~[\\/]|/)[^[:space:]"'<>]+`).ReplaceAllString(message, "${1}<path>")
-	return errors.New(message)
+	return errors.New(hideOutsidePaths(renderError(moduleDir, err.Error())))
 }
 
 func migrationPlanWriteError(writer io.Writer, err error) {
@@ -266,6 +249,9 @@ func writeMigrationPlanBuildFailure(stdout, stderr io.Writer, moduleDir string, 
 	writer := &migrationPlanExactWriter{writer: stdout}
 	if err := encodeJSON(writer, buildDiagnosticsOutput{FormatVersion: buildDiagnosticsOutputFormatVersion, Diagnostics: diagnostics}); err != nil {
 		migrationPlanWriteError(stderr, errors.New("migration plan diagnostic output could not be written"))
+	}
+	if failure.Cause != nil {
+		migrationPlanWriteError(stderr, redactMigrationPlanError(moduleDir, failure.Cause))
 	}
 	return 1
 }

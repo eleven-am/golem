@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/parser"
 	"go/token"
@@ -30,6 +31,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/tooling/gomodfile"
 	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
 	graphqlcodegen "github.com/eleven-am/golem/go/internal/tooling/graphql/codegen"
+	"github.com/eleven-am/golem/go/internal/tooling/scratch"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -57,6 +59,9 @@ func build(ctx context.Context, request Request) (Result, error) {
 
 func analyze(ctx context.Context, request Request) (*Analysis, error) {
 	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if _, err := gotoolchain.PinnedEnvironment(nil); err != nil {
 		return nil, err
 	}
 	compiled := compile.Compile(ctx, request.Compile)
@@ -168,10 +173,8 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 	if prospective.GenerationDigest != provisional.GenerationDigest {
 		return Result{}, fmt.Errorf("generation digest changed after stamping final artifacts")
 	}
-	if !request.ReadOnlyDiagnostics || request.ProspectiveModfileDir != "" {
-		if err := compileProspective(ctx, compiled, request, prospective.Artifacts); err != nil {
-			return Result{}, err
-		}
+	if err := compileProspective(ctx, compiled, request, prospective.Artifacts); err != nil {
+		return Result{}, err
 	}
 	return Result{
 		Prospective: prospective, Compilation: compilation, ModelFingerprint: modelFingerprint,
@@ -210,9 +213,12 @@ func discoverBindings(ctx context.Context, request Request, compiled compile.Res
 	if err != nil {
 		return bindings.Result{}, err
 	}
-	defer cleanup()
 	discovery.BuildFlags = buildFlags
-	return bindingDiscovery(ctx, discovery), nil
+	discovered = bindingDiscovery(ctx, discovery)
+	if err := cleanup(); err != nil {
+		return bindings.Result{}, err
+	}
+	return discovered, nil
 }
 
 func onlyBindingTypeErrors(diagnostics []ir.Diagnostic) bool {
@@ -675,7 +681,12 @@ func buildManifest(modelFingerprint, contractFingerprint ir.Fingerprint, provide
 	return manifest.Build(manifest.Request{ModelFingerprint: modelFingerprint, ContractFingerprint: contractFingerprint, ProviderFingerprints: fingerprints, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI, Artifacts: artifacts})
 }
 
-func compileProspective(ctx context.Context, compiled compile.Result, request Request, artifacts []manifest.Artifact) error {
+// compileProspective type-checks the prospective generated packages together
+// with the consumer packages they import, under an alternate module
+// configuration in one scratch directory outside the module. It fails when
+// the graph does not compile, and when the scratch directory cannot be
+// removed.
+func compileProspective(ctx context.Context, compiled compile.Result, request Request, artifacts []manifest.Artifact) (err error) {
 	overlay := map[string][]byte{}
 	retained := map[string]bool{}
 	packageByDir := map[string]string{}
@@ -734,19 +745,19 @@ func compileProspective(ctx context.Context, compiled compile.Result, request Re
 		orderedPatterns = append(orderedPatterns, pattern)
 	}
 	sort.Strings(orderedPatterns)
-	overrides := request.Env
-	if request.ProspectiveModfileDir != "" {
-		owned, err := gomodfile.OwnedWorkspace(ctx, compiled.ModuleDir, overrides, request.ProspectiveModfileDir)
-		if err != nil {
-			return err
-		}
-		overrides = owned
-	}
-	buildFlags, cleanupModfile, err := gomodfile.BuildFlags(ctx, compiled.ModuleDir, overrides, request.ProspectiveModfileDir)
+	directory, err := scratch.New(compiled.ModuleDir, "golem-prospective-")
 	if err != nil {
 		return err
 	}
-	defer cleanupModfile()
+	defer func() { err = errors.Join(err, directory.Remove()) }()
+	overrides, err := gomodfile.OwnedWorkspace(ctx, compiled.ModuleDir, request.Env, directory.Path())
+	if err != nil {
+		return err
+	}
+	buildFlags, err := gomodfile.BuildFlags(ctx, compiled.ModuleDir, overrides, directory.Path())
+	if err != nil {
+		return err
+	}
 	environment, err := gotoolchain.PinnedEnvironment(overrides)
 	if err != nil {
 		return err

@@ -73,7 +73,6 @@ func TestExecutableKeyCoversEveryGQLGenInputAndIgnoresTheStamp(t *testing.T) {
 	writeTreeFile(t, tree, "graphql/testdata/fixture.go", "package fixture\n")
 	writeTreeFile(t, tree, "nested/go.mod", "module example.test/nested\n")
 	writeTreeFile(t, tree, "nested/nested.go", "package nested\n")
-	writeTreeFile(t, tree, "golemgqlgentmp123/zz.go", "package golemgqlgen\n")
 	if key(base, moduleDir, module) != original {
 		t.Fatal("files gqlgen never loads changed the gqlgen cache key")
 	}

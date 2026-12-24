@@ -44,6 +44,11 @@ type File struct {
 	AST          *ast.File
 }
 
+// GoListFailedCode identifies the error of a go command golem runs that did
+// not run to completion, such as the go list of a schema load; its message
+// names the command and carries the go command's own explanation.
+const GoListFailedCode = "P1_LOAD_GO_LIST"
+
 // Error is a deterministic package-load or parse diagnostic. Paths are module
 // relative whenever the go command supplied module metadata.
 type Error struct {
@@ -78,7 +83,7 @@ func PackageSyntax(ctx context.Context, config Config) (*Package, []Error) {
 	}
 	cmd, err := gotoolchain.Command(ctx, config.Env, "list", "-e", "-json", pattern)
 	if err != nil {
-		return nil, []Error{{Code: "P1_LOAD_GO_LIST", Text: err.Error()}}
+		return nil, []Error{{Code: GoListFailedCode, Text: err.Error()}}
 	}
 	cmd.Dir = config.Dir
 	var stdout, stderr bytes.Buffer
@@ -89,7 +94,7 @@ func PackageSyntax(ctx context.Context, config Config) (*Package, []Error) {
 		if message == "" {
 			message = err.Error()
 		}
-		return nil, []Error{{Code: "P1_LOAD_GO_LIST", Text: message}}
+		return nil, []Error{{Code: GoListFailedCode, Text: message}}
 	}
 
 	decoder := json.NewDecoder(&stdout)

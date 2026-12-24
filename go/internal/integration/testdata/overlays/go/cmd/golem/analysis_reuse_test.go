@@ -12,9 +12,9 @@ import (
 )
 
 var (
-	commandSchemaLoad         = regexp.MustCompile(` :: list -e -json \S+$`)
-	commandGQLGenWorkspace    = regexp.MustCompile(`/golemgqlgentmp[0-9]+ :: `)
-	commandProspectiveModfile = regexp.MustCompile(`\.golem-prospective-[^ ]*\.mod`)
+	commandSchemaLoad      = regexp.MustCompile(` :: list -e -json \S+$`)
+	commandGQLGenWorkspace = regexp.MustCompile(`/golemgqlgentmp[0-9]+ :: `)
+	commandProspectiveLoad = regexp.MustCompile(` :: list .* -compiled=true .*(?:^| )example\.test/social/app(?: |$)`)
 )
 
 type commandStageCounts struct {
@@ -46,14 +46,14 @@ func TestGenerateCheckAndDoctorAnalyseOnceAndEmitOnlyTheReviewedGraph(t *testing
 	}{
 		{name: "generate", args: []string{"generate", "--schema", ".", "--app-out", "./app"}, prospective: 1, output: `"changed": [`},
 		{name: "check", args: []string{"check", "--schema", ".", "--app-out", "./app"}, prospective: 1, output: `"checked": true`},
-		{name: "doctor", args: []string{"doctor", "--provider", "sqlite", "--dsn", "file:" + filepath.Join(t.TempDir(), "doctor.db"), "--schema", "."}, prospective: 0, output: "generation: current"},
+		{name: "doctor", args: []string{"doctor", "--provider", "sqlite", "--dsn", "file:" + filepath.Join(t.TempDir(), "doctor.db"), "--schema", "."}, prospective: 1, output: "generation: current"},
 	} {
 		var stdout, stderr bytes.Buffer
 		code := runGolem(t, module, test.args, &stdout, &stderr)
 		if test.name != "doctor" && code != 0 || !strings.Contains(stdout.String(), test.output) {
 			t.Fatalf("%s code=%d stdout=%s stderr=%s", test.name, code, stdout.String(), stderr.String())
 		}
-		counts := commandInvocations(t, log)
+		counts := commandInvocations(t, module, log)
 		registry, err := os.ReadFile(filepath.Join(module, "app", "zz_golem_registry.gen.go"))
 		if err != nil || strings.Count(string(registry), "GeneratedMigrationManifestDocument(") != 2 {
 			t.Fatalf("%s left a registry without both reviewed migration histories: %v", test.name, err)
@@ -87,10 +87,13 @@ func runCountedGolem(t *testing.T, module, log string, args []string, want int) 
 	if code := runGolem(t, module, args, &stdout, &stderr); code != want {
 		t.Fatalf("%s code=%d stdout=%s stderr=%s", strings.Join(args, " "), code, stdout.String(), stderr.String())
 	}
-	return commandInvocations(t, log)
+	return commandInvocations(t, module, log)
 }
 
-func commandInvocations(t *testing.T, log string) commandStageCounts {
+// commandInvocations counts the analysis stages the logged go commands ran
+// and fails t when one of them ran in, or read a module file from, a scratch
+// directory inside module.
+func commandInvocations(t *testing.T, module, log string) commandStageCounts {
 	t.Helper()
 	content, err := os.ReadFile(log)
 	if err != nil {
@@ -100,19 +103,43 @@ func commandInvocations(t *testing.T, log string) commandStageCounts {
 		t.Fatal(err)
 	}
 	workspaces := map[string]bool{}
-	modfiles := map[string]bool{}
 	counts := commandStageCounts{}
 	for _, line := range strings.Split(string(content), "\n") {
+		if scratch := scratchInsideModule(module, line); scratch != "" {
+			t.Fatalf("go command used scratch space %s inside the module: %s", scratch, line)
+		}
 		if location := commandGQLGenWorkspace.FindStringIndex(line); location != nil {
 			workspaces[line[:location[1]]] = true
 		}
 		if commandSchemaLoad.MatchString(line) {
 			counts.schemaLoads++
 		}
-		if modfile := commandProspectiveModfile.FindString(line); modfile != "" {
-			modfiles[modfile] = true
+		if commandProspectiveLoad.MatchString(line) {
+			counts.prospectiveCompiles++
 		}
 	}
-	counts.gqlgenRuns, counts.prospectiveCompiles = len(workspaces), len(modfiles)
+	counts.gqlgenRuns = len(workspaces)
 	return counts
+}
+
+func scratchInsideModule(module, line string) string {
+	directory, arguments, found := strings.Cut(line, " :: ")
+	if !found {
+		return ""
+	}
+	candidates := []string{}
+	if commandGQLGenWorkspace.MatchString(line) {
+		candidates = append(candidates, directory)
+	}
+	for _, argument := range strings.Fields(arguments) {
+		if modfile, ok := strings.CutPrefix(argument, "-modfile="); ok {
+			candidates = append(candidates, modfile)
+		}
+	}
+	for _, candidate := range candidates {
+		if relative, err := filepath.Rel(module, candidate); err == nil && !strings.HasPrefix(relative, "..") {
+			return candidate
+		}
+	}
+	return ""
 }

@@ -345,61 +345,23 @@ func TestMigrationPlanRejectsTamperPendingDraftUnknownKindAndInvalidFlags(t *tes
 	}
 }
 
-func TestMigrationPlanOwnedBuildWorkspaceStaysOutsideModuleAndCleansEveryExit(t *testing.T) {
+func TestMigrationPlanRefusesScratchSpaceInsideTheModule(t *testing.T) {
 	module := writeSocialModule(t, false)
+	temporary := filepath.Join(module, "tmp")
+	if err := os.Mkdir(temporary, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	before, err := snapshotMigrationPlanTree(module)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("TMPDIR", module)
+	t.Setenv("TMPDIR", temporary)
 	var stdout, stderr bytes.Buffer
 	if code := run(context.Background(), module, []string{"migration", "plan"}, &stdout, &stderr); code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "must be outside") {
 		t.Fatalf("module-contained TMPDIR accepted code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
 	if err := verifyMigrationPlanTree(module, before); err != nil {
 		t.Fatal("contained TMPDIR refusal changed the module tree")
-	}
-
-	externalRoot := t.TempDir()
-	t.Setenv("TMPDIR", externalRoot)
-	originalFactory := makeMigrationPlanBuildWorkspace
-	defer func() { makeMigrationPlanBuildWorkspace = originalFactory }()
-	for _, testCase := range []struct {
-		name        string
-		firstPanics bool
-	}{
-		{"cleanup error retries", false},
-		{"cleanup panic retries", true},
-	} {
-		t.Run(testCase.name, func(t *testing.T) {
-			attempts := 0
-			var owned string
-			makeMigrationPlanBuildWorkspace = func(moduleDir string) (migrationPlanBuildWorkspace, error) {
-				workspace, createErr := newMigrationPlanBuildWorkspaceAt(moduleDir, externalRoot, func(target string) error {
-					attempts++
-					if attempts == 1 {
-						if testCase.firstPanics {
-							panic("cleanup panic canary")
-						}
-						return errors.New("cleanup refusal canary")
-					}
-					return os.RemoveAll(target)
-				})
-				owned = workspace.directory
-				return workspace, createErr
-			}
-			stdout.Reset()
-			stderr.Reset()
-			if code := run(context.Background(), module, []string{"migration", "plan"}, &stdout, &stderr); code != 1 || stdout.Len() != 0 {
-				t.Fatalf("cleanup failure code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
-			}
-			if attempts != 2 {
-				t.Fatalf("cleanup attempts=%d want 2", attempts)
-			}
-			if _, err := os.Lstat(owned); !errors.Is(err, os.ErrNotExist) {
-				t.Fatalf("owned workspace survived cleanup retry: %v", err)
-			}
-		})
 	}
 }
 

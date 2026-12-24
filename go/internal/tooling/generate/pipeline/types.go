@@ -34,15 +34,6 @@ type Request struct {
 	GeneratorVersion   string
 	TemplateABIVersion string
 	Env                []string
-	// ReadOnlyDiagnostics skips only the prospective generated Go package load,
-	// whose alternate modfile is necessarily created inside the consumer module.
-	// Source compilation, binding discovery, lowering, and complete prospective
-	// artifact construction remain enabled for read-only compatibility checks.
-	ReadOnlyDiagnostics bool
-	// ProspectiveModfileDir opts a read-only diagnostics request back into the
-	// exact generated-graph compile while placing its alternate go.mod/go.sum
-	// outside the consumer module. The caller owns and removes this directory.
-	ProspectiveModfileDir string
 	// ReviewedMigrations are verified immutable histories embedded into the
 	// generated application. Production CLI generation supplies exactly one
 	// non-empty history for every declared provider.
@@ -87,33 +78,49 @@ type Result struct {
 	NestedWriteSources map[ir.FieldID]resolve.LevelSource `json:"-"`
 }
 
+// DiagnosticsError is a failed Build or Analyze: its compiler diagnostics,
+// and Cause, the failure they explain when that failure carries no
+// diagnostics of its own, or nil.
 type DiagnosticsError struct {
 	Diagnostics []ir.Diagnostic
+	Cause       error
 }
 
+// Error joins every diagnostic as "code: message", followed by Cause.
 func (e *DiagnosticsError) Error() string {
-	parts := make([]string, len(e.Diagnostics))
-	for index, diagnostic := range e.Diagnostics {
-		parts[index] = fmt.Sprintf("%s: %s", diagnostic.Code, diagnostic.Message)
+	parts := make([]string, 0, len(e.Diagnostics)+1)
+	for _, diagnostic := range e.Diagnostics {
+		parts = append(parts, fmt.Sprintf("%s: %s", diagnostic.Code, diagnostic.Message))
+	}
+	if e.Cause != nil {
+		parts = append(parts, e.Cause.Error())
 	}
 	return strings.Join(parts, "; ")
 }
 
+// Unwrap returns Cause.
+func (e *DiagnosticsError) Unwrap() error {
+	return e.Cause
+}
+
 func Build(ctx context.Context, request Request) (Result, error) {
-	return build(ctx, request)
+	result, err := build(ctx, request)
+	return result, explainGoFailure(ctx, err)
 }
 
 // Analyze runs every Build stage that reviewed migration history cannot
 // change: source compilation, binding discovery, contract canonicalization,
 // and provider lowering. Build is Analyze followed by Analysis.Build.
 func Analyze(ctx context.Context, request Request) (*Analysis, error) {
-	return analyze(ctx, request)
+	analysis, err := analyze(ctx, request)
+	return analysis, explainGoFailure(ctx, err)
 }
 
 // Build emits, stamps, and prospectively compiles the analysed graph with the
 // given reviewed migration history in place of Request.ReviewedMigrations.
 func (analysis *Analysis) Build(ctx context.Context, reviewed []ReviewedMigration) (Result, error) {
-	return analysis.build(ctx, reviewed)
+	result, err := analysis.build(ctx, reviewed)
+	return result, explainGoFailure(ctx, err)
 }
 
 func (analysis *Analysis) ModelFingerprint() ir.Fingerprint {
