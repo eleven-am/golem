@@ -57,6 +57,9 @@ func build(ctx context.Context, request Request) (Result, error) {
 	return analysis.build(ctx, request.ReviewedMigrations)
 }
 
+// analyze compiles request and returns its analysis. It checks the pinned Go
+// toolchain before compiling, so an unusable Go is reported once, as its own
+// error, instead of through every go command the compiler would run.
 func analyze(ctx context.Context, request Request) (*Analysis, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
