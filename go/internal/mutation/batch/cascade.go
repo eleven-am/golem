@@ -34,8 +34,8 @@ type RowsRequest struct {
 // rows whose foreign key matches any listed parent identity. The parents drive
 // a join into the child, so both providers can search an index on the child key
 // columns instead of scanning the child table: CROSS JOIN fixes that join order
-// on SQLite and is an ordinary inner join on PostgreSQL. Repeated parent identities are
-// collapsed so each child row is returned once.
+// on SQLite and is an ordinary inner join on PostgreSQL. A parent listed twice
+// matches its row once, so each child row is returned once.
 func RenderDependents(request DependentsRequest) ([]Statement, error) {
 	if request.MaxRows == 0 || request.MaxParameters == 0 || len(request.Parents) == 0 {
 		return nil, fail(CodeInput, request.Parent, policyir.FieldID{}, "dependent capture requires parents and positive bounds", nil)
@@ -69,7 +69,6 @@ func RenderDependents(request DependentsRequest) ([]Statement, error) {
 	if err != nil {
 		return nil, err
 	}
-	identities = distinctIdentities(identities)
 	join := parent.dialect.Table(parent.model) + " AS " + parent.dialect.Quote(parent.alias) + " CROSS JOIN " + child.dialect.Table(child.model) + " AS " + child.dialect.Quote(child.alias)
 	var statements []Statement
 	for start := 0; start < len(identities); start += chunk {
@@ -84,22 +83,6 @@ func RenderDependents(request DependentsRequest) ([]Statement, error) {
 		statements = append(statements, Statement{role: CaptureDependents, text: text, bindings: bindings, columns: columns, cardinality: AtMostSentinelRows})
 	}
 	return statements, nil
-}
-
-// distinctIdentities drops repeated parent identities, preserving first-seen
-// order, so a parent listed twice cannot return its children twice.
-func distinctIdentities(identities [][]any) [][]any {
-	seen := make(map[string]struct{}, len(identities))
-	distinct := make([][]any, 0, len(identities))
-	for _, identity := range identities {
-		key := fmt.Sprintf("%T%v", identity, identity)
-		if _, repeated := seen[key]; repeated {
-			continue
-		}
-		seen[key] = struct{}{}
-		distinct = append(distinct, identity)
-	}
-	return distinct
 }
 
 func RenderRows(request RowsRequest) ([]Statement, error) {
