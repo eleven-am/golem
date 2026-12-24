@@ -220,8 +220,8 @@ func callerUpdateVersioned[P, A, M any](ctx context.Context, caller *Caller[P, A
 	if err != nil {
 		return golem.Row[M]{}, err
 	}
-	if len(frozenInput.Relations()) != 0 {
-		return golem.Row[M]{}, publicMutationPreparationError(mutationir.Update, descriptor.Metadata().ModelID(), fmt.Errorf("versioned nested mutation requires an expectation for every written row"))
+	if err := refuseVersionedNestedWrites(mutationir.Update, frozenInput); err != nil {
+		return golem.Row[M]{}, publicMutationPreparationError(mutationir.Update, descriptor.Metadata().ModelID(), err)
 	}
 	frozenTarget, err := golem.RuntimeFreezeMutationTarget(target)
 	if err != nil {
@@ -283,8 +283,8 @@ func SystemUpdateVersioned[P, A, M any](ctx context.Context, system System[P, A]
 	if err != nil {
 		return golem.Row[M]{}, err
 	}
-	if len(frozenInput.Relations()) != 0 {
-		return golem.Row[M]{}, publicMutationPreparationError(mutationir.Update, descriptor.Metadata().ModelID(), fmt.Errorf("versioned nested mutation requires an expectation for every written row"))
+	if err := refuseVersionedNestedWrites(mutationir.Update, frozenInput); err != nil {
+		return golem.Row[M]{}, publicMutationPreparationError(mutationir.Update, descriptor.Metadata().ModelID(), err)
 	}
 	frozenTarget, err := golem.RuntimeFreezeMutationTarget(target)
 	if err != nil {
@@ -476,8 +476,8 @@ func freezeVersionedUpsertInputs[M any](registry *schema.Registry, target golem.
 	if err != nil {
 		return golem.FrozenMutationTarget{}, golem.FrozenMutationInput{}, golem.FrozenMutationInput{}, err
 	}
-	if len(frozenCreate.Relations()) != 0 || len(frozenUpdate.Relations()) != 0 {
-		return golem.FrozenMutationTarget{}, golem.FrozenMutationInput{}, golem.FrozenMutationInput{}, fmt.Errorf("versioned nested upsert requires an expectation for every written row")
+	if err := refuseVersionedNestedWrites(mutationir.Upsert, frozenCreate, frozenUpdate); err != nil {
+		return golem.FrozenMutationTarget{}, golem.FrozenMutationInput{}, golem.FrozenMutationInput{}, err
 	}
 	var deferred []golem.FieldID
 	if hookOwned != nil {
@@ -810,8 +810,10 @@ func prepareCallerVersionedScalarExecution[P, A, M any](caller *Caller[P, A], de
 			if transformedTarget == nil || !equalFrozenMutationTarget(target, *transformedTarget) {
 				return fmt.Errorf("optimistic-concurrency before hook changed the immutable target")
 			}
-			if transformedInput != nil && len(transformedInput.Relations()) != 0 {
-				return fmt.Errorf("versioned nested mutation requires an expectation for every written row")
+			if transformedInput != nil {
+				if refusal := refuseVersionedNestedWrites(mutationir.Update, *transformedInput); refusal != nil {
+					return refusal
+				}
 			}
 			next, prepareErr := prepareCallerVersionedScalarProgram(caller, scalarMutationPrepareRequest{operation: operation, model: model, input: transformedInput, target: transformedTarget, result: requirements, runtimeValues: runtimeValues, hookAuthored: hookAuthoredSystemFields(caller.app.registry, input, transformedInput)})
 			if prepareErr == nil {
