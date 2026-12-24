@@ -24,18 +24,25 @@ type CompositeRelationFixture struct {
 }
 
 func NewCompositeRelation(t testing.TB) CompositeRelationFixture {
-	return newCompositeRelation(t, "public", false)
+	return newCompositeRelation(t, "public", false, false)
 }
 
 func NewCompositeRelationReversedItemKey(t testing.TB, postgresNamespace physical.PhysicalName) CompositeRelationFixture {
-	return newCompositeRelation(t, postgresNamespace, true)
+	return newCompositeRelation(t, postgresNamespace, true, false)
 }
 
 func NewCompositeRelationPostgreSQLNamespace(t testing.TB, namespace physical.PhysicalName) CompositeRelationFixture {
-	return newCompositeRelation(t, namespace, false)
+	return newCompositeRelation(t, namespace, false, false)
 }
 
-func newCompositeRelation(t testing.TB, postgresNamespace physical.PhysicalName, reversedItemKey bool) CompositeRelationFixture {
+// NewCompositeRelationCascadeIndexed is the composite relation with an
+// ON DELETE CASCADE foreign key, a composite index on its child columns, and a
+// single-column child primary key distinct from that index.
+func NewCompositeRelationCascadeIndexed(t testing.TB) CompositeRelationFixture {
+	return newCompositeRelation(t, "public", false, true)
+}
+
+func newCompositeRelation(t testing.TB, postgresNamespace physical.PhysicalName, reversedItemKey, cascadeIndexed bool) CompositeRelationFixture {
 	t.Helper()
 	tenant, item := compilerir.ModelID(id(161)), compilerir.ModelID(id(162))
 	tenantRegion, tenantID, tenantItems := compilerir.FieldID(id(171)), compilerir.FieldID(id(172)), compilerir.FieldID(id(173))
@@ -45,6 +52,9 @@ func newCompositeRelation(t testing.TB, postgresNamespace physical.PhysicalName,
 	itemKeyFields := []compilerir.FieldID{itemRegion, itemID}
 	if reversedItemKey {
 		itemKeyFields = []compilerir.FieldID{itemID, itemRegion}
+	}
+	if cascadeIndexed {
+		itemKeyFields = []compilerir.FieldID{itemID}
 	}
 	model := compilerir.ModelIR{FormatVersion: compilerir.ModelFormatVersion, Providers: []compilerir.Provider{compilerir.SQLite, compilerir.PostgreSQL}, Models: []compilerir.ModelDeclIR{
 		{ID: tenant, LogicalName: "Tenant", Table: compilerir.TableBindingIR{PhysicalName: "tenants"}, Fields: []compilerir.FieldIR{
@@ -60,6 +70,13 @@ func newCompositeRelation(t testing.TB, postgresNamespace physical.PhysicalName,
 		ID: ownership, SourceModel: item, TargetModel: tenant, SourceField: itemOwner, InverseField: &tenantItems, Cardinality: compilerir.RelationMany,
 		LocalFields: []compilerir.FieldID{ownerRegion, ownerID}, RemoteFields: []compilerir.FieldID{tenantRegion, tenantID},
 	}}}
+	if cascadeIndexed {
+		model.Relations[0].ForeignKey = &compilerir.ForeignKeyIR{ID: compilerir.ForeignKeyID(id(211)), PhysicalName: "fk_items_owner", OnUpdate: compilerir.ActionRestrict, OnDelete: compilerir.ActionCascade, Match: compilerir.MatchSimple, Deferrable: compilerir.NotDeferrable}
+		regionKey, idKey := ownerRegion, ownerID
+		model.Models[1].Indexes = []compilerir.IndexIR{{ID: compilerir.IndexID(id(210)), ModelID: item, PhysicalName: "idx_items_owner", Method: compilerir.IndexBTree, Keys: []compilerir.IndexKeyIR{
+			{Column: &regionKey, Direction: compilerir.SortAsc, Nulls: compilerir.NullsDefault}, {Column: &idKey, Direction: compilerir.SortAsc, Nulls: compilerir.NullsDefault},
+		}}}
+	}
 	contract := compilerir.ContractIR{FormatVersion: compilerir.ContractFormatVersion, Models: []compilerir.ModelContractIR{
 		{ModelID: tenant, Fields: fieldContracts(tenantRegion, tenantID, tenantItems)},
 		{ModelID: item, Fields: fieldContracts(itemRegion, itemID, ownerRegion, ownerID, itemOwner)},
@@ -84,6 +101,15 @@ func newCompositeRelation(t testing.TB, postgresNamespace physical.PhysicalName,
 	sqliteSchema := compositeRelationPhysical(compilerir.SQLite, tenant, item, tenantRegion, tenantID, itemRegion, itemID, ownerRegion, ownerID, tenantKey, itemKey, itemKeyFields)
 	postgresSchema := compositeRelationPhysical(compilerir.PostgreSQL, tenant, item, tenantRegion, tenantID, itemRegion, itemID, ownerRegion, ownerID, tenantKey, itemKey, itemKeyFields)
 	postgresSchema.Namespace.Name = postgresNamespace
+	if cascadeIndexed {
+		for _, lowered := range []*physical.PhysicalSchema{&sqliteSchema, &postgresSchema} {
+			lowered.Tables[1].ForeignKeys = []physical.PhysicalForeignKey{{ID: compilerir.ForeignKeyID(id(211)), Name: "fk_items_owner", Columns: []compilerir.FieldID{ownerRegion, ownerID}, ReferencedTable: tenant, ReferencedColumns: []compilerir.FieldID{tenantRegion, tenantID}, OnUpdate: compilerir.ActionRestrict, OnDelete: compilerir.ActionCascade, Deferrable: compilerir.NotDeferrable}}
+			regionKey, idKey := ownerRegion, ownerID
+			lowered.Tables[1].Indexes = []physical.PhysicalIndex{{ID: compilerir.IndexID(id(210)), Name: "idx_items_owner", Method: physical.IndexBTree, Keys: []physical.IndexKey{
+				{Column: &regionKey, Direction: compilerir.SortAsc, Nulls: compilerir.NullsDefault}, {Column: &idKey, Direction: compilerir.SortAsc, Nulls: compilerir.NullsDefault},
+			}, CreationMode: physical.IndexTransactional}}
+		}
+	}
 	bundle := golem.GeneratedSchemaBundle(golem.SchemaDigest{3}, "schematest", "p4-composite-relation", modelDocument, contractDocument,
 		providerDocument(t, golem.SQLite, sqliteSchema), providerDocument(t, golem.PostgreSQL, postgresSchema))
 	registry, err := schema.New(bundle)

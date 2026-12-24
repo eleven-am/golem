@@ -30,6 +30,10 @@ type RowsRequest struct {
 	MaxParameters uint32
 }
 
+// RenderDependents renders the dependent capture of a delete effect: the child
+// rows whose foreign key matches any listed parent identity. The match is a
+// membership test on the child key columns, so both providers can search an
+// index on those columns instead of scanning the child table.
 func RenderDependents(request DependentsRequest) ([]Statement, error) {
 	if request.MaxRows == 0 || request.MaxParameters == 0 || len(request.Parents) == 0 {
 		return nil, fail(CodeInput, request.Parent, policyir.FieldID{}, "dependent capture requires parents and positive bounds", nil)
@@ -42,14 +46,16 @@ func RenderDependents(request DependentsRequest) ([]Statement, error) {
 	if err != nil {
 		return nil, err
 	}
-	correlations := make([]string, 0, len(request.Effect.Correlation()))
+	childKey := make([]string, 0, len(request.Effect.Correlation()))
+	parentKey := make([]string, 0, len(request.Effect.Correlation()))
 	for _, pair := range request.Effect.Correlation() {
 		parentField, parentOK := parent.resolver.Field(parent.provider, parent.logical, policyir.FieldID(pair.ParentFieldID()))
 		childField, childOK := child.resolver.Field(child.provider, child.logical, policyir.FieldID(pair.ChildFieldID()))
 		if !parentOK || !childOK {
 			return nil, fail(CodeSchema, child.logical, policyir.FieldID(pair.ChildFieldID()), "dependent correlation field has no physical descriptor", nil)
 		}
-		correlations = append(correlations, parent.qualified(parentField.Column)+" = "+child.qualified(childField.Column))
+		childKey = append(childKey, child.qualified(childField.Column))
+		parentKey = append(parentKey, parent.qualified(parentField.Column))
 	}
 	fields, columns, err := child.completeColumns()
 	if err != nil {
@@ -71,11 +77,18 @@ func RenderDependents(request DependentsRequest) ([]Statement, error) {
 			return nil, whereErr
 		}
 		text := "SELECT " + strings.Join(fields, ", ") + " FROM " + child.dialect.Table(child.model) + " AS " + child.dialect.Quote(child.alias) +
-			" WHERE EXISTS (SELECT 1 FROM " + parent.dialect.Table(parent.model) + " AS " + parent.dialect.Quote(parent.alias) + " WHERE (" + where + ") AND " + strings.Join(correlations, " AND ") + ")" +
+			" WHERE " + keyTuple(childKey) + " IN (SELECT " + strings.Join(parentKey, ", ") + " FROM " + parent.dialect.Table(parent.model) + " AS " + parent.dialect.Quote(parent.alias) + " WHERE " + where + ")" +
 			" ORDER BY " + child.orderBy() + fmt.Sprintf(" LIMIT %d", uint64(request.MaxRows)+1)
 		statements = append(statements, Statement{role: CaptureDependents, text: text, bindings: bindings, columns: columns, cardinality: AtMostSentinelRows})
 	}
 	return statements, nil
+}
+
+func keyTuple(columns []string) string {
+	if len(columns) == 1 {
+		return columns[0]
+	}
+	return "(" + strings.Join(columns, ", ") + ")"
 }
 
 func RenderRows(request RowsRequest) ([]Statement, error) {

@@ -371,7 +371,7 @@ func (context renderContext) identitiesWhere(identities [][]any, offset int) (st
 }
 
 // SQLite's expression-depth limit applies even when the parameter chunk is
-// legal, and embedding a linear disjunction in a dependent EXISTS consumes
+// legal, and embedding a linear disjunction in a dependent IN subquery consumes
 // further depth. Balance only the Boolean structure: each leaf is still one
 // complete identity tuple and bindings retain their original row/component order.
 func identityDisjunction(rows []string) string {
