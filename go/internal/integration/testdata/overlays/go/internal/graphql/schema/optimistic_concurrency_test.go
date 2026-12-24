@@ -12,32 +12,7 @@ import (
 )
 
 func TestOptimisticConcurrencyGraphQLSchemaIsExactAndUnsafeSurfacesAreAbsent(t *testing.T) {
-	compiled := compile.Compile(context.Background(), compile.Config{Dir: "../../tooling/compiler/compile/testdata/social", Pattern: "."})
-	if len(compiled.Diagnostics) != 0 || compiled.Compilation == nil {
-		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
-	}
-	compilation := *compiled.Compilation
-	versionID := compilerir.FieldID("f0000000000000000000000000000090")
-	for index := range compilation.Model.Models {
-		model := &compilation.Model.Models[index]
-		if model.LogicalName != "Post" {
-			continue
-		}
-		model.Fields = append(model.Fields, compilerir.FieldIR{
-			ID: versionID, GoName: "Version", LogicalName: "version", DeclarationOrder: 100,
-			Kind: compilerir.FieldScalar, Scalar: &compilerir.ScalarFieldIR{Column: "version", Type: compilerir.LogicalTypeIR{Kind: compilerir.TypeInt64}},
-		})
-		model.OptimisticConcurrency = &versionID
-		for contractIndex := range compilation.Contract.Models {
-			contract := &compilation.Contract.Models[contractIndex]
-			if contract.ModelID != model.ID {
-				continue
-			}
-			contract.OptimisticConcurrency = &versionID
-			contract.Fields = append(contract.Fields, compilerir.FieldContractIR{FieldID: versionID, GraphQLName: "version", Modes: []compilerir.FieldMode{compilerir.ModeVisible}})
-		}
-	}
-
+	compilation := versionedPostCompilation(t)
 	document, err := Build(compilation)
 	if err != nil {
 		t.Fatal(err)
@@ -106,6 +81,36 @@ func TestOptimisticConcurrencyGraphQLSchemaIsExactAndUnsafeSurfacesAreAbsent(t *
 			t.Fatalf("unsafe versioned nested operation %s leaked into UserPostsUpdateRelationInput", forbidden)
 		}
 	}
+}
+
+func versionedPostCompilation(t *testing.T) compilerir.CompilationIR {
+	t.Helper()
+	compiled := compile.Compile(context.Background(), compile.Config{Dir: "../../tooling/compiler/compile/testdata/social", Pattern: "."})
+	if len(compiled.Diagnostics) != 0 || compiled.Compilation == nil {
+		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
+	}
+	compilation := *compiled.Compilation
+	versionID := compilerir.FieldID("f0000000000000000000000000000090")
+	for index := range compilation.Model.Models {
+		model := &compilation.Model.Models[index]
+		if model.LogicalName != "Post" {
+			continue
+		}
+		model.Fields = append(model.Fields, compilerir.FieldIR{
+			ID: versionID, GoName: "Version", LogicalName: "version", DeclarationOrder: 100,
+			Kind: compilerir.FieldScalar, Scalar: &compilerir.ScalarFieldIR{Column: "version", Type: compilerir.LogicalTypeIR{Kind: compilerir.TypeInt64}},
+		})
+		model.OptimisticConcurrency = &versionID
+		for contractIndex := range compilation.Contract.Models {
+			contract := &compilation.Contract.Models[contractIndex]
+			if contract.ModelID != model.ID {
+				continue
+			}
+			contract.OptimisticConcurrency = &versionID
+			contract.Fields = append(contract.Fields, compilerir.FieldContractIR{FieldID: versionID, GraphQLName: "version", Modes: []compilerir.FieldMode{compilerir.ModeVisible}})
+		}
+	}
+	return compilation
 }
 
 func contractFieldByIdentity(t *testing.T, contract compilerir.ModelContractIR, field compilerir.FieldID) compilerir.FieldContractIR {
@@ -181,4 +186,35 @@ func contractForGraphQLName(t *testing.T, contract compilerir.ContractIR, name s
 	}
 	t.Fatalf("GraphQL contract %s is absent", name)
 	return compilerir.ModelContractIR{}
+}
+
+func TestVersionedUpdateInputOffersTheForeignKeyOfAToOneRelation(t *testing.T) {
+	compilation := versionedPostCompilation(t)
+	document, err := Build(compilation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := gqlparser.LoadSchema(astSource(document.SDL))
+	if err != nil {
+		t.Fatalf("invalid optimistic-concurrency SDL: %v\n%s", err, document.SDL)
+	}
+	post := contractForGraphQLName(t, compilation.Contract, "Post")
+	var authorID compilerir.FieldID
+	for _, model := range compilation.Model.Models {
+		if model.ID != post.ModelID {
+			continue
+		}
+		for _, field := range model.Fields {
+			if field.GoName == "AuthorID" {
+				authorID = field.ID
+			}
+		}
+	}
+	if authorID == "" {
+		t.Fatal("the Post model has no AuthorID field")
+	}
+	foreignKey := contractFieldByIdentity(t, post, authorID).GraphQLName
+	if requireDefinition(t, parsed, "PostUpdateInput").Fields.ForName(foreignKey) == nil {
+		t.Fatalf("versioned PostUpdateInput offers neither the author relation nor its foreign key %s, so an update cannot change the author", foreignKey)
+	}
 }

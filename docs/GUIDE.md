@@ -8095,7 +8095,12 @@ go get github.com/eleven-am/golem/go@v0.12.1 github.com/eleven-am/golem/go/provi
 go install github.com/eleven-am/golem/go/cmd/golem@v0.12.1
 ```
 
-No regeneration or migration is needed after v0.12.0. Semantic indexing keeps
+No migration is needed after v0.12.0, and regeneration only for an app with a
+model that uses optimistic concurrency and has a to-one relation. Such a
+model's update input now offers the relation's foreign key, such as
+`authorID`, so an update with `expectedVersion` can repoint the relation; run
+`golem generate` to add it. Nested relation writes on those models stay
+unavailable, as before. Semantic indexing keeps
 going past batches a provider reports unavailable while it still answers a
 liveness probe, instead of stalling the records behind them; a provider that
 does not answer still ends the pass's calls. A provider's own timeout is
