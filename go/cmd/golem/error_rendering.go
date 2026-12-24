@@ -8,11 +8,11 @@ import (
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 )
 
-const secretKeys = `(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)`
+const secretKeys = `[a-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)[a-z0-9_.-]*`
 
 var (
 	urlPattern        = regexp.MustCompile(`(?i)[a-z][a-z0-9+.-]+:/+[^[:space:]"'<>]+`)
-	secretPattern     = regexp.MustCompile(`(?i)((?:\b` + secretKeys + `\s*=|"` + secretKeys + `"\s*:)\s*)(?:'[^']*'|"[^"]*"|[^[:space:]&;,"'<>]+)`)
+	secretPattern     = regexp.MustCompile(`(?i)((?:\b` + secretKeys + `\s*=|"` + secretKeys + `"\s*:)\s*)(?:'[^']*'?|"[^"]*"?|[^[:space:]&;,"'<>]+)`)
 	userinfoPattern   = regexp.MustCompile(`[^[:space:]/\\:@"'<>]+:[^[:space:]/\\@"'<>]+@[^[:space:]/\\"'<>]+`)
 	absolutePath      = regexp.MustCompile(`(^|[^A-Za-z0-9._~/\\-])(?:[A-Za-z]:[\\/]|\.\.[\\/]|~[\\/]|/)[^[:space:]"'<>]+`)
 	pathSeparatorOnly = regexp.MustCompile(`[/\\]`)
@@ -23,7 +23,9 @@ var (
 // including the single-slash "scheme:/" form path cleaning leaves for a
 // scheme of two or more characters (so a Windows drive path such as C:/ is
 // kept), the value of every secret setting, written key=value, key = 'quoted'
-// or "key":"json", and every user:pass@host without a scheme become
+// or "key":"json", whose key names a secret anywhere in it (DB_PASSWORD) and
+// whose quoted value runs to the end of the message when its quote is never
+// closed, and every user:pass@host without a scheme become
 // <redacted>. Then every path in the module becomes
 // module-relative: a path that starts with moduleDir and a separator loses
 // that prefix, and moduleDir as a whole token becomes ".". Paths outside the
