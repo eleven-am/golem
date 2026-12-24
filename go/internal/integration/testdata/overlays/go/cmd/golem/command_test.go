@@ -41,7 +41,7 @@ func TestUsageErrorsExitTwoWithoutOutput(t *testing.T) {
 
 func TestInspectSocialGoldenAndDeterminism(t *testing.T) {
 	t.Parallel()
-	root := commandModuleRoot()
+	root := commandModuleRoot
 	args := []string{"inspect", "--schema", "./cmd/golem/testdata/social"}
 	var first, second, firstErr, secondErr bytes.Buffer
 	if code := runGolem(t, root, args, &first, &firstErr); code != 0 {
@@ -753,7 +753,7 @@ func TestDiagnosticsAndFailedCheckDoNotPublishPartialOutput(t *testing.T) {
 }
 
 func TestInspectDoesNotBypassProviderExtensionFailure(t *testing.T) {
-	root := commandModuleRoot()
+	root := commandModuleRoot
 	var stdout, stderr bytes.Buffer
 	code := run(context.Background(), root, []string{"inspect", "--schema", "./cmd/golem/testdata/extension"}, &stdout, &stderr)
 	if code != 1 || !strings.Contains(stderr.String(), "is PostgreSQL-scoped") {
@@ -767,7 +767,7 @@ func TestInspectDoesNotBypassProviderExtensionFailure(t *testing.T) {
 func writeSocialModule(t *testing.T, invalidBinding bool) string {
 	t.Helper()
 	directory := t.TempDir()
-	repository := commandModuleRoot()
+	repository := commandModuleRoot
 	files := map[string]string{
 		"go.mod": "module example.test/social\n\ngo 1.26.0\n\nrequire github.com/eleven-am/golem/go v0.0.0\nreplace github.com/eleven-am/golem/go => " + filepath.ToSlash(repository) + "\n",
 	}
@@ -984,7 +984,7 @@ func TestOpenWithOutputOnlyEnum(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, writeErr := modfile.WriteString("\nreplace github.com/eleven-am/golem/go/provider/sqlite => " + filepath.ToSlash(filepath.Join(commandModuleRoot(), "provider", "sqlite")) + "\n")
+	_, writeErr := modfile.WriteString("\nreplace github.com/eleven-am/golem/go/provider/sqlite => " + filepath.ToSlash(filepath.Join(commandModuleRoot, "provider", "sqlite")) + "\n")
 	closeErr := modfile.Close()
 	if writeErr != nil || closeErr != nil {
 		t.Fatalf("consumer module write=%v close=%v", writeErr, closeErr)

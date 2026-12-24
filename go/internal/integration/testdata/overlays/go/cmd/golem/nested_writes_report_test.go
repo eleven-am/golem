@@ -16,7 +16,7 @@ func writeNestedWritesModule(t *testing.T) string {
 	t.Helper()
 	directory := t.TempDir()
 	files := map[string]string{
-		"go.mod": "module example.test/nested\n\ngo 1.26.0\n\nrequire github.com/eleven-am/golem/go v0.0.0\nreplace github.com/eleven-am/golem/go => " + filepath.ToSlash(commandModuleRoot()) + "\n",
+		"go.mod": "module example.test/nested\n\ngo 1.26.0\n\nrequire github.com/eleven-am/golem/go v0.0.0\nreplace github.com/eleven-am/golem/go => " + filepath.ToSlash(commandModuleRoot) + "\n",
 		"schema.go": `package nested
 
 import "github.com/eleven-am/golem/go/golem"

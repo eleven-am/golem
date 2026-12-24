@@ -255,7 +255,7 @@ func writeDocumentedModule(t *testing.T, name string, files map[string]string) s
 			t.Fatal(err)
 		}
 	}
-	golemModule := commandModuleRoot()
+	golemModule := commandModuleRoot
 	module := "module example.com/" + name + "\n\ngo 1.26.0\n\nrequire github.com/eleven-am/golem/go v0.0.0\n\nreplace github.com/eleven-am/golem/go => " + filepath.ToSlash(golemModule) + "\n"
 	if err := os.WriteFile(filepath.Join(application, "go.mod"), []byte(module), 0o644); err != nil {
 		t.Fatal(err)
@@ -267,7 +267,7 @@ func writeDocumentedModule(t *testing.T, name string, files map[string]string) s
 
 func documentedChapter(t *testing.T, chapter string) string {
 	t.Helper()
-	source, err := os.ReadFile(filepath.Join(commandModuleRoot(), "..", "docs", "GUIDE.md"))
+	source, err := os.ReadFile(filepath.Join(commandModuleRoot, "..", "docs", "GUIDE.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

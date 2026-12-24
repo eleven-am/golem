@@ -151,7 +151,7 @@ func TestVersionUsesModuleBuildInfoWithoutVCSRevision(t *testing.T) {
 }
 
 func TestVersionSubprocessLinkerProvenance(t *testing.T) {
-	root := commandModuleRoot()
+	root := commandModuleRoot
 	binary := filepath.Join(t.TempDir(), "golem")
 	commit := "0123456789abcdef0123456789abcdef01234567"
 	linker := "-X main.buildVersion=v1.2.3 -X main.buildCommit=" + commit

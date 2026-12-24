@@ -372,14 +372,14 @@ func TestMigrationPlanActiveWorkspaceIsCopiedAndReadOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replaceLine := "replace github.com/eleven-am/golem/go => " + filepath.ToSlash(commandModuleRoot()) + "\n"
+	replaceLine := "replace github.com/eleven-am/golem/go => " + filepath.ToSlash(commandModuleRoot) + "\n"
 	goMod = bytes.Replace(goMod, []byte(replaceLine), nil, 1)
 	if err := os.WriteFile(goModPath, goMod, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	workspaceRoot := t.TempDir()
 	workspacePath := filepath.Join(workspaceRoot, "go.work")
-	workspace := "go 1.26.0\n\nuse (\n\t" + filepath.ToSlash(module) + "\n\t" + filepath.ToSlash(commandModuleRoot()) + "\n)\n"
+	workspace := "go 1.26.0\n\nuse (\n\t" + filepath.ToSlash(module) + "\n\t" + filepath.ToSlash(commandModuleRoot) + "\n)\n"
 	if err := os.WriteFile(workspacePath, []byte(workspace), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -509,7 +509,7 @@ func operationIDs(entry migration.ManifestEntry, ids []migration.OperationID) []
 func writePostgreSQLWideningModule(t *testing.T) string {
 	t.Helper()
 	directory := t.TempDir()
-	repository := commandModuleRoot()
+	repository := commandModuleRoot
 	files := map[string]string{
 		"go.mod": "module example.test/secure\n\ngo 1.26.0\n\nrequire github.com/eleven-am/golem/go v0.0.0\nreplace github.com/eleven-am/golem/go => " + filepath.ToSlash(repository) + "\n",
 		"schema.go": `package secure
