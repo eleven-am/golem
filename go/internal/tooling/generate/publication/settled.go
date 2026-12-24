@@ -13,17 +13,32 @@ import (
 // publishing command such as golem generate does.
 var ErrInterrupted = errors.New("an interrupted generation is pending")
 
-// RequireSettled reports whether moduleDir holds a settled publication that a
-// read-only command may read. It takes the generation lock shared and never
-// writes. It fails when a publication holds the lock, and with ErrInterrupted
-// when an interrupted publication journal is pending.
-func RequireSettled(ctx context.Context, moduleDir string) error {
+// SettledLock is the shared generation lock a read-only command holds while it
+// reads a settled publication, so that no publication starts before it is
+// released.
+type SettledLock struct {
+	lock *generationLock
+}
+
+// Release releases the lock. Release is safe on a nil SettledLock.
+func (settled *SettledLock) Release() {
+	if settled == nil {
+		return
+	}
+	settled.lock.close()
+}
+
+// RequireSettled takes the generation lock of moduleDir shared and returns it
+// held once moduleDir holds a settled publication that a read-only command may
+// read; the caller releases it when it has finished reading. It never writes.
+// It fails when a publication holds the lock, and with ErrInterrupted when an
+// interrupted publication journal is pending.
+func RequireSettled(ctx context.Context, moduleDir string) (*SettledLock, error) {
 	lock, err := settledReadLock(ctx, moduleDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	lock.close()
-	return nil
+	return &SettledLock{lock: lock}, nil
 }
 
 // settledReadLock takes the shared generation lock of moduleDir and returns

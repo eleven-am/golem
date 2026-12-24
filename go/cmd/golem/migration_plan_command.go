@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"io"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -47,10 +46,12 @@ func runMigrationPlan(ctx context.Context, directory string, args []string, stdo
 		writeError(stderr, errors.New("migration plan module could not be resolved"))
 		return 1
 	}
-	if err := publication.RequireSettled(ctx, module.directory); err != nil {
+	settled, err := publication.RequireSettled(ctx, module.directory)
+	if err != nil {
 		migrationPlanWriteError(stderr, redactMigrationPlanError(module.directory, err))
 		return 1
 	}
+	defer settled.Release()
 	before, err := snapshotMigrationPlanTree(module.directory)
 	if err != nil {
 		writeError(stderr, err)
@@ -218,13 +219,11 @@ func buildReviewedMigrationPlan(ctx context.Context, moduleDir, migrationRoot st
 	return explain.BuildReviewedAll(inputs)
 }
 
-// redactMigrationPlanError renders err with renderError and then hides every
-// remaining absolute path as <path>. Plan output is a review artifact meant to
-// be shared, so unlike other commands it names no path outside the module.
+// redactMigrationPlanError renders err with renderError and hideOutsidePaths.
+// Plan output is a review artifact meant to be shared, so it names no path
+// outside the module.
 func redactMigrationPlanError(moduleDir string, err error) error {
-	message := renderError(moduleDir, err.Error())
-	message = regexp.MustCompile(`(^|[^A-Za-z0-9._~/\\-])(?:[A-Za-z]:[\\/]|\.\.[\\/]|~[\\/]|/)[^[:space:]"'<>]+`).ReplaceAllString(message, "${1}<path>")
-	return errors.New(message)
+	return errors.New(hideOutsidePaths(renderError(moduleDir, err.Error())))
 }
 
 func migrationPlanWriteError(writer io.Writer, err error) {
@@ -250,6 +249,9 @@ func writeMigrationPlanBuildFailure(stdout, stderr io.Writer, moduleDir string, 
 	writer := &migrationPlanExactWriter{writer: stdout}
 	if err := encodeJSON(writer, buildDiagnosticsOutput{FormatVersion: buildDiagnosticsOutputFormatVersion, Diagnostics: diagnostics}); err != nil {
 		migrationPlanWriteError(stderr, errors.New("migration plan diagnostic output could not be written"))
+	}
+	if failure.Cause != nil {
+		migrationPlanWriteError(stderr, redactMigrationPlanError(moduleDir, failure.Cause))
 	}
 	return 1
 }

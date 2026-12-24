@@ -29,21 +29,24 @@ func TestBuildExplainsAGoListFailureByTheSettingThatCausedIt(t *testing.T) {
 	}
 }
 
-func TestExplainGoFailureKeepsAFailedGoCommandBesideItsCause(t *testing.T) {
-	failure := &gotoolchain.CommandError{Arguments: []string{"list", "-deps"}, Err: errors.New("exit status 1"), Stderr: "go: cannot write cache"}
-	if got := explainGoFailure(context.Background(), failure); got != error(failure) {
+func TestExplainGoFailureExplainsEveryFailureAndKeepsIt(t *testing.T) {
+	command := &gotoolchain.CommandError{Arguments: []string{"list", "-deps"}, Err: errors.New("exit status 1"), Stderr: "go: cannot write cache"}
+	if got := explainGoFailure(context.Background(), command); got != error(command) {
 		t.Fatalf("working environment changed the error to %v", got)
 	}
-	other := errors.New("schema root is missing")
 	cache := unwritableDirectory(t)
 	t.Setenv("GOCACHE", cache)
-	if got := explainGoFailure(context.Background(), other); got != other {
-		t.Fatalf("a failure without a go command became %v", got)
-	}
 	var compiled *DiagnosticsError
-	if !errors.As(explainGoFailure(context.Background(), failure), &compiled) || len(compiled.Diagnostics) != 2 ||
-		compiled.Diagnostics[0].Code != GoEnvironmentCode || compiled.Diagnostics[1].Code != GoCommandCode || !strings.Contains(compiled.Diagnostics[1].Message, "go list -deps") {
-		t.Fatalf("explained go command failure = %#v", compiled)
+	if !errors.As(explainGoFailure(context.Background(), command), &compiled) || len(compiled.Diagnostics) != 2 || compiled.Cause != nil ||
+		compiled.Diagnostics[0].Code != GoEnvironmentCode || compiled.Diagnostics[1].Code != load.GoListFailedCode || !strings.Contains(compiled.Diagnostics[1].Message, "go list -deps") {
+		t.Errorf("explained go command failure = %#v, want the GOCACHE diagnostic and the failed command as P1_LOAD_GO_LIST", compiled)
+	}
+	failure := errors.New("prospective package load: go list failed")
+	explained := explainGoFailure(context.Background(), failure)
+	compiled = nil
+	if !errors.As(explained, &compiled) || len(compiled.Diagnostics) != 1 || compiled.Diagnostics[0].Code != GoEnvironmentCode ||
+		!strings.Contains(compiled.Diagnostics[0].Message, cache) || !errors.Is(explained, failure) {
+		t.Errorf("explained %v = %#v, want the GOCACHE diagnostic and the failure kept as its cause", failure, explained)
 	}
 }
 

@@ -200,9 +200,10 @@ func generateExecutable(request Request, schema *gqlast.Schema) ([]GeneratedFile
 }
 
 // generateUnstampedExecutable runs the pinned gqlgen for the schema in a
-// private module created in scratch space outside moduleDir and returns the executable, model and
-// resolver files of the executable package without the generation stamp. It
-// fails with the go command's explanation when the private module cannot load.
+// private module created in scratch space outside moduleDir and returns the
+// executable, model and resolver files of the executable package without the
+// generation stamp. It fails with the go command's explanation when the
+// private module cannot load, and when the scratch space cannot be removed.
 // The files are canonical: gqlgen sees the SDL under its final name relative
 // to the executable package, a child of the application package, so the schema
 // stays inline instead of becoming a go:embed of a file no artifact owns, and
@@ -211,12 +212,12 @@ func generateExecutable(request Request, schema *gqlast.Schema) ([]GeneratedFile
 // request's graphql package, and every custom scalar to graphql.Any. Empty
 // interfaces are spelled any, and the temporary package name and the
 // row version field name are restored.
-func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleDir string, module privateModule) ([]GeneratedFile, error) {
+func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleDir string, module privateModule) (files []GeneratedFile, err error) {
 	workspace, err := scratch.New(moduleDir, "golemgqlgentmp")
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = workspace.Remove() }()
+	defer func() { err = errors.Join(err, workspace.Remove()) }()
 	directory := workspace.Path()
 	if err := module.write(directory); err != nil {
 		return nil, err
@@ -274,7 +275,7 @@ func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleD
 	if err := publishRootExecutable(directory); err != nil {
 		return nil, err
 	}
-	files, err := executableFiles(directory)
+	files, err = executableFiles(directory)
 	if err != nil {
 		return nil, err
 	}

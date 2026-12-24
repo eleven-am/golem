@@ -63,3 +63,43 @@ func TestPublishingCommandsPrintModuleRelativePaths(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderErrorRedactsSecretsBeforeRelativisingModulePaths(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		module, input, want string
+		forbidden           []string
+	}{
+		{module: "/", input: "dial postgres://u:pw@h/db failed", forbidden: []string{"u:pw", "pw@h"}},
+		{module: "/", input: "open /src/schema.go: denied", want: "open src/schema.go: denied"},
+		{module: "/w/app", input: "read /w/app2/x.go and /w/app/y.go", want: "read /w/app2/x.go and y.go"},
+		{module: "/w/app", input: "module /w/app has no go.mod", want: "module . has no go.mod"},
+		{module: "/w/app", input: "vendor /x/w/app/z.go", want: "vendor /x/w/app/z.go"},
+		{module: "/w/app", input: "connect password=hunter2 host=db", want: "connect password=<redacted> host=db"},
+		{module: "/w/app", input: "dial u:pw@db.internal:5432 refused", forbidden: []string{"u:pw"}},
+	} {
+		got := renderError(test.module, test.input)
+		if test.want != "" && got != test.want {
+			t.Errorf("renderError(%q, %q) = %q, want %q", test.module, test.input, got, test.want)
+		}
+		for _, forbidden := range test.forbidden {
+			if strings.Contains(got, forbidden) {
+				t.Errorf("renderError(%q, %q) = %q still contains %q", test.module, test.input, got, forbidden)
+			}
+		}
+	}
+}
+
+func TestDoctorHidesOutsidePathsExceptInEnvironmentDiagnostics(t *testing.T) {
+	t.Parallel()
+	output := newDoctorOutput("sqlite")
+	output.moduleDir = "/w/app"
+	output.addDetail(doctorDiagnostic{Code: "GOLEM_DOCTOR_SCHEMA_COMPILE_FAILED", Severity: "error", Message: "read /home/u/go/pkg/mod/x@v1/y.go and ../shared/z.go and /w/app/schema.go"})
+	output.addDetail(doctorDiagnostic{Code: "GOLEM_DOCTOR_GO_ENVIRONMENT_UNUSABLE", Severity: "error", Message: "GOCACHE is unusable: /home/u/.cache/go-build is not writable"})
+	if compile := output.Diagnostics[0].Message; strings.Contains(compile, "/home/u") || strings.Contains(compile, "../shared") || !strings.Contains(compile, "schema.go") {
+		t.Errorf("compile diagnostic message = %q, want outside paths hidden and the module path relative", compile)
+	}
+	if environment := output.Diagnostics[1].Message; !strings.Contains(environment, "/home/u/.cache/go-build") {
+		t.Errorf("environment diagnostic message = %q, want its absolute path kept", environment)
+	}
+}

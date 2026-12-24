@@ -29,7 +29,7 @@ func TestBuildFlagsSupportNestedExternalWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	flags, cleanup, err := BuildFlags(context.Background(), consumer, []string{"GOWORK=" + workspace})
+	flags, cleanup, err := IsolatedBuildFlags(context.Background(), consumer, []string{"GOWORK=" + workspace})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestBuildFlagsSupportNestedExternalWorkspace(t *testing.T) {
 		t.Fatalf("workspace resolution created alternate modfile: matches=%v err=%v", matches, err)
 	}
 
-	flags, cleanup, err = BuildFlags(context.Background(), consumer, []string{"GOWORK=off"})
+	flags, cleanup, err = IsolatedBuildFlags(context.Background(), consumer, []string{"GOWORK=off"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,9 @@ func TestBuildFlagsSupportNestedExternalWorkspace(t *testing.T) {
 	if relative, err := filepath.Rel(consumer, modfile); err != nil || !strings.HasPrefix(relative, "..") {
 		t.Fatalf("alternate modfile %s lies inside the module %s", modfile, consumer)
 	}
-	cleanup()
+	if err := cleanup(); err != nil {
+		t.Fatalf("remove alternate modfile scratch space: %v", err)
+	}
 	if _, err := os.Stat(modfile); !os.IsNotExist(err) {
 		t.Fatalf("ordinary alternate modfile survived cleanup: %v", err)
 	}

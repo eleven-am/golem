@@ -324,8 +324,12 @@ whether the note is untitled or the field was never fetched.
   a schema that does not compile names the compiler code and source position,
   and `GOLEM_DOCTOR_GENERATION_INCOMPATIBLE` names the reason (for example
   `artifact-edited`) and the generated file. Every golem command prints
-  paths inside the module relative to it and replaces any URL in an error
-  with `<redacted>`, because a data source name can carry credentials.
+  paths inside the module relative to it and replaces with `<redacted>` any
+  URL, `password=`-style setting or `user:password@host` in an error, because
+  a data source name can carry credentials. `migration plan` and `doctor`
+  also print any other path outside the module as `<path>`, except in a
+  `GOLEM_DOCTOR_GO_ENVIRONMENT_UNUSABLE` diagnostic, whose absolute path is
+  the setting to fix.
 - [REACT.md](#react-server) builds a live React front end on the application you
   just made.
 <!-- /chapter:quickstart -->
@@ -4363,8 +4367,8 @@ a refused mutation has no effect.
 | `golem is built with "go1.x.y X:…", which is not a Go release` | the CLI was built with a development or experiment toolchain; reinstall it with a released Go 1.26 or Go 1.27 |
 | `an interrupted generation is pending (.golem/generation-journal.json); run golem generate to recover it` | a `generate` or `migration` command stopped part-way through publishing; `check`, `inspect` and `migration plan` never repair it, `golem generate` does |
 | `GOLEM_DOCTOR_PUBLICATION_INTERRUPTED` | `golem doctor` found the same pending publication; run `golem generate`, then `golem doctor` again |
-| `P1_GO_ENVIRONMENT` | a go command failed because a setting it needs is unusable: an unwritable `GOCACHE`, a module cache with no location (`GOMODCACHE`, `GOPATH` and `HOME` unset), or an unwritable work directory (`GOTMPDIR` or `TMPDIR`); the message names the absolute path and the hint the remedy |
-| `P1_GO_COMMAND` | the go command that failed in that environment, reported beside the `P1_GO_ENVIRONMENT` diagnostics that explain it |
+| `P1_GO_ENVIRONMENT` | a command failed while a setting the go command needs is unusable: an unwritable `GOCACHE`, a module cache with no location (`GOMODCACHE`, `GOPATH` and `HOME` unset), or an unwritable work directory (`GOTMPDIR` or `TMPDIR`); the message names the absolute path and the hint the remedy, and the failure itself follows |
+| `P1_LOAD_GO_LIST` | a go command golem runs did not complete, such as the `go list` that loads the schema; the message names the command and carries the go command's own explanation |
 | `GOLEM_DOCTOR_GO_ENVIRONMENT_UNUSABLE` | `golem doctor` met the same unusable setting; fix it and run `golem doctor` again |
 | `scratch space must be outside module …` | `TMPDIR` lies inside the module; golem writes its temporary files only outside the module, so set `TMPDIR` to a directory outside it |
 | `CONFLICT: mutation conflicted` | a unique constraint rejected the write, or on PostgreSQL a concurrent write touched the same rows, which a retry resolves |

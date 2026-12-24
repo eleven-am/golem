@@ -87,13 +87,13 @@ func resolvePrivateGQLGenModule(request Request, consumerModuleDir string) (priv
 // the consumer's replacements. The consumer is loaded the way its prospective
 // generated source is type-checked, so its go.mod and go.sum are not
 // rewritten; a failure carries the go command's own explanation.
-func resolveConsumerModules(directory string, requestedEnvironment []string, packages []string) ([]selectedModule, error) {
+func resolveConsumerModules(directory string, requestedEnvironment []string, packages []string) (selected []selectedModule, err error) {
 	ctx := context.Background()
-	buildFlags, cleanup, err := gomodfile.BuildFlags(ctx, directory, requestedEnvironment)
+	buildFlags, cleanup, err := gomodfile.IsolatedBuildFlags(ctx, directory, requestedEnvironment)
 	if err != nil {
 		return nil, err
 	}
-	defer cleanup()
+	defer func() { err = errors.Join(err, cleanup()) }()
 	arguments := append([]string{"list", "-deps", "-json=Module"}, buildFlags...)
 	command, err := gotoolchain.Command(ctx, requestedEnvironment, append(arguments, packages...)...)
 	if err != nil {
@@ -117,7 +117,7 @@ func resolveConsumerModules(directory string, requestedEnvironment []string, pac
 			byPath[listed.Module.Path] = *listed.Module
 		}
 	}
-	selected := make([]selectedModule, 0, len(byPath))
+	selected = make([]selectedModule, 0, len(byPath))
 	for _, module := range byPath {
 		selected = append(selected, module)
 	}

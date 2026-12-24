@@ -60,9 +60,14 @@ func (output *doctorOutput) addObject(code, severity string, object providerdrif
 }
 
 // addDetail records diagnostic with its message rendered by renderError for
-// the module, once the module is known.
+// the module, once the module is known, and by hideOutsidePaths unless it
+// names an unusable go environment setting, whose absolute path is the fix
+// the reader needs.
 func (output *doctorOutput) addDetail(diagnostic doctorDiagnostic) {
 	diagnostic.Message = renderError(output.moduleDir, diagnostic.Message)
+	if diagnostic.Code != "GOLEM_DOCTOR_GO_ENVIRONMENT_UNUSABLE" {
+		diagnostic.Message = hideOutsidePaths(diagnostic.Message)
+	}
 	output.Diagnostics = append(output.Diagnostics, diagnostic)
 }
 

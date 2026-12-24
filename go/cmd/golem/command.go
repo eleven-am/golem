@@ -146,10 +146,12 @@ func runInspect(ctx context.Context, directory string, args []string, stdout, st
 		writeError(stderr, err)
 		return 1
 	}
-	if err := publication.RequireSettled(ctx, module.directory); err != nil {
+	settled, err := publication.RequireSettled(ctx, module.directory)
+	if err != nil {
 		writeError(stderr, err)
 		return 1
 	}
+	defer settled.Release()
 	previous, err := readPreviousManifest(module.directory, options.manifestPath)
 	if err != nil {
 		writeError(stderr, err)
@@ -237,10 +239,12 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 		writeError(stderr, err)
 		return 1
 	}
-	if err := settlePublication(ctx, module.directory, mode); err != nil {
+	settled, err := settlePublication(ctx, module.directory, mode)
+	if err != nil {
 		writeError(stderr, err)
 		return 1
 	}
+	defer settled.Release()
 	app, err := resolveApplicationPackage(directory, module, *appOut)
 	if err != nil {
 		writeError(stderr, err)
@@ -306,12 +310,14 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 
 // settlePublication prepares the module for a generation command before it
 // resolves output, reads history or compiles. Publishing recovers an
-// interrupted publication; checking only reads, and fails while one is pending.
-func settlePublication(ctx context.Context, moduleDir string, mode publication.Mode) error {
+// interrupted publication and holds no lock, since publication takes its own.
+// Checking only reads: it fails while a publication is pending, and returns
+// the shared lock that the caller releases when the check has finished.
+func settlePublication(ctx context.Context, moduleDir string, mode publication.Mode) (*publication.SettledLock, error) {
 	if mode == publication.ModeCheck {
 		return publication.RequireSettled(ctx, moduleDir)
 	}
-	return publication.Recover(ctx, moduleDir)
+	return nil, publication.Recover(ctx, moduleDir)
 }
 
 // errNoReviewedHistory reports that the module has no reviewed migration
@@ -424,6 +430,9 @@ func writeBuildFailure(stdout, stderr io.Writer, moduleDir string, err error) in
 			Diagnostics:   renderDiagnostics(moduleDir, diagnostics.Diagnostics),
 		}); encodeErr != nil {
 			writeError(stderr, encodeErr)
+		}
+		if diagnostics.Cause != nil {
+			writeError(stderr, diagnostics.Cause)
 		}
 		return 1
 	}

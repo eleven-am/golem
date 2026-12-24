@@ -78,16 +78,29 @@ type Result struct {
 	NestedWriteSources map[ir.FieldID]resolve.LevelSource `json:"-"`
 }
 
+// DiagnosticsError is a failed Build or Analyze: its compiler diagnostics,
+// and Cause, the failure they explain when that failure carries no
+// diagnostics of its own, or nil.
 type DiagnosticsError struct {
 	Diagnostics []ir.Diagnostic
+	Cause       error
 }
 
+// Error joins every diagnostic as "code: message", followed by Cause.
 func (e *DiagnosticsError) Error() string {
-	parts := make([]string, len(e.Diagnostics))
-	for index, diagnostic := range e.Diagnostics {
-		parts[index] = fmt.Sprintf("%s: %s", diagnostic.Code, diagnostic.Message)
+	parts := make([]string, 0, len(e.Diagnostics)+1)
+	for _, diagnostic := range e.Diagnostics {
+		parts = append(parts, fmt.Sprintf("%s: %s", diagnostic.Code, diagnostic.Message))
+	}
+	if e.Cause != nil {
+		parts = append(parts, e.Cause.Error())
 	}
 	return strings.Join(parts, "; ")
+}
+
+// Unwrap returns Cause.
+func (e *DiagnosticsError) Unwrap() error {
+	return e.Cause
 }
 
 func Build(ctx context.Context, request Request) (Result, error) {

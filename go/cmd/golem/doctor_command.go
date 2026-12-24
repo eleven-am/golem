@@ -68,10 +68,12 @@ func diagnoseApplication(ctx context.Context, output *doctorOutput, directory st
 		return
 	}
 	output.moduleDir = module.directory
-	if err := publication.RequireSettled(ctx, module.directory); err != nil {
+	settled, err := publication.RequireSettled(ctx, module.directory)
+	if err != nil {
 		output.addUnsettledPublication(err)
 		return
 	}
+	defer settled.Release()
 	migrationRoot, err := canonicalMigrationRoot(options.migrations)
 	if err != nil {
 		output.invalidHistory()

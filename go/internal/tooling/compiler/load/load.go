@@ -44,8 +44,9 @@ type File struct {
 	AST          *ast.File
 }
 
-// GoListFailedCode identifies the load error of a go list command that did
-// not run to completion.
+// GoListFailedCode identifies the error of a go command golem runs that did
+// not run to completion, such as the go list of a schema load; its message
+// names the command and carries the go command's own explanation.
 const GoListFailedCode = "P1_LOAD_GO_LIST"
 
 // Error is a deterministic package-load or parse diagnostic. Paths are module

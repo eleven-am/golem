@@ -25,7 +25,7 @@ func TestCheckRefusesPendingJournalWithoutRecoveringIt(t *testing.T) {
 	if !errors.Is(err, ErrInterrupted) || !strings.Contains(err.Error(), "run golem generate") {
 		t.Fatalf("check error = %v, want ErrInterrupted naming golem generate", err)
 	}
-	if err := RequireSettled(context.Background(), directory); !errors.Is(err, ErrInterrupted) {
+	if _, err := RequireSettled(context.Background(), directory); !errors.Is(err, ErrInterrupted) {
 		t.Fatalf("RequireSettled error = %v, want ErrInterrupted", err)
 	}
 	if after := read(t, directory, journalPath); after != journal {
@@ -34,9 +34,11 @@ func TestCheckRefusesPendingJournalWithoutRecoveringIt(t *testing.T) {
 	if _, err := Apply(context.Background(), Request{ModuleDir: directory, Prospective: first}); err != nil {
 		t.Fatalf("publishing did not recover the journal: %v", err)
 	}
-	if err := RequireSettled(context.Background(), directory); err != nil {
+	settled, err := RequireSettled(context.Background(), directory)
+	if err != nil {
 		t.Fatalf("recovered module is not settled: %v", err)
 	}
+	settled.Release()
 }
 
 func TestCheckReadsAnUnwritableTreeWithoutCreatingState(t *testing.T) {
@@ -63,9 +65,11 @@ func TestCheckReadsAnUnwritableTreeWithoutCreatingState(t *testing.T) {
 			if !testCase.published && (err == nil || !strings.Contains(err.Error(), "stale")) {
 				t.Fatalf("check of an unpublished read-only tree error = %v, want stale", err)
 			}
-			if err := RequireSettled(context.Background(), directory); err != nil {
+			settled, err := RequireSettled(context.Background(), directory)
+			if err != nil {
 				t.Fatalf("RequireSettled on a read-only tree: %v", err)
 			}
+			settled.Release()
 			if _, statErr := os.Stat(filepath.Join(directory, ".golem")); testCase.published == errors.Is(statErr, os.ErrNotExist) {
 				t.Fatalf("check changed generation state: published=%v stat=%v", testCase.published, statErr)
 			}
@@ -87,6 +91,28 @@ func TestCheckFailsWhilePublicationHoldsTheLock(t *testing.T) {
 	if _, err := Apply(context.Background(), Request{ModuleDir: directory, Prospective: prospective, Mode: ModeCheck}); err == nil || !strings.Contains(err.Error(), "another generation process holds") {
 		t.Fatalf("check under a held publication lock error = %v", err)
 	}
+}
+
+func TestSettledLockKeepsPublicationOutUntilReleased(t *testing.T) {
+	directory := t.TempDir()
+	if _, err := Apply(context.Background(), Request{ModuleDir: directory, Prospective: build(t, artifact("pkg/a.gen.go", "package pkg\n"))}); err != nil {
+		t.Fatal(err)
+	}
+	settled, err := RequireSettled(context.Background(), directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lock, err := acquireLock(directory); err == nil {
+		lock.close()
+		settled.Release()
+		t.Fatal("a publication took the generation lock while a read-only command held it")
+	}
+	settled.Release()
+	lock, err := acquireLock(directory)
+	if err != nil {
+		t.Fatalf("publication after release: %v", err)
+	}
+	lock.close()
 }
 
 func interruptAfterJournal(t *testing.T, directory string, prospective manifest.Result) {

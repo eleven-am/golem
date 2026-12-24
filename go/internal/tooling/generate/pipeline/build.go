@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/parser"
 	"go/token"
@@ -205,13 +206,16 @@ func discoverBindings(ctx context.Context, request Request, compiled compile.Res
 	if err != nil {
 		return bindings.Result{}, fmt.Errorf("emit generated surface: %w", err)
 	}
-	buildFlags, cleanup, err := gomodfile.BuildFlags(ctx, compiled.ModuleDir, request.Env)
+	buildFlags, cleanup, err := gomodfile.IsolatedBuildFlags(ctx, compiled.ModuleDir, request.Env)
 	if err != nil {
 		return bindings.Result{}, err
 	}
-	defer cleanup()
 	discovery.BuildFlags = buildFlags
-	return bindingDiscovery(ctx, discovery), nil
+	discovered = bindingDiscovery(ctx, discovery)
+	if err := cleanup(); err != nil {
+		return bindings.Result{}, err
+	}
+	return discovered, nil
 }
 
 func onlyBindingTypeErrors(diagnostics []ir.Diagnostic) bool {
@@ -674,7 +678,12 @@ func buildManifest(modelFingerprint, contractFingerprint ir.Fingerprint, provide
 	return manifest.Build(manifest.Request{ModelFingerprint: modelFingerprint, ContractFingerprint: contractFingerprint, ProviderFingerprints: fingerprints, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI, Artifacts: artifacts})
 }
 
-func compileProspective(ctx context.Context, compiled compile.Result, request Request, artifacts []manifest.Artifact) error {
+// compileProspective type-checks the prospective generated packages together
+// with the consumer packages they import, under an alternate module
+// configuration in one scratch directory outside the module. It fails when
+// the graph does not compile, and when the scratch directory cannot be
+// removed.
+func compileProspective(ctx context.Context, compiled compile.Result, request Request, artifacts []manifest.Artifact) (err error) {
 	overlay := map[string][]byte{}
 	retained := map[string]bool{}
 	packageByDir := map[string]string{}
@@ -733,20 +742,19 @@ func compileProspective(ctx context.Context, compiled compile.Result, request Re
 		orderedPatterns = append(orderedPatterns, pattern)
 	}
 	sort.Strings(orderedPatterns)
-	workspace, err := scratch.New(compiled.ModuleDir, "golem-workspace-")
+	directory, err := scratch.New(compiled.ModuleDir, "golem-prospective-")
 	if err != nil {
 		return err
 	}
-	defer func() { _ = workspace.Remove() }()
-	overrides, err := gomodfile.OwnedWorkspace(ctx, compiled.ModuleDir, request.Env, workspace.Path())
+	defer func() { err = errors.Join(err, directory.Remove()) }()
+	overrides, err := gomodfile.OwnedWorkspace(ctx, compiled.ModuleDir, request.Env, directory.Path())
 	if err != nil {
 		return err
 	}
-	buildFlags, cleanupModfile, err := gomodfile.BuildFlags(ctx, compiled.ModuleDir, overrides)
+	buildFlags, err := gomodfile.BuildFlags(ctx, compiled.ModuleDir, overrides, directory.Path())
 	if err != nil {
 		return err
 	}
-	defer cleanupModfile()
 	environment, err := gotoolchain.PinnedEnvironment(overrides)
 	if err != nil {
 		return err

@@ -5,6 +5,7 @@ package gomodfile
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,32 +19,41 @@ const (
 	alternateSums    = "prospective.sum"
 )
 
+// IsolatedBuildFlags is BuildFlags in a scratch directory of its own outside
+// the module. The returned function removes that directory and reports when
+// it cannot.
+func IsolatedBuildFlags(ctx context.Context, moduleDir string, overrides []string) ([]string, func() error, error) {
+	directory, err := scratch.New(moduleDir, "golem-modfile-")
+	if err != nil {
+		return nil, func() error { return nil }, err
+	}
+	flags, err := BuildFlags(ctx, moduleDir, overrides, directory.Path())
+	if err != nil {
+		return nil, func() error { return nil }, errors.Join(err, directory.Remove())
+	}
+	return flags, directory.Remove, nil
+}
+
 // BuildFlags returns the go command flags that load the consumer module, under
 // the environment overrides applied over the process environment, with every
 // dependency its generated source needs, without writing inside the module.
 // Inside an active workspace it is readonly resolution. Otherwise it is an
 // alternate modfile, with local replacements made absolute, beside a copy of
-// the module's go.sum, in a scratch directory outside the module; it fails
-// when the temporary directory lies inside the module. The returned function
-// removes the scratch directory.
-func BuildFlags(ctx context.Context, moduleDir string, overrides []string) ([]string, func(), error) {
+// the module's go.sum, written into directory, a scratch directory outside the
+// module that the caller owns and removes.
+func BuildFlags(ctx context.Context, moduleDir string, overrides []string, directory string) ([]string, error) {
 	workspace, err := ActiveWorkspacePath(ctx, moduleDir, overrides)
 	if err != nil {
-		return nil, func() {}, err
+		return nil, err
 	}
 	if workspace != "" {
-		return []string{"-mod=readonly"}, func() {}, nil
+		return []string{"-mod=readonly"}, nil
 	}
-	directory, err := scratch.New(moduleDir, "golem-modfile-")
+	alternate, err := writeAlternateModfile(moduleDir, directory)
 	if err != nil {
-		return nil, func() {}, err
+		return nil, err
 	}
-	alternate, err := writeAlternateModfile(moduleDir, directory.Path())
-	if err != nil {
-		_ = directory.Remove()
-		return nil, func() {}, err
-	}
-	return []string{"-mod=mod", "-modfile=" + alternate}, func() { _ = directory.Remove() }, nil
+	return []string{"-mod=mod", "-modfile=" + alternate}, nil
 }
 
 func writeAlternateModfile(moduleDir, directory string) (string, error) {

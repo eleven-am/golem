@@ -9,30 +9,27 @@ import (
 	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
 )
 
-const (
-	// GoEnvironmentCode identifies a diagnostic naming a setting of the
-	// environment golem runs the go command in that makes the go command fail.
-	// Its message names the absolute path involved and its hint the remedy.
-	GoEnvironmentCode = "P1_GO_ENVIRONMENT"
-	// GoCommandCode identifies the diagnostic of a go command, other than the
-	// schema load, that failed in an unusable environment.
-	GoCommandCode = "P1_GO_COMMAND"
-)
+// GoEnvironmentCode identifies a diagnostic naming a setting of the
+// environment golem runs the go command in that makes the go command fail.
+// Its message names the absolute path involved and its hint the remedy.
+const GoEnvironmentCode = "P1_GO_ENVIRONMENT"
 
-// explainGoFailure returns err unchanged unless a go command failed and
-// gotoolchain.Explain finds unusable settings. Then it returns a
-// DiagnosticsError with one GoEnvironmentCode error per setting, followed by
-// err's own diagnostics, or by err as a GoCommandCode error when it carries
-// none.
+// explainGoFailure returns err unchanged when it is nil or when
+// gotoolchain.Explain finds every setting usable. Otherwise it returns a
+// DiagnosticsError with one GoEnvironmentCode error per unusable setting,
+// followed by err's own diagnostics; a failed go command as a
+// load.GoListFailedCode error; or any other failure as its Cause. Explain
+// inspects the environment rather than err, so every failure is explained the
+// same way, whichever stage or library produced it.
 func explainGoFailure(ctx context.Context, err error) error {
-	if !goCommandFailed(err) {
-		return err
+	if err == nil {
+		return nil
 	}
 	problems := gotoolchain.Explain(ctx)
 	if len(problems) == 0 {
 		return err
 	}
-	diagnostics := make([]ir.Diagnostic, 0, len(problems)+1)
+	diagnostics := make([]ir.Diagnostic, 0, len(problems))
 	for _, problem := range problems {
 		diagnostic := ir.NewError(GoEnvironmentCode, problem.Error(), ir.SourceSpan{})
 		diagnostic.Hint = problem.Remedy
@@ -40,24 +37,11 @@ func explainGoFailure(ctx context.Context, err error) error {
 	}
 	var compiled *DiagnosticsError
 	if errors.As(err, &compiled) {
-		return &DiagnosticsError{Diagnostics: append(diagnostics, compiled.Diagnostics...)}
+		return &DiagnosticsError{Diagnostics: append(diagnostics, compiled.Diagnostics...), Cause: compiled.Cause}
 	}
-	return &DiagnosticsError{Diagnostics: append(diagnostics, ir.NewError(GoCommandCode, err.Error(), ir.SourceSpan{}))}
-}
-
-func goCommandFailed(err error) bool {
 	var command *gotoolchain.CommandError
 	if errors.As(err, &command) {
-		return true
+		return &DiagnosticsError{Diagnostics: append(diagnostics, ir.NewError(load.GoListFailedCode, err.Error(), ir.SourceSpan{}))}
 	}
-	var compiled *DiagnosticsError
-	if !errors.As(err, &compiled) {
-		return false
-	}
-	for _, diagnostic := range compiled.Diagnostics {
-		if diagnostic.Code == load.GoListFailedCode {
-			return true
-		}
-	}
-	return false
+	return &DiagnosticsError{Diagnostics: diagnostics, Cause: err}
 }
