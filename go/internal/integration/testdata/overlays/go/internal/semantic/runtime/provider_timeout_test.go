@@ -39,6 +39,9 @@ func TestSemanticProviderTimeoutIsObservedAsATimeoutWithoutItsCause(t *testing.T
 	if err == nil || strings.Contains(err.Error(), "canary") || strings.Contains(fmt.Sprint(errors.Unwrap(err)), "canary") {
 		t.Fatalf("timed-out provider failure was not closed: error=%v cause=%v", err, errors.Unwrap(err))
 	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a provider's own timeout reads as the caller's deadline: %v", err)
+	}
 	for _, observation := range collector.take() {
 		if observation.operation == observe.OperationSemanticProvider {
 			if observation.reason != observe.ReasonTimeout {

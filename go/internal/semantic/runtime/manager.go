@@ -1444,8 +1444,10 @@ func (manager *Manager) isolateRefusedBatches(ctx context.Context, index Index, 
 // embedDirty embeds dirty in batches the provider accepts, storing what it
 // returns and deferring or quarantining the rest. After semanticOutageBatches
 // consecutive failed calls it stops calling the provider for the rest of the
-// pass, unless a liveness probe shows the provider still answers: then the
-// failures belong to those batches, and the records behind them go on.
+// pass, unless the pass has not probed yet and a fresh liveness probe shows the
+// provider still answers: then the failures belong to those batches, the count
+// starts again, and the records behind them go on. A pass probes once, so a
+// provider that fails again is cut off after another semanticOutageBatches.
 func (manager *Manager) embedDirty(ctx context.Context, index Index, fingerprint string, dirty []sourceRecord, pass *embedPass) error {
 	maximum := index.Specification.MaximumBatch()
 	for offset := 0; offset < len(dirty); offset += maximum {
@@ -1473,14 +1475,18 @@ func (manager *Manager) embedDirty(ctx context.Context, index Index, fingerprint
 			continue
 		}
 		if pass.consecutive >= semanticOutageBatches {
-			proven, err := manager.proveLiveness(ctx, index, pass)
-			if err != nil {
-				return err
+			proven := false
+			if !pass.probed {
+				var err error
+				if proven, err = manager.probeLiveness(ctx, index, pass); err != nil {
+					return err
+				}
 			}
 			if !proven {
 				pass.pending += len(batch)
 				continue
 			}
+			pass.settled()
 		}
 		vectors, invalid, embedErr := manager.embed(ctx, semanticObservationModel(index.Descriptor.ModelID), index.Provider, index.Specification, inputs)
 		if embedErr != nil {
@@ -1579,13 +1585,21 @@ func (manager *Manager) strikeRefusals(ctx context.Context, index Index, pass *e
 // earlier. A candidate that fails is not tried again in this pass, and the
 // candidate that answers becomes the next pass's first choice, so a document
 // the provider has stopped accepting cannot pin the probe. Results are
-// discarded: the records are already stored and unchanged. A pass without
-// candidates loads them from the index first, and an error loading them is
-// returned. A pass that already succeeded is proven without a call.
+// discarded: the records are already stored and unchanged. A pass that
+// already succeeded or probed is answered without a call; otherwise it runs
+// probeLiveness.
 func (manager *Manager) proveLiveness(ctx context.Context, index Index, pass *embedPass) (bool, error) {
 	if pass.succeeded || pass.probed {
 		return pass.succeeded, nil
 	}
+	return manager.probeLiveness(ctx, index, pass)
+}
+
+// probeLiveness runs the pass's single liveness probe, whatever succeeded
+// before it, loading candidates first when the pass has none. It reports
+// whether a candidate answered, which also marks the pass succeeded; an error
+// loading candidates is returned.
+func (manager *Manager) probeLiveness(ctx context.Context, index Index, pass *embedPass) (bool, error) {
 	if !pass.hasLiveness() {
 		candidates, err := manager.livenessCandidates(ctx, index, pass.table)
 		if err != nil {
@@ -2275,9 +2289,14 @@ func equalBytes(left, right []byte) bool {
 	return true
 }
 
+// errProviderTimeout is the closed cause of a provider call that timed out on
+// its own. It is not context.DeadlineExceeded, so the caller's request is not
+// taken to have expired; only the semantic observation reads it.
+var errProviderTimeout = errors.New("embedding provider timed out")
+
 // callEmbeddingProvider embeds inputs with provider. A failure or panic is
-// returned closed, carrying only its embedding code, and for a provider that
-// timed out context.DeadlineExceeded, so it is observed as a timeout.
+// returned closed, carrying only its embedding code, and errProviderTimeout
+// for a provider that timed out.
 func callEmbeddingProvider(ctx context.Context, provider embedding.Provider, inputs []embedding.Input) (vectors []embedding.Vector, err error) {
 	defer func() {
 		if recover() != nil {
@@ -2295,7 +2314,7 @@ func callEmbeddingProvider(ctx context.Context, provider embedding.Provider, inp
 			code = classified
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, embedding.NewError(code, fmt.Errorf("embedding provider timed out: %w", context.DeadlineExceeded))
+			return nil, embedding.NewError(code, errProviderTimeout)
 		}
 		return nil, embedding.NewError(code, fmt.Errorf("embedding provider failed"))
 	}
@@ -2361,6 +2380,8 @@ func finishSemanticObservation(span *observeexec.Span, err error) {
 			outcome, reason = observe.OutcomeCancelled, observe.ReasonNone
 		} else if errors.Is(err, context.DeadlineExceeded) {
 			outcome, reason = observe.OutcomeCancelled, observe.ReasonTimeout
+		} else if errors.Is(err, errProviderTimeout) {
+			reason = observe.ReasonTimeout
 		} else if code, ok := embedding.CodeOf(err); ok && code == embedding.CodeInvalidInput {
 			outcome, reason = observe.OutcomeRefused, observe.ReasonInvalidInput
 		}
