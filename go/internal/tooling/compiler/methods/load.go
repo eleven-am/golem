@@ -122,7 +122,9 @@ func loadTyped(ctx context.Context, config Config) (loaded, []ir.Diagnostic) {
 			diagnostics = append(diagnostics, ir.NewError(TypeCheckCode, packageError.Msg, errorSpan(packageError.Pos, pkg, config)))
 		}
 	}
-	diagnostics = append(diagnostics, dependencyListErrors(loadedPackages, byPath, config)...)
+	if len(diagnostics) != 0 {
+		diagnostics = append(diagnostics, dependencyListErrors(loadedPackages, byPath, config)...)
+	}
 	ir.SortDiagnostics(diagnostics)
 	return loaded{packages: byPath, overlay: bootstrap}, diagnostics
 }
@@ -131,7 +133,8 @@ func loadTyped(ctx context.Context, config Config) (loaded, []ir.Diagnostic) {
 // roots that the go command could not list. Type-checking a package that
 // imports one fails only with "invalid package name", so these name the
 // cause. They carry TypeCheckCode, which the importing package's own errors
-// already do.
+// already do. Callers use it only when a root has errors: a dependency that
+// only an excluded stale generated file imports is not a failure.
 func dependencyListErrors(roots []*packages.Package, rootsByPath map[string]*packages.Package, config Config) []ir.Diagnostic {
 	var diagnostics []ir.Diagnostic
 	reported := map[string]bool{}

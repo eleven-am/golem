@@ -12,7 +12,7 @@ const secretKeys = `[a-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|
 
 var (
 	urlPattern        = regexp.MustCompile(`(?i)[a-z][a-z0-9+.-]+:/+[^[:space:]"'<>]+`)
-	secretPattern     = regexp.MustCompile(`(?i)((?:\b` + secretKeys + `\s*=|"` + secretKeys + `"\s*:)\s*)(?:'[^']*'?|"[^"]*"?|[^[:space:]&;,"'<>]+)`)
+	secretPattern     = regexp.MustCompile(`(?i)((?:\b` + secretKeys + `\s*=|"` + secretKeys + `"\s*:)\s*)(?:'[^']*'?|"[^"]*"?|[^[:space:]&;,"'<>=][^[:space:]&;,"'<>]*)`)
 	userinfoPattern   = regexp.MustCompile(`[^[:space:]/\\:@"'<>]+:[^[:space:]/\\@"'<>]+@[^[:space:]/\\"'<>]+`)
 	absolutePath      = regexp.MustCompile(`(^|[^A-Za-z0-9._~/\\-])(?:[A-Za-z]:[\\/]|\.\.[\\/]|~[\\/]|/)[^[:space:]"'<>]+`)
 	pathSeparatorOnly = regexp.MustCompile(`[/\\]`)
