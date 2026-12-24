@@ -8207,7 +8207,9 @@ isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
   OAuth tokens and personal keys are accepted from any origin.
 - Moving to the isis SDK v0.6.0, the `ModeGate` checks of `TrustedProxies` and
   `Origin` are the SDK's own: `TrustedProxies` must list IPv4 as IPv4 prefixes,
-  and an IPv4-mapped IPv6 prefix is refused by `Open` with `ErrConfig`. A live
+  and an IPv4-mapped IPv6 prefix is refused by `Open` with `ErrConfig`. An
+  `Origin` must be an absolute `http` or `https` origin, or `null`; `Open`
+  refuses any other value with `ErrConfig`, where v0.1.0 accepted it. A live
   request in `ModeGate` also ends at the `CredentialExpires` the assertion
   states. An assertion whose `credential_exp` is malformed is refused as a
   rejected credential, with `401`.

@@ -33,7 +33,7 @@ func TestGateLiveConnectionEndsAtTheCredentialExpiryTheAssertionStates(t *testin
 	liveRecorder, liveSeen := serve(binding, live)
 	_, ordinarySeen := serve(binding, ordinary)
 
-	if liveRecorder.Code != http.StatusOK || liveSeen.deadline.After(expires.Add(DefaultLeeway+time.Second)) {
+	if liveRecorder.Code != http.StatusOK || liveSeen.deadline.After(expires.Add(DefaultLeeway+time.Second)) || liveSeen.deadline.Before(expires.Add(DefaultLeeway-time.Second)) {
 		t.Fatalf("status %d, socket deadline %s outlives the credential expiry %s", liveRecorder.Code, liveSeen.deadline, expires)
 	}
 	if ordinarySeen.deadline.Before(time.Now().Add(DefaultRequestWindow - time.Minute)) {

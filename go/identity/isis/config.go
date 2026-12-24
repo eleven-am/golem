@@ -50,8 +50,10 @@ type Config struct {
 	// header in ModeGate. A session request with a different, non-empty
 	// Origin is rejected; OAuth tokens and personal keys are presented
 	// deliberately and are accepted from any origin.
-	// Origins are compared after lowercasing the scheme and host and dropping
-	// a default port and a trailing slash. Empty means the origin of Audience.
+	// It must be an absolute http or https origin, or "null"; Open refuses any
+	// other value with ErrConfig. Origins are compared after lowercasing the
+	// scheme and host and dropping a default port and any path. Empty means
+	// the origin of Audience.
 	Origin string
 	// TrustedProxies are the network prefixes the forward-auth proxy connects
 	// from. ModeGate requires at least one, and rejects an assertion that
