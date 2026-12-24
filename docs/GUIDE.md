@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.12.0`
+**Go module:** `go/v0.12.1`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.12.0
-go get github.com/eleven-am/golem/go@v0.12.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.12.1
+go get github.com/eleven-am/golem/go@v0.12.1
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.12.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.12.1
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.12.0
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.12.0
+go get github.com/eleven-am/golem/go@v0.12.1
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.12.1
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -8035,6 +8035,24 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+### go/v0.12.1
+
+Upgrade the core, selected provider, and CLI together. This example uses SQLite.
+Use `provider/postgresql` for PostgreSQL.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.12.1 github.com/eleven-am/golem/go/provider/sqlite@v0.12.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.12.1
+```
+
+No regeneration or migration is needed after v0.12.0. Semantic indexing keeps
+going past batches a provider reports unavailable while it still answers a
+liveness probe, instead of stalling the records behind them; a provider that
+does not answer still ends the pass's calls. A provider's own timeout is
+observed with reason `timeout` rather than `provider`. CLI errors also redact
+prefixed secret keys such as `DB_PASSWORD=…` and unterminated quoted values,
+and generation names the load error of a dependency that cannot be listed.
 
 ### go/v0.12.0
 
