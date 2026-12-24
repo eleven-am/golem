@@ -24,6 +24,39 @@ type detailedDoctorDiagnostic struct {
 	Column   uint32 `json:"column"`
 }
 
+func TestDoctorExplainsAnUnusableGoEnvironment(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("a read-only build cache cannot be enforced for root")
+	}
+	t.Parallel()
+	cache := filepath.Join(t.TempDir(), "read-only-cache")
+	if err := os.Mkdir(cache, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	for _, testCase := range []struct {
+		name      string
+		set       []string
+		unset     []string
+		fragments []string
+	}{
+		{name: "unwritable GOCACHE", set: []string{"GOCACHE=" + cache}, fragments: []string{"GOCACHE is unusable", cache, "permission denied"}},
+		{name: "unset HOME", unset: []string{"HOME", "GOCACHE", "XDG_CACHE_HOME", "GOPATH", "GOMODCACHE"}, fragments: []string{"GOMODCACHE is unusable"}},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			module := writeSingleProviderModule(t)
+			stdout, stderr, code := runGolemWithEnvironment(t, module, testCase.set, testCase.unset, "doctor", "--provider", "sqlite", "--dsn", filepath.Join(t.TempDir(), "missing.db"), "--json")
+			if code != 1 {
+				t.Fatalf("doctor code=%d stdout=%s stderr=%s", code, stdout, stderr)
+			}
+			environment := doctorDetail(t, stdout, "GOLEM_DOCTOR_GO_ENVIRONMENT_UNUSABLE", testCase.fragments...)
+			if environment.Severity != "error" || environment.Cause != "P1_GO_ENVIRONMENT" {
+				t.Fatalf("environment diagnostic = %#v", environment)
+			}
+		})
+	}
+}
+
 func TestDoctorLocatesASchemaSyntaxError(t *testing.T) {
 	t.Parallel()
 	module := writeSingleProviderModule(t)

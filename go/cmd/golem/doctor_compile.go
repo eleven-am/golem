@@ -21,11 +21,11 @@ func analyzeDoctorSchema(ctx context.Context, output *doctorOutput, directory st
 	return analysis, true
 }
 
-// addCompileFailure reports a failed schema compile as
-// GOLEM_DOCTOR_SCHEMA_COMPILE_FAILED: one diagnostic per compiler diagnostic,
-// with its severity, its code as the cause, its message with the compiler's
-// remedy when it names one, and its module-relative location. An error that
-// carries no compiler diagnostics is reported with its message.
+// addCompileFailure reports a failed schema compile: one diagnostic per
+// compiler diagnostic, coded by doctorCompileCode, with its severity, its code
+// as the cause, its message with the compiler's remedy when it names one, and
+// its module-relative location. An error that carries no compiler diagnostics
+// is reported as GOLEM_DOCTOR_SCHEMA_COMPILE_FAILED with its message.
 func (output *doctorOutput) addCompileFailure(err error) {
 	var compiled *pipeline.DiagnosticsError
 	if !errors.As(err, &compiled) {
@@ -34,7 +34,7 @@ func (output *doctorOutput) addCompileFailure(err error) {
 	}
 	for _, diagnostic := range compiled.Diagnostics {
 		output.addDetail(doctorDiagnostic{
-			Code: "GOLEM_DOCTOR_SCHEMA_COMPILE_FAILED", Severity: string(diagnostic.Severity), Cause: diagnostic.Code, Message: compilerMessage(diagnostic),
+			Code: doctorCompileCode(diagnostic), Severity: string(diagnostic.Severity), Cause: diagnostic.Code, Message: compilerMessage(diagnostic),
 			File: diagnostic.Primary.RelativeFile, Line: diagnostic.Primary.StartLine, Column: diagnostic.Primary.StartColumn,
 		})
 	}
@@ -45,4 +45,14 @@ func compilerMessage(diagnostic ir.Diagnostic) string {
 		return diagnostic.Message
 	}
 	return diagnostic.Message + "; " + diagnostic.Hint
+}
+
+// doctorCompileCode returns GOLEM_DOCTOR_GO_ENVIRONMENT_UNUSABLE for a
+// diagnostic naming an unusable go environment setting, and
+// GOLEM_DOCTOR_SCHEMA_COMPILE_FAILED for every other compiler diagnostic.
+func doctorCompileCode(diagnostic ir.Diagnostic) string {
+	if diagnostic.Code == pipeline.GoEnvironmentCode {
+		return "GOLEM_DOCTOR_GO_ENVIRONMENT_UNUSABLE"
+	}
+	return "GOLEM_DOCTOR_SCHEMA_COMPILE_FAILED"
 }

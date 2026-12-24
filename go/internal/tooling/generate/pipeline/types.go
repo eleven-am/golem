@@ -91,20 +91,23 @@ func (e *DiagnosticsError) Error() string {
 }
 
 func Build(ctx context.Context, request Request) (Result, error) {
-	return build(ctx, request)
+	result, err := build(ctx, request)
+	return result, explainGoFailure(ctx, err)
 }
 
 // Analyze runs every Build stage that reviewed migration history cannot
 // change: source compilation, binding discovery, contract canonicalization,
 // and provider lowering. Build is Analyze followed by Analysis.Build.
 func Analyze(ctx context.Context, request Request) (*Analysis, error) {
-	return analyze(ctx, request)
+	analysis, err := analyze(ctx, request)
+	return analysis, explainGoFailure(ctx, err)
 }
 
 // Build emits, stamps, and prospectively compiles the analysed graph with the
 // given reviewed migration history in place of Request.ReviewedMigrations.
 func (analysis *Analysis) Build(ctx context.Context, reviewed []ReviewedMigration) (Result, error) {
-	return analysis.build(ctx, reviewed)
+	result, err := analysis.build(ctx, reviewed)
+	return result, explainGoFailure(ctx, err)
 }
 
 func (analysis *Analysis) ModelFingerprint() ir.Fingerprint {

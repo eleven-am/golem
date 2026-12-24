@@ -316,7 +316,8 @@ whether the note is untitled or the field was never fetched.
   file or changes the schema without regenerating. When an interrupted
   `golem generate` has left a publication pending, `check`, `inspect`,
   `migration plan` and `doctor` fail and say so rather than repair it; run
-  `golem generate` to recover it.
+  `golem generate` to recover it. None of these four commands writes inside
+  the module, so they work on a read-only checkout.
 - `golem doctor --schema ./notes --provider sqlite --dsn "file:notes.db"` reports whether a
   live database matches the migrations. A diagnostic can carry a `cause`, a
   `message`, and the module-relative `file`, `line` and `column` it concerns:
@@ -4362,6 +4363,10 @@ a refused mutation has no effect.
 | `golem is built with "go1.x.y X:…", which is not a Go release` | the CLI was built with a development or experiment toolchain; reinstall it with a released Go 1.26 or Go 1.27 |
 | `an interrupted generation is pending (.golem/generation-journal.json); run golem generate to recover it` | a `generate` or `migration` command stopped part-way through publishing; `check`, `inspect` and `migration plan` never repair it, `golem generate` does |
 | `GOLEM_DOCTOR_PUBLICATION_INTERRUPTED` | `golem doctor` found the same pending publication; run `golem generate`, then `golem doctor` again |
+| `P1_GO_ENVIRONMENT` | a go command failed because a setting it needs is unusable: an unwritable `GOCACHE`, a module cache with no location (`GOMODCACHE`, `GOPATH` and `HOME` unset), or an unwritable work directory (`GOTMPDIR` or `TMPDIR`); the message names the absolute path and the hint the remedy |
+| `P1_GO_COMMAND` | the go command that failed in that environment, reported beside the `P1_GO_ENVIRONMENT` diagnostics that explain it |
+| `GOLEM_DOCTOR_GO_ENVIRONMENT_UNUSABLE` | `golem doctor` met the same unusable setting; fix it and run `golem doctor` again |
+| `scratch space must be outside module …` | `TMPDIR` lies inside the module; golem writes its temporary files only outside the module, so set `TMPDIR` to a directory outside it |
 | `CONFLICT: mutation conflicted` | a unique constraint rejected the write, or on PostgreSQL a concurrent write touched the same rows, which a retry resolves |
 | `Field "create" is not defined by type "UserAttachmentsUpdateRelationInput"` or `Field "attachments" is not defined by type "UserUpdateInput"` | the relation does not offer that nested write to clients (see [Nested writes from GraphQL clients](#application-nested-writes-from-graphql-clients)) |
 | `FORBIDDEN: operation is not granted` | the caller's policy grants no update, delete or create on the model at all (see [Write rules](#application-write-rules)) |
