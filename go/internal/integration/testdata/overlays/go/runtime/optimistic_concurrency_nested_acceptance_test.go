@@ -16,6 +16,7 @@ import (
 
 type optimisticConcurrencyNestedHookProbe struct {
 	inject          atomic.Bool
+	injectVersioned atomic.Bool
 	rootBefore      atomic.Int64
 	rootAfter       atomic.Int64
 	rootAfterCommit atomic.Int64
@@ -26,6 +27,7 @@ type optimisticConcurrencyNestedHookProbe struct {
 
 func (probe *optimisticConcurrencyNestedHookProbe) reset() {
 	probe.inject.Store(false)
+	probe.injectVersioned.Store(false)
 	probe.rootBefore.Store(0)
 	probe.rootAfter.Store(0)
 	probe.rootAfterCommit.Store(0)
@@ -250,6 +252,8 @@ func openOptimisticConcurrencyNestedFixture(t testing.TB, database *sqlx.DB, sch
 	title := golem.GeneratedTextField[mutationResultPost, string](schema.PostTitle)
 	bigInt := golem.GeneratedOrderedField[mutationResultPost, int64](schema.PostBigInt)
 	optionalInt := golem.GeneratedNullableOrderedField[mutationResultPost, int64](schema.PostOptionalInt)
+	injectedAuthor := golem.GeneratedUniqueSelectorValue[mutationResultUser](schema.User, schema.UserKey,
+		golem.GeneratedSelectorComponent(schema.UserID, golem.UUID{15: 2}))
 	injectedPost := golem.GeneratedUniqueSelectorValue[mutationResultPost](schema.Post, schema.PostKey,
 		golem.GeneratedSelectorComponent(schema.PostID, golem.UUID{15: 11}))
 
@@ -299,8 +303,12 @@ func openOptimisticConcurrencyNestedFixture(t testing.TB, database *sqlx.DB, sch
 			probe.versionedCommit.Add(1)
 			return nil
 		}),
-		golem.GeneratedBeforeHookBinding[mutationResultActor, mutationResultPost, golem.UpdateHookRequest[mutationResultPost]](schema.Post, golem.HookUpdate, func(context.Context, *golem.UpdateHookRequest[mutationResultPost]) error {
+		golem.GeneratedBeforeHookBinding[mutationResultActor, mutationResultPost, golem.UpdateHookRequest[mutationResultPost]](schema.Post, golem.HookUpdate, func(_ context.Context, request *golem.UpdateHookRequest[mutationResultPost]) error {
 			probe.versionedBefore.Add(1)
+			if probe.injectVersioned.Load() {
+				request.ReplaceInput(golem.GeneratedUpdateInput[mutationResultPost](schema.Post,
+					golem.GeneratedNestedConnect[mutationResultPost, mutationResultUser](schema.Post, schema.PostAuthor, schema.Authorship, schema.User, injectedAuthor)))
+			}
 			return nil
 		}),
 		golem.GeneratedAfterHookBinding[mutationResultActor, mutationResultPost, golem.UpdateHookResult[mutationResultPost]](schema.Post, golem.HookUpdate, func(context.Context, golem.UpdateHookResult[mutationResultPost]) error {

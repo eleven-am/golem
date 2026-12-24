@@ -39,6 +39,14 @@ func versionedCompilation(t *testing.T) (compilerir.CompilationIR, mutationIDs) 
 		}
 	}
 	compilation.Contract.Models = contracts
+	models := append([]compilerir.ModelDeclIR(nil), compilation.Model.Models...)
+	for index := range models {
+		if models[index].ID == ids.post {
+			concurrency := ids.postID
+			models[index].OptimisticConcurrency = &concurrency
+		}
+	}
+	compilation.Model.Models = models
 	return compilation, ids
 }
 

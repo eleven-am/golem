@@ -92,7 +92,7 @@ func planRelationInput(view modelView, field ir.FieldIR, models map[ir.ModelID]i
 	if !hookOwnedCreateRelation(field, view.model, view.contract, view.relations) {
 		plan.create = permitted(shape.createActions(plan.many), createPermission)
 	}
-	if offersRelationUpdates(view.model) {
+	if view.model.OffersRelationUpdates() {
 		plan.update = permitted(shape.updateActions(plan.many, required, field.Relation.Role == ir.RelationInverse), updatePermission)
 	}
 	return plan, nil
