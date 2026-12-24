@@ -210,6 +210,9 @@ func TestVersionedUpdateInputOffersTheForeignKeyOfAToOneRelation(t *testing.T) {
 			}
 		}
 	}
+	if authorID == "" {
+		t.Fatal("the Post model has no AuthorID field")
+	}
 	foreignKey := contractFieldByIdentity(t, post, authorID).GraphQLName
 	if requireDefinition(t, parsed, "PostUpdateInput").Fields.ForName(foreignKey) == nil {
 		t.Fatalf("versioned PostUpdateInput offers neither the author relation nor its foreign key %s, so an update cannot change the author", foreignKey)

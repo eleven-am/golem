@@ -104,6 +104,30 @@ func TestVersionedUpdateRepointsAToOneRelationThroughItsForeignKey(t *testing.T)
 	if !ok || claim != golem.ExpectVersion(7) {
 		t.Fatalf("repointing update existing claim = %#v/%v, want the expected version", claim, ok)
 	}
+	var authorID compilerir.FieldID
+	for _, model := range compilation.Model.Models {
+		for _, field := range model.Fields {
+			if model.ID == post.ModelID && field.GoName == "AuthorID" {
+				authorID = field.ID
+			}
+		}
+	}
+	if authorID == "" {
+		t.Fatal("the Post model has no AuthorID field")
+	}
+	authorField, err := publicFieldID(authorID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, ok := compiled.Mutations[0].Frozen.Input()
+	if !ok || len(input.Fields()) != 1 {
+		t.Fatalf("repointing update input = %#v/%v, want exactly the author field", input, ok)
+	}
+	field := input.Fields()[0]
+	value, _ := field.Value()
+	if field.FieldID() != authorField || field.Operation() != golem.MutationFieldSet || value != (golem.UUID{15: 2}) {
+		t.Fatalf("repointing update authored field %v operation %d value %#v, want set AuthorID to the second author", field.FieldID(), field.Operation(), value)
+	}
 }
 
 func TestOptimisticConcurrencyGraphQLExpectationOneOfRejectsEveryInvalidShape(t *testing.T) {

@@ -100,9 +100,9 @@ func clientRelationInputs(field ir.FieldIR, fieldContract ir.FieldContractIR, mo
 }
 
 // offersRelationUpdates reports whether the update input of model may carry
-// nested relation writes. A model with optimistic concurrency offers none: its
-// update is guarded by one expected version, which nested writes to other rows
-// do not carry.
+// nested relation writes. A model with optimistic concurrency offers none,
+// because nested relation writes carry no per-row expectation; its update is
+// guarded by one expected version instead.
 func offersRelationUpdates(model ir.ModelDeclIR) bool {
 	return model.OptimisticConcurrency == nil
 }
