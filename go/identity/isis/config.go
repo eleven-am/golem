@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"time"
 
 	sdk "github.com/eleven-am/isis-sdk/go"
@@ -45,16 +46,22 @@ type Config struct {
 	// Audience is the application origin the proxy asserts for in ModeGate,
 	// or the resource URI tokens are issued for in ModeResource. Required.
 	Audience string
-	// Origin is the browser origin allowed in a request's Origin header in
-	// ModeGate. A request with a different, non-empty Origin is rejected.
-	// Origins are compared after lowercasing the scheme and host and dropping
-	// a default port and a trailing slash. Empty means the origin of Audience.
+	// Origin is the browser origin allowed in a browser session's Origin
+	// header in ModeGate. A session request with a different, non-empty
+	// Origin is rejected; OAuth tokens and personal keys are presented
+	// deliberately and are accepted from any origin.
+	// It must be an absolute http or https origin, or "null"; Open refuses any
+	// other value with ErrConfig. Origins are compared after lowercasing the
+	// scheme and host and dropping a default port and any path. Empty means
+	// the origin of Audience.
 	Origin string
 	// TrustedProxies are the network prefixes the forward-auth proxy connects
 	// from. ModeGate requires at least one, and rejects an assertion that
 	// arrives from any other peer address. The peer is the request's
 	// RemoteAddr, so no middleware that rewrites RemoteAddr from forwarding
-	// headers may run before Bind. Unused in ModeResource.
+	// headers may run before Bind. The isis SDK enforces the list, so a prefix
+	// must be valid and list IPv4 as IPv4, not as an IPv4-mapped IPv6 prefix.
+	// Unused in ModeResource.
 	TrustedProxies []netip.Prefix
 	// Profile selects the token rules of the issuer. Nil means
 	// sdk.ProfileIsis.
@@ -82,6 +89,23 @@ type Config struct {
 	// AllowInsecureIssuer permits an http:// issuer, for local development
 	// and tests only.
 	AllowInsecureIssuer bool
+	// Introspection, in ModeResource, checks every token with the issuer's
+	// introspection endpoint, so a revoked token is refused before it expires
+	// and an opaque token is accepted. A request is refused with
+	// ErrUnavailable while the endpoint cannot be reached. Nil verifies tokens
+	// offline only. Invalid in ModeGate.
+	Introspection *sdk.Introspection
+	// ReplayStore, in ModeResource, remembers the DPoP proofs it has seen.
+	// Share one store between the application's processes to refuse a proof
+	// replayed to another process. Nil means the SDK's in-process store.
+	// Invalid in ModeGate.
+	ReplayStore sdk.ReplayStore
+	// PublicURL, in ModeResource, returns the URL the client addressed, for
+	// a proxy that rewrites the request's path or host before it reaches the
+	// application. DPoP proofs are checked against it. Nil means the
+	// Audience's scheme and host with the request's own path. Invalid in
+	// ModeGate.
+	PublicURL func(*http.Request) *url.URL
 }
 
 func (config Config) normalized() (Config, error) {
@@ -94,10 +118,13 @@ func (config Config) normalized() (Config, error) {
 	if config.Mode == ModeGate && len(config.TrustedProxies) == 0 {
 		return Config{}, fmt.Errorf("%w: ModeGate requires TrustedProxies", ErrConfig)
 	}
+	if config.Mode == ModeGate && (config.Introspection != nil || config.ReplayStore != nil || config.PublicURL != nil) {
+		return Config{}, fmt.Errorf("%w: Introspection, ReplayStore and PublicURL apply only to ModeResource", ErrConfig)
+	}
 	if config.Origin == "" {
 		config.Origin = config.Audience
 	}
-	config.Origin = canonicalOrigin(config.Origin)
+	config.Origin = sdk.CanonicalOrigin(config.Origin)
 	if config.Leeway == 0 {
 		config.Leeway = DefaultLeeway
 	}
@@ -116,6 +143,10 @@ func (config Config) normalized() (Config, error) {
 	return config, nil
 }
 
+func (config Config) gateOptions() []sdk.GateOption {
+	return []sdk.GateOption{sdk.WithTrustedProxies(config.TrustedProxies...), sdk.WithSessionOrigins(config.Origin)}
+}
+
 func (config Config) sdkOptions() []sdk.Option {
 	profile := sdk.ProfileIsis()
 	if config.Profile != nil {
@@ -127,6 +158,9 @@ func (config Config) sdkOptions() []sdk.Option {
 	}
 	if config.AllowInsecureIssuer {
 		options = append(options, sdk.WithAllowInsecureRequests())
+	}
+	if config.ReplayStore != nil {
+		options = append(options, sdk.WithReplayStore(config.ReplayStore))
 	}
 	return options
 }

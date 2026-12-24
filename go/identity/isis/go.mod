@@ -4,7 +4,7 @@ go 1.26.0
 
 toolchain go1.26.12
 
-require github.com/eleven-am/isis-sdk/go v0.5.0
+require github.com/eleven-am/isis-sdk/go v0.6.0
 
 require (
 	github.com/coreos/go-oidc/v3 v3.22.0 // indirect
