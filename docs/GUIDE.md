@@ -3709,7 +3709,8 @@ with `500` and goes to `BindOptions.ReportError`.
 owner's in `IsOwner`. It also carries the `Actor` of a delegated token,
 `AuthTime`, `ACR`, `TokenID`, and `Caller.Claims` for any other verified
 claim. `Identity` adds only what this module derives: `Issuer`, `Machine`,
-`Session`, and the helpers `AuditID`, `HasScope` and `HasGroup`.
+`Session`, `Picture` (the person's picture URL, empty when unknown or for a
+machine), and the helpers `AuditID`, `HasScope` and `HasGroup`.
 
 `Bind` returns an error wrapping `isis.ErrConfig` when the `Admission`:
 
@@ -8225,6 +8226,8 @@ isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
   `EmailVerified` from `identity.Caller.Person`, and `Name` from
   `Caller.Person` or `Caller.Service`. `AuditID`, `HasScope` and `HasGroup`
   are unchanged.
+- `Identity.Picture` is the person's picture URL from the isis profile, empty
+  when isis states none or the caller is a machine.
 - Register an isis resource covering the GraphQL endpoint, and in `ModeGate`
   keep `SocketLifetime` within the app's isis check-in and re-check
   intervals. See [Authenticating with isis](#application-isis).

@@ -21,6 +21,9 @@ type Identity struct {
 	// OAuth token and are not sessions. An Authenticator never reports Session
 	// in ModeResource, where an access token claiming it is rejected.
 	Session bool
+	// Picture is the person's picture URL from the isis profile, empty when
+	// isis states none or the caller is a machine.
+	Picture string
 	// Caller is the verified caller as the isis SDK reports it: Subject, the
 	// credential's ClientID and Scopes (a token's or personal key's scopes
 	// or, for a session, the user's entitlement on the application), the
@@ -52,10 +55,14 @@ func (identity Identity) HasGroup(group string) bool {
 }
 
 func identityOf(issuer string, machineSuffix string, caller sdk.Caller) Identity {
-	return Identity{
+	identity := Identity{
 		Issuer:  issuer,
 		Machine: caller.Kind == sdk.SubjectService || (machineSuffix != "" && strings.HasSuffix(caller.Subject, machineSuffix)),
 		Session: caller.Credential == sdk.CredentialSession,
 		Caller:  caller,
 	}
+	if caller.Person != nil {
+		identity.Picture = caller.Person.Picture
+	}
+	return identity
 }

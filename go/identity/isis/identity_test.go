@@ -62,3 +62,42 @@ func TestOwnerOnlyAdmitsAServiceAccountThroughItsOwner(t *testing.T) {
 		t.Fatalf("status %d, principal %+v, want operate for a service its owner runs", recorder.Code, seen.principal)
 	}
 }
+
+func TestIdentityPictureIsThePersonsPictureAndEmptyForAMachine(t *testing.T) {
+	fake := isistest.NewServer(t)
+	gate := openAuthenticator(t, fake, ModeGate, appOrigin)
+	resource := openAuthenticator(t, fake, ModeResource, resourceURI)
+	const picture = "https://issuer.example/pictures/1"
+	withPicture := person()
+	withPicture.Person.Picture = picture
+	withoutPicture := person()
+
+	for _, test := range []struct {
+		name         string
+		authenticate func() (Identity, error)
+		want         string
+	}{
+		{name: "a session carrying a picture claim", authenticate: func() (Identity, error) {
+			return gate.Authenticate(gateRequest(fake.AssertionFor(appOrigin, withPicture), false))
+		}, want: picture},
+		{name: "a session without a picture claim", authenticate: func() (Identity, error) {
+			return gate.Authenticate(gateRequest(fake.AssertionFor(appOrigin, withoutPicture), false))
+		}},
+		{name: "a resource token carrying a picture claim", authenticate: func() (Identity, error) {
+			return resource.Authenticate(bearer(fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: withPicture})))
+		}, want: picture},
+		{name: "a machine caller", authenticate: func() (Identity, error) {
+			return resource.Authenticate(bearer(fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: ownedService()})))
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			identity, err := test.authenticate()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if identity.Picture != test.want {
+				t.Fatalf("picture %q, want %q", identity.Picture, test.want)
+			}
+		})
+	}
+}
