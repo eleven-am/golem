@@ -16,18 +16,17 @@ import (
 )
 
 type invalidationStream struct {
-	stream *subscription.Stream[any]
-	cancel context.CancelFunc
+	lifecycle *invalidationLifecycle
 }
 
 func (stream *invalidationStream) Wait(ctx context.Context) error {
-	_, err := stream.stream.Recv(ctx)
-	if err == nil {
-		return events.Failure(events.CodeSubscriptionSourceClosed)
-	}
-	return err
+	return stream.lifecycle.wait(ctx)
 }
-func (stream *invalidationStream) Close() error { stream.cancel(); return stream.stream.Close() }
+
+func (stream *invalidationStream) Close() error {
+	stream.lifecycle.end(events.Failure(events.CodeSubscriptionCancelled))
+	return nil
+}
 
 type callerInvalidation[P any] struct {
 	context   context.Context
@@ -44,12 +43,20 @@ type callerInvalidation[P any] struct {
 // CallerInvalidations opens a terminal, operation-owned dependency sink. Its
 // only executable binders are the exact generated bindings admitted at Open.
 // It never emits row packets, identities, payload values, or continuation data.
+// A dependency change or revocation that lands while the operation is still
+// opening is not an open error: the returned stream is already ended and its
+// Wait reports that terminal failure. A ctx that has already ended is refused
+// with GOLEM_SUBSCRIPTION_CANCELLED wrapping its error. When ctx ends while
+// members are subscribing, the open fails with GOLEM_SUBSCRIPTION_CANCELLED or
+// the returned stream is already ended with it; an end during admission
+// reports the failure of the step it interrupted, such as
+// GOLEM_SUBSCRIPTION_REVALIDATION.
 func CallerInvalidations[P, A any](ctx context.Context, caller *Caller[P, A], operationID string, arguments map[string]any) (golem.InvalidationStream, error) {
 	if ctx == nil || caller == nil || caller.app == nil || caller.policies == nil || caller.execution == 0 || caller.app.invalidations == nil {
 		return nil, fmt.Errorf("P7_INVALIDATION_OPERATION: an admitted caller and registered operation are required")
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, events.Cancelled(err)
 	}
 	app := caller.app
 	if app.eventTransport == nil {
@@ -75,94 +82,101 @@ func CallerInvalidations[P, A any](ctx context.Context, caller *Caller[P, A], op
 	if err != nil {
 		return nil, err
 	}
-	lifetime, cancel := context.WithCancel(ctx)
-	state := &callerInvalidation[P]{context: lifetime, principal: principal, operation: operation, request: request, canonical: canonical, initial: initial}
-	dependents := &eventDependents{}
-	var terminal *subscription.Stream[any]
-	var releaseOnce sync.Once
-	cleanup := func() { releaseOnce.Do(func() { cancel(); release(); dependents.closeAll() }) }
-	failed := true
-	defer func() {
-		if failed {
-			cleanup()
-		}
-	}()
-	for index, planned := range initial.members {
-		metadata, present := app.eventRegistry.Lookup(planned.dependency.model)
-		if !present || validateEventMetadata(app.registry, metadata) != nil {
-			return nil, events.Failure(events.CodeEventConfig)
-		}
-		if planned.judge != nil {
-			tree, err := eventDependencyTree(planned.judge)
-			if err != nil {
-				return nil, events.Failure(events.CodeSubscriptionInvalid)
-			}
-			if _, err := app.eventSnapshotPlan(planned.dependency.model, metadata, tree, planned.dependency.fields); err != nil {
-				return nil, events.Failure(events.CodeSubscriptionInvalid)
-			}
-		}
-		hub, err := app.eventHub(planned.dependency.model)
-		if err != nil {
-			return nil, err
-		}
-		key, err := app.eventSubscriberKey(planned.dependency.model, metadata, nil, readplan.Plan{})
-		if err != nil {
-			return nil, err
-		}
-		memberIndex := index
-		member := &eventDependencyMember{metadata: metadata, watch: planned.dependency.fields, membership: planned.dependency.membership, owner: dependents, physical: planned.historical, judge: planned.judge}
-		member.fact = &eventFactDependency{evaluate: func(noticeContext context.Context, member *eventDependencyMember, shared *eventNoticeShared) (bool, error) {
-			checkContext, done := subscriptionCheckContext(noticeContext, state.context)
-			defer done()
-			state.mu.Lock()
-			defer state.mu.Unlock()
-			fresh, current, err := app.rebindInvalidations(checkContext, state)
-			if err != nil {
-				return false, err
-			}
-			planned := current.members[memberIndex]
-			if planned.historical {
-				return app.historicalFactDependencyChanged(checkContext, fresh, planned.source, shared, planned.facts)
-			}
-			return app.readableInvalidationChanged(member, shared)
-		}}
-		stream, err := hub.SubscribeWithState(lifetime, key, member, func(_ any, failure error) {
-			dependents.end(failure)
-			// Ending any member cancels the whole operation, including setup races.
-			cancel()
-		})
-		if err != nil {
-			return nil, err
-		}
-		dependents.mu.Lock()
-		dependents.streams = append(dependents.streams, stream)
-		dependents.mu.Unlock()
-		if terminal == nil {
-			terminal = stream
-			dependents.attach(stream)
-		}
+	lifecycle := newInvalidationLifecycle(ctx, release)
+	state := &callerInvalidation[P]{context: lifecycle.context, principal: principal, operation: operation, request: request, canonical: canonical, initial: initial}
+	terminal, err := app.subscribeInvalidationMembers(ctx, lifecycle, state)
+	if err != nil {
+		lifecycle.end(err)
+		return nil, err
 	}
-	if err := lifetime.Err(); err != nil {
-		return nil, events.Failure(events.CodeSubscriptionCancelled)
-	}
-	// The operation has no public parent-model stream: its first private member
-	// is only a terminal channel. Every member's evaluator always suppresses data.
-	context.AfterFunc(lifetime, cleanup)
 	every := app.eventLimits.RevalidateEvery
 	if every <= 0 {
 		every = 30 * time.Second
 	}
 	terminal.Recheck(every, func(checkContext context.Context) error {
-		derived, done := subscriptionCheckContext(checkContext, lifetime)
+		derived, done := subscriptionCheckContext(checkContext, state.context)
 		defer done()
 		state.mu.Lock()
 		defer state.mu.Unlock()
 		_, _, err := app.rebindInvalidations(derived, state)
 		return err
 	})
-	failed = false
 	app.reportSubscriberWithoutPublisher(ctx)
-	return &invalidationStream{stream: terminal, cancel: cancel}, nil
+	return &invalidationStream{lifecycle: lifecycle}, nil
+}
+
+// subscribeInvalidationMembers subscribes the planned dependency members in
+// order and hands each stream to lifecycle. Once the subscription has ended it
+// subscribes no further member and returns without an error; a member whose
+// subscribe overlapped the end is closed by lifecycle. The first member is the
+// terminal stream that a detected dependency change ends; it is nil when the
+// subscription ended before that member was adopted.
+func (app *App[P, A]) subscribeInvalidationMembers(ctx context.Context, lifecycle *invalidationLifecycle, state *callerInvalidation[P]) (*subscription.Stream[any], error) {
+	dependents := &eventDependents{}
+	var terminal *subscription.Stream[any]
+	for index := range state.initial.members {
+		if lifecycle.finished() {
+			break
+		}
+		stream, err := app.subscribeInvalidationMember(ctx, lifecycle, state, dependents, index)
+		if err != nil {
+			return nil, err
+		}
+		if !lifecycle.adopt(stream) {
+			break
+		}
+		if terminal == nil {
+			terminal = stream
+			dependents.attach(stream)
+		}
+	}
+	return terminal, nil
+}
+
+// subscribeInvalidationMember joins the model hub of one planned dependency
+// under the caller's ctx. The member suppresses every notice; it forwards a
+// detected change to dependents, and leaving the hub for any reason ends
+// lifecycle with that reason.
+func (app *App[P, A]) subscribeInvalidationMember(ctx context.Context, lifecycle *invalidationLifecycle, state *callerInvalidation[P], dependents *eventDependents, index int) (*subscription.Stream[any], error) {
+	planned := state.initial.members[index]
+	metadata, present := app.eventRegistry.Lookup(planned.dependency.model)
+	if !present || validateEventMetadata(app.registry, metadata) != nil {
+		return nil, events.Failure(events.CodeEventConfig)
+	}
+	if planned.judge != nil {
+		tree, err := eventDependencyTree(planned.judge)
+		if err != nil {
+			return nil, events.Failure(events.CodeSubscriptionInvalid)
+		}
+		if _, err := app.eventSnapshotPlan(planned.dependency.model, metadata, tree, planned.dependency.fields); err != nil {
+			return nil, events.Failure(events.CodeSubscriptionInvalid)
+		}
+	}
+	hub, err := app.eventHub(planned.dependency.model)
+	if err != nil {
+		return nil, err
+	}
+	key, err := app.eventSubscriberKey(planned.dependency.model, metadata, nil, readplan.Plan{})
+	if err != nil {
+		return nil, err
+	}
+	member := &eventDependencyMember{metadata: metadata, watch: planned.dependency.fields, membership: planned.dependency.membership, owner: dependents, physical: planned.historical, judge: planned.judge}
+	member.fact = &eventFactDependency{evaluate: func(noticeContext context.Context, member *eventDependencyMember, shared *eventNoticeShared) (bool, error) {
+		checkContext, done := subscriptionCheckContext(noticeContext, state.context)
+		defer done()
+		state.mu.Lock()
+		defer state.mu.Unlock()
+		fresh, current, err := app.rebindInvalidations(checkContext, state)
+		if err != nil {
+			return false, err
+		}
+		planned := current.members[index]
+		if planned.historical {
+			return app.historicalFactDependencyChanged(checkContext, fresh, planned.source, shared, planned.facts)
+		}
+		return app.readableInvalidationChanged(member, shared)
+	}}
+	return hub.SubscribeWithState(ctx, key, member, func(_ any, failure error) { lifecycle.end(failure) })
 }
 
 func (app *App[P, A]) rebindInvalidations(ctx context.Context, state *callerInvalidation[P]) (*Caller[P, A], invalidationPlan, error) {

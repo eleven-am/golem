@@ -670,7 +670,7 @@ func TestDependencyOpenRefusals(t *testing.T) {
 			}
 		})
 	})
-	t.Run("a dependency that cannot subscribe", func(t *testing.T) {
+	t.Run("a dependency subscribed after the caller's context ended", func(t *testing.T) {
 		runDeleteEvalProfiles(t, dependencyCommentPolicies(), func(t *testing.T, fixture deleteEvalFixture) {
 			ctx, cancel := context.WithCancel(context.Background())
 			caller := dependencyCaller(t, fixture, "alice")
@@ -679,8 +679,8 @@ func TestDependencyOpenRefusals(t *testing.T) {
 			if stream != nil {
 				_ = stream.Close()
 			}
-			if code, ok := events.CodeOf(err); !ok || code != events.CodeSubscriptionInvalid {
-				t.Fatalf("open error = %v, want %s", err, events.CodeSubscriptionInvalid)
+			if code, ok := events.CodeOf(err); !ok || code != events.CodeSubscriptionCancelled {
+				t.Fatalf("open error = %v, want %s", err, events.CodeSubscriptionCancelled)
 			}
 		})
 	})

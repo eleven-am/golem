@@ -2513,7 +2513,10 @@ Generation adds a Boolean subscription named `<queryName>Changes` with ordinary
 query arguments. It sends acknowledgement and terminal control signals, never
 Boolean data, rows or IDs. Authorized activity ends it with
 `GOLEM_SUBSCRIPTION_RESYNC` / `DEPENDENCY_CHANGED`. The client subscribes again,
-waits for acknowledgement, then refetches. Declared-operation dependency changes
+waits for acknowledgement, then refetches. A change that lands while the
+subscription is still opening is not lost and does not fail the open: the
+stream is acknowledged and then ends with the same `GOLEM_SUBSCRIPTION_RESYNC`
+/ `DEPENDENCY_CHANGED`. Declared-operation dependency changes
 retain displayed continuation pages while their chain refreshes. Unsafe gaps,
 access loss and session changes still clear the chain and restart at `after: null`. Use `queryOptions` /
 `useGolemQuery` for declared ordinary queries, and `continuationQueryOptions` /
@@ -3063,6 +3066,9 @@ code:
 `GOLEM_SUBSCRIPTION_INVALID` refuses a malformed subscription when it is
 opened. With reason `DEPENDENCY_UNOBSERVABLE` it refuses a stream whose rule or
 filter reaches a model that has no `Subscriptions`.
+A dependency change that races the opening of a subscription never produces
+`GOLEM_SUBSCRIPTION_INVALID` or `GOLEM_SUBSCRIPTION_CANCELLED`: the stream opens
+and then ends with `GOLEM_SUBSCRIPTION_RESYNC`.
 
 A deadline or cancellation on the context passed to one `Recv` call does not
 end the stream. That `Recv` returns an error that wraps the context's error,
