@@ -98,7 +98,7 @@ type Post struct {
 	CreatedAt  time.Time                `db:"created_at" golem:"default=now;readonly"`
 	UpdatedAt  time.Time                `db:"updated_at" golem:"updated;readonly"`
 	Author     *User                    `db:"-" golem:"relation=belongs_to;fields=author_id;references=id;immutable;nested=connect"`
-	Comments   []Comment                `db:"-" golem:"relation=has_many;fields=id;references=post_id;nested=none"`
+	Comments   []Comment                `db:"-" golem:"relation=has_many;fields=id;references=post_id;nested=write"`
 	PostTags   []PostTag                `db:"-" golem:"relation=has_many;fields=id;references=post_id;nested=none"`
 }
 

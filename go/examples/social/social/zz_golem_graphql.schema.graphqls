@@ -323,6 +323,7 @@ input PostCreateInput {
   metadata: JSON!
   visibility: Visibility
   topics: [String!]!
+  comments: PostCommentsCreateRelationInput
 }
 
 input PostUpdateInput {
@@ -341,6 +342,7 @@ input PostUpdateInput {
   metadata: JSONUpdateOperationsInput
   visibility: VisibilityUpdateOperationsInput
   topics: StringListUpdateOperationsInput
+  comments: PostCommentsUpdateRelationInput
 }
 
 input PostUpdateManyInput {
@@ -360,6 +362,38 @@ input PostUpdateManyInput {
   visibility: VisibilityUpdateOperationsInput
   topics: StringListUpdateOperationsInput
 }
+
+input PostCommentsCreateRelationInput {
+  create: [CommentCreateWithoutPostInput!]
+  createMany: [CommentCreateWithoutPostInput!]
+  connect: [CommentWhereUniqueInput!]
+  connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
+}
+
+input CommentConnectOrCreateWithoutPostInput {
+  where: CommentWhereUniqueInput!
+  create: CommentCreateWithoutPostInput!
+}
+
+input PostCommentsUpdateRelationInput {
+  create: [CommentCreateWithoutPostInput!]
+  createMany: [CommentCreateWithoutPostInput!]
+  connect: [CommentWhereUniqueInput!]
+  disconnect: [CommentWhereUniqueInput!]
+  set: [CommentWhereUniqueInput!]
+  delete: [CommentWhereUniqueInput!]
+  deleteMany: [CommentWhereInput!]
+  connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
+  update: [CommentUpdateWithWhereWithoutPostInput!]
+  updateMany: [CommentUpdateManyWithWhereWithoutPostInput!]
+  upsert: [CommentUpsertWithWhereWithoutPostInput!]
+}
+
+input CommentUpdateWithWhereWithoutPostInput { where: CommentWhereUniqueInput! data: CommentUpdateWithoutPostInput! }
+
+input CommentUpdateManyWithWhereWithoutPostInput { where: CommentWhereInput! data: CommentUpdateManyInput! }
+
+input CommentUpsertWithWhereWithoutPostInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutPostInput! update: CommentUpdateWithoutPostInput! }
 
 type PostCountAggregate {
   budget: BigInt!
@@ -811,6 +845,20 @@ input VersionedNoteUpdateInput {
 input VersionedNoteConcurrencyExpectationInput {
   version: BigInt
   absent: Boolean
+}
+
+input CommentCreateWithoutPostInput {
+  id: UUID
+  body: String!
+  author: CommentAuthorCreateRelationInput!
+  parent: CommentParentCreateRelationInput
+}
+
+input CommentUpdateWithoutPostInput {
+  id: UUIDUpdateOperationsInput
+  body: StringUpdateOperationsInput
+  author: CommentAuthorUpdateRelationInput
+  parent: CommentParentUpdateRelationInput
 }
 
 input CommentListRelationFilter {
