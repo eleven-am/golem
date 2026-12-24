@@ -11,8 +11,6 @@ import (
 
 func TestRetiredHistoricalContractFormatsAreRefusedWithTheDrainInstruction(t *testing.T) {
 	const drain = "deliver or drain undelivered events before upgrading, then remove this bundle from HistoricalEventBundles"
-	// P13 retains exact ContractIR 7. Formats 1 through 6 remain retired;
-	// neither an older format nor a relabelled current document gains admission.
 	for version := uint32(1); version <= 6; version++ {
 		test := struct {
 			version uint32
@@ -27,14 +25,17 @@ func TestRetiredHistoricalContractFormatsAreRefusedWithTheDrainInstruction(t *te
 	}
 }
 
-func TestHistoricalContractStillAcceptsCurrentAndRejectsFutureFormat(t *testing.T) {
-	canonical := []byte(`{"formatVersion":8,"graphqlAbiVersion":5,"models":[],"enums":[],"methods":[],"customOperations":[]}`)
-	document := historicalContractDocument(8, canonical, historicalContractDigest(canonical))
-	if decoded, err := decodeContract(document, true); err != nil || decoded.FormatVersion != compilerir.ContractFormatVersion {
+func TestHistoricalContractAcceptsCurrentAndRetainedV8AndRejectsFutureFormat(t *testing.T) {
+	canonical := []byte(`{"formatVersion":9,"graphqlAbiVersion":5,"models":[],"enums":[],"methods":[],"customOperations":[]}`)
+	if decoded, err := decodeContract(historicalContractDocument(9, canonical, historicalContractDigest(canonical)), true); err != nil || decoded.FormatVersion != compilerir.ContractFormatVersion {
 		t.Fatalf("historical path rejected exact current contract: decode=%#v err=%v", decoded, err)
 	}
-	future := []byte(`{"formatVersion":9,"graphqlAbiVersion":6,"models":[],"enums":[],"methods":[],"customOperations":[]}`)
-	if _, err := decodeContract(historicalContractDocument(9, future, historicalContractDigest(future)), true); err == nil {
+	retained := []byte(`{"formatVersion":8,"graphqlAbiVersion":5,"models":[],"enums":[],"methods":[],"customOperations":[]}`)
+	if decoded, err := decodeContract(historicalContractDocument(8, retained, historicalContractDigest(retained)), true); err != nil || decoded.FormatVersion != 8 {
+		t.Fatalf("historical path rejected retained contract v8: decode=%#v err=%v", decoded, err)
+	}
+	future := []byte(`{"formatVersion":10,"graphqlAbiVersion":6,"models":[],"enums":[],"methods":[],"customOperations":[]}`)
+	if _, err := decodeContract(historicalContractDocument(10, future, historicalContractDigest(future)), true); err == nil {
 		t.Fatal("historical contract path accepted a future version")
 	}
 }

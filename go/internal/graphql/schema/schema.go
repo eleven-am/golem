@@ -18,6 +18,10 @@ import (
 type Document struct {
 	// SDL is the schema text.
 	SDL string
+	// RelationInputs records the client nested write surface of every
+	// GraphQL-visible relation field of an exposed model, in GraphQL model
+	// order and then field declaration order.
+	RelationInputs []RelationInput
 	// TypeOwners maps each named type and enum the generator declared to the
 	// part of the schema it was rendered with: a model's GraphQL name for
 	// everything rendered with that model, including the nested inputs it
@@ -42,8 +46,9 @@ const (
 var definitionName = regexp.MustCompile(`(?m)^(?:type|input|enum|scalar|interface|union) ([_A-Za-z][_0-9A-Za-z]*)`)
 
 type ownedSections struct {
-	texts  []string
-	owners map[string]string
+	texts          []string
+	owners         map[string]string
+	relationInputs []RelationInput
 }
 
 func (sections ownedSections) sdl() string {
@@ -88,7 +93,7 @@ func Build(compilation ir.CompilationIR) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
-	return Document{SDL: pruned, TypeOwners: assembled.owners}, nil
+	return Document{SDL: pruned, RelationInputs: assembled.relationInputs, TypeOwners: assembled.owners}, nil
 }
 
 func assemble(compilation ir.CompilationIR) (ownedSections, error) {
@@ -170,18 +175,19 @@ func assemble(compilation ir.CompilationIR) (ownedSections, error) {
 		sections.add(OwnerShared, section.String())
 	}
 	for _, view := range views {
-		section, err := renderModel(view, models, contractByModel, enumByID)
+		section, relationInputs, err := renderModel(view, models, contractByModel, enumByID)
 		if err != nil {
 			return ownedSections{}, err
 		}
 		sections.add(view.contract.GraphQLName, section...)
+		sections.relationInputs = append(sections.relationInputs, relationInputs...)
 		analytics, err := renderAnalyticsModel(view, models, contractByModel, enumByID)
 		if err != nil {
 			return ownedSections{}, err
 		}
 		sections.add(view.contract.GraphQLName, analytics...)
 	}
-	withoutInputs, err := allRelationWithoutInputTypes(views, models, contractByModel, enumByID, relations)
+	withoutInputs, err := allRelationWithoutInputTypes(views, models, contractByModel, enumByID)
 	if err != nil {
 		return ownedSections{}, err
 	}
@@ -396,12 +402,12 @@ func renderEnum(enum ir.EnumContractIR) string {
 	return out.String()
 }
 
-func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, enums map[ir.EnumID]ir.EnumContractIR) ([]string, error) {
+func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, enums map[ir.EnumID]ir.EnumContractIR) ([]string, []RelationInput, error) {
 	name := view.contract.GraphQLName
 	versioned := view.model.OptimisticConcurrency != nil
-	relationCreateFields, relationUpdateFields, err := relationOwnedMutationFields(view.model, view.contract, models, view.relations, nil)
+	relationCreateFields, relationUpdateFields, err := relationOwnedMutationFields(view.model, view.contract, view.relations, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var output, count, where, order, scalarEnum, unique, create, update, updateMany strings.Builder
 	fmt.Fprintf(&output, "type %s {\n", name)
@@ -425,7 +431,7 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 	for _, field := range fields {
 		fc, ok := view.fields[field.ID]
 		if !ok {
-			return nil, fmt.Errorf("model %s field %s has no GraphQL contract", name, field.ID)
+			return nil, nil, fmt.Errorf("model %s field %s has no GraphQL contract", name, field.ID)
 		}
 		if hidden(fc.Modes) {
 			continue
@@ -436,7 +442,7 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 		if field.Kind == ir.FieldRelation {
 			relation := relationForField(field, view.relations)
 			if relation == nil {
-				return nil, fmt.Errorf("model %s relation field %s has no relation edge", name, field.ID)
+				return nil, nil, fmt.Errorf("model %s relation field %s has no relation edge", name, field.ID)
 			}
 			targetID := relation.TargetModel
 			if field.Relation.Role == ir.RelationInverse {
@@ -444,7 +450,7 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 			}
 			target, exists := contracts[targetID]
 			if !exists || !target.Exposed {
-				return nil, fmt.Errorf("exposed relation %s.%s targets hidden model %s", name, fc.GraphQLName, targetID)
+				return nil, nil, fmt.Errorf("exposed relation %s.%s targets hidden model %s", name, fc.GraphQLName, targetID)
 			}
 			many := field.Relation.Kind == ir.RelationHasMany
 			if readable {
@@ -457,17 +463,16 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 					fmt.Fprintf(&where, "  %s: %sRelationFilter\n", fc.GraphQLName, target.GraphQLName)
 				}
 			}
-			capabilities, capabilityErr := relationGraphQLMutationCapabilities(field, view.model, view.contract, models, contracts, view.relations)
-			if capabilityErr != nil {
-				return nil, capabilityErr
+			plan, planErr := planRelationInput(view, field, models, contracts)
+			if planErr != nil {
+				return nil, nil, planErr
 			}
-			if capabilities.create {
-				required := capabilities.required && !capabilities.many && !capabilities.inverse
-				fmt.Fprintf(&create, "  %s: %s%sCreateRelationInput%s\n", fc.GraphQLName, name, exported(fc.GraphQLName), bang(required))
+			if len(plan.create) != 0 {
+				fmt.Fprintf(&create, "  %s: %sCreateRelationInput%s\n", fc.GraphQLName, plan.prefix, bang(plan.requiredInCreate()))
 				createCount++
 			}
-			if capabilities.update && !versioned {
-				fmt.Fprintf(&update, "  %s: %s%sUpdateRelationInput\n", fc.GraphQLName, name, exported(fc.GraphQLName))
+			if len(plan.update) != 0 {
+				fmt.Fprintf(&update, "  %s: %sUpdateRelationInput\n", fc.GraphQLName, plan.prefix)
 				updateCount++
 			}
 			continue
@@ -485,7 +490,7 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 		}
 		base, filter, updateType, scalarErr := scalarGraphQL(field.Scalar.Type, enums)
 		if scalarErr != nil {
-			return nil, fmt.Errorf("model %s field %s: %w", name, fc.GraphQLName, scalarErr)
+			return nil, nil, fmt.Errorf("model %s field %s: %w", name, fc.GraphQLName, scalarErr)
 		}
 		if field.Scalar.Nullable {
 			filter = "Nullable" + filter
@@ -524,11 +529,11 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 	for _, field := range computed {
 		result, typeErr := graphQLTypeSDL(field.Result)
 		if typeErr != nil {
-			return nil, fmt.Errorf("model %s computed field %s: %w", name, field.Name, typeErr)
+			return nil, nil, fmt.Errorf("model %s computed field %s: %w", name, field.Name, typeErr)
 		}
 		arguments, argumentErr := renderGraphQLArguments(field.Arguments, 0)
 		if argumentErr != nil {
-			return nil, fmt.Errorf("model %s computed field %s: %w", name, field.Name, argumentErr)
+			return nil, nil, fmt.Errorf("model %s computed field %s: %w", name, field.Name, argumentErr)
 		}
 		fmt.Fprintf(&output, "  %s%s: %s\n", field.Name, arguments, result)
 	}
@@ -559,11 +564,11 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 			field := fieldByID(view.model, selector.Fields[0])
 			fc := view.fields[selector.Fields[0]]
 			if field == nil || field.Scalar == nil || !ir.ModesGraphQLReadable(fc.Modes) {
-				return nil, fmt.Errorf("selector %s.%s contains an unexposed field", name, selector.Name)
+				return nil, nil, fmt.Errorf("selector %s.%s contains an unexposed field", name, selector.Name)
 			}
 			base, _, _, err := scalarGraphQL(field.Scalar.Type, enums)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			fmt.Fprintf(&unique, "  %s: %s\n", selector.Name, base)
 		} else {
@@ -574,11 +579,11 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 				field := fieldByID(view.model, id)
 				fc := view.fields[id]
 				if field == nil || field.Scalar == nil || !ir.ModesGraphQLReadable(fc.Modes) {
-					return nil, fmt.Errorf("selector %s.%s contains an unexposed field", name, selector.Name)
+					return nil, nil, fmt.Errorf("selector %s.%s contains an unexposed field", name, selector.Name)
 				}
 				base, _, _, err := scalarGraphQL(field.Scalar.Type, enums)
 				if err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 				fmt.Fprintf(&body, "  %s: %s!\n", fc.GraphQLName, base)
 			}
@@ -589,7 +594,7 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 	}
 	unique.WriteString("}")
 	if len(view.contract.Selectors) == 0 {
-		return nil, fmt.Errorf("model %s has no public unique selector", name)
+		return nil, nil, fmt.Errorf("model %s has no public unique selector", name)
 	}
 	sections := []string{output.String()}
 	if count.Len() > 0 {
@@ -613,8 +618,11 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 	if versioned {
 		sections = append(sections, fmt.Sprintf("input %sConcurrencyExpectationInput {\n  version: BigInt\n  absent: Boolean\n}", name))
 	}
-	sections = append(sections, relationMutationTypes(view, contracts, models)...)
-	return sections, nil
+	relationSections, relationInputs, err := relationMutationTypes(view, contracts, models)
+	if err != nil {
+		return nil, nil, err
+	}
+	return append(sections, relationSections...), relationInputs, nil
 }
 
 func renderRoots(views []modelView, compilation ir.CompilationIR) (string, string, string, error) {
@@ -900,559 +908,6 @@ func allRelationFilterTypes(views []modelView, contracts map[ir.ModelID]ir.Model
 		result[index] = seen[name]
 	}
 	return result
-}
-
-type nestedInputNames struct {
-	create              string
-	update              string
-	connectOrCreate     string
-	updateWithWhere     string
-	updateManyWithWhere string
-	upsertWithWhere     string
-	upsert              string
-	excluded            []ir.FieldID
-}
-
-func relationNestedInputNames(view modelView, field ir.FieldIR, target ir.ModelContractIR) (nestedInputNames, error) {
-	relation := relationForField(field, view.relations)
-	if relation == nil {
-		return nestedInputNames{}, fmt.Errorf("GraphQL relation field %s.%s has no relation", view.contract.GraphQLName, field.ID)
-	}
-	var backField ir.FieldID
-	if field.Relation.Role == ir.RelationSource {
-		if relation.InverseField != nil {
-			backField = *relation.InverseField
-		}
-	} else {
-		backField = relation.SourceField
-	}
-	suffix := ""
-	if backField != "" {
-		back, ok := fieldContractByID(target, backField)
-		if !ok || back.GraphQLName == "" {
-			return nestedInputNames{}, fmt.Errorf("GraphQL relation %s back field %s has no contract", relation.ID, backField)
-		}
-		if !ir.HasMode(back.Modes, ir.ModeInternal) {
-			suffix = exported(back.GraphQLName)
-		}
-	}
-	if suffix == "" {
-		// A unidirectional edge has no immediate back field to remove. Retain a
-		// relation-specific name so two independent edges cannot collide.
-		ownerField, _ := fieldContractByID(view.contract, field.ID)
-		suffix = exported(view.contract.GraphQLName) + exported(ownerField.GraphQLName)
-	}
-	prefix := target.GraphQLName
-	without := "Without" + suffix + "Input"
-	excluded := []ir.FieldID{}
-	if backField != "" {
-		excluded = append(excluded, backField)
-	}
-	if field.Relation.Role == ir.RelationInverse {
-		excluded = append(excluded, relation.LocalFields...)
-	}
-	return nestedInputNames{
-		create:              prefix + "Create" + without,
-		update:              prefix + "Update" + without,
-		connectOrCreate:     prefix + "ConnectOrCreate" + without,
-		updateWithWhere:     prefix + "UpdateWithWhere" + without,
-		updateManyWithWhere: prefix + "UpdateManyWithWhere" + without,
-		upsertWithWhere:     prefix + "UpsertWithWhere" + without,
-		upsert:              prefix + "Upsert" + without,
-		excluded:            excluded,
-	}, nil
-}
-
-func allRelationWithoutInputTypes(views []modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, enums map[ir.EnumID]ir.EnumContractIR, relations map[ir.RelationID]ir.RelationIR) ([]string, error) {
-	types := map[string]string{}
-	add := func(name, body string) error {
-		if existing, exists := types[name]; exists && existing != body {
-			return fmt.Errorf("GraphQL nested input type %s has conflicting relation definitions", name)
-		}
-		types[name] = body
-		return nil
-	}
-	for _, view := range views {
-		fields := append([]ir.FieldIR(nil), view.model.Fields...)
-		sort.Slice(fields, func(i, j int) bool {
-			if fields[i].DeclarationOrder != fields[j].DeclarationOrder {
-				return fields[i].DeclarationOrder < fields[j].DeclarationOrder
-			}
-			return fields[i].ID < fields[j].ID
-		})
-		for _, field := range fields {
-			if field.Relation == nil {
-				continue
-			}
-			capabilities, err := relationMutationCapabilitiesFor(field, view.model, view.contract, models, relations)
-			if err != nil {
-				return nil, err
-			}
-			if !capabilities.create && !capabilities.update {
-				continue
-			}
-			relation := relationForField(field, relations)
-			targetID := relation.TargetModel
-			if field.Relation.Role == ir.RelationInverse {
-				targetID = relation.SourceModel
-			}
-			targetContract, ok := contracts[targetID]
-			targetModel, modelOK := models[targetID]
-			if !ok || !modelOK || !targetContract.Exposed {
-				continue
-			}
-			names, err := relationNestedInputNames(view, field, targetContract)
-			if err != nil {
-				return nil, err
-			}
-			createBody, updateBody, hasCreate, hasUpdate, err := renderWithoutInputPair(targetModel, targetContract, names, models, contracts, relations, enums)
-			if err != nil {
-				return nil, err
-			}
-			if hasCreate {
-				if err := add(names.create, createBody); err != nil {
-					return nil, err
-				}
-			}
-			if hasUpdate {
-				if err := add(names.update, updateBody); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-	names := make([]string, 0, len(types))
-	for name := range types {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	result := make([]string, len(names))
-	for index, name := range names {
-		result[index] = types[name]
-	}
-	return result, nil
-}
-
-func renderWithoutInputPair(model ir.ModelDeclIR, contract ir.ModelContractIR, names nestedInputNames, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, relations map[ir.RelationID]ir.RelationIR, enums map[ir.EnumID]ir.EnumContractIR) (createBody, updateBody string, hasCreate, hasUpdate bool, err error) {
-	relationCreateFields, relationUpdateFields, err := relationOwnedMutationFields(model, contract, models, relations, names.excluded)
-	if err != nil {
-		return "", "", false, false, err
-	}
-	var create, update strings.Builder
-	fmt.Fprintf(&create, "input %s {\n", names.create)
-	fmt.Fprintf(&update, "input %s {\n", names.update)
-	fields := append([]ir.FieldIR(nil), model.Fields...)
-	sort.Slice(fields, func(i, j int) bool {
-		if fields[i].DeclarationOrder != fields[j].DeclarationOrder {
-			return fields[i].DeclarationOrder < fields[j].DeclarationOrder
-		}
-		return fields[i].ID < fields[j].ID
-	})
-	for _, field := range fields {
-		if containsFieldID(names.excluded, field.ID) {
-			continue
-		}
-		if model.OptimisticConcurrency != nil && field.ID == *model.OptimisticConcurrency {
-			continue
-		}
-		fc, ok := fieldContractByID(contract, field.ID)
-		if !ok || hidden(fc.Modes) || notCallerWritable(fc.Modes) {
-			continue
-		}
-		if field.Relation != nil {
-			capabilities, capabilityErr := relationGraphQLMutationCapabilities(field, model, contract, models, contracts, relations)
-			if capabilityErr != nil {
-				return "", "", false, false, capabilityErr
-			}
-			prefix := contract.GraphQLName + exported(fc.GraphQLName)
-			if capabilities.create {
-				required := capabilities.required && !capabilities.many && !capabilities.inverse
-				fmt.Fprintf(&create, "  %s: %sCreateRelationInput%s\n", fc.GraphQLName, prefix, bang(required))
-				hasCreate = true
-			}
-			if capabilities.update && model.OptimisticConcurrency == nil {
-				fmt.Fprintf(&update, "  %s: %sUpdateRelationInput\n", fc.GraphQLName, prefix)
-				hasUpdate = true
-			}
-			continue
-		}
-		if field.Scalar == nil || field.Scalar.DatabaseReadOnly || field.Scalar.Generation != nil {
-			continue
-		}
-		base, _, updateType, scalarErr := scalarGraphQL(field.Scalar.Type, enums)
-		if scalarErr != nil {
-			return "", "", false, false, scalarErr
-		}
-		if field.Scalar.Nullable {
-			updateType = "Nullable" + updateType
-		}
-		required := !field.Scalar.Nullable && field.Scalar.Default == nil
-		if !relationCreateFields[field.ID] && !hookOwnedCreateField(contract, field.ID) {
-			fmt.Fprintf(&create, "  %s: %s%s\n", fc.GraphQLName, base, bang(required))
-			hasCreate = true
-		}
-		if !ir.HasMode(fc.Modes, ir.ModeImmutable) && !relationUpdateFields[field.ID] {
-			fmt.Fprintf(&update, "  %s: %s\n", fc.GraphQLName, updateType)
-			hasUpdate = true
-		}
-	}
-	create.WriteString("}")
-	update.WriteString("}")
-	if model.OptimisticConcurrency != nil {
-		hasUpdate = false
-	}
-	return create.String(), update.String(), hasCreate, hasUpdate, nil
-}
-
-// relationOwnedMutationFields identifies scalar correlation fields whose
-// values are authored exclusively through an emitted source relation envelope.
-// Emitting both forms would make a valid GraphQL input freeze into the
-// P4_NESTED_SHAPE overlap that P4 deliberately rejects. Excluded/read-only/
-// hidden relation fields do not own an input position and therefore do not
-// suppress their scalar correlation fields here.
-func relationOwnedMutationFields(model ir.ModelDeclIR, contract ir.ModelContractIR, models map[ir.ModelID]ir.ModelDeclIR, relations map[ir.RelationID]ir.RelationIR, excluded []ir.FieldID) (map[ir.FieldID]bool, map[ir.FieldID]bool, error) {
-	createFields := map[ir.FieldID]bool{}
-	updateFields := map[ir.FieldID]bool{}
-	for _, field := range model.Fields {
-		if field.Relation == nil || containsFieldID(excluded, field.ID) {
-			continue
-		}
-		relation, ok := relations[field.Relation.RelationID]
-		if !ok {
-			return nil, nil, fmt.Errorf("GraphQL relation %s is absent", field.Relation.RelationID)
-		}
-		if relation.SourceModel != model.ID || relation.SourceField != field.ID {
-			continue
-		}
-		capabilities, err := relationMutationCapabilitiesFor(field, model, contract, models, relations)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, local := range relation.LocalFields {
-			if capabilities.create {
-				createFields[local] = true
-			}
-			if capabilities.update {
-				updateFields[local] = true
-			}
-		}
-	}
-	return createFields, updateFields, nil
-}
-
-func relationMutationTypes(view modelView, contracts map[ir.ModelID]ir.ModelContractIR, models map[ir.ModelID]ir.ModelDeclIR) []string {
-	var result []string
-	fields := append([]ir.FieldIR(nil), view.model.Fields...)
-	sort.Slice(fields, func(i, j int) bool {
-		if fields[i].DeclarationOrder != fields[j].DeclarationOrder {
-			return fields[i].DeclarationOrder < fields[j].DeclarationOrder
-		}
-		return fields[i].ID < fields[j].ID
-	})
-	for _, field := range fields {
-		if field.Kind != ir.FieldRelation {
-			continue
-		}
-		fc := view.fields[field.ID]
-		if hidden(fc.Modes) || notCallerWritable(fc.Modes) {
-			continue
-		}
-		relation := relationForField(field, view.relations)
-		if relation == nil {
-			continue
-		}
-		targetID := relation.TargetModel
-		if field.Relation.Role == ir.RelationInverse {
-			targetID = relation.SourceModel
-		}
-		target := contracts[targetID]
-		targetModel, exists := models[targetID]
-		if !exists || !target.Exposed {
-			continue
-		}
-		capabilities, err := relationGraphQLMutationCapabilities(field, view.model, view.contract, models, contracts, view.relations)
-		if err != nil || (!capabilities.create && !capabilities.update) {
-			continue
-		}
-		nestedNames, err := relationNestedInputNames(view, field, target)
-		if err != nil {
-			continue
-		}
-		targetCreate, targetUpdate, targetUpdateMany := modelInputCapabilitiesWithout(targetModel, target, nestedNames.excluded, view.relations)
-		targetVersioned := targetModel.OptimisticConcurrency != nil
-		// Membership operations write the relation's source-side foreign-key
-		// owner. From an inverse field that owner is the selected target row;
-		// GraphQL v1 cannot carry a separate expectation for it.
-		membershipNeedsExpectation := field.Relation.Role == ir.RelationInverse && targetVersioned
-		prefix := view.contract.GraphQLName + exported(fc.GraphQLName)
-		if capabilities.many {
-			if capabilities.create {
-				fields := []string{}
-				if !membershipNeedsExpectation {
-					fields = append(fields, "  connect: ["+target.GraphQLName+"WhereUniqueInput!]")
-				}
-				if targetCreate {
-					fields = append([]string{"  create: [" + nestedNames.create + "!]", "  createMany: [" + nestedNames.create + "!]"}, fields...)
-					if !membershipNeedsExpectation {
-						fields = append(fields, "  connectOrCreate: ["+nestedNames.connectOrCreate+"!]")
-					}
-				}
-				body := fmt.Sprintf("input %sCreateRelationInput {\n%s\n}", prefix, strings.Join(fields, "\n"))
-				if targetCreate {
-					body += fmt.Sprintf("\n\ninput %s {\n  where: %sWhereUniqueInput!\n  create: %s!\n}", nestedNames.connectOrCreate, target.GraphQLName, nestedNames.create)
-				}
-				result = append(result, body)
-			}
-			if capabilities.update {
-				fields := []string{}
-				if !membershipNeedsExpectation {
-					fields = append(fields,
-						"  connect: ["+target.GraphQLName+"WhereUniqueInput!]",
-						"  disconnect: ["+target.GraphQLName+"WhereUniqueInput!]",
-						"  set: ["+target.GraphQLName+"WhereUniqueInput!]",
-					)
-				}
-				if !targetVersioned {
-					fields = append(fields, "  delete: ["+target.GraphQLName+"WhereUniqueInput!]", "  deleteMany: ["+target.GraphQLName+"WhereInput!]")
-				}
-				var helpers []string
-				if targetCreate {
-					fields = append([]string{"  create: [" + nestedNames.create + "!]", "  createMany: [" + nestedNames.create + "!]"}, fields...)
-					if !membershipNeedsExpectation {
-						fields = append(fields, "  connectOrCreate: ["+nestedNames.connectOrCreate+"!]")
-					}
-				}
-				if targetUpdate && !targetVersioned {
-					fields = append(fields, "  update: ["+nestedNames.updateWithWhere+"!]")
-					helpers = append(helpers, fmt.Sprintf("input %s { where: %sWhereUniqueInput! data: %s! }", nestedNames.updateWithWhere, target.GraphQLName, nestedNames.update))
-				}
-				if targetUpdateMany && !targetVersioned {
-					fields = append(fields, "  updateMany: ["+nestedNames.updateManyWithWhere+"!]")
-					helpers = append(helpers, fmt.Sprintf("input %s { where: %sWhereInput! data: %sUpdateManyInput! }", nestedNames.updateManyWithWhere, target.GraphQLName, target.GraphQLName))
-				}
-				if targetCreate && targetUpdate && !targetVersioned {
-					fields = append(fields, "  upsert: ["+nestedNames.upsertWithWhere+"!]")
-					helpers = append(helpers, fmt.Sprintf("input %s { where: %sWhereUniqueInput! create: %s! update: %s! }", nestedNames.upsertWithWhere, target.GraphQLName, nestedNames.create, nestedNames.update))
-				}
-				body := fmt.Sprintf("input %sUpdateRelationInput {\n%s\n}", prefix, strings.Join(fields, "\n"))
-				if len(helpers) > 0 {
-					body += "\n\n" + strings.Join(helpers, "\n\n")
-				}
-				result = append(result, body)
-			}
-			continue
-		}
-		if capabilities.create {
-			fields := []string{}
-			if !membershipNeedsExpectation {
-				fields = append(fields, "  connect: "+target.GraphQLName+"WhereUniqueInput")
-			}
-			if targetCreate {
-				fields = append([]string{"  create: " + nestedNames.create}, fields...)
-				if !membershipNeedsExpectation {
-					fields = append(fields, "  connectOrCreate: "+nestedNames.connectOrCreate)
-				}
-			}
-			body := fmt.Sprintf("input %sCreateRelationInput @oneOf {\n%s\n}", prefix, strings.Join(fields, "\n"))
-			if targetCreate {
-				body += fmt.Sprintf("\n\ninput %s { where: %sWhereUniqueInput! create: %s! }", nestedNames.connectOrCreate, target.GraphQLName, nestedNames.create)
-			}
-			result = append(result, body)
-		}
-		if capabilities.update {
-			fields := []string{}
-			if !membershipNeedsExpectation {
-				fields = append(fields, "  connect: "+target.GraphQLName+"WhereUniqueInput")
-			}
-			var helpers []string
-			if targetCreate {
-				fields = append([]string{"  create: " + nestedNames.create}, fields...)
-				if !membershipNeedsExpectation {
-					fields = append(fields, "  connectOrCreate: "+nestedNames.connectOrCreate)
-				}
-			}
-			if targetUpdate && !targetVersioned {
-				fields = append(fields, "  update: "+nestedNames.update)
-			}
-			if targetCreate && targetUpdate && !targetVersioned {
-				fields = append(fields, "  upsert: "+nestedNames.upsert)
-				helpers = append(helpers, fmt.Sprintf("input %s { create: %s! update: %s! }", nestedNames.upsert, nestedNames.create, nestedNames.update))
-			}
-			if !capabilities.required && !membershipNeedsExpectation {
-				fields = append(fields, "  disconnect: Boolean")
-			}
-			if (!capabilities.required || capabilities.inverse) && !targetVersioned {
-				fields = append(fields, "  delete: Boolean")
-			}
-			body := fmt.Sprintf("input %sUpdateRelationInput {\n%s\n}", prefix, strings.Join(fields, "\n"))
-			if len(helpers) > 0 {
-				body += "\n\n" + strings.Join(helpers, "\n\n")
-			}
-			result = append(result, body)
-		}
-	}
-	return result
-}
-
-type relationMutationCapabilities struct {
-	create   bool
-	update   bool
-	many     bool
-	required bool
-	inverse  bool
-}
-
-func relationGraphQLMutationCapabilities(field ir.FieldIR, model ir.ModelDeclIR, contract ir.ModelContractIR, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, relations map[ir.RelationID]ir.RelationIR) (relationMutationCapabilities, error) {
-	capabilities, err := relationMutationCapabilitiesFor(field, model, contract, models, relations)
-	if err != nil || field.Relation == nil || (!capabilities.create && !capabilities.update) {
-		return capabilities, err
-	}
-	relation := relationForField(field, relations)
-	if relation == nil {
-		return relationMutationCapabilities{}, fmt.Errorf("GraphQL relation %s is absent", field.Relation.RelationID)
-	}
-	targetID := relation.TargetModel
-	if field.Relation.Role == ir.RelationInverse {
-		targetID = relation.SourceModel
-	}
-	targetModel, modelOK := models[targetID]
-	targetContract, contractOK := contracts[targetID]
-	if !modelOK || !contractOK || !targetContract.Exposed {
-		return relationMutationCapabilities{}, fmt.Errorf("GraphQL relation %s target model %s is unavailable", relation.ID, targetID)
-	}
-	view := modelView{model: model, contract: contract, relations: relations}
-	names, err := relationNestedInputNames(view, field, targetContract)
-	if err != nil {
-		return relationMutationCapabilities{}, err
-	}
-	targetCreate, targetUpdate, targetUpdateMany := modelInputCapabilitiesWithout(targetModel, targetContract, names.excluded, relations)
-	targetVersioned := targetModel.OptimisticConcurrency != nil
-	membershipAvailable := field.Relation.Role != ir.RelationInverse || !targetVersioned
-	capabilities.create = capabilities.create && (targetCreate || membershipAvailable)
-	capabilities.update = capabilities.update && model.OptimisticConcurrency == nil && (targetCreate || membershipAvailable || !targetVersioned && (targetUpdate || targetUpdateMany || len(targetContract.Selectors) != 0))
-	return capabilities, nil
-}
-
-func relationMutationCapabilitiesFor(field ir.FieldIR, model ir.ModelDeclIR, contract ir.ModelContractIR, models map[ir.ModelID]ir.ModelDeclIR, relations map[ir.RelationID]ir.RelationIR) (relationMutationCapabilities, error) {
-	if field.Relation == nil {
-		return relationMutationCapabilities{}, nil
-	}
-	fc, ok := fieldContractByID(contract, field.ID)
-	if !ok || hidden(fc.Modes) || notCallerWritable(fc.Modes) {
-		return relationMutationCapabilities{}, nil
-	}
-	result := relationMutationCapabilities{
-		create:  true,
-		update:  !ir.HasMode(fc.Modes, ir.ModeImmutable),
-		many:    field.Relation.Kind == ir.RelationHasMany,
-		inverse: field.Relation.Role == ir.RelationInverse,
-	}
-	if hookOwnedCreateRelation(field, model, contract, relations) {
-		result.create = false
-	}
-	if result.many {
-		return result, nil
-	}
-	relation, ok := relations[field.Relation.RelationID]
-	if !ok {
-		return relationMutationCapabilities{}, fmt.Errorf("GraphQL relation %s is absent", field.Relation.RelationID)
-	}
-	if len(relation.LocalFields) == 0 {
-		result.required = true
-		return result, nil
-	}
-	ownerID := model.ID
-	if result.inverse {
-		ownerID = relation.SourceModel
-	}
-	owner, ok := models[ownerID]
-	if !ok {
-		return relationMutationCapabilities{}, fmt.Errorf("GraphQL relation %s owner model %s is absent", relation.ID, ownerID)
-	}
-	ownerFields := make(map[ir.FieldID]ir.FieldIR, len(owner.Fields))
-	for _, candidate := range owner.Fields {
-		ownerFields[candidate.ID] = candidate
-	}
-	nullable, required := false, false
-	for _, id := range relation.LocalFields {
-		local, exists := ownerFields[id]
-		if !exists || local.Scalar == nil {
-			return relationMutationCapabilities{}, fmt.Errorf("GraphQL relation %s local field %s is unavailable", relation.ID, id)
-		}
-		if local.Scalar.Nullable {
-			nullable = true
-		} else {
-			required = true
-		}
-	}
-	if nullable && required {
-		return relationMutationCapabilities{}, fmt.Errorf("GraphQL relation %s has mixed local nullability", relation.ID)
-	}
-	result.required = required
-	return result, nil
-}
-
-func modelInputCapabilities(model ir.ModelDeclIR, contract ir.ModelContractIR, relations map[ir.RelationID]ir.RelationIR) (create, update, updateMany bool) {
-	return modelInputCapabilitiesWithout(model, contract, nil, relations)
-}
-
-func modelInputCapabilitiesWithout(model ir.ModelDeclIR, contract ir.ModelContractIR, excluded []ir.FieldID, relations map[ir.RelationID]ir.RelationIR) (create, update, updateMany bool) {
-	for _, field := range model.Fields {
-		if containsFieldID(excluded, field.ID) {
-			continue
-		}
-		fc, ok := fieldContractByID(contract, field.ID)
-		if !ok || hidden(fc.Modes) || notCallerWritable(fc.Modes) {
-			continue
-		}
-		if field.Scalar != nil {
-			if model.OptimisticConcurrency != nil && field.ID == *model.OptimisticConcurrency {
-				continue
-			}
-			if field.Scalar.DatabaseReadOnly || field.Scalar.Generation != nil {
-				continue
-			}
-			if !hookOwnedCreateField(contract, field.ID) {
-				create = true
-			}
-			if !ir.HasMode(fc.Modes, ir.ModeImmutable) {
-				update, updateMany = true, true
-			}
-			continue
-		}
-		if field.Relation != nil {
-			if !hookOwnedCreateRelation(field, model, contract, relations) {
-				create = true
-			}
-			if model.OptimisticConcurrency == nil && !ir.HasMode(fc.Modes, ir.ModeImmutable) {
-				update = true
-			}
-		}
-	}
-	if model.OptimisticConcurrency != nil {
-		updateMany = false
-	}
-	return create, update, updateMany
-}
-
-func hookOwnedCreateField(contract ir.ModelContractIR, field ir.FieldID) bool {
-	return containsFieldID(contract.HookOwnedCreateFields, field)
-}
-
-func hookOwnedCreateRelation(field ir.FieldIR, model ir.ModelDeclIR, contract ir.ModelContractIR, relations map[ir.RelationID]ir.RelationIR) bool {
-	if field.Relation == nil || field.Relation.Role != ir.RelationSource || field.Relation.Kind != ir.RelationBelongsTo {
-		return false
-	}
-	relation, ok := relations[field.Relation.RelationID]
-	if !ok || relation.SourceModel != model.ID || relation.SourceField != field.ID || len(relation.LocalFields) == 0 {
-		return false
-	}
-	for _, local := range relation.LocalFields {
-		if !hookOwnedCreateField(contract, local) {
-			return false
-		}
-	}
-	return true
 }
 
 func containsFieldID(values []ir.FieldID, id ir.FieldID) bool {

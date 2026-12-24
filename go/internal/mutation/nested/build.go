@@ -241,7 +241,7 @@ func (builder *builder) buildRelation(parent policyir.ModelID, parentOperation m
 	if !ok || endpoint.TargetModelID() != frozen.TargetModelID() {
 		return nil, fail(CodeRelation, frozen.ParentModelID(), frozen.FieldID(), "relation endpoint identities do not match the active registry", nil)
 	}
-	if reason := relationExposure(field, parentOperation); reason != "" {
+	if reason := field.RelationWriteRule().Allowed(compilerir.AudienceServer, parentInput(parentOperation)).Refusal(compilerir.RelationWriteAction(frozen.Action())); reason != "" {
 		return nil, fail(CodeExposure, frozen.ParentModelID(), frozen.FieldID(), reason, nil)
 	}
 	if err := builder.refuseModedCorrelationWrites(endpoint, frozen.Action(), parentOperation); err != nil {
@@ -599,19 +599,11 @@ func operationFor(action golem.MutationRelationAction) mutationir.Operation {
 	return mutationir.Operation(action)
 }
 
-func relationExposure(field schema.Field, parentOperation mutationir.Operation) string {
-	for _, mode := range field.Modes() {
-		if mode == compilerir.ModeHidden {
-			return "hidden relation is not writable"
-		}
-		if mode == compilerir.ModeReadOnly {
-			return "read-only relation is not writable"
-		}
-		if mode == compilerir.ModeImmutable && parentOperation != mutationir.Create {
-			return "immutable relation is writable only during create"
-		}
+func parentInput(parentOperation mutationir.Operation) compilerir.ParentInput {
+	if parentOperation == mutationir.Create {
+		return compilerir.ParentCreate
 	}
-	return ""
+	return compilerir.ParentUpdate
 }
 
 func (builder *builder) refuseModedCorrelationWrites(endpoint schema.RelationEndpoint, action golem.MutationRelationAction, parentOperation mutationir.Operation) error {

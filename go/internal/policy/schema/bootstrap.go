@@ -166,16 +166,26 @@ func decodeModel(document golem.SchemaDocument, historical bool) (compilerir.Mod
 	return model, nil
 }
 
+type historicalContractDecoder struct {
+	decode      func([]byte) (compilerir.ContractIR, error)
+	fingerprint func([]byte) (compilerir.Fingerprint, error)
+}
+
+var historicalContractDecoders = map[uint32]historicalContractDecoder{
+	7: {decode: compilerir.DecodeHistoricalContractV7, fingerprint: compilerir.FingerprintHistoricalContractV7},
+	8: {decode: compilerir.DecodeHistoricalContractV8, fingerprint: compilerir.FingerprintHistoricalContractV8},
+}
+
 func decodeContract(document golem.SchemaDocument, historical bool) (compilerir.ContractIR, error) {
-	if historical && document.FormatVersion() == 7 {
+	if decoder, retained := historicalContractDecoders[document.FormatVersion()]; historical && retained {
 		if document.CanonicalVersion() != 1 {
 			return compilerir.ContractIR{}, fail(CodeDocument, "contract.canonicalVersion", "unsupported historical canonical version %d; want 1", document.CanonicalVersion())
 		}
-		contract, err := compilerir.DecodeHistoricalContractV7(document.Bytes())
+		contract, err := decoder.decode(document.Bytes())
 		if err != nil {
 			return compilerir.ContractIR{}, fail(CodeDocument, "contract.payload", "%v", err)
 		}
-		fingerprint, err := compilerir.FingerprintHistoricalContractV7(document.Bytes())
+		fingerprint, err := decoder.fingerprint(document.Bytes())
 		if err != nil {
 			return compilerir.ContractIR{}, fail(CodeFingerprint, "contract", "%v", err)
 		}
@@ -662,6 +672,7 @@ func (builder *registryBuilder) validateContract(contract compilerir.ContractIR)
 			fieldFact := builder.registry.fields[mid][fid]
 			fieldFact.graphqlName = field.GraphQLName
 			fieldFact.modes = append([]compilerir.FieldMode(nil), field.Modes...)
+			fieldFact.nestedWrites = field.NestedWrites
 			builder.registry.fields[mid][fid] = fieldFact
 		}
 	}

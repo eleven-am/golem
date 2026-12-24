@@ -628,6 +628,17 @@ func (in *interpreter) evalGraphQL(call *ast.CallExpr) {
 				continue
 			}
 			patch.IndexSearchDisabled = true
+		case "GraphQLNestedWrites":
+			if len(option.Args) != 1 {
+				in.errorAt("P5_GRAPHQL_NESTED_WRITES_ARITY", "GraphQLNestedWrites requires one golem nested write level constant", option)
+				continue
+			}
+			level, valid := ir.NestedWriteLevelConstant(in.constantName(option.Args[0]))
+			if !valid {
+				in.errorAt("P5_GRAPHQL_NESTED_WRITES_LEVEL", "GraphQLNestedWrites accepts only golem.NestedNone, golem.NestedConnect or golem.NestedWrite", option.Args[0])
+				continue
+			}
+			patch.NestedWrites = &level
 		case "GraphQLHookOwned":
 			if len(option.Args) == 0 {
 				in.errorAt("P8_GRAPHQL_HOOK_OWNED_ARITY", "GraphQLHookOwned requires at least one generated scalar field handle", option)

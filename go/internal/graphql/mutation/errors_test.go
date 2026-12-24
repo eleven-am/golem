@@ -222,7 +222,7 @@ func TestMapBinderFaultsThatNoCallerCanCauseAreInvariants(t *testing.T) {
 			return err
 		}(),
 		"relation-without-relation-fields": func() error {
-			_, err := (&mapInputState{binder: binder}).relation(compilation.Model.Models[0], compilation.Model.Models[0].Fields[0], CreateInput, object(), 1)
+			_, err := (&mapInputState{binder: binder}).relation(compilation.Model.Models[0], compilation.Model.Models[0].Fields[0], compilerir.FieldContractIR{}, CreateInput, object(), 1)
 			return err
 		}(),
 		"relation-identity-absent": func() error {
@@ -230,7 +230,7 @@ func TestMapBinderFaultsThatNoCallerCanCauseAreInvariants(t *testing.T) {
 			relation := *field.Relation
 			relation.RelationID = "absent"
 			field.Relation = &relation
-			_, err := (&mapInputState{binder: binder}).relation(compilation.Model.Models[0], field, CreateInput, object("create", []any{}), 1)
+			_, err := (&mapInputState{binder: binder}).relation(compilation.Model.Models[0], field, compilerir.FieldContractIR{}, CreateInput, object("create", []any{}), 1)
 			return err
 		}(),
 		"relation-entry-unsupported-action": func() error {

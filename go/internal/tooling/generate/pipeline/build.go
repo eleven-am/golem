@@ -44,7 +44,7 @@ type Analysis struct {
 	contractFingerprint ir.Fingerprint
 	generatorVersion    string
 	templateABI         string
-	graphql             bool
+	graphqlSchema       *graphqlschema.Document
 }
 
 func build(ctx context.Context, request Request) (Result, error) {
@@ -118,15 +118,23 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 	if templateABI == "" {
 		templateABI = manifest.TemplateABIVersion
 	}
-	if compiled.GraphQL && request.GraphQLExecutables == nil {
-		request.GraphQLExecutables = &graphqlcodegen.ExecutableCache{}
+	var graphqlSchema *graphqlschema.Document
+	if compiled.GraphQL {
+		document, err := graphqlschema.Build(compilation)
+		if err != nil {
+			return nil, fmt.Errorf("emit GraphQL schema: %w", err)
+		}
+		graphqlSchema = &document
+		if request.GraphQLExecutables == nil {
+			request.GraphQLExecutables = &graphqlcodegen.ExecutableCache{}
+		}
 	}
 	request.ReviewedMigrations = nil
 	return &Analysis{
 		request: request, compiled: compiled, compilation: compilation,
 		entries: append([]bindings.Entry(nil), discovered.Entries...), providers: providers,
 		modelFingerprint: modelFingerprint, contractFingerprint: contractFingerprint,
-		generatorVersion: generatorVersion, templateABI: templateABI, graphql: compiled.GraphQL,
+		generatorVersion: generatorVersion, templateABI: templateABI, graphqlSchema: graphqlSchema,
 	}, nil
 }
 
@@ -139,7 +147,7 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 		return Result{}, err
 	}
 	emit := func(digest string) ([]manifest.Artifact, error) {
-		return emitArtifacts(compiled, request, compilation, analysis.entries, providers, migrationDocuments, modelFingerprint, contractFingerprint, digest, generatorVersion, templateABI, analysis.graphql)
+		return emitArtifacts(compiled, request, compilation, analysis.entries, providers, migrationDocuments, modelFingerprint, contractFingerprint, digest, generatorVersion, templateABI, analysis.graphqlSchema)
 	}
 	provisionalArtifacts, err := emit(strings.Repeat("0", 64))
 	if err != nil {
@@ -169,6 +177,7 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 		Prospective: prospective, Compilation: compilation, ModelFingerprint: modelFingerprint,
 		ContractFingerprint: contractFingerprint, ModulePath: compiled.ModulePath, ModuleDir: compiled.ModuleDir,
 		Bindings: append([]bindings.Entry(nil), analysis.entries...), Providers: append([]ProviderResult(nil), providers...),
+		GraphQLSchema: analysis.graphqlSchema, NestedWriteSources: compiled.NestedWriteSources,
 	}, nil
 }
 
@@ -371,7 +380,7 @@ func normalizedProviderManifest(provider physical.ProviderManifest, namespace ph
 	return schema.Provider, nil
 }
 
-func emitArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, entries []bindings.Entry, providers []ProviderResult, migrationDocuments map[ir.Provider]reviewedMigrationDocument, modelFingerprint, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string, graphql bool) ([]manifest.Artifact, error) {
+func emitArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, entries []bindings.Entry, providers []ProviderResult, migrationDocuments map[ir.Provider]reviewedMigrationDocument, modelFingerprint, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string, graphqlSchema *graphqlschema.Document) ([]manifest.Artifact, error) {
 	stamp := &modelcodegen.FinalStamp{GenerationDigest: digest, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI}
 	models, err := modelcodegen.Emit(modelcodegen.Request{Compilation: compilation, Packages: compiled.Packages, GolemImportPath: request.GolemImportPath, FinalStamp: stamp})
 	if err != nil {
@@ -425,8 +434,8 @@ func emitArtifacts(compiled compile.Result, request Request, compilation ir.Comp
 		return nil, err
 	}
 	artifacts = append(artifacts, artifact)
-	if graphql {
-		graphqlArtifacts, err := emitGraphQLArtifacts(compiled, request, compilation, contractFingerprint, digest, generatorVersion, templateABI)
+	if graphqlSchema != nil {
+		graphqlArtifacts, err := emitGraphQLArtifacts(compiled, request, compilation, *graphqlSchema, contractFingerprint, digest, generatorVersion, templateABI)
 		if err != nil {
 			return nil, err
 		}
@@ -460,11 +469,7 @@ func emitArtifacts(compiled compile.Result, request Request, compilation ir.Comp
 	return artifacts, nil
 }
 
-func emitGraphQLArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string) ([]manifest.Artifact, error) {
-	graphqlDocument, err := graphqlschema.Build(compilation)
-	if err != nil {
-		return nil, fmt.Errorf("emit GraphQL schema: %w", err)
-	}
+func emitGraphQLArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, graphqlDocument graphqlschema.Document, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string) ([]manifest.Artifact, error) {
 	graphqlAdapter, err := graphqlcodegen.Emit(graphqlcodegen.Request{
 		PackageName: request.AppPackage.PackageName, AppImportPath: request.AppPackage.ImportPath,
 		ModuleDir: compiled.ModuleDir, Env: request.Env,

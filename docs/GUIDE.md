@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.11.5`
+**Go module:** `go/v0.12.0`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.5
-go get github.com/eleven-am/golem/go@v0.11.5
+go install github.com/eleven-am/golem/go/cmd/golem@v0.12.0
+go get github.com/eleven-am/golem/go@v0.12.0
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.11.5
+go install github.com/eleven-am/golem/go/cmd/golem@v0.12.0
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.11.5
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.11.5
+go get github.com/eleven-am/golem/go@v0.12.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.12.0
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -519,7 +519,7 @@ On a real field:
 | `default=<literal>` | a column `DEFAULT` in the database, such as `default=0`, `default=false` or `default=PUBLIC` for an enum |
 | `readonly` | cannot be written by any caller |
 | `updated` | set to the mutation time on every update of the row, including one whose values equal the stored ones |
-| `immutable` | writable on create, never on update |
+| `immutable` | writable on create, never on update; `pk;immutable` keeps a client-chosen key out of every update input |
 | `system` | written only by hooks and the system client; a caller's input that names it is refused |
 | `type=` | physical column type |
 | `hidden` | excluded from the generated API |
@@ -529,6 +529,7 @@ On a real field:
 | `relation=has_many` / `has_one` / `belongs_to` | relation kind |
 | `fields=` / `references=` | the local and foreign columns joining it |
 | `name=` | pairs the two sides of a relation when a model has more than one relation to the same target, such as a self-relation |
+| `nested=none` / `connect` / `write` | which nested writes GraphQL clients may send through this relation (see [Nested writes from GraphQL clients](#application-nested-writes-from-graphql-clients)) |
 
 Use `hidden` for a column no code should touch through golem, and `internal`
 for a column or relation your own Go code must still read, filter or look up by
@@ -778,6 +779,14 @@ broken model's policy is refused with `UNAUTHENTICATED: principal policy could
 not be established`, and the cause names the function. Prefer `Within` to
 `SystemEscape` for a write an operation owns: `SystemEscape` skips every rule,
 predicate and hook, while `Within` grants one verb on the rows you name.
+
+A nested write is a write to the related model, so closing a model's create,
+update or delete root does not close the nested writes that reach it through
+another model's relation. From GraphQL, a has-many or has-one relation accepts
+no nested writes and a belongs-to relation accepts only `connect`, unless the
+relation opts in (see [Nested writes from GraphQL clients](#application-nested-writes-from-graphql-clients)).
+Leave an operation-owned model's relations at those defaults, or at
+`nested=none`, so that clients reach its writes only through the operation.
 
 <a id="application-operations-on-a-transaction"></a>
 
@@ -1070,7 +1079,9 @@ proves. That has four consequences:
   A single update or delete of a row the caller cannot read, or one its rule
   does not match, fails with `NOT_FOUND`, as for a row that does not exist.
   `UpdateMany` and `DeleteMany` change only readable, matching rows, and count
-  only those. Nested writes follow the same rule.
+  only those. Nested writes follow the same rule, and from GraphQL a relation
+  offers only the nested writes its level allows (see
+  [Nested writes from GraphQL clients](#application-nested-writes-from-graphql-clients)).
 - **A missing grant is refused before planning.** A caller with no
   `CanUpdate` or `CanDelete` grant at all on the model is refused with
   `FORBIDDEN` and reason `NOT_GRANTED`, whichever row it names. When golem
@@ -1440,6 +1451,11 @@ touches the rows the same write creates or connects. An `Update`, `Delete` or
 If a later operation in a caller's write removes a row the write created or
 updated, for example a `DeleteMany` on another relation field of the same
 model, the write fails with `CONFLICT` and nothing is written.
+
+The order holds for every caller. Which of these operations a GraphQL client
+may send at all is the relation's nested write level (see
+[Nested writes from GraphQL clients](#application-nested-writes-from-graphql-clients)).
+Go callers and hooks are not bound by the level.
 
 <a id="application-upserts-and-connect-or-create"></a>
 
@@ -1972,6 +1988,93 @@ applies the canonical request-envelope byte budget; actual transport serializati
 headers and protocol extensions can add overhead outside the offline artifact.
 Regenerate both artifacts after schema changes;
 an unsupported checker format is refused rather than interpreted using guessed rules.
+
+<a id="application-nested-writes-from-graphql-clients"></a>
+
+#### Nested writes from GraphQL clients
+
+A relation input lets a client write the related model through its parent:
+`updateUser(data: {attachments: {create: [...]}})` creates attachments even
+when `Attachment` has no `createAttachment` root. Each relation field has a
+nested write level that decides what its GraphQL relation input offers:
+
+| Level | Create input | Update input |
+|---|---|---|
+| `none` | no relation input | no relation input |
+| `connect` | `connect` | `connect`, plus `disconnect` and `set` where the relation allows them |
+| `write` | every nested action | every nested action |
+
+A belongs-to relation defaults to `connect`, and a has-many or has-one
+relation defaults to `none`. A relation input that would offer nothing is
+left out of the schema, and so are the `...Without...` inputs only it used.
+When a belongs-to relation offers nothing, its foreign-key field is accepted as
+an ordinary scalar in its place.
+
+Choose another level with, from the most specific:
+
+1. the field tag, `golem:"relation=has_many;fields=id;references=user_id;nested=write"`;
+2. the model option, `golem.GraphQL[User](golem.GraphQLNestedWrites(golem.NestedWrite))`, for every relation of the model;
+3. the schema-wide declaration, `golem.NestedWrites(schema, golem.NestedWrite)` in `DefineSchema`, for every relation in the schema.
+
+The first one present decides. Field modes still bind whatever the level:
+a `hidden` or `readonly` relation accepts nothing, an `internal` relation
+accepts nothing from clients, and an `immutable` relation is writable only in
+the parent's create input. The level binds GraphQL clients only. Go callers,
+hooks and the system client keep every nested write the field modes allow,
+and policies still decide each row a nested write touches: connecting through
+a `belongs_to` field requires read access on the connected row, and
+connecting rows into a `has_many` or `has_one` field requires update access on
+each of them.
+
+`golem generate` refuses:
+
+| Code | Cause |
+|---|---|
+| `P1_GOLEM_TAG_NESTED_VALUE` | `nested=` is not `none`, `connect` or `write` |
+| `P1_GOLEM_TAG_NESTED_SCALAR` | `nested=` on a field that is not a relation |
+| `P1_GOLEM_TAG_NESTED_MODE_CONFLICT` | `nested=` on a `hidden` or `readonly` relation |
+| `P5_NESTED_WRITES_TARGET_UNEXPOSED` | `nested=connect` or `nested=write` on a relation whose target GraphQL does not expose |
+| `P5_GRAPHQL_NESTED_WRITES_ARITY` | `GraphQLNestedWrites` is not given exactly one level |
+| `P5_SCHEMA_NESTED_WRITES_CALL` | `NestedWrites` is not called with the schema and one level |
+| `P5_GRAPHQL_NESTED_WRITES_LEVEL` / `P5_SCHEMA_NESTED_WRITES_LEVEL` | the option or declaration does not name `golem.NestedNone`, `golem.NestedConnect` or `golem.NestedWrite` |
+| `P5_SCHEMA_NESTED_WRITES_DUPLICATE` | `golem.NestedWrites` is declared more than once |
+
+A request that sends a nested action its relation does not offer fails GraphQL
+validation, before any row is read.
+
+`golem generate` and `golem check` compare the new schema with the one the
+previous generation published and print, on standard error, every relation
+input that lost actions or input types, with the level that restores them and
+only the declarations that would take effect: a level set by the field's
+`nested=` tag can be restored only by the tag, a model option by the tag or the
+option, and a schema-wide or default level by any of the three. The same list is the `nestedWrites` member of their JSON output. A schema that
+publishes no GraphQL schema reports no changes and no warnings:
+
+```json
+"nestedWrites": {
+  "baseline": "published",
+  "changes": [
+    {"model": "Post", "field": "author", "target": "User", "level": "connect",
+     "levelSource": "default",
+     "removedActions": ["create.create", "create.connectOrCreate", "update.create",
+                        "update.connectOrCreate", "update.update", "update.upsert"],
+     "removedInputTypes": ["UserCreateWithoutPostsInput", "UserUpdateWithoutPostsInput",
+                           "UserConnectOrCreateWithoutPostsInput", "UserUpsertWithoutPostsInput"],
+     "restore": "write", "restoreAt": ["tag", "model", "schema"]}
+  ],
+  "warnings": []
+}
+```
+
+`baseline` is `none` when nothing was published before and `edited` when the
+published schema file no longer matches the manifest; in both cases `changes`
+is empty. `levelSource` is `tag`, `model`, `schema` or `default`. `golem check`
+prints the list without writing. A warning names a relation whose level lets
+clients create, update or delete rows of a model that has no GraphQL root for
+that write. Connecting, disconnecting or setting rows through a `has_many` or
+`has_one` field rewrites their foreign key, so it counts as an update of the
+target. `golem inspect` shows each relation
+field's resolved level as `nestedWrites` in the contract.
 
 <a id="application-custom-operations"></a>
 
@@ -4249,6 +4352,7 @@ a refused mutation has no effect.
 | `requires go >= 1.x.y (running go 1.a.b; GOTOOLCHAIN=local)` | a `go` line in your module, workspace or a required module is newer than the Go release golem is built with, and golem never switches toolchains; reinstall the CLI with Go 1.x.y or newer |
 | `golem is built with "go1.x.y X:…", which is not a Go release` | the CLI was built with a development or experiment toolchain; reinstall it with a released Go 1.26 or Go 1.27 |
 | `CONFLICT: mutation conflicted` | a unique constraint rejected the write, or on PostgreSQL a concurrent write touched the same rows, which a retry resolves |
+| `Field "create" is not defined by type "UserAttachmentsUpdateRelationInput"` or `Field "attachments" is not defined by type "UserUpdateInput"` | the relation does not offer that nested write to clients (see [Nested writes from GraphQL clients](#application-nested-writes-from-graphql-clients)) |
 | `FORBIDDEN: operation is not granted` | the caller's policy grants no update, delete or create on the model at all (see [Write rules](#application-write-rules)) |
 | `LIMIT_EXCEEDED: request exceeds the touched_rows limit of 1000` | a write, with its cascades, touches more rows than `MutationLimits.MaxTouchedRows` |
 | `GOLEM_SUBSCRIPTION_RESYNC` | an event stream may have missed events; reload and subscribe again (see [Streams end with a code](#application-streams-end-with-a-code)) |
@@ -7911,6 +8015,41 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
+### go/v0.12.0
+
+Upgrade the core, selected provider, and CLI together. This example uses SQLite.
+Use `provider/postgresql` for PostgreSQL.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.12.0 github.com/eleven-am/golem/go/provider/sqlite@v0.12.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.12.0
+```
+
+<a id="upgrading-v0-12-nested-writes"></a>
+
+#### Upgrading to v0.12: nested writes
+
+GraphQL relation inputs are closed by default. A has-many or has-one relation
+no longer accepts nested writes from clients, and a belongs-to relation
+accepts only `connect`. Before v0.12 every relation offered every nested
+action, so a client could create, update or delete rows of a model through
+its parent even when that model had no GraphQL root for the write.
+
+After upgrading, run `golem check`. It lists every relation input the new
+defaults remove and the level that restores it. For each one, decide whether
+clients should keep it:
+
+- keep it closed, and change clients that send it to use the target's own
+  roots or a custom mutation;
+- reopen one relation with `nested=connect` or `nested=write` on its tag;
+- reopen a model with `golem.GraphQLNestedWrites(golem.NestedWrite)`;
+- keep the old surface everywhere with `golem.NestedWrites(schema, golem.NestedWrite)`.
+
+Then run `golem generate` and redeploy the generated client manifest with the
+server. Go callers, hooks and the system client are unchanged. The compiled
+contract format is now 9, so an application must be regenerated before it
+starts on v0.12.
+
 ### go/v0.11.5
 
 Upgrade the core, selected provider, and CLI together. This example uses SQLite.
@@ -8278,6 +8417,7 @@ Read this upgrade chapter before every upgrade. Upgrade paths that need action:
 
 | Release | What changed |
 |---|---|
+| go/v0.12.0 | nested write levels: GraphQL relation inputs default to `none` (has-many, has-one) and `connect` (belongs-to); `nested=` tag, `GraphQLNestedWrites` and `NestedWrites`; `nestedWrites` report in `generate` and `check` JSON (format 2); contract format 9 |
 | go/v0.9.0 | Contract8; named DTOs and presence/one-of inputs; embedded row gates; compact scalar sets and readable existence; prepared vector ranking/read; authenticated custom pages; declared invalidation and recovery/session fences; queue priority/promotion and explicit storage upgrade; reviewed transforms and local snapshot/restore; V3/V4 readers with V3 automatic writing; client 0.3.0; Go 1.26.11 toolchain |
 | go/v0.8.8 | `GraphQLWithoutIndexSearch()` keeps a model's index search out of GraphQL; `golem.InputError` puts `extensions.field` on BAD_USER_INPUT errors; SQLite BEGIN contention is a `CONFLICT` that `RetryConflicts` replays; `TextSearch<Index>With(ctx, q, take, golem.TextSearchOptions[M]{AllTerms, Where, OrderBy, Select})`; `internal` on relations (field-local) |
 | go/v0.8.7 | no public Go API change; the durable-actions recipe is tested on PostgreSQL over GraphQL HTTP with a deterministic lock-order probe; the social example streams `PostTag` (migration 0010); client 0.2.1 adds `useGolemConnection()` |

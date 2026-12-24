@@ -169,8 +169,8 @@ func TestKernelArtifactsAreByteIdenticalAcrossModesWithAFixedDigest(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !graphqlAnalysis.graphql || kernelAnalysis.graphql {
-		t.Fatalf("analysis modes graphql=%v kernel=%v", graphqlAnalysis.graphql, kernelAnalysis.graphql)
+	if graphqlAnalysis.graphqlSchema == nil || kernelAnalysis.graphqlSchema != nil {
+		t.Fatalf("analysis modes graphql=%v kernel=%v", graphqlAnalysis.graphqlSchema != nil, kernelAnalysis.graphqlSchema != nil)
 	}
 	if kernelAnalysis.request.GraphQLExecutables != nil {
 		t.Fatal("kernel-mode analysis allocated a GraphQL executable cache")
@@ -205,7 +205,7 @@ func TestKernelArtifactsAreByteIdenticalAcrossModesWithAFixedDigest(t *testing.T
 	digest := strings.Repeat("ab", 32)
 	emit := func(analysis *Analysis) []manifest.Artifact {
 		t.Helper()
-		artifacts, err := emitArtifacts(analysis.compiled, analysis.request, analysis.compilation, analysis.entries, analysis.providers, graphqlDocuments, analysis.modelFingerprint, analysis.contractFingerprint, digest, analysis.generatorVersion, analysis.templateABI, analysis.graphql)
+		artifacts, err := emitArtifacts(analysis.compiled, analysis.request, analysis.compilation, analysis.entries, analysis.providers, graphqlDocuments, analysis.modelFingerprint, analysis.contractFingerprint, digest, analysis.generatorVersion, analysis.templateABI, analysis.graphqlSchema)
 		if err != nil {
 			t.Fatal(err)
 		}

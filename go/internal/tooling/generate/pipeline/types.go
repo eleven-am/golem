@@ -8,12 +8,14 @@ import (
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/physical"
 	"github.com/eleven-am/golem/go/internal/tooling/codegen/bindings"
 	"github.com/eleven-am/golem/go/internal/tooling/codegen/manifest"
 	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
+	"github.com/eleven-am/golem/go/internal/tooling/compiler/resolve"
 	graphqlcodegen "github.com/eleven-am/golem/go/internal/tooling/graphql/codegen"
 )
 
@@ -77,6 +79,12 @@ type Result struct {
 	ModuleDir           string `json:"-"`
 	Bindings            []bindings.Entry
 	Providers           []ProviderResult
+	// GraphQLSchema is the GraphQL document this generation publishes, nil
+	// when the schema declares WithoutGraphQL.
+	GraphQLSchema *graphqlschema.Document `json:"-"`
+	// NestedWriteSources records which declaration decided each relation
+	// field's nested write level.
+	NestedWriteSources map[ir.FieldID]resolve.LevelSource `json:"-"`
 }
 
 type DiagnosticsError struct {

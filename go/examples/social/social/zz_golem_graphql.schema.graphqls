@@ -157,7 +157,6 @@ input CommentCreateInput {
   post: CommentPostCreateRelationInput!
   author: CommentAuthorCreateRelationInput!
   parent: CommentParentCreateRelationInput
-  replies: CommentRepliesCreateRelationInput
 }
 
 input CommentUpdateInput {
@@ -166,7 +165,6 @@ input CommentUpdateInput {
   post: CommentPostUpdateRelationInput
   author: CommentAuthorUpdateRelationInput
   parent: CommentParentUpdateRelationInput
-  replies: CommentRepliesUpdateRelationInput
 }
 
 input CommentUpdateManyInput {
@@ -178,92 +176,29 @@ input CommentUpdateManyInput {
 }
 
 input CommentPostCreateRelationInput @oneOf {
-  create: PostCreateWithoutCommentsInput
   connect: PostWhereUniqueInput
-  connectOrCreate: PostConnectOrCreateWithoutCommentsInput
 }
-
-input PostConnectOrCreateWithoutCommentsInput { where: PostWhereUniqueInput! create: PostCreateWithoutCommentsInput! }
 
 input CommentPostUpdateRelationInput {
-  create: PostCreateWithoutCommentsInput
   connect: PostWhereUniqueInput
-  connectOrCreate: PostConnectOrCreateWithoutCommentsInput
-  update: PostUpdateWithoutCommentsInput
-  upsert: PostUpsertWithoutCommentsInput
 }
-
-input PostUpsertWithoutCommentsInput { create: PostCreateWithoutCommentsInput! update: PostUpdateWithoutCommentsInput! }
 
 input CommentAuthorCreateRelationInput @oneOf {
-  create: UserCreateWithoutCommentsInput
   connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutCommentsInput
 }
-
-input UserConnectOrCreateWithoutCommentsInput { where: UserWhereUniqueInput! create: UserCreateWithoutCommentsInput! }
 
 input CommentAuthorUpdateRelationInput {
-  create: UserCreateWithoutCommentsInput
   connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutCommentsInput
-  update: UserUpdateWithoutCommentsInput
-  upsert: UserUpsertWithoutCommentsInput
 }
-
-input UserUpsertWithoutCommentsInput { create: UserCreateWithoutCommentsInput! update: UserUpdateWithoutCommentsInput! }
 
 input CommentParentCreateRelationInput @oneOf {
-  create: CommentCreateWithoutRepliesInput
   connect: CommentWhereUniqueInput
-  connectOrCreate: CommentConnectOrCreateWithoutRepliesInput
 }
-
-input CommentConnectOrCreateWithoutRepliesInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutRepliesInput! }
 
 input CommentParentUpdateRelationInput {
-  create: CommentCreateWithoutRepliesInput
   connect: CommentWhereUniqueInput
-  connectOrCreate: CommentConnectOrCreateWithoutRepliesInput
-  update: CommentUpdateWithoutRepliesInput
-  upsert: CommentUpsertWithoutRepliesInput
   disconnect: Boolean
-  delete: Boolean
 }
-
-input CommentUpsertWithoutRepliesInput { create: CommentCreateWithoutRepliesInput! update: CommentUpdateWithoutRepliesInput! }
-
-input CommentRepliesCreateRelationInput {
-  create: [CommentCreateWithoutParentInput!]
-  createMany: [CommentCreateWithoutParentInput!]
-  connect: [CommentWhereUniqueInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutParentInput!]
-}
-
-input CommentConnectOrCreateWithoutParentInput {
-  where: CommentWhereUniqueInput!
-  create: CommentCreateWithoutParentInput!
-}
-
-input CommentRepliesUpdateRelationInput {
-  create: [CommentCreateWithoutParentInput!]
-  createMany: [CommentCreateWithoutParentInput!]
-  connect: [CommentWhereUniqueInput!]
-  disconnect: [CommentWhereUniqueInput!]
-  set: [CommentWhereUniqueInput!]
-  delete: [CommentWhereUniqueInput!]
-  deleteMany: [CommentWhereInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutParentInput!]
-  update: [CommentUpdateWithWhereWithoutParentInput!]
-  updateMany: [CommentUpdateManyWithWhereWithoutParentInput!]
-  upsert: [CommentUpsertWithWhereWithoutParentInput!]
-}
-
-input CommentUpdateWithWhereWithoutParentInput { where: CommentWhereUniqueInput! data: CommentUpdateWithoutParentInput! }
-
-input CommentUpdateManyWithWhereWithoutParentInput { where: CommentWhereInput! data: CommentUpdateManyInput! }
-
-input CommentUpsertWithWhereWithoutParentInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutParentInput! update: CommentUpdateWithoutParentInput! }
 
 type Post {
   id: UUID
@@ -389,7 +324,6 @@ input PostCreateInput {
   visibility: Visibility
   topics: [String!]!
   comments: PostCommentsCreateRelationInput
-  postTags: PostPostTagsCreateRelationInput
 }
 
 input PostUpdateInput {
@@ -409,7 +343,6 @@ input PostUpdateInput {
   visibility: VisibilityUpdateOperationsInput
   topics: StringListUpdateOperationsInput
   comments: PostCommentsUpdateRelationInput
-  postTags: PostPostTagsUpdateRelationInput
 }
 
 input PostUpdateManyInput {
@@ -461,38 +394,6 @@ input CommentUpdateWithWhereWithoutPostInput { where: CommentWhereUniqueInput! d
 input CommentUpdateManyWithWhereWithoutPostInput { where: CommentWhereInput! data: CommentUpdateManyInput! }
 
 input CommentUpsertWithWhereWithoutPostInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutPostInput! update: CommentUpdateWithoutPostInput! }
-
-input PostPostTagsCreateRelationInput {
-  create: [PostTagCreateWithoutPostInput!]
-  createMany: [PostTagCreateWithoutPostInput!]
-  connect: [PostTagWhereUniqueInput!]
-  connectOrCreate: [PostTagConnectOrCreateWithoutPostInput!]
-}
-
-input PostTagConnectOrCreateWithoutPostInput {
-  where: PostTagWhereUniqueInput!
-  create: PostTagCreateWithoutPostInput!
-}
-
-input PostPostTagsUpdateRelationInput {
-  create: [PostTagCreateWithoutPostInput!]
-  createMany: [PostTagCreateWithoutPostInput!]
-  connect: [PostTagWhereUniqueInput!]
-  disconnect: [PostTagWhereUniqueInput!]
-  set: [PostTagWhereUniqueInput!]
-  delete: [PostTagWhereUniqueInput!]
-  deleteMany: [PostTagWhereInput!]
-  connectOrCreate: [PostTagConnectOrCreateWithoutPostInput!]
-  update: [PostTagUpdateWithWhereWithoutPostInput!]
-  updateMany: [PostTagUpdateManyWithWhereWithoutPostInput!]
-  upsert: [PostTagUpsertWithWhereWithoutPostInput!]
-}
-
-input PostTagUpdateWithWhereWithoutPostInput { where: PostTagWhereUniqueInput! data: PostTagUpdateWithoutPostInput! }
-
-input PostTagUpdateManyWithWhereWithoutPostInput { where: PostTagWhereInput! data: PostTagUpdateManyInput! }
-
-input PostTagUpsertWithWhereWithoutPostInput { where: PostTagWhereUniqueInput! create: PostTagCreateWithoutPostInput! update: PostTagUpdateWithoutPostInput! }
 
 type PostCountAggregate {
   budget: BigInt!
@@ -768,40 +669,20 @@ input PostTagUpdateManyInput {
 }
 
 input PostTagPostCreateRelationInput @oneOf {
-  create: PostCreateWithoutPostTagsInput
   connect: PostWhereUniqueInput
-  connectOrCreate: PostConnectOrCreateWithoutPostTagsInput
 }
-
-input PostConnectOrCreateWithoutPostTagsInput { where: PostWhereUniqueInput! create: PostCreateWithoutPostTagsInput! }
 
 input PostTagPostUpdateRelationInput {
-  create: PostCreateWithoutPostTagsInput
   connect: PostWhereUniqueInput
-  connectOrCreate: PostConnectOrCreateWithoutPostTagsInput
-  update: PostUpdateWithoutPostTagsInput
-  upsert: PostUpsertWithoutPostTagsInput
 }
-
-input PostUpsertWithoutPostTagsInput { create: PostCreateWithoutPostTagsInput! update: PostUpdateWithoutPostTagsInput! }
 
 input PostTagTagCreateRelationInput @oneOf {
-  create: TagCreateWithoutPostTagsInput
   connect: TagWhereUniqueInput
-  connectOrCreate: TagConnectOrCreateWithoutPostTagsInput
 }
-
-input TagConnectOrCreateWithoutPostTagsInput { where: TagWhereUniqueInput! create: TagCreateWithoutPostTagsInput! }
 
 input PostTagTagUpdateRelationInput {
-  create: TagCreateWithoutPostTagsInput
   connect: TagWhereUniqueInput
-  connectOrCreate: TagConnectOrCreateWithoutPostTagsInput
-  update: TagUpdateWithoutPostTagsInput
-  upsert: TagUpsertWithoutPostTagsInput
 }
-
-input TagUpsertWithoutPostTagsInput { create: TagCreateWithoutPostTagsInput! update: TagUpdateWithoutPostTagsInput! }
 
 type Tag {
   id: UUID
@@ -842,51 +723,17 @@ input TagWhereUniqueInput @oneOf {
 input TagCreateInput {
   id: UUID
   name: String!
-  postTags: TagPostTagsCreateRelationInput
 }
 
 input TagUpdateInput {
   id: UUIDUpdateOperationsInput
   name: StringUpdateOperationsInput
-  postTags: TagPostTagsUpdateRelationInput
 }
 
 input TagUpdateManyInput {
   id: UUIDUpdateOperationsInput
   name: StringUpdateOperationsInput
 }
-
-input TagPostTagsCreateRelationInput {
-  create: [PostTagCreateWithoutTagInput!]
-  createMany: [PostTagCreateWithoutTagInput!]
-  connect: [PostTagWhereUniqueInput!]
-  connectOrCreate: [PostTagConnectOrCreateWithoutTagInput!]
-}
-
-input PostTagConnectOrCreateWithoutTagInput {
-  where: PostTagWhereUniqueInput!
-  create: PostTagCreateWithoutTagInput!
-}
-
-input TagPostTagsUpdateRelationInput {
-  create: [PostTagCreateWithoutTagInput!]
-  createMany: [PostTagCreateWithoutTagInput!]
-  connect: [PostTagWhereUniqueInput!]
-  disconnect: [PostTagWhereUniqueInput!]
-  set: [PostTagWhereUniqueInput!]
-  delete: [PostTagWhereUniqueInput!]
-  deleteMany: [PostTagWhereInput!]
-  connectOrCreate: [PostTagConnectOrCreateWithoutTagInput!]
-  update: [PostTagUpdateWithWhereWithoutTagInput!]
-  updateMany: [PostTagUpdateManyWithWhereWithoutTagInput!]
-  upsert: [PostTagUpsertWithWhereWithoutTagInput!]
-}
-
-input PostTagUpdateWithWhereWithoutTagInput { where: PostTagWhereUniqueInput! data: PostTagUpdateWithoutTagInput! }
-
-input PostTagUpdateManyWithWhereWithoutTagInput { where: PostTagWhereInput! data: PostTagUpdateManyInput! }
-
-input PostTagUpsertWithWhereWithoutTagInput { where: PostTagWhereUniqueInput! create: PostTagCreateWithoutTagInput! update: PostTagUpdateWithoutTagInput! }
 
 type User {
   id: UUID
@@ -939,16 +786,12 @@ input UserCreateInput {
   id: UUID
   handle: String!
   email: String!
-  posts: UserPostsCreateRelationInput
-  comments: UserCommentsCreateRelationInput
 }
 
 input UserUpdateInput {
   id: UUIDUpdateOperationsInput
   handle: StringUpdateOperationsInput
   email: StringUpdateOperationsInput
-  posts: UserPostsUpdateRelationInput
-  comments: UserCommentsUpdateRelationInput
 }
 
 input UserUpdateManyInput {
@@ -956,70 +799,6 @@ input UserUpdateManyInput {
   handle: StringUpdateOperationsInput
   email: StringUpdateOperationsInput
 }
-
-input UserPostsCreateRelationInput {
-  create: [PostCreateWithoutAuthorInput!]
-  createMany: [PostCreateWithoutAuthorInput!]
-  connect: [PostWhereUniqueInput!]
-  connectOrCreate: [PostConnectOrCreateWithoutAuthorInput!]
-}
-
-input PostConnectOrCreateWithoutAuthorInput {
-  where: PostWhereUniqueInput!
-  create: PostCreateWithoutAuthorInput!
-}
-
-input UserPostsUpdateRelationInput {
-  create: [PostCreateWithoutAuthorInput!]
-  createMany: [PostCreateWithoutAuthorInput!]
-  connect: [PostWhereUniqueInput!]
-  disconnect: [PostWhereUniqueInput!]
-  set: [PostWhereUniqueInput!]
-  delete: [PostWhereUniqueInput!]
-  deleteMany: [PostWhereInput!]
-  connectOrCreate: [PostConnectOrCreateWithoutAuthorInput!]
-  update: [PostUpdateWithWhereWithoutAuthorInput!]
-  updateMany: [PostUpdateManyWithWhereWithoutAuthorInput!]
-  upsert: [PostUpsertWithWhereWithoutAuthorInput!]
-}
-
-input PostUpdateWithWhereWithoutAuthorInput { where: PostWhereUniqueInput! data: PostUpdateWithoutAuthorInput! }
-
-input PostUpdateManyWithWhereWithoutAuthorInput { where: PostWhereInput! data: PostUpdateManyInput! }
-
-input PostUpsertWithWhereWithoutAuthorInput { where: PostWhereUniqueInput! create: PostCreateWithoutAuthorInput! update: PostUpdateWithoutAuthorInput! }
-
-input UserCommentsCreateRelationInput {
-  create: [CommentCreateWithoutAuthorInput!]
-  createMany: [CommentCreateWithoutAuthorInput!]
-  connect: [CommentWhereUniqueInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutAuthorInput!]
-}
-
-input CommentConnectOrCreateWithoutAuthorInput {
-  where: CommentWhereUniqueInput!
-  create: CommentCreateWithoutAuthorInput!
-}
-
-input UserCommentsUpdateRelationInput {
-  create: [CommentCreateWithoutAuthorInput!]
-  createMany: [CommentCreateWithoutAuthorInput!]
-  connect: [CommentWhereUniqueInput!]
-  disconnect: [CommentWhereUniqueInput!]
-  set: [CommentWhereUniqueInput!]
-  delete: [CommentWhereUniqueInput!]
-  deleteMany: [CommentWhereInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutAuthorInput!]
-  update: [CommentUpdateWithWhereWithoutAuthorInput!]
-  updateMany: [CommentUpdateManyWithWhereWithoutAuthorInput!]
-  upsert: [CommentUpsertWithWhereWithoutAuthorInput!]
-}
-
-input CommentUpdateWithWhereWithoutAuthorInput { where: CommentWhereUniqueInput! data: CommentUpdateWithoutAuthorInput! }
-
-input CommentUpdateManyWithWhereWithoutAuthorInput { where: CommentWhereInput! data: CommentUpdateManyInput! }
-
-input CommentUpsertWithWhereWithoutAuthorInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutAuthorInput! update: CommentUpdateWithoutAuthorInput! }
 
 type VersionedNote {
   id: UUID
@@ -1068,52 +847,11 @@ input VersionedNoteConcurrencyExpectationInput {
   absent: Boolean
 }
 
-input CommentCreateWithoutAuthorInput {
-  id: UUID
-  body: String!
-  post: CommentPostCreateRelationInput!
-  parent: CommentParentCreateRelationInput
-  replies: CommentRepliesCreateRelationInput
-}
-
-input CommentCreateWithoutParentInput {
-  id: UUID
-  body: String!
-  post: CommentPostCreateRelationInput!
-  author: CommentAuthorCreateRelationInput!
-  replies: CommentRepliesCreateRelationInput
-}
-
 input CommentCreateWithoutPostInput {
   id: UUID
   body: String!
   author: CommentAuthorCreateRelationInput!
   parent: CommentParentCreateRelationInput
-  replies: CommentRepliesCreateRelationInput
-}
-
-input CommentCreateWithoutRepliesInput {
-  id: UUID
-  body: String!
-  post: CommentPostCreateRelationInput!
-  author: CommentAuthorCreateRelationInput!
-  parent: CommentParentCreateRelationInput
-}
-
-input CommentUpdateWithoutAuthorInput {
-  id: UUIDUpdateOperationsInput
-  body: StringUpdateOperationsInput
-  post: CommentPostUpdateRelationInput
-  parent: CommentParentUpdateRelationInput
-  replies: CommentRepliesUpdateRelationInput
-}
-
-input CommentUpdateWithoutParentInput {
-  id: UUIDUpdateOperationsInput
-  body: StringUpdateOperationsInput
-  post: CommentPostUpdateRelationInput
-  author: CommentAuthorUpdateRelationInput
-  replies: CommentRepliesUpdateRelationInput
 }
 
 input CommentUpdateWithoutPostInput {
@@ -1121,171 +859,6 @@ input CommentUpdateWithoutPostInput {
   body: StringUpdateOperationsInput
   author: CommentAuthorUpdateRelationInput
   parent: CommentParentUpdateRelationInput
-  replies: CommentRepliesUpdateRelationInput
-}
-
-input CommentUpdateWithoutRepliesInput {
-  id: UUIDUpdateOperationsInput
-  body: StringUpdateOperationsInput
-  post: CommentPostUpdateRelationInput
-  author: CommentAuthorUpdateRelationInput
-  parent: CommentParentUpdateRelationInput
-}
-
-input PostCreateWithoutAuthorInput {
-  id: UUID
-  title: String!
-  body: String!
-  published: Boolean
-  reactions: Int
-  priority: Int
-  views: BigInt
-  momentum: Float
-  rating: Float
-  budget: Decimal
-  liveDate: Date!
-  liveTime: Time!
-  metadata: JSON!
-  visibility: Visibility
-  topics: [String!]!
-  comments: PostCommentsCreateRelationInput
-  postTags: PostPostTagsCreateRelationInput
-}
-
-input PostCreateWithoutCommentsInput {
-  id: UUID
-  title: String!
-  body: String!
-  published: Boolean
-  reactions: Int
-  priority: Int
-  views: BigInt
-  momentum: Float
-  rating: Float
-  budget: Decimal
-  liveDate: Date!
-  liveTime: Time!
-  metadata: JSON!
-  visibility: Visibility
-  topics: [String!]!
-  postTags: PostPostTagsCreateRelationInput
-}
-
-input PostCreateWithoutPostTagsInput {
-  id: UUID
-  title: String!
-  body: String!
-  published: Boolean
-  reactions: Int
-  priority: Int
-  views: BigInt
-  momentum: Float
-  rating: Float
-  budget: Decimal
-  liveDate: Date!
-  liveTime: Time!
-  metadata: JSON!
-  visibility: Visibility
-  topics: [String!]!
-  comments: PostCommentsCreateRelationInput
-}
-
-input PostTagCreateWithoutPostInput {
-  tag: PostTagTagCreateRelationInput!
-}
-
-input PostTagCreateWithoutTagInput {
-  post: PostTagPostCreateRelationInput!
-}
-
-input PostTagUpdateWithoutPostInput {
-  tag: PostTagTagUpdateRelationInput
-}
-
-input PostTagUpdateWithoutTagInput {
-  post: PostTagPostUpdateRelationInput
-}
-
-input PostUpdateWithoutAuthorInput {
-  id: UUIDUpdateOperationsInput
-  title: StringUpdateOperationsInput
-  body: StringUpdateOperationsInput
-  published: BooleanUpdateOperationsInput
-  reactions: IntUpdateOperationsInput
-  priority: IntUpdateOperationsInput
-  views: BigIntUpdateOperationsInput
-  momentum: FloatUpdateOperationsInput
-  rating: FloatUpdateOperationsInput
-  budget: DecimalUpdateOperationsInput
-  liveDate: DateUpdateOperationsInput
-  liveTime: TimeUpdateOperationsInput
-  metadata: JSONUpdateOperationsInput
-  visibility: VisibilityUpdateOperationsInput
-  topics: StringListUpdateOperationsInput
-  comments: PostCommentsUpdateRelationInput
-  postTags: PostPostTagsUpdateRelationInput
-}
-
-input PostUpdateWithoutCommentsInput {
-  id: UUIDUpdateOperationsInput
-  title: StringUpdateOperationsInput
-  body: StringUpdateOperationsInput
-  published: BooleanUpdateOperationsInput
-  reactions: IntUpdateOperationsInput
-  priority: IntUpdateOperationsInput
-  views: BigIntUpdateOperationsInput
-  momentum: FloatUpdateOperationsInput
-  rating: FloatUpdateOperationsInput
-  budget: DecimalUpdateOperationsInput
-  liveDate: DateUpdateOperationsInput
-  liveTime: TimeUpdateOperationsInput
-  metadata: JSONUpdateOperationsInput
-  visibility: VisibilityUpdateOperationsInput
-  topics: StringListUpdateOperationsInput
-  postTags: PostPostTagsUpdateRelationInput
-}
-
-input PostUpdateWithoutPostTagsInput {
-  id: UUIDUpdateOperationsInput
-  title: StringUpdateOperationsInput
-  body: StringUpdateOperationsInput
-  published: BooleanUpdateOperationsInput
-  reactions: IntUpdateOperationsInput
-  priority: IntUpdateOperationsInput
-  views: BigIntUpdateOperationsInput
-  momentum: FloatUpdateOperationsInput
-  rating: FloatUpdateOperationsInput
-  budget: DecimalUpdateOperationsInput
-  liveDate: DateUpdateOperationsInput
-  liveTime: TimeUpdateOperationsInput
-  metadata: JSONUpdateOperationsInput
-  visibility: VisibilityUpdateOperationsInput
-  topics: StringListUpdateOperationsInput
-  comments: PostCommentsUpdateRelationInput
-}
-
-input TagCreateWithoutPostTagsInput {
-  id: UUID
-  name: String!
-}
-
-input TagUpdateWithoutPostTagsInput {
-  id: UUIDUpdateOperationsInput
-  name: StringUpdateOperationsInput
-}
-
-input UserCreateWithoutCommentsInput {
-  id: UUID
-  handle: String!
-  email: String!
-  posts: UserPostsCreateRelationInput
-}
-
-input UserUpdateWithoutCommentsInput {
-  id: UUIDUpdateOperationsInput
-  handle: StringUpdateOperationsInput
-  email: StringUpdateOperationsInput
-  posts: UserPostsUpdateRelationInput
 }
 
 input CommentListRelationFilter {

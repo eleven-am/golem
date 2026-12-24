@@ -191,6 +191,22 @@ func (c *compiler) extractRoot(pkg *load.Package) *ir.RawSchemaDecl {
 			seenWithoutGraphQL = true
 			root.WithoutGraphQL = true
 
+		case "NestedWrites":
+			if typeArgument != nil || len(call.Args) != 2 || !isIdent(call.Args[0], parameter) {
+				c.error(pkg, "P5_SCHEMA_NESTED_WRITES_CALL", "NestedWrites requires the schema parameter and one golem nested write level constant", call)
+				continue
+			}
+			level, ok := nestedWriteLevelConstant(call.Args[1], golemAlias)
+			if !ok {
+				c.error(pkg, "P5_SCHEMA_NESTED_WRITES_LEVEL", "NestedWrites accepts only golem.NestedNone, golem.NestedConnect or golem.NestedWrite", call.Args[1])
+				continue
+			}
+			if root.NestedWrites != "" {
+				c.error(pkg, "P5_SCHEMA_NESTED_WRITES_DUPLICATE", "NestedWrites may be declared once", call)
+				continue
+			}
+			root.NestedWrites = level
+
 		case "WithDataIncarnation":
 			if typeArgument != nil || len(call.Args) != 1 || !isIdent(call.Args[0], parameter) {
 				c.error(pkg, "P12_DATA_INCARNATION_CALL", "WithDataIncarnation requires exactly the schema parameter", call)
@@ -311,6 +327,14 @@ func providerConstant(expression ast.Expr, golemAlias string) (ir.Provider, bool
 	default:
 		return "", false
 	}
+}
+
+func nestedWriteLevelConstant(expression ast.Expr, golemAlias string) (ir.NestedWriteLevel, bool) {
+	selector, ok := expression.(*ast.SelectorExpr)
+	if !ok || !isIdent(selector.X, golemAlias) {
+		return "", false
+	}
+	return ir.NestedWriteLevelConstant(selector.Sel.Name)
 }
 
 func isIdent(expression ast.Expr, name string) bool {

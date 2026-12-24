@@ -44,9 +44,12 @@ type ModelPatch struct {
 	Hidden                bool
 	IndexSearchDisabled   bool
 	HookOwnedCreateFields []ir.FieldID
-	Subscriptions         *bool
-	DeleteSnapshot        *[]ir.FieldID
-	Span                  ir.SourceSpan
+	// NestedWrites is the model's GraphQLNestedWrites level; nil when the
+	// model does not declare one.
+	NestedWrites   *ir.NestedWriteLevel
+	Subscriptions  *bool
+	DeleteSnapshot *[]ir.FieldID
+	Span           ir.SourceSpan
 }
 
 func Operations() []ir.Operation { return append([]ir.Operation(nil), ordinaryOperations...) }

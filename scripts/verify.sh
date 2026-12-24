@@ -33,7 +33,7 @@ RACE_PACKAGES=(
 	./internal/event/outbox ./internal/event/cdc ./internal/queue/worker ./internal/subscription ./identity/isis/...
 )
 RACE_SKIP_TESTS="^(TestBatchChunkMagnitudeAndPerParentPagingSQLite|Test.*FixtureRegeneratesByteIdentically|TestP5GeneratedExtensionFixtureBuildsFromCleanSourceThenRepeatsIdentically|TestP6GeneratedArtifactsAreByteIdenticalAcrossShuffleAndRepeat)$"
-RACE_SKIP_COUNT=11
+RACE_SKIP_COUNT=12
 GATE_PACKAGES=(./internal/tooling/migration/workflow ./internal/physical ./observe)
 GENERATION_PACKAGES=(./internal/tooling/gotoolchain ./internal/tooling/graphql/codegen)
 GATE_GOLDEN_TEST="TestInspectSocialGoldenAndDeterminism"

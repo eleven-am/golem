@@ -45,6 +45,9 @@ type Result struct {
 	ModuleDir           string                     `json:"-"`
 	GraphQL             bool                       `json:"-"`
 	Diagnostics         []ir.Diagnostic            `json:"diagnostics"`
+	// NestedWriteSources records which declaration decided each relation
+	// field's nested write level; set only on a successful compile.
+	NestedWriteSources map[ir.FieldID]resolve.LevelSource `json:"-"`
 }
 
 // Compile runs the accepted P1 passes using one generation-unit ID registry.
@@ -112,6 +115,7 @@ func compileWithMethods(ctx context.Context, raw ir.RawDeclIR, metadata []schema
 func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []schema.PackageMetadata, dir string, surfaceFrom *ir.CompilationIR, buildFlags []string) (Result, *ir.CompilationIR) {
 	resolved := resolve.Base(raw)
 	diagnostics := append([]ir.Diagnostic(nil), resolved.Diagnostics...)
+	var nestedWriteSources map[ir.FieldID]resolve.LevelSource
 	shapes := relation.Result{}
 	if !hasErrors(diagnostics) {
 		shapes = relation.Prelink(raw, resolved.Compilation.Model, resolved.IDs)
@@ -140,7 +144,7 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 		bootstrap, bootstrapDiagnostics := methodBootstrap(raw, resolved.Compilation, specs, surfaceFrom)
 		diagnostics = append(diagnostics, bootstrapDiagnostics...)
 		if hasErrors(diagnostics) {
-			return finishWithMetadata(raw, resolved.Compilation, diagnostics, specs, modulePath, moduleDir), nil
+			return finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir), nil
 		}
 		beforeInterpretation = append([]ir.Diagnostic(nil), diagnostics...)
 		interpreted = interpretMethods(ctx, methods.Config{Dir: dir, ModulePath: modulePath, Compilation: resolved.Compilation, Packages: specs, Bootstrap: bootstrap, Registry: schemaexpr.NewRegistry(), IDRegistry: resolved.IDs, TolerateTypeErrors: surfaceFrom == nil, BuildFlags: buildFlags})
@@ -186,6 +190,11 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 		diagnostics = append(diagnostics, graphqlcontract.Normalize(&resolved.Compilation, interpreted.GraphQLModels)...)
 	}
 	if !hasErrors(diagnostics) {
+		var nestedDiagnostics []ir.Diagnostic
+		nestedWriteSources, nestedDiagnostics = resolve.NestedWrites(raw, &resolved.Compilation, modelNestedWriteLevels(interpreted.GraphQLModels))
+		diagnostics = append(diagnostics, nestedDiagnostics...)
+	}
+	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, scopecontract.Normalize(&resolved.Compilation, interpreted.ScopeTemplates)...)
 	}
 	if !hasErrors(diagnostics) {
@@ -215,15 +224,15 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 	}
 	if len(typeErrors) != 0 {
 		if hasErrors(diagnostics) {
-			return finishWithMetadata(raw, resolved.Compilation, diagnostics, specs, modulePath, moduleDir), nil
+			return finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir), nil
 		}
 		finished := finish(raw, resolved.Compilation, diagnostics)
 		if finished.Compilation == nil {
-			return finishWithMetadata(raw, resolved.Compilation, finished.Diagnostics, specs, modulePath, moduleDir), nil
+			return finishWithMetadata(raw, resolved.Compilation, finished.Diagnostics, nestedWriteSources, specs, modulePath, moduleDir), nil
 		}
-		return finishWithMetadata(raw, resolved.Compilation, append(beforeInterpretation, typeErrors...), specs, modulePath, moduleDir), finished.Compilation
+		return finishWithMetadata(raw, resolved.Compilation, append(beforeInterpretation, typeErrors...), nestedWriteSources, specs, modulePath, moduleDir), finished.Compilation
 	}
-	return finishWithMetadata(raw, resolved.Compilation, diagnostics, specs, modulePath, moduleDir), nil
+	return finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir), nil
 }
 
 func methodBootstrap(raw ir.RawDeclIR, compilation ir.CompilationIR, specs []modelcodegen.PackageSpec, surfaceFrom *ir.CompilationIR) (modelcodegen.Result, []ir.Diagnostic) {
@@ -307,9 +316,10 @@ func packageSpec(specs []modelcodegen.PackageSpec, importPath string) (modelcode
 	return modelcodegen.PackageSpec{}, false
 }
 
-func finishWithMetadata(raw ir.RawDeclIR, compilation ir.CompilationIR, diagnostics []ir.Diagnostic, specs []modelcodegen.PackageSpec, modulePath, moduleDir string) Result {
+func finishWithMetadata(raw ir.RawDeclIR, compilation ir.CompilationIR, diagnostics []ir.Diagnostic, nestedWriteSources map[ir.FieldID]resolve.LevelSource, specs []modelcodegen.PackageSpec, modulePath, moduleDir string) Result {
 	result := finish(raw, compilation, diagnostics)
 	if result.Compilation != nil {
+		result.NestedWriteSources = nestedWriteSources
 		result.Packages = append([]modelcodegen.PackageSpec(nil), specs...)
 		result.ModulePath = modulePath
 		result.ModuleDir = moduleDir
@@ -338,6 +348,7 @@ func CompileRawWithPrevious(raw ir.RawDeclIR, previous *ir.ModelIR) Result {
 	raw = prepared
 	resolved := resolve.Base(raw)
 	diagnostics := append([]ir.Diagnostic(nil), resolved.Diagnostics...)
+	var nestedWriteSources map[ir.FieldID]resolve.LevelSource
 	if !hasErrors(diagnostics) {
 		keys := keyindex.Link(raw, resolved.Compilation, nil, resolved.IDs)
 		diagnostics = append(diagnostics, keys.Diagnostics...)
@@ -357,6 +368,11 @@ func CompileRawWithPrevious(raw ir.RawDeclIR, previous *ir.ModelIR) Result {
 	}
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, graphqlcontract.Normalize(&resolved.Compilation, nil)...)
+	}
+	if !hasErrors(diagnostics) {
+		var nestedDiagnostics []ir.Diagnostic
+		nestedWriteSources, nestedDiagnostics = resolve.NestedWrites(raw, &resolved.Compilation, nil)
+		diagnostics = append(diagnostics, nestedDiagnostics...)
 	}
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, rowversion.Apply(&resolved.Compilation)...)
@@ -388,7 +404,7 @@ func CompileRawWithPrevious(raw ir.RawDeclIR, previous *ir.ModelIR) Result {
 	if err != nil {
 		return Result{Diagnostics: []ir.Diagnostic{ir.NewError("P1_CONTRACT_FINGERPRINT_FAILED", err.Error(), raw.Root.Span)}}
 	}
-	return Result{Compilation: &compilation, ModelFingerprint: modelFingerprint, ContractFingerprint: contractFingerprint, GraphQL: !raw.Root.WithoutGraphQL, Diagnostics: []ir.Diagnostic{}}
+	return Result{Compilation: &compilation, ModelFingerprint: modelFingerprint, ContractFingerprint: contractFingerprint, GraphQL: !raw.Root.WithoutGraphQL, Diagnostics: []ir.Diagnostic{}, NestedWriteSources: nestedWriteSources}
 }
 
 func finish(raw ir.RawDeclIR, compilation ir.CompilationIR, diagnostics []ir.Diagnostic) Result {
@@ -599,8 +615,19 @@ func canonicalCompilation(compilation ir.CompilationIR) (ir.CompilationIR, error
 	return result, nil
 }
 
+func modelNestedWriteLevels(patches []graphqlcontract.ModelPatch) map[ir.ModelID]ir.NestedWriteLevel {
+	levels := map[ir.ModelID]ir.NestedWriteLevel{}
+	for _, patch := range patches {
+		if patch.NestedWrites != nil {
+			levels[patch.ModelID] = *patch.NestedWrites
+		}
+	}
+	return levels
+}
+
 func validateComplete(compilation ir.CompilationIR) []ir.Diagnostic {
 	diagnostics := compilerconcurrency.ValidateAgreement(compilation)
+	diagnostics = append(diagnostics, resolve.ValidateNestedWrites(compilation)...)
 	if err := ir.ValidateDataIncarnation(compilation); err != nil {
 		diagnostics = append(diagnostics, ir.NewError("P12_DATA_INCARNATION_CONTRACT", err.Error(), ir.SourceSpan{}))
 	}

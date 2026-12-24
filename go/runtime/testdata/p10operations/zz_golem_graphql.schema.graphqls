@@ -96,22 +96,12 @@ input InviteUpdateManyInput {
 }
 
 input InviteTeamCreateRelationInput @oneOf {
-  create: TeamCreateWithoutInvitesInput
   connect: TeamWhereUniqueInput
-  connectOrCreate: TeamConnectOrCreateWithoutInvitesInput
 }
-
-input TeamConnectOrCreateWithoutInvitesInput { where: TeamWhereUniqueInput! create: TeamCreateWithoutInvitesInput! }
 
 input InviteTeamUpdateRelationInput {
-  create: TeamCreateWithoutInvitesInput
   connect: TeamWhereUniqueInput
-  connectOrCreate: TeamConnectOrCreateWithoutInvitesInput
-  update: TeamUpdateWithoutInvitesInput
-  upsert: TeamUpsertWithoutInvitesInput
 }
-
-input TeamUpsertWithoutInvitesInput { create: TeamCreateWithoutInvitesInput! update: TeamUpdateWithoutInvitesInput! }
 
 type Team {
   id: UUID
@@ -157,74 +147,14 @@ input TeamWhereUniqueInput @oneOf {
 input TeamCreateInput {
   id: UUID!
   owner: String!
-  invites: TeamInvitesCreateRelationInput
 }
 
 input TeamUpdateInput {
   id: UUIDUpdateOperationsInput
   owner: StringUpdateOperationsInput
-  invites: TeamInvitesUpdateRelationInput
 }
 
 input TeamUpdateManyInput {
-  id: UUIDUpdateOperationsInput
-  owner: StringUpdateOperationsInput
-}
-
-input TeamInvitesCreateRelationInput {
-  create: [InviteCreateWithoutTeamInput!]
-  createMany: [InviteCreateWithoutTeamInput!]
-  connect: [InviteWhereUniqueInput!]
-  connectOrCreate: [InviteConnectOrCreateWithoutTeamInput!]
-}
-
-input InviteConnectOrCreateWithoutTeamInput {
-  where: InviteWhereUniqueInput!
-  create: InviteCreateWithoutTeamInput!
-}
-
-input TeamInvitesUpdateRelationInput {
-  create: [InviteCreateWithoutTeamInput!]
-  createMany: [InviteCreateWithoutTeamInput!]
-  connect: [InviteWhereUniqueInput!]
-  disconnect: [InviteWhereUniqueInput!]
-  set: [InviteWhereUniqueInput!]
-  delete: [InviteWhereUniqueInput!]
-  deleteMany: [InviteWhereInput!]
-  connectOrCreate: [InviteConnectOrCreateWithoutTeamInput!]
-  update: [InviteUpdateWithWhereWithoutTeamInput!]
-  updateMany: [InviteUpdateManyWithWhereWithoutTeamInput!]
-  upsert: [InviteUpsertWithWhereWithoutTeamInput!]
-}
-
-input InviteUpdateWithWhereWithoutTeamInput { where: InviteWhereUniqueInput! data: InviteUpdateWithoutTeamInput! }
-
-input InviteUpdateManyWithWhereWithoutTeamInput { where: InviteWhereInput! data: InviteUpdateManyInput! }
-
-input InviteUpsertWithWhereWithoutTeamInput { where: InviteWhereUniqueInput! create: InviteCreateWithoutTeamInput! update: InviteUpdateWithoutTeamInput! }
-
-input InviteCreateWithoutTeamInput {
-  id: UUID!
-  owner: String!
-  email: String!
-  status: String!
-  note: String
-}
-
-input InviteUpdateWithoutTeamInput {
-  id: UUIDUpdateOperationsInput
-  owner: StringUpdateOperationsInput
-  email: StringUpdateOperationsInput
-  status: StringUpdateOperationsInput
-  note: NullableStringUpdateOperationsInput
-}
-
-input TeamCreateWithoutInvitesInput {
-  id: UUID!
-  owner: String!
-}
-
-input TeamUpdateWithoutInvitesInput {
   id: UUIDUpdateOperationsInput
   owner: StringUpdateOperationsInput
 }

@@ -24,7 +24,7 @@ var (
 		"updated": true, "readonly": true, "writeonly": true, "immutable": true, "system": true,
 		"hidden": true, "internal": true, "graphql": true, "renameFrom": true,
 		"relation": true, "name": true, "fields": true, "references": true,
-		"through": true, "source": true, "target": true,
+		"through": true, "source": true, "target": true, "nested": true,
 	}
 )
 
@@ -365,6 +365,16 @@ func (c *compiler) validateFieldAttributes(pkg *load.Package, field *ast.Field, 
 		case "relation":
 			if !attr.HasValue || !validRelationKind(attr.Value) {
 				c.error(pkg, "P1_GOLEM_TAG_RELATION", "relation must be belongs_to, has_one, has_many, or many_to_many", field)
+			}
+		case "nested":
+			if _, valid := ir.ParseNestedWriteLevel(attr.Value); !attr.HasValue || !valid {
+				c.error(pkg, "P1_GOLEM_TAG_NESTED_VALUE", "nested must be none, connect, or write", field)
+			}
+			if !hasAttribute(attrs, "relation") {
+				c.error(pkg, "P1_GOLEM_TAG_NESTED_SCALAR", "nested is a relation field option and cannot be declared on a scalar field", field)
+			}
+			if hasAttribute(attrs, "hidden") || hasAttribute(attrs, "readonly") {
+				c.error(pkg, "P1_GOLEM_TAG_NESTED_MODE_CONFLICT", "nested cannot be combined with hidden or readonly, which already refuse every nested write", field)
 			}
 		case "type", "default":
 			if !attr.HasValue {

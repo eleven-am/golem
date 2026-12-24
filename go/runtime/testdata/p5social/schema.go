@@ -14,6 +14,7 @@ type Actor struct {
 
 func DefineSchema(schema *golem.Schema) {
 	golem.SchemaName(schema, "p5_generated_social")
+	golem.NestedWrites(schema, golem.NestedWrite)
 	golem.Actor[Actor](schema)
 	golem.Model[User](schema)
 	golem.Model[Post](schema)
