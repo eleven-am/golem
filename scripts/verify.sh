@@ -35,6 +35,7 @@ RACE_PACKAGES=(
 RACE_SKIP_TESTS="^(TestBatchChunkMagnitudeAndPerParentPagingSQLite|Test.*FixtureRegeneratesByteIdentically|TestP5GeneratedExtensionFixtureBuildsFromCleanSourceThenRepeatsIdentically|TestP6GeneratedArtifactsAreByteIdenticalAcrossShuffleAndRepeat)$"
 RACE_SKIP_COUNT=11
 GATE_PACKAGES=(./internal/tooling/migration/workflow ./internal/physical ./observe)
+GENERATION_PACKAGES=(./internal/tooling/gotoolchain ./internal/tooling/graphql/codegen)
 GATE_GOLDEN_TEST="TestInspectSocialGoldenAndDeterminism"
 GATE_IDENTITY_TESTS="TestP5GeneratedExtensionFixtureRegeneratesByteIdentically|TestP5GeneratedSocialFixtureRegeneratesByteIdentically|TestP6GeneratedMetricsFixtureRegeneratesByteIdentically|TestP6GeneratedArtifactsAreByteIdenticalAcrossShuffleAndRepeat"
 
@@ -364,20 +365,44 @@ format() {
 	}
 }
 
+check_example() {
+	(cd "$GO_DIR/examples/$1" && "$2" check \
+		--schema "./$1" --app-out "./$1" --migrations migrations)
+}
+
+check_example_with_toolchain_cli() {
+	local toolchain binary
+	toolchain="$(sed -n 's/^toolchain //p' "$GO_DIR/go.mod")"
+	binary="$GO_DIR/bin/golem-$toolchain"
+	(cd "$GO_DIR/cmd/golem" && GOWORK="$ROOT/go.work" GOTOOLCHAIN="$toolchain" \
+		"$GO" build -trimpath -o "$binary" .) || return 1
+	check_example "$1" "$binary"
+}
+
+generated_fixtures() {
+	go_test_matching 1 "$GATE_GOLDEN_TEST" ./cmd/golem || return 1
+	go_test_matching 4 "$GATE_IDENTITY_TESTS" ./runtime
+}
+
 gate() {
-	local social="$GO_DIR/examples/social" kernel="$GO_DIR/examples/kernel"
 	make -C "$ROOT" --no-print-directory GO="$GO" go-build || return 1
-	(cd "$social" && "$GO_DIR/bin/golem" check \
-		--schema ./social --app-out ./social --migrations migrations) || return 1
+	check_example social "$GO_DIR/bin/golem" || return 1
 	workspace_go vet ./examples/social/... || return 1
 	go_test -p=1 -count=1 -timeout=30m ./examples/social/... || return 1
-	(cd "$kernel" && "$GO_DIR/bin/golem" check \
-		--schema ./kernel --app-out ./kernel --migrations migrations) || return 1
+	check_example kernel "$GO_DIR/bin/golem" || return 1
 	workspace_go vet ./examples/kernel/... || return 1
 	go_test -p=1 -count=1 -timeout=30m ./examples/kernel/... || return 1
-	go_test_matching 1 "$GATE_GOLDEN_TEST" ./cmd/golem || return 1
-	go_test_matching 4 "$GATE_IDENTITY_TESTS" ./runtime || return 1
+	generated_fixtures || return 1
 	go_test -count=1 "${GATE_PACKAGES[@]}"
+}
+
+generation_identity() {
+	make -C "$ROOT" --no-print-directory GO="$GO" go-build || return 1
+	check_example social "$GO_DIR/bin/golem" || return 1
+	check_example kernel "$GO_DIR/bin/golem" || return 1
+	check_example_with_toolchain_cli social || return 1
+	generated_fixtures || return 1
+	go_test -count=1 "${GENERATION_PACKAGES[@]}"
 }
 
 database_free() {
@@ -401,6 +426,7 @@ run() {
 		;;
 	writer4-database) with_private_postgresql with_writer4 writer4_database_acceptance ;;
 	writer4-client) writer4_client_acceptance ;;
+	generation-identity) generation_identity ;;
 	compatibility) with_private_postgresql go_test_serial ./compatibility ;;
 	oracle-mutation-and-load) go_test_serial "${ORACLE_MUTATION_AND_LOAD[@]}" ;;
 	oracle-failure-and-event)
@@ -421,7 +447,7 @@ run() {
 		;;
 	vulncheck) workspace_go run "$GOVULNCHECK" ./... ./provider/sqlite/... ./provider/postgresql/... ./cmd/golem/... ./internal/tooling/... ./identity/isis/... ;;
 	*)
-		echo "unknown step: $1 (steps: ${STEPS[*]}; explicit actions: cache-nats cache-compatibility compatibility writer4-database writer4-client)" >&2
+		echo "unknown step: $1 (steps: ${STEPS[*]}; explicit actions: cache-nats cache-compatibility compatibility generation-identity writer4-database writer4-client)" >&2
 		return 2
 		;;
 	esac

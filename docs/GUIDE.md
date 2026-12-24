@@ -15,6 +15,23 @@ go install github.com/eleven-am/golem/go/cmd/golem@v0.11.5
 go get github.com/eleven-am/golem/go@v0.11.5
 ```
 
+`golem` runs the `go` command of the Go release it was built with, which must be
+Go 1.26 or Go 1.27. When the `go` first in `PATH` is another release, golem uses
+the matching toolchain if it is already installed, as `go1.x.y` in `PATH` or in
+the module cache. It never downloads one: otherwise it stops with an error that
+names the release and the two remedies, installing that toolchain or rebuilding
+golem with the `go` in `PATH`. A `toolchain` line in `go.mod` or `go.work` does
+not change which release golem runs, so a `go` line in your `go.mod` or
+`go.work`, or in a module you require, that is newer than golem's release fails
+with the `go` command's `requires go >=` error: build golem with a release at
+least that new. Generated files are byte-identical under every supported
+release, so developers and CI may use different ones.
+
+Generation needs the network only when your module's own build does. gqlgen's
+bind packages load at the module versions your application selects and are
+verified against its `go.sum`; when one cannot load, the error is the `go`
+command's own.
+
 Add the provider the application opens at the same version: `provider/sqlite`,
 `provider/postgresql`, or both. The [quickstart](#quickstart) installs SQLite;
 the [provider-module upgrade notes](#upgrading-provider-modules) cover existing applications.
@@ -4227,6 +4244,10 @@ a refused mutation has no effect.
 |---|---|
 | `P1_BINDING_POLICY_REQUIRED` | an exposed model has no `DefinePolicy` |
 | `generated applications require a reviewed non-empty migration history` | `generate` ran before `migration new` |
+| `golem is built with go1.x.y, which the go command in PATH cannot find installed` | the CLI and the `go` in `PATH` are different Go releases and the CLI's is not installed; run `GOTOOLCHAIN=go1.x.y go version` once to install it, or reinstall the CLI with the `go` in `PATH` |
+| `golem is built with go1.x.y, but the go command in PATH answers for go1.a.b` | the `go` first in `PATH` does not select toolchains, because it predates Go 1.21 or wraps a fixed release; put a newer `go` first in `PATH`, or reinstall the CLI with that `go` |
+| `requires go >= 1.x.y (running go 1.a.b; GOTOOLCHAIN=local)` | a `go` line in your module, workspace or a required module is newer than the Go release golem is built with, and golem never switches toolchains; reinstall the CLI with Go 1.x.y or newer |
+| `golem is built with "go1.x.y X:…", which is not a Go release` | the CLI was built with a development or experiment toolchain; reinstall it with a released Go 1.26 or Go 1.27 |
 | `CONFLICT: mutation conflicted` | a unique constraint rejected the write, or on PostgreSQL a concurrent write touched the same rows, which a retry resolves |
 | `FORBIDDEN: operation is not granted` | the caller's policy grants no update, delete or create on the model at all (see [Write rules](#application-write-rules)) |
 | `LIMIT_EXCEEDED: request exceeds the touched_rows limit of 1000` | a write, with its cascades, touches more rows than `MutationLimits.MaxTouchedRows` |

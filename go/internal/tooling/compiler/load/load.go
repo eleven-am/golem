@@ -12,10 +12,11 @@ import (
 	"go/scanner"
 	"go/token"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
 )
 
 // Config selects exactly one package.
@@ -75,11 +76,11 @@ func PackageSyntax(ctx context.Context, config Config) (*Package, []Error) {
 	if pattern == "" {
 		pattern = "."
 	}
-	cmd := exec.CommandContext(ctx, "go", "list", "-e", "-json", pattern)
-	cmd.Dir = config.Dir
-	if len(config.Env) != 0 {
-		cmd.Env = append(os.Environ(), config.Env...)
+	cmd, err := gotoolchain.Command(ctx, config.Env, "list", "-e", "-json", pattern)
+	if err != nil {
+		return nil, []Error{{Code: "P1_LOAD_GO_LIST", Text: err.Error()}}
 	}
+	cmd.Dir = config.Dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

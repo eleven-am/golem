@@ -53,7 +53,7 @@ func TestExecutableKeyCoversEveryGQLGenInputAndIgnoresTheStamp(t *testing.T) {
 	writeTreeFile(t, tree, "graphql/object.go", "package graphql\n\ntype PreparedObject struct{}\n")
 	moduleDir := t.TempDir()
 	base := Request{SDL: "type Query { ok: String }", GraphQLImportPath: "example.test/framework/graphql", Env: []string{"GOWORK=off"}, GenerationDigest: "one", GeneratorVersion: "one", TemplateABIVersion: "one"}
-	module := privateModule{source: []byte("module golem.invalid/gqlgentmp\n"), directory: tree}
+	module := privateModule{source: []byte("module golem.invalid/gqlgentmp\n"), directories: []string{tree}}
 	key := func(request Request, moduleDir string, module privateModule) [32]byte {
 		t.Helper()
 		value, err := executableKey(request, moduleDir, module)
@@ -94,7 +94,13 @@ func TestExecutableKeyCoversEveryGQLGenInputAndIgnoresTheStamp(t *testing.T) {
 		{"private module", func(_ *Request, _ *string, module *privateModule) {
 			module.source = []byte("module golem.invalid/gqlgentmp\n\nrequire example.test/framework v1.0.0\n")
 		}},
-		{"source directory", func(_ *Request, _ *string, module *privateModule) { module.directory = t.TempDir() }},
+		{"private module sums", func(_ *Request, _ *string, module *privateModule) {
+			module.sums = []byte("example.test/framework v1.0.0 h1:changed\n")
+		}},
+		{"source directory", func(_ *Request, _ *string, module *privateModule) { module.directories = []string{t.TempDir()} }},
+		{"additional source directory", func(_ *Request, _ *string, module *privateModule) {
+			module.directories = []string{tree, t.TempDir()}
+		}},
 	}
 	for _, test := range requestChanges {
 		request, directory, changed := base, moduleDir, module

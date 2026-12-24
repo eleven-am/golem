@@ -8,7 +8,6 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
-	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
+	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -86,9 +86,9 @@ func discoverAndEmit(ctx context.Context, request DiscoveryRequest) Result {
 		}
 		return parser.ParseFile(fset, filename, source, parser.ParseComments|parser.AllErrors)
 	}
-	environment := request.Env
-	if len(environment) != 0 {
-		environment = append(os.Environ(), environment...)
+	environment, err := gotoolchain.PinnedEnvironment(request.Env)
+	if err != nil {
+		return Result{Diagnostics: []ir.Diagnostic{ir.NewError("P1_BINDING_LOAD", err.Error(), ir.SourceSpan{})}}
 	}
 	mode := packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports | packages.NeedDeps | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedTypesSizes | packages.NeedModule
 	loaded, loadErr := packages.Load(&packages.Config{Context: ctx, Dir: request.Dir, Env: environment, Mode: mode, Overlay: overlay, ParseFile: parseFile, BuildFlags: request.BuildFlags}, patterns...)
