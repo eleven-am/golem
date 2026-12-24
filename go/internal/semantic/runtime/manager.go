@@ -1277,6 +1277,7 @@ func (manager *Manager) reconcile(ctx context.Context, index Index, span *observ
 
 type embedPass struct {
 	table       physical.PhysicalTable
+	unreachable bool
 	deferred    error
 	consecutive int
 	pending     int
@@ -1443,11 +1444,11 @@ func (manager *Manager) isolateRefusedBatches(ctx context.Context, index Index, 
 
 // embedDirty embeds dirty in batches the provider accepts, storing what it
 // returns and deferring or quarantining the rest. After semanticOutageBatches
-// consecutive failed calls it stops calling the provider for the rest of the
-// pass, unless the pass has not probed yet and a fresh liveness probe shows the
-// provider still answers: then the failures belong to those batches, the count
-// starts again, and the records behind them go on. A pass probes once, so a
-// provider that fails again is cut off after another semanticOutageBatches.
+// consecutive failed calls it runs a fresh liveness probe. While probes show
+// the provider answering, the failures belong to those batches, the count
+// starts again and the records behind them go on, so a pass spends at most one
+// probe per semanticOutageBatches failed batches. The first probe that finds
+// no answer stops the pass's calls to the provider.
 func (manager *Manager) embedDirty(ctx context.Context, index Index, fingerprint string, dirty []sourceRecord, pass *embedPass) error {
 	maximum := index.Specification.MaximumBatch()
 	for offset := 0; offset < len(dirty); offset += maximum {
@@ -1475,14 +1476,14 @@ func (manager *Manager) embedDirty(ctx context.Context, index Index, fingerprint
 			continue
 		}
 		if pass.consecutive >= semanticOutageBatches {
-			proven := false
-			if !pass.probed {
-				var err error
-				if proven, err = manager.probeLiveness(ctx, index, pass); err != nil {
+			if !pass.unreachable {
+				proven, err := manager.probeLiveness(ctx, index, pass)
+				if err != nil {
 					return err
 				}
+				pass.unreachable = !proven
 			}
-			if !proven {
+			if pass.unreachable {
 				pass.pending += len(batch)
 				continue
 			}
@@ -1595,8 +1596,8 @@ func (manager *Manager) proveLiveness(ctx context.Context, index Index, pass *em
 	return manager.probeLiveness(ctx, index, pass)
 }
 
-// probeLiveness runs the pass's single liveness probe, whatever succeeded
-// before it, loading candidates first when the pass has none. It reports
+// probeLiveness runs a fresh liveness probe, whatever succeeded before it,
+// loading candidates first when the pass has none. It reports
 // whether a candidate answered, which also marks the pass succeeded; an error
 // loading candidates is returned.
 func (manager *Manager) probeLiveness(ctx context.Context, index Index, pass *embedPass) (bool, error) {

@@ -31,11 +31,11 @@ func (provider *slowBatchProvider) Embed(ctx context.Context, inputs []embedding
 func TestSemanticDrainProgressesPastBatchesTheProviderKeepsReportingUnavailable(t *testing.T) {
 	ctx := context.Background()
 	fixture := newDrainFixture(t)
-	ids := make([]string, 0, 32)
-	for ordinal := range 32 {
+	ids := make([]string, 0, 80)
+	for ordinal := range 80 {
 		id := fmt.Sprintf("p%02d", ordinal)
 		title := "gamma " + id
-		if ordinal < 16 {
+		if ordinal < 48 {
 			title = "slow " + id
 		}
 		if _, err := fixture.db.Exec(`INSERT INTO "posts" (id,title) VALUES (?,?)`, id, title); err != nil {
@@ -50,12 +50,12 @@ func TestSemanticDrainProgressesPastBatchesTheProviderKeepsReportingUnavailable(
 			t.Fatalf("pass %d error=%v, want the unavailable batches deferred", pass, err)
 		}
 	}
-	for _, id := range ids[16:] {
+	for _, id := range ids[48:] {
 		if status := fixture.status(t, id); status != "ready" {
 			t.Fatalf("record %q behind the unavailable batches status=%q: they stalled the index", id, status)
 		}
 	}
-	for _, id := range ids[:16] {
+	for _, id := range ids[:48] {
 		if status, code, _ := fixture.failure(t, id); status != "pending" || code.Valid {
 			t.Fatalf("unavailable record %q status=%q error_code=%#v, want it still pending", id, status, code)
 		}
