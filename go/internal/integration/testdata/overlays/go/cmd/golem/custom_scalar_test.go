@@ -10,7 +10,7 @@ import (
 
 func TestCustomScalarInspectCheckAndDoctor(t *testing.T) {
 	module := writeSocialModule(t, false)
-	schema, err := os.ReadFile(filepath.Join("testdata", "customscalar", "schema.go"))
+	schema, err := os.ReadFile(commandTestdata("customscalar", "schema.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

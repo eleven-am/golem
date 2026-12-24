@@ -272,10 +272,7 @@ func NoteTotal(ctx context.Context, caller *Caller[Principal], arguments TermArg
 func writeResolverSurfaceModule(t *testing.T, resolvers string) string {
 	t.Helper()
 	application := t.TempDir()
-	golemModule, err := filepath.Abs(commandModuleRoot(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	golemModule := commandModuleRoot()
 	files := map[string]string{
 		"go.mod":             "module example.com/notes\n\ngo 1.26.0\n\nrequire github.com/eleven-am/golem/go v0.0.0\n\nreplace github.com/eleven-am/golem/go => " + filepath.ToSlash(golemModule) + "\n",
 		"notes/schema.go":    resolverSurfaceSchema,
