@@ -3511,14 +3511,36 @@ It runs in one of two modes:
 
 - **`ModeGate`**: the app sits behind the isis proxy, which signs an
   `X-Isis-Assertion` for every request. The assertion is accepted only from an
-  address in `TrustedProxies`, and only when the `Origin` header is absent or
-  names the same origin as `Origin` (default: the origin of `Audience`). The
+  address in `TrustedProxies`. A browser session is also refused when its
+  `Origin` header names another origin than `Origin` (default: the origin of
+  `Audience`); OAuth tokens and personal keys may come from any origin. The
   address is the request's `RemoteAddr`, so do not put middleware that rewrites
-  it from `X-Forwarded-For` in front of the binding.
-- **`ModeResource`**: callers send a JWT access token issued for `Audience` as
-  a Bearer or DPoP credential; opaque tokens are rejected. The isis SDK
-  answers a missing or rejected token with `401` and its `WWW-Authenticate`
-  challenges, which name the resource metadata.
+  it from `X-Forwarded-For` in front of the binding. One `ModeGate` binding
+  covers browser sessions, OAuth tokens and personal keys: the proxy checks a
+  token on the paths a registered isis resource serves and signs an assertion
+  for it.
+- **`ModeResource`**: callers send an access token issued for `Audience` as a
+  Bearer or DPoP credential, without passing the proxy. Use it only when the
+  app is reachable without the gate. The isis SDK answers a missing or
+  rejected token with `401` and its `WWW-Authenticate` challenges, which name
+  the resource metadata. Three optional `Config` fields apply in this mode
+  only; `ModeGate` rejects them with `isis.ErrConfig`:
+  - `Introspection` asks the issuer about every token, so a revoked token is
+    refused before it expires and an opaque token is accepted. While the
+    introspection endpoint is unreachable, requests are refused with `503`.
+    Without it, tokens are verified offline and opaque tokens are rejected.
+  - `ReplayStore` remembers DPoP proofs. Share one store between the app's
+    processes to refuse a proof replayed to another process; the default
+    store is per process.
+  - `PublicURL` returns the URL the client addressed, for a proxy that
+    rewrites the path or host. DPoP proofs are checked against it.
+
+**Before you bind: register an isis resource.** Register the app as an isis
+resource whose URI path covers the GraphQL endpoint. Without one a browser
+session carries no scopes and is refused with `403`, since every capability
+comes through a `ScopeGrant`, and a scoped personal key is refused by isis
+with `key_not_accepted`. isis refuses personal keys outright on an app with a
+re-check or passkey rule.
 
 Declare the application's capabilities once, in the schema package, so the
 actor and the policies can use them. `capability` imports nothing, so the
@@ -3637,7 +3659,10 @@ order:
    the issuer did not state count as outside. isis states only the caller's
    groups that are assigned to the application in isis, so every group named
    in `RequiredGroup` or a `Requirement` must be assigned to the application
-   there, or no caller ever holds it.
+   there, or no caller ever holds it. Prefer group rules in isis itself: limit
+   a resource scope, such as `hermes.operate`, to a group there, and isis
+   never puts that scope in the session, key or token of anyone outside it.
+   Keep `Requirement` for what only the app knows, such as `OwnerOnly`.
 2. **What the credential offers.** A token is offered the capabilities of
    every `ScopeGrant` whose scope it holds, so two scopes give the union. A
    browser session is a gate assertion in `ModeGate` with the `session`
@@ -3665,7 +3690,12 @@ the `hermes.operate` entitlement the same owner holds `Use`. Anyone else in
 with `hermes.operate` holds `Operate` for that same owner and is refused for
 anyone else, and a token whose scopes match no `ScopeGrant` is refused.
 
-`IsOwner` asks your own records whether the caller is an owner. It is called
+`IsOwner` asks your own records whether the caller is an owner. Its
+`identity.Caller` is the caller the isis SDK verified, with what the other
+`Identity` fields leave out: a service's `Slug` and `OwnerID`, so a service
+account can count as its owner's, the `Actor` of a delegated token,
+`AuthTime`, `ACR`, `TokenID`, and `Caller.Claims` for any other verified claim.
+It is called
 at most once per request, and only when the caller was offered an owner-only
 capability and met the group of every requirement on it: an owner outside
 `hermes-operators` costs no lookup. If it returns an error wrapping
@@ -3693,9 +3723,19 @@ server all run under that context, and `Decision.Deadline` reports it:
   `SocketLifetime` (10m by default, at least 1m). The client chooses this by
   its `Accept` header, so an ordinary request can ask for `SocketLifetime`
   instead of `RequestWindow`; the two need no particular order.
-- In `ModeResource` the token's expiry plus `Leeway` (30s) can end either one
-  sooner. A gate assertion's own one-minute expiry does not bound the socket,
-  because the proxy signs a fresh assertion on every reconnect.
+- In `ModeResource` the token's expiry plus `Leeway` (30s) can end a live
+  request sooner. An ordinary request already admitted runs to its window, so
+  a token expiring mid-request cannot cut a mutation short.
+- A gate assertion's own one-minute expiry does not bound the socket, because
+  the proxy signs a fresh assertion on every reconnect. The assertion does not
+  yet carry the credential's own deadline either, so in `ModeGate` set
+  `SocketLifetime` no longer than the app's isis check-in interval, and no
+  longer than its re-check interval if it has one. Both apply to every
+  credential the gate passes: browser sessions, OAuth and assistant (MCP)
+  tokens, and personal keys. If the app has an isis idle lock, a browser
+  session's socket should also be no longer than the idle limit; the idle lock
+  applies only to browser sessions, never to tokens or personal keys. These
+  limits stand until isis adds a deadline claim to the gate assertion.
 
 No principal is marked with `WithoutCredentialExpiry`.
 
@@ -3710,14 +3750,14 @@ with no capabilities. Other refusals:
 
 | Cause | Status |
 | --- | --- |
-| Rejected credential, untrusted proxy or foreign origin | `401` |
+| Rejected credential, untrusted proxy, or a browser session from a foreign origin | `401` |
 | Machine caller without `AllowMachines` | `403` |
 | Caller outside `RequiredGroup` | `403` |
 | Token holding none of the `Scopes` | `403` |
 | Caller left with no capability | `403` |
 | `IsOwner` or the resolver returned an error wrapping `isis.ErrDenied` | `403` |
 | `IsOwner` or the resolver returned any other error | `500` |
-| Issuer unreachable | `503` |
+| Issuer, DPoP replay store or token introspection unreachable | `503` |
 
 Every `500` and `503` goes to `BindOptions.ReportError`.
 
@@ -3735,11 +3775,12 @@ RFC 9449 and RFC 9728), each naming the resource metadata:
 
 `DPoP` challenges also list the accepted proof algorithms. A token holding none
 of the `Scopes` gets `403` with an `error="insufficient_scope"` challenge whose
-`scope` lists every granted scope in `Scopes` order, under the scheme the token
-was presented with. Any one of the listed scopes is enough to be offered a
-capability, though `Requirements` can still withhold it; the list names the
-alternatives, not scopes that are all required. Every other `403`, and every
-refusal in `ModeGate`, carries no challenge.
+`scope` names the first scope in `Scopes`, under the scheme the token was
+presented with. That scope alone is enough to be offered a capability, though
+`Requirements` can still withhold it; a list would read as all of them being
+required. Declare the least-privileged scope first, so clients ask for the
+narrowest scope that works. Every other `403`, and every refusal in
+`ModeGate`, carries no challenge.
 
 A WebSocket upgrade refused with `401` or `403` is passed through without a
 principal, so golem closes the socket with its own unauthenticated code
@@ -8138,6 +8179,22 @@ other resync.
 admits isis gate assertions and resource tokens and turns them into a
 capability set for your actor. Adopting it is optional; an application that
 wires isis-sdk itself is unaffected. See its package documentation.
+
+isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
+
+- A token holding none of the `Scopes` is challenged for the first scope in
+  `Scopes` alone, not for all of them. Declare the least-privileged scope
+  first.
+- In `ModeGate` only a browser session is refused for a foreign `Origin`;
+  OAuth tokens and personal keys are accepted from any origin.
+- In `ModeResource` an ordinary request runs to `RequestWindow` even when its
+  token expires sooner; live sockets still end at the token's expiry.
+- `Config` gains `Introspection`, `ReplayStore` and `PublicURL` for
+  `ModeResource`, and `Identity.Caller` carries the full verified isis caller.
+  Unset, the new fields change nothing.
+- Register an isis resource covering the GraphQL endpoint, and in `ModeGate`
+  keep `SocketLifetime` within the app's isis check-in and re-check
+  intervals. See [Authenticating with isis](#application-isis).
 
 ### go/v0.11.5
 
