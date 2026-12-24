@@ -11,7 +11,9 @@ import (
 	"github.com/eleven-am/golem/go/internal/concurrencyclaim"
 	mutationbind "github.com/eleven-am/golem/go/internal/mutation/bind"
 	mutationir "github.com/eleven-am/golem/go/internal/mutation/ir"
+	mutationsql "github.com/eleven-am/golem/go/internal/mutation/sql"
 	mutationupsert "github.com/eleven-am/golem/go/internal/mutation/upsert"
+	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	"github.com/eleven-am/golem/go/internal/policy/schema"
 	"github.com/eleven-am/golem/go/observe"
 )
@@ -19,8 +21,8 @@ import (
 // CallerUpsertVersioned is CallerUpsert for a model with optimistic concurrency.
 // expected states whether the target row must be absent or must exist at one
 // exact version; with an existing-version expectation only the update branch
-// can run. It is refused when the model does not declare optimistic concurrency or expected is
-// invalid. Generated model clients call it.
+// can run. It is refused when the model does not declare optimistic
+// concurrency or expected is invalid. Generated model clients call it.
 func CallerUpsertVersioned[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], target golem.MutationTarget[M], expected golem.ConcurrencyExpectation, create golem.CreateInput[M], update golem.UpdateInput[M], projections ...golem.Projection[M]) (golem.Row[M], error) {
 	return callerWrite(ctx, caller, operationConflict(descriptor.Metadata().ModelID(), "upsert", "mutation conflicted"), func(ctx context.Context, caller *Caller[P, A]) (golem.Row[M], error) {
 		return callerUpsertVersioned(ctx, caller, descriptor, target, expected, create, update, projections...)
@@ -175,4 +177,32 @@ func executeObservedVersionedUpsertRetries[P, A, M any](ctx context.Context, app
 		}
 	}
 	return golem.Row[M]{}, golem.RuntimeOperationError(golem.CodeConflict, "upsert", model, golem.FieldID{}, "mutation conflicted", last)
+}
+
+func executeCallerExistingVersionedUpsert[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], target golem.FrozenMutationTarget, input golem.FrozenMutationInput, claim observedConcurrencyClaim, projection scalarMutationProjection) (golem.Row[M], error) {
+	runtimeValues := newMutationRuntimeValues()
+	program, hooks, afterPrecheck, err := prepareCallerVersionedScalarExecution(caller, descriptor, mutationir.Update, &input, target, projection, runtimeValues)
+	if err != nil {
+		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), err, caller.app.backend)
+	}
+	return executeObservedVersionedUpsertRetries(ctx, caller.app, caller.executor, descriptor.Metadata().ModelID(), func(attemptContext context.Context, attempt uint32) (golem.Row[M], error) {
+		row, executionErr := executeVersionedScalarKernel(attemptContext, caller.app, caller.executor, descriptor, projection, program, claim, hooks, afterPrecheck, attempt)
+		return row, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), executionErr, caller.app.backend)
+	})
+}
+
+func executeSystemExistingVersionedUpsert[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], target golem.FrozenMutationTarget, input golem.FrozenMutationInput, claim observedConcurrencyClaim, projection scalarMutationProjection) (golem.Row[M], error) {
+	model := policyir.ModelID(descriptor.Metadata().ModelID())
+	requirements, err := projection.requirements(model)
+	if err != nil {
+		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), publicMutationPreparationError(mutationir.Update, golem.ModelID(model), err), system.app.backend)
+	}
+	program, err := prepareSystemVersionedScalarProgram(system, scalarMutationPrepareRequest{operation: mutationir.Update, model: model, input: &input, target: &target, result: requirements, runtimeValues: newMutationRuntimeValues()})
+	if err != nil {
+		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), publicMutationPreparationError(mutationir.Update, golem.ModelID(model), err), system.app.backend)
+	}
+	return executeObservedVersionedUpsertRetries(ctx, system.app, system.executor, descriptor.Metadata().ModelID(), func(attemptContext context.Context, attempt uint32) (golem.Row[M], error) {
+		row, executionErr := executeVersionedScalarKernel(attemptContext, system.app, system.executor, descriptor, projection, program, claim, nil, func(context.Context, *sqlxUpsertAttempt) (mutationsql.Program, error) { return program, nil }, attempt)
+		return row, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), executionErr, system.app.backend)
+	})
 }

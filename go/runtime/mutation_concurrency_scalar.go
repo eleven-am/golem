@@ -13,34 +13,6 @@ import (
 	"github.com/eleven-am/golem/go/observe"
 )
 
-func executeCallerExistingVersionedUpsert[P, A, M any](ctx context.Context, caller *Caller[P, A], descriptor golem.ModelDescriptor[M], target golem.FrozenMutationTarget, input golem.FrozenMutationInput, claim observedConcurrencyClaim, projection scalarMutationProjection) (golem.Row[M], error) {
-	runtimeValues := newMutationRuntimeValues()
-	program, hooks, afterPrecheck, err := prepareCallerVersionedScalarExecution(caller, descriptor, mutationir.Update, &input, target, projection, runtimeValues)
-	if err != nil {
-		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), err, caller.app.backend)
-	}
-	return executeObservedVersionedUpsertRetries(ctx, caller.app, caller.executor, descriptor.Metadata().ModelID(), func(attemptContext context.Context, attempt uint32) (golem.Row[M], error) {
-		row, executionErr := executeVersionedScalarKernel(attemptContext, caller.app, caller.executor, descriptor, projection, program, claim, hooks, afterPrecheck, attempt)
-		return row, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), executionErr, caller.app.backend)
-	})
-}
-
-func executeSystemExistingVersionedUpsert[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], target golem.FrozenMutationTarget, input golem.FrozenMutationInput, claim observedConcurrencyClaim, projection scalarMutationProjection) (golem.Row[M], error) {
-	model := policyir.ModelID(descriptor.Metadata().ModelID())
-	requirements, err := projection.requirements(model)
-	if err != nil {
-		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), publicMutationPreparationError(mutationir.Update, golem.ModelID(model), err), system.app.backend)
-	}
-	program, err := prepareSystemVersionedScalarProgram(system, scalarMutationPrepareRequest{operation: mutationir.Update, model: model, input: &input, target: &target, result: requirements, runtimeValues: newMutationRuntimeValues()})
-	if err != nil {
-		return golem.Row[M]{}, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), publicMutationPreparationError(mutationir.Update, golem.ModelID(model), err), system.app.backend)
-	}
-	return executeObservedVersionedUpsertRetries(ctx, system.app, system.executor, descriptor.Metadata().ModelID(), func(attemptContext context.Context, attempt uint32) (golem.Row[M], error) {
-		row, executionErr := executeVersionedScalarKernel(attemptContext, system.app, system.executor, descriptor, projection, program, claim, nil, func(context.Context, *sqlxUpsertAttempt) (mutationsql.Program, error) { return program, nil }, attempt)
-		return row, rebaseOptimisticUpsertError(descriptor.Metadata().ModelID(), executionErr, system.app.backend)
-	})
-}
-
 func prepareCallerVersionedScalarExecution[P, A, M any](caller *Caller[P, A], descriptor golem.ModelDescriptor[M], operation mutationir.Operation, input *golem.FrozenMutationInput, target golem.FrozenMutationTarget, projection scalarMutationProjection, runtimeValues *mutationRuntimeValues) (mutationsql.Program, *callerMutationHookExecution[A], func(context.Context, *sqlxUpsertAttempt) (mutationsql.Program, error), error) {
 	model := policyir.ModelID(descriptor.Metadata().ModelID())
 	requirements, err := projection.requirements(model)
@@ -107,6 +79,21 @@ func executeCallerVersionedRootScalar[P, A, M any](ctx context.Context, caller *
 		return golem.Row[M]{}, err
 	}
 	return executeVersionedScalarKernel(ctx, caller.app, caller.executor, descriptor, projection, program, claim, hooks, prepareAfterPrecheck, 1)
+}
+
+func executeSystemVersionedRootScalar[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], operation mutationir.Operation, input *golem.FrozenMutationInput, target golem.FrozenMutationTarget, claim observedConcurrencyClaim, projection scalarMutationProjection, observedOperation mutationir.Operation) (result golem.Row[M], resultErr error) {
+	model := policyir.ModelID(descriptor.Metadata().ModelID())
+	ctx, observation, deferred := beginDeferredExecutionObservation(ctx, system.app, system.executor, golem.ModelID(model), observe.KindMutation, mutationObservationOperation(observedOperation))
+	defer func() { finishDeferredObservation(observation, deferred, resultErr) }()
+	requirements, err := projection.requirements(model)
+	if err != nil {
+		return golem.Row[M]{}, publicMutationPreparationError(operation, golem.ModelID(model), err)
+	}
+	program, err := prepareSystemVersionedScalarProgram(system, scalarMutationPrepareRequest{operation: operation, model: model, input: input, target: &target, result: requirements, runtimeValues: newMutationRuntimeValues()})
+	if err != nil {
+		return golem.Row[M]{}, publicMutationPreparationError(operation, golem.ModelID(model), err)
+	}
+	return executeVersionedScalarKernel(ctx, system.app, system.executor, descriptor, projection, program, claim, nil, func(context.Context, *sqlxUpsertAttempt) (mutationsql.Program, error) { return program, nil }, 1)
 }
 
 func executeVersionedScalarKernel[P, A, M any](ctx context.Context, app *App[P, A], source *executionBinding, descriptor golem.ModelDescriptor[M], projection scalarMutationProjection, initial mutationsql.Program, claim observedConcurrencyClaim, hooks *callerMutationHookExecution[A], afterPrecheck func(context.Context, *sqlxUpsertAttempt) (mutationsql.Program, error), attemptOrdinal uint32) (row golem.Row[M], resultErr error) {

@@ -5,9 +5,6 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	mutationir "github.com/eleven-am/golem/go/internal/mutation/ir"
-	mutationsql "github.com/eleven-am/golem/go/internal/mutation/sql"
-	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
-	"github.com/eleven-am/golem/go/observe"
 )
 
 // CallerUpdateVersioned is the typed generated-client ABI for one caller CAS.
@@ -134,21 +131,6 @@ func SystemDeleteVersioned[P, A, M any](ctx context.Context, system System[P, A]
 		return golem.Row[M]{}, err
 	}
 	return executeSystemVersionedRootScalar(ctx, system, descriptor, mutationir.Delete, nil, frozenTarget, claim, projection, mutationir.Delete)
-}
-
-func executeSystemVersionedRootScalar[P, A, M any](ctx context.Context, system System[P, A], descriptor golem.ModelDescriptor[M], operation mutationir.Operation, input *golem.FrozenMutationInput, target golem.FrozenMutationTarget, claim observedConcurrencyClaim, projection scalarMutationProjection, observedOperation mutationir.Operation) (result golem.Row[M], resultErr error) {
-	model := policyir.ModelID(descriptor.Metadata().ModelID())
-	ctx, observation, deferred := beginDeferredExecutionObservation(ctx, system.app, system.executor, golem.ModelID(model), observe.KindMutation, mutationObservationOperation(observedOperation))
-	defer func() { finishDeferredObservation(observation, deferred, resultErr) }()
-	requirements, err := projection.requirements(model)
-	if err != nil {
-		return golem.Row[M]{}, publicMutationPreparationError(operation, golem.ModelID(model), err)
-	}
-	program, err := prepareSystemVersionedScalarProgram(system, scalarMutationPrepareRequest{operation: operation, model: model, input: input, target: &target, result: requirements, runtimeValues: newMutationRuntimeValues()})
-	if err != nil {
-		return golem.Row[M]{}, publicMutationPreparationError(operation, golem.ModelID(model), err)
-	}
-	return executeVersionedScalarKernel(ctx, system.app, system.executor, descriptor, projection, program, claim, nil, func(context.Context, *sqlxUpsertAttempt) (mutationsql.Program, error) { return program, nil }, 1)
 }
 
 // CallerTxUpdateVersioned is CallerUpdateVersioned run on transaction.

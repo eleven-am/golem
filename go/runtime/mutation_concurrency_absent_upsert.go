@@ -229,3 +229,47 @@ func publicAbsentUpsertExecutionError(model golem.ModelID, err error, faults pro
 	}
 	return publicRootUpsertError(model, err, faults)
 }
+
+type absentUpsertFaultStage uint8
+
+const (
+	absentUpsertFaultBegin absentUpsertFaultStage = iota + 1
+	absentUpsertFaultGuard
+	absentUpsertFaultAuthorizedProbe
+	absentUpsertFaultExactProbe
+	absentUpsertFaultBeforeCreate
+	absentUpsertFaultCleanup
+	absentUpsertFaultFinish
+)
+
+type absentUpsertFault func(absentUpsertFaultStage, *sqlxUpsertAttempt) error
+type absentUpsertFaultContextKey struct{}
+
+type absentCreateRollbackFailure struct{ cause error }
+
+func (failure *absentCreateRollbackFailure) Error() string {
+	return "expect-absent create savepoint rollback failed"
+}
+func (failure *absentCreateRollbackFailure) Unwrap() error { return failure.cause }
+func (*absentCreateRollbackFailure) UntrustedRetryCause()  {}
+
+// contextWithAbsentUpsertFault is an unexported deterministic provider-fault
+// seam used only by runtime acceptance tests. Production contexts never carry
+// this key; the mutation protocol remains otherwise unchanged.
+func contextWithAbsentUpsertFault(ctx context.Context, fault absentUpsertFault) context.Context {
+	if ctx == nil || fault == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, absentUpsertFaultContextKey{}, fault)
+}
+
+func applyAbsentUpsertFault(ctx context.Context, stage absentUpsertFaultStage, attempt *sqlxUpsertAttempt) error {
+	if ctx == nil {
+		return nil
+	}
+	fault, _ := ctx.Value(absentUpsertFaultContextKey{}).(absentUpsertFault)
+	if fault == nil {
+		return nil
+	}
+	return fault(stage, attempt)
+}

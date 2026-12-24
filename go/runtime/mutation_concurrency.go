@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"math"
 
@@ -29,21 +28,6 @@ type existingExpectationConcurrencyClaim struct {
 	expectation concurrencyclaim.ConcurrencyExpectation
 }
 
-type absentUpsertFaultStage uint8
-
-const (
-	absentUpsertFaultBegin absentUpsertFaultStage = iota + 1
-	absentUpsertFaultGuard
-	absentUpsertFaultAuthorizedProbe
-	absentUpsertFaultExactProbe
-	absentUpsertFaultBeforeCreate
-	absentUpsertFaultCleanup
-	absentUpsertFaultFinish
-)
-
-type absentUpsertFault func(absentUpsertFaultStage, *sqlxUpsertAttempt) error
-type absentUpsertFaultContextKey struct{}
-
 type concurrencyAbortFailure struct{ cause error }
 
 func (failure *concurrencyAbortFailure) Error() string {
@@ -51,35 +35,6 @@ func (failure *concurrencyAbortFailure) Error() string {
 }
 func (failure *concurrencyAbortFailure) Unwrap() error { return failure.cause }
 func (*concurrencyAbortFailure) UntrustedRetryCause()  {}
-
-type absentCreateRollbackFailure struct{ cause error }
-
-func (failure *absentCreateRollbackFailure) Error() string {
-	return "expect-absent create savepoint rollback failed"
-}
-func (failure *absentCreateRollbackFailure) Unwrap() error { return failure.cause }
-func (*absentCreateRollbackFailure) UntrustedRetryCause()  {}
-
-// contextWithAbsentUpsertFault is an unexported deterministic provider-fault
-// seam used only by runtime acceptance tests. Production contexts never carry
-// this key; the mutation protocol remains otherwise unchanged.
-func contextWithAbsentUpsertFault(ctx context.Context, fault absentUpsertFault) context.Context {
-	if ctx == nil || fault == nil {
-		return ctx
-	}
-	return context.WithValue(ctx, absentUpsertFaultContextKey{}, fault)
-}
-
-func applyAbsentUpsertFault(ctx context.Context, stage absentUpsertFaultStage, attempt *sqlxUpsertAttempt) error {
-	if ctx == nil {
-		return nil
-	}
-	fault, _ := ctx.Value(absentUpsertFaultContextKey{}).(absentUpsertFault)
-	if fault == nil {
-		return nil
-	}
-	return fault(stage, attempt)
-}
 
 func freezeScalarConcurrencyClaim(value golem.ExistingVersion) (scalarConcurrencyClaim, error) {
 	claim := concurrencyclaim.ExistingVersion(value)
