@@ -3,13 +3,12 @@ package main
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
-	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain/gotoolchaintest"
 )
 
 var (
@@ -25,9 +24,15 @@ type commandStageCounts struct {
 }
 
 func TestGenerateCheckAndDoctorAnalyseOnceAndEmitOnlyTheReviewedGraph(t *testing.T) {
+	log, recording := gotoolchaintest.Record(t)
+	if !recording {
+		return
+	}
 	module := writeSocialModule(t, false)
 	createInitialReviewedMigration(t, module)
-	log := recordCommandGoInvocations(t)
+	if err := os.WriteFile(log, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	single := runCountedGolem(t, module, log, []string{"migration", "plan"}, 0)
 	if single.schemaLoads == 0 || single.gqlgenRuns != 1 {
@@ -74,25 +79,6 @@ func TestGenerateAndCheckReportBuildFailuresBeforeMissingHistory(t *testing.T) {
 			t.Fatalf("%s code=%d stdout=%s stderr=%s", command, code, stdout.String(), stderr.String())
 		}
 	}
-}
-
-func recordCommandGoInvocations(t *testing.T) string {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the go invocation recorder is a POSIX shell script")
-	}
-	goBinary, err := exec.LookPath("go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	directory := t.TempDir()
-	log := filepath.Join(directory, "invocations.log")
-	script := "#!/bin/sh\necho \"$(pwd) :: $*\" >> " + strconv.Quote(log) + "\nexec " + strconv.Quote(goBinary) + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(directory, "go"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", directory+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return log
 }
 
 func runCountedGolem(t *testing.T, module, log string, args []string, want int) commandStageCounts {

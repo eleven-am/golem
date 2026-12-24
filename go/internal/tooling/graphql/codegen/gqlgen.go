@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	goast "go/ast"
@@ -13,7 +12,6 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
@@ -25,6 +23,7 @@ import (
 	"github.com/99designs/gqlgen/api"
 	"github.com/99designs/gqlgen/codegen/config"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
 	gqlast "github.com/vektah/gqlparser/v2/ast"
 	"golang.org/x/tools/go/ast/astutil"
 )
@@ -79,7 +78,7 @@ func (cache *ExecutableCache) executable(request Request, schema *gqlast.Schema,
 	if files, ok := cache.executables[key]; ok {
 		return files, nil
 	}
-	files, err := generateUnstampedExecutable(request, schema, moduleDir, module.source)
+	files, err := generateUnstampedExecutable(request, schema, moduleDir, module)
 	if err != nil {
 		return nil, err
 	}
@@ -114,16 +113,18 @@ func executableKey(request Request, moduleDir string, module privateModule) ([sh
 	write(request.GraphQLImportPath)
 	write(moduleDir)
 	write(string(module.source))
+	write(string(module.sums))
 	for _, environment := range [][]string{request.Env, os.Environ()} {
 		write(strconv.Itoa(len(environment)))
 		for _, value := range environment {
 			write(value)
 		}
 	}
-	write(module.directory)
-	if module.directory != "" {
-		if err := writeSourceTree(module.directory, write); err != nil {
-			return [sha256.Size]byte{}, fmt.Errorf("fingerprint private gqlgen module source %s: %w", module.directory, err)
+	write(strconv.Itoa(len(module.directories)))
+	for _, directory := range module.directories {
+		write(directory)
+		if err := writeSourceTree(directory, write); err != nil {
+			return [sha256.Size]byte{}, fmt.Errorf("fingerprint private gqlgen module source %s: %w", directory, err)
 		}
 	}
 	var key [sha256.Size]byte
@@ -183,7 +184,7 @@ func generateExecutable(request Request, schema *gqlast.Schema) ([]GeneratedFile
 	}
 	var files []GeneratedFile
 	if request.Executables == nil {
-		files, err = generateUnstampedExecutable(request, schema, moduleDir, module.source)
+		files, err = generateUnstampedExecutable(request, schema, moduleDir, module)
 	} else {
 		files, err = request.Executables.executable(request, schema, moduleDir, module)
 	}
@@ -197,21 +198,36 @@ func generateExecutable(request Request, schema *gqlast.Schema) ([]GeneratedFile
 	return stamped, nil
 }
 
-func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleDir string, moduleSource []byte) ([]GeneratedFile, error) {
+// generateUnstampedExecutable runs the pinned gqlgen for the schema in a
+// private module created under moduleDir and returns the executable, model and
+// resolver files of the executable package without the generation stamp. It
+// fails with the go command's explanation when the private module cannot load.
+// The files are canonical: gqlgen sees the SDL under its final name relative
+// to the executable package, a child of the application package, so the schema
+// stays inline instead of becoming a go:embed of a file no artifact owns, and
+// the embedded source name gqlgen derives from the process directory is
+// rewritten to that name. Every object binds to the PreparedObject of the
+// request's graphql package, and every custom scalar to graphql.Any. Empty
+// interfaces are spelled any, and the temporary package name and the
+// row version field name are restored.
+func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleDir string, module privateModule) ([]GeneratedFile, error) {
 	directory, err := os.MkdirTemp(moduleDir, "golemgqlgentmp")
 	if err != nil {
 		return nil, fmt.Errorf("create gqlgen prospective workspace: %w", err)
 	}
 	defer os.RemoveAll(directory)
-	if err := writePrivateGQLGenModuleSource(directory, moduleSource); err != nil {
+	if err := module.write(directory); err != nil {
+		return nil, err
+	}
+	environment, err := privateModuleEnvironment(request.Env)
+	if err != nil {
+		return nil, err
+	}
+	if err := verifyPrivateModuleLoads(directory, environment, bindPackages(request)); err != nil {
 		return nil, err
 	}
 
 	cfg := config.DefaultConfig()
-	// The executable is relocated into a child package while the SDL remains in
-	// the application package. Giving gqlgen that final relative source name
-	// keeps the schema inline; a sibling name makes gqlgen emit a go:embed for a
-	// file the generated artifact inventory does not own.
 	cfg.Sources = []*gqlast.Source{{Name: "../" + SDLFilename, Input: rowVersionField.ReplaceAllString(request.SDL, "${1}"+rowVersionGenerationName+":")}}
 	cfg.Exec = config.ExecConfig{Layout: config.ExecLayoutFollowSchema, DirName: directory, FilenameTemplate: executableFileTemplate, Package: ExecutablePackageDirectory, WorkerLimit: 1}
 	cfg.Model = config.PackageConfig{Filename: filepath.Join(directory, ModelsFilename), Package: ExecutablePackageDirectory}
@@ -228,10 +244,6 @@ func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleD
 		typeNames = append(typeNames, name)
 	}
 	sort.Strings(typeNames)
-	// Bind against Golem's own public package while gqlgen type-checks its
-	// temporary workspace, then relocate that exact import to a configured fork.
-	// The public PreparedObject ABI is identical and the prospective target
-	// module is compiled after relocation by the generation pipeline.
 	preparedObject := request.GraphQLImportPath + ".PreparedObject"
 	for _, name := range typeNames {
 		definition := schema.Types[name]
@@ -250,11 +262,11 @@ func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleD
 			}
 			cfg.Models[name] = config.TypeMapEntry{Model: config.StringList{preparedObject}, Fields: fields}
 		case gqlast.Scalar:
-			cfg.Models[name] = config.TypeMapEntry{Model: config.StringList{"github.com/99designs/gqlgen/graphql.Any"}}
+			cfg.Models[name] = config.TypeMapEntry{Model: config.StringList{gqlgenGraphQLPackage + ".Any"}}
 		}
 	}
 
-	if err := runPinnedGQLGenPrivate(cfg, directory, newTypeOwnerPlugin(request.TypeOwners)); err != nil {
+	if err := runPinnedGQLGenPrivate(cfg, directory, environment, newTypeOwnerPlugin(request.TypeOwners)); err != nil {
 		return nil, err
 	}
 	if err := publishRootExecutable(directory); err != nil {
@@ -274,6 +286,10 @@ func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleD
 		if err != nil {
 			return nil, fmt.Errorf("read generated gqlgen artifact %s: %w", files[index].Filename, err)
 		}
+		source, err = spellEmptyInterfaceAsAny(files[index].Filename, source)
+		if err != nil {
+			return nil, err
+		}
 		if files[index].Filename == ResolversFilename {
 			source, err = bindPreparedResolvers(source, request.GraphQLImportPath)
 			if err != nil {
@@ -282,169 +298,48 @@ func generateUnstampedExecutable(request Request, schema *gqlast.Schema, moduleD
 		}
 		source = bytes.ReplaceAll(source, []byte(rowVersionGenerationName), []byte(compilerir.RowVersionGraphQLName))
 		source = temporaryPackage.ReplaceAll(source, []byte("golemgqlgentmpgenerated"))
-		// gqlgen derives this diagnostic-only embedded source name from the
-		// process working directory. Canonicalize it to the final layout where
-		// the executable package is a child of the application package.
 		source = generatedSDLSource.ReplaceAll(source, []byte(`{Name: "../`+SDLFilename+`", Input:`))
 		files[index].Source = source
 	}
 	return files, nil
 }
 
-type moduleResolution struct {
-	Path    string `json:"Path"`
-	Version string `json:"Version"`
-	Dir     string `json:"Dir"`
-	Replace *struct {
-		Path    string `json:"Path"`
-		Version string `json:"Version"`
-		Dir     string `json:"Dir"`
-	} `json:"Replace"`
+// runPinnedGQLGenPrivate runs the pinned gqlgen with the type owner plugin in
+// the private module in moduleDir. gqlgen loads packages with the process
+// environment and directory, so for the run the process enters moduleDir and
+// takes the pinned go command environment with the given overrides; both are
+// restored afterwards, and runs are serialized.
+func runPinnedGQLGenPrivate(cfg *config.Config, moduleDir string, environment []string, owners *typeOwnerPlugin) (err error) {
+	return runPinnedGQLGenPrivateWith(cfg, moduleDir, environment, func(value *config.Config) error { return api.Generate(value, api.AddPlugin(owners)) })
 }
 
-type privateModule struct {
-	source    []byte
-	directory string
-}
-
-func resolvePrivateGQLGenModule(request Request, consumerModuleDir string) (privateModule, error) {
-	modulePath := strings.TrimSuffix(request.GolemImportPath, "/golem")
-	resolved, err := resolveConsumerModule(consumerModuleDir, request.Env, modulePath)
-	if err != nil {
-		return privateModule{}, err
-	}
-	source, err := privateGQLGenModuleSource(modulePath, resolved)
-	if err != nil {
-		return privateModule{}, err
-	}
-	return privateModule{source: source, directory: privateModuleDirectory(resolved)}, nil
-}
-
-func privateModuleDirectory(resolved moduleResolution) string {
-	if resolved.Replace != nil {
-		return resolved.Replace.Dir
-	}
-	if resolved.Version == "" {
-		return resolved.Dir
-	}
-	return ""
-}
-
-func writePrivateGQLGenModule(directory string, request Request, consumerModuleDir string) error {
-	module, err := resolvePrivateGQLGenModule(request, consumerModuleDir)
+func runPinnedGQLGenPrivateWith(cfg *config.Config, moduleDir string, environment []string, generate func(*config.Config) error) (err error) {
+	gqlgenGenerationMu.Lock()
+	defer gqlgenGenerationMu.Unlock()
+	pinnedEnvironment, err := gotoolchain.PinnedEnvironment(environment)
 	if err != nil {
 		return err
 	}
-	return writePrivateGQLGenModuleSource(directory, module.source)
-}
-
-func writePrivateGQLGenModuleSource(directory string, source []byte) error {
-	if err := os.WriteFile(filepath.Join(directory, "go.mod"), source, 0o600); err != nil {
-		return fmt.Errorf("write private gqlgen module: %w", err)
-	}
-	return nil
-}
-
-func privateGQLGenModuleSource(modulePath string, resolved moduleResolution) ([]byte, error) {
-	if modulePath == "" || resolved.Path != modulePath {
-		return nil, fmt.Errorf("private gqlgen module resolution does not match %q", modulePath)
-	}
-	version := resolved.Version
-	if version == "" {
-		version = "v0.0.0"
-	}
-	var replacement string
-	if resolved.Replace != nil {
-		switch {
-		case resolved.Replace.Dir != "":
-			replacement = "replace " + modulePath + " => " + strconv.Quote(filepath.ToSlash(resolved.Replace.Dir)) + "\n"
-		case resolved.Replace.Path != "" && resolved.Replace.Version != "":
-			replacement = "replace " + modulePath + " => " + resolved.Replace.Path + " " + resolved.Replace.Version + "\n"
-		case resolved.Replace.Path != "":
-			replacement = "replace " + modulePath + " => " + resolved.Replace.Path + "\n"
-		}
-	} else if resolved.Version == "" && resolved.Dir != "" {
-		replacement = "replace " + modulePath + " => " + strconv.Quote(filepath.ToSlash(resolved.Dir)) + "\n"
-	}
-	source := fmt.Sprintf(`module golem.invalid/gqlgentmp
-
-go 1.26.0
-
-require (
-	github.com/99designs/gqlgen %s
-	%s %s
-)
-
-%s`, GQLGenVersion, modulePath, version, replacement)
-	return []byte(source), nil
-}
-
-func resolveConsumerModule(directory string, requestedEnvironment []string, modulePath string) (moduleResolution, error) {
-	command := exec.Command("go", "list", "-m", "-json", modulePath)
-	command.Dir = directory
-	command.Env = mergeEnvironment(os.Environ(), requestedEnvironment)
-	output, err := command.CombinedOutput()
-	if err != nil {
-		return moduleResolution{}, fmt.Errorf("resolve active module %s for private gqlgen generation: %w: %s", modulePath, err, strings.TrimSpace(string(output)))
-	}
-	var resolved moduleResolution
-	if err := json.Unmarshal(output, &resolved); err != nil {
-		return moduleResolution{}, fmt.Errorf("decode active module %s for private gqlgen generation: %w", modulePath, err)
-	}
-	if resolved.Path != modulePath {
-		return moduleResolution{}, fmt.Errorf("active module resolution returned %q for %q", resolved.Path, modulePath)
-	}
-	return resolved, nil
-}
-
-func mergeEnvironment(base, overrides []string) []string {
-	result := append([]string(nil), base...)
-	for _, override := range overrides {
-		name, _, ok := strings.Cut(override, "=")
-		if !ok || name == "" {
-			continue
-		}
-		prefix := name + "="
-		filtered := result[:0]
-		for _, existing := range result {
-			if !strings.HasPrefix(existing, prefix) {
-				filtered = append(filtered, existing)
-			}
-		}
-		result = append(filtered, override)
-	}
-	return result
-}
-
-func runPinnedGQLGenPrivate(cfg *config.Config, moduleDir string, owners *typeOwnerPlugin) (err error) {
-	return runPinnedGQLGenPrivateWith(cfg, moduleDir, func(value *config.Config) error { return api.Generate(value, api.AddPlugin(owners)) })
-}
-
-func runPinnedGQLGenPrivateWith(cfg *config.Config, moduleDir string, generate func(*config.Config) error) (err error) {
-	gqlgenGenerationMu.Lock()
-	defer gqlgenGenerationMu.Unlock()
 	originalDirectory, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("read process directory before gqlgen generation: %w", err)
 	}
-	originalWorkspace, workspacePresent := os.LookupEnv("GOWORK")
-	originalFlags, flagsPresent := os.LookupEnv("GOFLAGS")
 	defer func() {
-		if restoreErr := restoreEnvironment("GOFLAGS", originalFlags, flagsPresent); restoreErr != nil {
-			err = errors.Join(err, fmt.Errorf("restore GOFLAGS after gqlgen generation: %w", restoreErr))
-		}
-		if restoreErr := restoreEnvironment("GOWORK", originalWorkspace, workspacePresent); restoreErr != nil {
-			err = errors.Join(err, fmt.Errorf("restore GOWORK after gqlgen generation: %w", restoreErr))
-		}
 		if restoreErr := os.Chdir(originalDirectory); restoreErr != nil {
 			err = errors.Join(err, fmt.Errorf("restore process directory after gqlgen generation: %w", restoreErr))
 		}
 	}()
-	if err := os.Setenv("GOWORK", "off"); err != nil {
-		return fmt.Errorf("isolate private gqlgen module from workspace: %w", err)
-	}
-	if err := os.Setenv("GOFLAGS", "-mod=mod"); err != nil {
-		return fmt.Errorf("enable private gqlgen dependency resolution: %w", err)
+	for _, entry := range pinnedEnvironment {
+		name, value, _ := strings.Cut(entry, "=")
+		original, present := os.LookupEnv(name)
+		defer func() {
+			if restoreErr := restoreEnvironment(name, original, present); restoreErr != nil {
+				err = errors.Join(err, fmt.Errorf("restore %s after gqlgen generation: %w", name, restoreErr))
+			}
+		}()
+		if err := os.Setenv(name, value); err != nil {
+			return fmt.Errorf("set %s for the private gqlgen module: %w", name, err)
+		}
 	}
 	if err := os.Chdir(moduleDir); err != nil {
 		return fmt.Errorf("enter private gqlgen module: %w", err)
@@ -465,35 +360,6 @@ func restoreEnvironment(name, value string, present bool) error {
 		return os.Setenv(name, value)
 	}
 	return os.Unsetenv(name)
-}
-
-func runPinnedGQLGen(cfg *config.Config, moduleDir string) (err error) {
-	// gqlgen's package loader does not accept a module directory and resolves
-	// every packages.Load from the process working directory. Generation is
-	// therefore serialized while cwd is temporarily scoped to the consumer.
-	gqlgenGenerationMu.Lock()
-	defer gqlgenGenerationMu.Unlock()
-	originalDirectory, err := os.Getwd()
-	if err != nil {
-		return fmt.Errorf("read process directory before gqlgen generation: %w", err)
-	}
-	if err := os.Chdir(moduleDir); err != nil {
-		return fmt.Errorf("enter consumer module for gqlgen generation: %w", err)
-	}
-	defer func() {
-		if restoreErr := os.Chdir(originalDirectory); restoreErr != nil {
-			err = errors.Join(err, fmt.Errorf("restore process directory after gqlgen generation: %w", restoreErr))
-		}
-	}()
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("pinned gqlgen %s panicked: %v\n%s", GQLGenVersion, recovered, debug.Stack())
-		}
-	}()
-	if err := api.Generate(cfg); err != nil {
-		return fmt.Errorf("generate pinned gqlgen %s executable: %w", GQLGenVersion, err)
-	}
-	return nil
 }
 
 func generationModuleDir(value string) (string, error) {

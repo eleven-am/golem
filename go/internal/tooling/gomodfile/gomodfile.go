@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -16,12 +15,12 @@ import (
 
 // IsolatedBuildFlags is BuildFlags with its alternate modfile in a private
 // temporary directory, so resolution never writes inside the consumer module.
-func IsolatedBuildFlags(ctx context.Context, moduleDir string, environment []string) ([]string, func(), error) {
+func IsolatedBuildFlags(ctx context.Context, moduleDir string, overrides []string) ([]string, func(), error) {
 	directory, err := os.MkdirTemp("", "golem-typecheck-")
 	if err != nil {
 		return nil, func() {}, fmt.Errorf("create type-check module directory: %w", err)
 	}
-	flags, cleanup, err := BuildFlags(ctx, moduleDir, environment, directory)
+	flags, cleanup, err := BuildFlags(ctx, moduleDir, overrides, directory)
 	if err != nil {
 		_ = os.RemoveAll(directory)
 		return nil, func() {}, err
@@ -32,17 +31,19 @@ func IsolatedBuildFlags(ctx context.Context, moduleDir string, environment []str
 	}, nil
 }
 
-// BuildFlags returns the go command flags that load the consumer module
-// with every dependency its generated source needs, without rewriting the
-// consumer's go.mod or go.sum. Inside an active workspace it is readonly
-// resolution; otherwise an alternate modfile copied into modfileDir, or into
-// the module when modfileDir is empty. The returned function removes it.
-func BuildFlags(ctx context.Context, moduleDir string, environment []string, modfileDir string) ([]string, func(), error) {
-	workspace, err := ActiveWorkspace(ctx, moduleDir, environment)
+// BuildFlags returns the go command flags that load the consumer module, under
+// the environment overrides applied over the process environment, with every
+// dependency its generated source needs, without rewriting the consumer's
+// go.mod or go.sum. Inside an active workspace it is readonly resolution;
+// otherwise an alternate modfile copied into modfileDir, or into the module
+// when modfileDir is empty, beside a copy of the module's go.sum. The returned
+// function removes it.
+func BuildFlags(ctx context.Context, moduleDir string, overrides []string, modfileDir string) ([]string, func(), error) {
+	workspace, err := ActiveWorkspacePath(ctx, moduleDir, overrides)
 	if err != nil {
 		return nil, func() {}, err
 	}
-	if workspace {
+	if workspace != "" {
 		return []string{"-mod=readonly"}, func() {}, nil
 	}
 	alternate, cleanup, err := modfileIn(moduleDir, modfileDir)
@@ -50,26 +51,6 @@ func BuildFlags(ctx context.Context, moduleDir string, environment []string, mod
 		return nil, func() {}, err
 	}
 	return []string{"-mod=mod", "-modfile=" + alternate}, cleanup, nil
-}
-
-// ActiveWorkspace reports whether the go command runs the module in
-// workspace mode.
-func ActiveWorkspace(ctx context.Context, moduleDir string, environment []string) (bool, error) {
-	value, err := ActiveWorkspacePath(ctx, moduleDir, environment)
-	return value != "" && value != "off" && value != os.DevNull, err
-}
-
-// ActiveWorkspacePath returns the go.work file the go command uses for the
-// module, or its "off" or empty value.
-func ActiveWorkspacePath(ctx context.Context, moduleDir string, environment []string) (string, error) {
-	command := exec.CommandContext(ctx, "go", "env", "GOWORK")
-	command.Dir = moduleDir
-	command.Env = environment
-	output, err := command.Output()
-	if err != nil {
-		return "", fmt.Errorf("resolve prospective Go workspace: %w", err)
-	}
-	return strings.TrimSpace(string(output)), nil
 }
 
 func modfileIn(moduleDir, ownedDir string) (string, func(), error) {
@@ -120,14 +101,14 @@ func modfileIn(moduleDir, ownedDir string) (string, func(), error) {
 		cleanup()
 		return "", func() {}, fmt.Errorf("close prospective module file: %w", err)
 	}
-	if sum, readErr := os.ReadFile(filepath.Join(moduleDir, "go.sum")); readErr == nil {
-		if writeErr := os.WriteFile(strings.TrimSuffix(name, ".mod")+".sum", sum, 0o600); writeErr != nil {
-			cleanup()
-			return "", func() {}, fmt.Errorf("write prospective sum file: %w", writeErr)
-		}
-	} else if !os.IsNotExist(readErr) {
+	sums, err := trustedSums(moduleDir, "")
+	if err != nil {
 		cleanup()
-		return "", func() {}, fmt.Errorf("read module sums for prospective compilation: %w", readErr)
+		return "", func() {}, err
+	}
+	if err := os.WriteFile(strings.TrimSuffix(name, ".mod")+".sum", sums, 0o600); err != nil {
+		cleanup()
+		return "", func() {}, fmt.Errorf("write prospective sum file: %w", err)
 	}
 	return name, cleanup, nil
 }
