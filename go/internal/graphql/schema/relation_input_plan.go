@@ -72,9 +72,6 @@ func planRelationInput(view modelView, field ir.FieldIR, models map[ir.ModelID]i
 	targetModel, modelOK := models[targetID]
 	targetContract, contractOK := contracts[targetID]
 	if !modelOK || !contractOK || !targetContract.Exposed {
-		if !createPermission.Any() && !updatePermission.Any() {
-			return relationInputPlan{}, nil
-		}
 		return relationInputPlan{}, fmt.Errorf("GraphQL relation %s target model %s is unavailable", relation.ID, targetID)
 	}
 	names, err := relationNestedInputNames(view, field, targetContract)

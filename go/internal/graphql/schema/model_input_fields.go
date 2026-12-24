@@ -27,8 +27,7 @@ func relationOwnedMutationFields(model ir.ModelDeclIR, contract ir.ModelContract
 			continue
 		}
 		fieldContract, _ := fieldContractByID(contract, field.ID)
-		create := fieldContract.RelationWriteRule().Allowed(ir.AudienceClient, ir.ParentCreate).Any() && !hookOwnedCreateRelation(field, model, contract, relations)
-		update := fieldContract.RelationWriteRule().Allowed(ir.AudienceClient, ir.ParentUpdate).Any()
+		create, update := clientRelationInputs(field, fieldContract, model, contract, relations)
 		for _, local := range relation.LocalFields {
 			if create {
 				createFields[local] = true
@@ -77,18 +76,25 @@ func modelInputCapabilitiesWithout(model ir.ModelDeclIR, contract ir.ModelContra
 			continue
 		}
 		if field.Relation != nil {
-			if fc.RelationWriteRule().Allowed(ir.AudienceClient, ir.ParentCreate).Any() && !hookOwnedCreateRelation(field, model, contract, relations) {
-				create = true
-			}
-			if model.OptimisticConcurrency == nil && fc.RelationWriteRule().Allowed(ir.AudienceClient, ir.ParentUpdate).Any() {
-				update = true
-			}
+			relationCreate, relationUpdate := clientRelationInputs(field, fc, model, contract, relations)
+			create = create || relationCreate
+			update = update || model.OptimisticConcurrency == nil && relationUpdate
 		}
 	}
 	if model.OptimisticConcurrency != nil {
 		updateMany = false
 	}
 	return create, update, updateMany
+}
+
+// clientRelationInputs reports whether the relation field offers clients any
+// nested write action in the create and in the update input of its model. A
+// relation whose correlation fields hooks own at create offers nothing there.
+func clientRelationInputs(field ir.FieldIR, fieldContract ir.FieldContractIR, model ir.ModelDeclIR, contract ir.ModelContractIR, relations map[ir.RelationID]ir.RelationIR) (create, update bool) {
+	rule := fieldContract.RelationWriteRule()
+	create = rule.Allowed(ir.AudienceClient, ir.ParentCreate).Any() && !hookOwnedCreateRelation(field, model, contract, relations)
+	update = rule.Allowed(ir.AudienceClient, ir.ParentUpdate).Any()
+	return create, update
 }
 
 func hookOwnedCreateField(contract ir.ModelContractIR, field ir.FieldID) bool {
