@@ -21,6 +21,8 @@ func TestPresentErrorCarriesTheEventReasonAndItsDetail(t *testing.T) {
 		"private resync detail": {events.Failf(events.CodeSubscriptionResync, "internal %s", "secret"), "GOLEM_SUBSCRIPTION_RESYNC", "RESYNC_REQUIRED", false},
 		"generic resync":        {events.Failure(events.CodeSubscriptionResync), "GOLEM_SUBSCRIPTION_RESYNC", "RESYNC_REQUIRED", false},
 		"detail without":        {events.Failf(events.CodeSubscriptionInvalid, "internal %s", "secret"), "GOLEM_SUBSCRIPTION_INVALID", "", false},
+		"cancelled open":        {events.Cancelled(context.Canceled), "GOLEM_SUBSCRIPTION_CANCELLED", "", false},
+		"raw context error":     {context.Canceled, "internal server error", "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			presented := PresentError(context.Background(), test.err, nil, nil)

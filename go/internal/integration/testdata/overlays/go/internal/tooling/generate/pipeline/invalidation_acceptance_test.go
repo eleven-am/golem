@@ -17,16 +17,20 @@ func TestFreshGeneratedCustomInvalidationHTTP(t *testing.T) {
 const customInvalidationConsumerTest = `package acceptance_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -43,11 +47,153 @@ import (
 
 type invalidationPrincipalKey struct{}
 
-type invalidationPublisherObserver struct{ acknowledged atomic.Int64 }
+type invalidationObserver struct {
+	acknowledged atomic.Int64
+	opening      atomic.Pointer[invalidationOpening]
+}
 
-func (observer *invalidationPublisherObserver) ObserveGolem(_ context.Context, value observe.Observation) {
+type invalidationOpening struct {
+	holdAt                     int64
+	memberships                atomic.Int64
+	joined, suppressed, resume chan struct{}
+	suppressOnce               sync.Once
+}
+
+func (observer *invalidationObserver) ObserveGolem(_ context.Context, value observe.Observation) {
 	if value.Operation() == observe.OperationEventPublisherAcknowledge && value.Outcome() == observe.OutcomeSuccess {
 		observer.acknowledged.Add(value.AggregateCount())
+	}
+	opening := observer.opening.Load()
+	if opening == nil {
+		return
+	}
+	switch value.Operation() {
+	case observe.OperationSubscriptionMembership:
+		if opening.memberships.Add(1) == opening.holdAt {
+			close(opening.joined)
+			<-opening.resume
+		}
+	case observe.OperationSubscriptionSuppression:
+		opening.suppressOnce.Do(func() { close(opening.suppressed) })
+	}
+}
+
+type invalidationSSEOutcome struct {
+	status int
+	body   string
+	err    error
+}
+
+func openInvalidationSSE(url string, handshake map[string]any, field string) invalidationSSEOutcome {
+	body, err := json.Marshal(map[string]any{"query": "subscription{" + field + "(category:\"watch\")}", "extensions": map[string]any{"golem": handshake}})
+	if err != nil {
+		return invalidationSSEOutcome{err: err}
+	}
+	request, err := http.NewRequest(http.MethodPost, url+"/graphql", bytes.NewReader(body))
+	if err != nil {
+		return invalidationSSEOutcome{err: err}
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "text/event-stream")
+	request.Header.Set("x-golem-profile", "a")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return invalidationSSEOutcome{err: err}
+	}
+	defer response.Body.Close()
+	received, err := io.ReadAll(response.Body)
+	return invalidationSSEOutcome{status: response.StatusCode, body: string(received), err: err}
+}
+
+func sseFrames(t *testing.T, body string) []map[string]any {
+	t.Helper()
+	var frames []map[string]any
+	for _, block := range strings.Split(body, "\n\n") {
+		frame := map[string]any{}
+		var data []string
+		for _, line := range strings.Split(block, "\n") {
+			if event, found := strings.CutPrefix(line, "event: "); found {
+				frame["event"] = event
+			}
+			if payload, found := strings.CutPrefix(line, "data: "); found {
+				data = append(data, payload)
+			}
+		}
+		if frame["event"] == nil {
+			continue
+		}
+		if len(data) != 0 {
+			var payload map[string]any
+			if err := json.Unmarshal([]byte(strings.Join(data, "\n")), &payload); err != nil {
+				t.Fatalf("undecodable event stream frame %q: %v", block, err)
+			}
+			frame["payload"] = payload
+		}
+		frames = append(frames, frame)
+	}
+	return frames
+}
+
+// expectChangeDuringOpenResyncs holds the field's subscription at its
+// holdAt-th dependency hub membership, runs commit, waits until that watched
+// write has been evaluated, and then lets the open finish. No further member
+// may join after that change ended the subscription. It fails the test unless the
+// subscription is acknowledged and then ends with RESYNC / DEPENDENCY_CHANGED.
+func expectChangeDuringOpenResyncs(t *testing.T, observer *invalidationObserver, url string, handshake map[string]any, field string, holdAt int64, commit func() error) {
+	t.Helper()
+	opening := &invalidationOpening{holdAt: holdAt, joined: make(chan struct{}), suppressed: make(chan struct{}), resume: make(chan struct{})}
+	var resumeOnce sync.Once
+	resume := func() { resumeOnce.Do(func() { close(opening.resume) }) }
+	defer resume()
+	observer.opening.Store(opening)
+	defer observer.opening.Store(nil)
+	finished := make(chan invalidationSSEOutcome, 1)
+	go func() { finished <- openInvalidationSSE(url, handshake, field) }()
+	select {
+	case <-opening.joined:
+	case outcome := <-finished:
+		t.Fatalf("%s ended before joining a dependency hub: status=%d err=%v body=%s", field, outcome.status, outcome.err, outcome.body)
+	case <-time.After(10 * time.Second):
+		t.Fatalf("%s did not join a dependency hub", field)
+	}
+	if err := commit(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-opening.suppressed:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("%s: the watched write was not evaluated while the subscription was opening", field)
+	}
+	resume()
+	var outcome invalidationSSEOutcome
+	select {
+	case outcome = <-finished:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("%s stayed open after a dependency changed during its open", field)
+	}
+	if outcome.err != nil || outcome.status != http.StatusOK {
+		t.Fatalf("%s: a dependency change during open refused the subscription: status=%d err=%v body=%s", field, outcome.status, outcome.err, outcome.body)
+	}
+	if joined := opening.memberships.Load(); joined != holdAt {
+		t.Fatalf("%s: %d dependency members joined, want %d: a member joined after the change ended the subscription", field, joined, holdAt)
+	}
+	frames := sseFrames(t, outcome.body)
+	if len(frames) != 3 || frames[0]["event"] != "next" || frames[1]["event"] != "next" || frames[2]["event"] != "complete" {
+		t.Fatalf("%s: frames = %v, want acknowledgement, terminal error, complete", field, frames)
+	}
+	acknowledgement, _ := frames[0]["payload"].(map[string]any)
+	if _, failed := acknowledgement["errors"]; failed || acknowledgement["extensions"] == nil {
+		t.Fatalf("%s: first frame = %v, want the live acknowledgement", field, frames[0])
+	}
+	terminal, _ := frames[1]["payload"].(map[string]any)
+	failures, _ := terminal["errors"].([]any)
+	if len(failures) != 1 {
+		t.Fatalf("%s: terminal frame = %v, want one error", field, frames[1])
+	}
+	failure, _ := failures[0].(map[string]any)
+	extensions, _ := failure["extensions"].(map[string]any)
+	if extensions["code"] != string(events.CodeSubscriptionResync) || extensions["reason"] != string(events.ReasonDependencyChanged) {
+		t.Fatalf("%s: terminal error = %v, want %s / %s", field, failure, events.CodeSubscriptionResync, events.ReasonDependencyChanged)
 	}
 }
 
@@ -80,7 +226,7 @@ func TestCustomInvalidation(t *testing.T) {
 	var revision atomic.Int32
 	var switched atomic.Bool
 	var reports atomic.Int64
-	var publisherObserver invalidationPublisherObserver
+	var publisherObserver invalidationObserver
 	application, err := app.Open(ctx, app.Config[app.Principal]{
 		Database: database, EventTransport: memory, Observer: &publisherObserver,
 		EventLimits:         events.Limits{PublisherConcurrency: 1, EvaluationConcurrency: 1, RevalidateEvery: time.Second, RetentionEvery: events.RetentionDisabled},
@@ -250,6 +396,24 @@ func TestCustomInvalidation(t *testing.T) {
 	})
 	server := httptest.NewServer(handler)
 	defer server.Close()
+	handshake := map[string]any{
+		"protocol": 1, "contract": graph.ContractFingerprint().String(), "manifestVersion": 3,
+		"capabilities": []string{"data-incarnation-v1", "operation-invalidation-v1"}, "dataIncarnation": application.DataIncarnation().String(),
+	}
+	for _, opened := range []struct {
+		field  string
+		holdAt int64
+		commit change
+	}{
+		{"progressStateChanges", 1, change{Kind: "position", Account: "a", Category: "watch", Position: 7}},
+		{"feedChanges", 1, change{Kind: "owner", Account: "a", Ready: true}},
+		{"feedChanges", 1, change{Kind: "owner", Account: "a", Ready: false}},
+		{"feedChanges", 2, change{Kind: "position", Account: "a", Category: "watch", Position: 8}},
+	} {
+		expectChangeDuringOpenResyncs(t, &publisherObserver, server.URL, handshake, opened.field, opened.holdAt, func() error {
+			return apply(ctx, opened.commit)
+		})
+	}
 	clientRoot := os.Getenv("GOLEM_GENERATED_CLIENT_ROOT")
 	if !filepath.IsAbs(clientRoot) {
 		t.Fatal("absolute generated client root required")
