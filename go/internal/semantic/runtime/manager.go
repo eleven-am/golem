@@ -2254,6 +2254,9 @@ func equalBytes(left, right []byte) bool {
 	return true
 }
 
+// callEmbeddingProvider embeds inputs with provider. A failure or panic is
+// returned closed, carrying only its embedding code, and for a provider that
+// timed out context.DeadlineExceeded, so it is observed as a timeout.
 func callEmbeddingProvider(ctx context.Context, provider embedding.Provider, inputs []embedding.Input) (vectors []embedding.Vector, err error) {
 	defer func() {
 		if recover() != nil {
@@ -2269,6 +2272,9 @@ func callEmbeddingProvider(ctx context.Context, provider embedding.Provider, inp
 		code := embedding.CodeProvider
 		if classified, ok := embedding.CodeOf(err); ok {
 			code = classified
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, embedding.NewError(code, fmt.Errorf("embedding provider timed out: %w", context.DeadlineExceeded))
 		}
 		return nil, embedding.NewError(code, fmt.Errorf("embedding provider failed"))
 	}
