@@ -1,0 +1,63 @@
+package runtime
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/eleven-am/golem/go/embedding"
+)
+
+type slowBatchProvider struct {
+	inner    *deterministicProvider
+	slowText string
+}
+
+func (provider *slowBatchProvider) Specification() embedding.Specification {
+	return provider.inner.specification
+}
+
+func (provider *slowBatchProvider) Embed(ctx context.Context, inputs []embedding.Input) ([]embedding.Vector, error) {
+	for _, input := range inputs {
+		if strings.Contains(input.Text(), provider.slowText) {
+			return nil, embedding.NewError(embedding.CodeUnavailable, errors.New("batch timed out"))
+		}
+	}
+	return provider.inner.Embed(ctx, inputs)
+}
+
+func TestSemanticDrainProgressesPastBatchesTheProviderKeepsReportingUnavailable(t *testing.T) {
+	ctx := context.Background()
+	fixture := newDrainFixture(t)
+	ids := make([]string, 0, 32)
+	for ordinal := range 32 {
+		id := fmt.Sprintf("p%02d", ordinal)
+		title := "gamma " + id
+		if ordinal < 16 {
+			title = "slow " + id
+		}
+		if _, err := fixture.db.Exec(`INSERT INTO "posts" (id,title) VALUES (?,?)`, id, title); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	fixture.markStale(t, ids...)
+	fixture.manager.indexes[0].Provider = &slowBatchProvider{inner: fixture.embedder, slowText: "slow"}
+	for pass := range 3 {
+		if _, err := fixture.manager.Drain(ctx, "post", "related"); !ProviderDeferred(err) {
+			t.Fatalf("pass %d error=%v, want the unavailable batches deferred", pass, err)
+		}
+	}
+	for _, id := range ids[16:] {
+		if status := fixture.status(t, id); status != "ready" {
+			t.Fatalf("record %q behind the unavailable batches status=%q: they stalled the index", id, status)
+		}
+	}
+	for _, id := range ids[:16] {
+		if status, code, _ := fixture.failure(t, id); status != "pending" || code.Valid {
+			t.Fatalf("unavailable record %q status=%q error_code=%#v, want it still pending", id, status, code)
+		}
+	}
+}

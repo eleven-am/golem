@@ -1130,7 +1130,7 @@ func (manager *Manager) applyStale(ctx context.Context, index Index, table physi
 	dirty := make([]sourceRecord, 0, len(stale))
 	unchanged := make([]observedRecord, 0, len(stale))
 	absent := make([]observedRecord, 0, len(stale))
-	pass := &embedPass{spent: manager.livenessExhausted(index)}
+	pass := &embedPass{spent: manager.livenessExhausted(index), table: table}
 	for _, record := range stale {
 		observed := observedRecord{key: record.key, updatedAt: record.updatedAt}
 		source, exists := owners[record.key]
@@ -1160,13 +1160,6 @@ func (manager *Manager) applyStale(ctx context.Context, index Index, table physi
 	if err := manager.deleteRecords(ctx, index, absent); err != nil {
 		return fmt.Errorf("P9_SEMANTIC_REFRESH: stale vector cleanup failed")
 	}
-	if (len(pass.refused) != 0 || len(pass.isolate) != 0) && !pass.succeeded && !pass.hasLiveness() {
-		candidates, candidateErr := manager.livenessCandidates(ctx, index, table)
-		if candidateErr != nil {
-			return candidateErr
-		}
-		pass.adoptLiveness(candidates)
-	}
 	if err := manager.isolateRefusedBatches(ctx, index, fingerprint, pass); err != nil {
 		return err
 	}
@@ -1183,7 +1176,7 @@ func (manager *Manager) reconcile(ctx context.Context, index Index, span *observ
 	}
 	fingerprint := hex.EncodeToString(index.SpaceFingerprint[:])
 	var aggregate int64
-	pass := &embedPass{spent: manager.livenessExhausted(index)}
+	pass := &embedPass{spent: manager.livenessExhausted(index), table: table}
 	var sourceCursor []any
 	dirtyPending := make([]sourceRecord, 0, index.Specification.MaximumBatch())
 	for {
@@ -1283,6 +1276,7 @@ func (manager *Manager) reconcile(ctx context.Context, index Index, span *observ
 }
 
 type embedPass struct {
+	table       physical.PhysicalTable
 	deferred    error
 	consecutive int
 	pending     int
@@ -1412,7 +1406,11 @@ func (manager *Manager) isolateRefusedBatches(ctx context.Context, index Index, 
 	if len(pass.isolate) == 0 {
 		return nil
 	}
-	if !pass.succeeded && !manager.proveLiveness(ctx, index, pass) && pass.hasLiveness() {
+	proven, err := manager.proveLiveness(ctx, index, pass)
+	if err != nil {
+		return err
+	}
+	if !proven && pass.hasLiveness() {
 		// The provider answered nothing and this index has documents that could
 		// have shown otherwise, so the batch waits. An index with nothing stored
 		// has no such evidence to offer, and there isolation is the experiment.
@@ -1443,6 +1441,11 @@ func (manager *Manager) isolateRefusedBatches(ctx context.Context, index Index, 
 	return nil
 }
 
+// embedDirty embeds dirty in batches the provider accepts, storing what it
+// returns and deferring or quarantining the rest. After semanticOutageBatches
+// consecutive failed calls it stops calling the provider for the rest of the
+// pass, unless a liveness probe shows the provider still answers: then the
+// failures belong to those batches, and the records behind them go on.
 func (manager *Manager) embedDirty(ctx context.Context, index Index, fingerprint string, dirty []sourceRecord, pass *embedPass) error {
 	maximum := index.Specification.MaximumBatch()
 	for offset := 0; offset < len(dirty); offset += maximum {
@@ -1470,8 +1473,14 @@ func (manager *Manager) embedDirty(ctx context.Context, index Index, fingerprint
 			continue
 		}
 		if pass.consecutive >= semanticOutageBatches {
-			pass.pending += len(batch)
-			continue
+			proven, err := manager.proveLiveness(ctx, index, pass)
+			if err != nil {
+				return err
+			}
+			if !proven {
+				pass.pending += len(batch)
+				continue
+			}
 		}
 		vectors, invalid, embedErr := manager.embed(ctx, semanticObservationModel(index.Descriptor.ModelID), index.Provider, index.Specification, inputs)
 		if embedErr != nil {
@@ -1546,7 +1555,10 @@ func (manager *Manager) strikeRefusals(ctx context.Context, index Index, pass *e
 	if len(refused) == 0 {
 		return nil
 	}
-	proven := pass.succeeded || manager.proveLiveness(ctx, index, pass)
+	proven, err := manager.proveLiveness(ctx, index, pass)
+	if err != nil {
+		return err
+	}
 	if pass.exhausted {
 		manager.clearLivenessCandidates(index)
 	}
@@ -1567,10 +1579,19 @@ func (manager *Manager) strikeRefusals(ctx context.Context, index Index, pass *e
 // earlier. A candidate that fails is not tried again in this pass, and the
 // candidate that answers becomes the next pass's first choice, so a document
 // the provider has stopped accepting cannot pin the probe. Results are
-// discarded: the records are already stored and unchanged.
-func (manager *Manager) proveLiveness(ctx context.Context, index Index, pass *embedPass) bool {
-	if pass.probed {
-		return pass.succeeded
+// discarded: the records are already stored and unchanged. A pass without
+// candidates loads them from the index first, and an error loading them is
+// returned. A pass that already succeeded is proven without a call.
+func (manager *Manager) proveLiveness(ctx context.Context, index Index, pass *embedPass) (bool, error) {
+	if pass.succeeded || pass.probed {
+		return pass.succeeded, nil
+	}
+	if !pass.hasLiveness() {
+		candidates, err := manager.livenessCandidates(ctx, index, pass.table)
+		if err != nil {
+			return false, err
+		}
+		pass.adoptLiveness(candidates)
 	}
 	pass.probed = true
 	for _, candidate := range pass.livenessSet() {
@@ -1580,15 +1601,15 @@ func (manager *Manager) proveLiveness(ctx context.Context, index Index, pass *em
 		}
 		if _, _, err := manager.embed(ctx, semanticObservationModel(index.Descriptor.ModelID), index.Provider, index.Specification, []embedding.Input{input}); err != nil {
 			if ctx.Err() != nil {
-				return false
+				return false, nil
 			}
 			manager.spendLivenessCandidate(index, candidate.key)
 			continue
 		}
 		pass.succeeded = true
-		return true
+		return true, nil
 	}
-	return false
+	return false, nil
 }
 
 func (manager *Manager) recordAmbiguousRefusal(ctx context.Context, index Index, record sourceRecord) error {
