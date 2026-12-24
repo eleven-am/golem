@@ -3,9 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -170,39 +168,4 @@ func containsAll(value string, fragments []string) bool {
 		}
 	}
 	return true
-}
-
-func runGolemWithEnvironment(t *testing.T, directory string, set, unset []string, arguments ...string) (string, string, int) {
-	t.Helper()
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var environment []string
-	for _, entry := range os.Environ() {
-		name, _, _ := strings.Cut(entry, "=")
-		removed := false
-		for _, candidate := range unset {
-			removed = removed || name == candidate
-		}
-		if !removed {
-			environment = append(environment, entry)
-		}
-	}
-	command := exec.Command(executable, arguments...)
-	command.Dir = directory
-	command.Env = append(append(environment, set...), golemProcessVariable+"=1", golemProcessDirectoryVariable+"="+directory)
-	var stdout, stderr bytes.Buffer
-	command.Stdout, command.Stderr = &stdout, &stderr
-	err = command.Run()
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-		return stdout.String(), stderr.String(), 0
-	case errors.As(err, &exit):
-		return stdout.String(), stderr.String(), exit.ExitCode()
-	default:
-		t.Fatalf("golem %s process: %v", strings.Join(arguments, " "), err)
-		return "", "", 0
-	}
 }
