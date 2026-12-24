@@ -8078,8 +8078,11 @@ starts on v0.12.
 `golem generate`, `check`, `inspect`, `doctor` and `migration` run every go
 command with the Go release that built the CLI, and never download a
 toolchain. Generated code is now identical under Go 1.26 and Go 1.27. Install
-the CLI with the same Go series your application builds with. A `go` line newer
-than the CLI's Go release now fails with `requires go >= …
+the CLI with the same Go series your application builds with. The exact
+release the CLI was built with must already be installed, as the `go` in
+`PATH` or in the module cache (`GOTOOLCHAIN=go1.x.y go version` installs it
+once); only released Go 1.26 and Go 1.27 builds are accepted. A `go` line
+newer than the CLI's Go release now fails with `requires go >= …
 (GOTOOLCHAIN=local)`; reinstall the CLI with that Go. Generation never writes
 your `go.mod` or `go.sum`, and your `GOFLAGS` (including those saved with
 `go env -w`) are merged, not replaced.
@@ -8105,8 +8108,8 @@ Printed errors show module-relative paths and redact URLs and secrets.
 
 A dependency that changes while a live query opens now ends the subscription
 with `GOLEM_SUBSCRIPTION_RESYNC` (`DEPENDENCY_CHANGED`) after its ack, instead
-of failing the open. A subscription opened with an already-ended context ends
-`CANCELLED`, not `INVALID`. Refetch and resubscribe on `RESYNC`, as for any
+of failing the open. A subscription opened with an already-ended context is
+refused with `GOLEM_SUBSCRIPTION_CANCELLED`, not `GOLEM_SUBSCRIPTION_INVALID`. Refetch and resubscribe on `RESYNC`, as for any
 other resync.
 
 <a id="upgrading-v0-12-isis"></a>

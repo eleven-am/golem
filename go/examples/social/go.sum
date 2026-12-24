@@ -13,7 +13,7 @@ github.com/dgryski/trifles v0.0.0-20260922202040-4f260e6f130b h1:mk56NEXxlYtqkzZ
 github.com/dgryski/trifles v0.0.0-20260922202040-4f260e6f130b/go.mod h1:if7Fbed8SFyPtHLHbg49SI7NAdJiC5WIA09pe59rfAA=
 github.com/eleven-am/golem/go v0.12.0 h1:+TBRIUOnQCxrYLIL8hK2PGViDU26Vy5wYXVwe78emeE=
 github.com/eleven-am/golem/go v0.12.0/go.mod h1:L3pkEtxE5r9n9CiY4B3l2KLYSmHbaDiko5YZbzlPIyU=
-github.com/eleven-am/golem/go/identity/isis v0.1.0 h1:52vjTb3ijxBUlC52Uud+w2KE6l5LiOu31LeOjKTvmzE=
+github.com/eleven-am/golem/go/identity/isis v0.1.0 h1:CHwSGCTgCTa0Hhv8axwPDRbz2PVoDM3jRxFwJeUOzd8=
 github.com/eleven-am/golem/go/identity/isis v0.1.0/go.mod h1:uN9h1BsfT6xesV4LcvIZO9XJiyjOsTF1bDVU6D4L+UU=
 github.com/eleven-am/golem/go/provider/postgresql v0.12.0 h1:xh1/6fONPF31/ZyNK371GC+djGvkbz8HtoS96fVzqvY=
 github.com/eleven-am/golem/go/provider/postgresql v0.12.0/go.mod h1:QPiAHFuCUegwdn229J506rTkvfT8TWXFDzFYbxIZD50=
