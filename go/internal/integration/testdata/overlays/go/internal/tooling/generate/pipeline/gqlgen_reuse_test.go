@@ -3,21 +3,21 @@ package pipeline
 import (
 	"context"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"regexp"
-	"runtime"
-	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain/gotoolchaintest"
 	graphqlcodegen "github.com/eleven-am/golem/go/internal/tooling/graphql/codegen"
 )
 
 var gqlgenWorkspace = regexp.MustCompile(`/golemgqlgentmp[0-9]+ :: `)
 
 func TestBuildRunsPinnedGQLGenOncePerBuildAndOncePerSharedCache(t *testing.T) {
-	log := recordGoInvocations(t)
+	log, recording := gotoolchaintest.Record(t)
+	if !recording {
+		return
+	}
 
 	alone, err := Build(context.Background(), multipackageRequest(t))
 	if err != nil {
@@ -46,25 +46,6 @@ func TestBuildRunsPinnedGQLGenOncePerBuildAndOncePerSharedCache(t *testing.T) {
 	}
 	assertManifestResultsEqual(t, alone.Prospective, first.Prospective)
 	assertManifestResultsEqual(t, alone.Prospective, second.Prospective)
-}
-
-func recordGoInvocations(t *testing.T) string {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the go invocation recorder is a POSIX shell script")
-	}
-	goBinary, err := exec.LookPath("go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	directory := t.TempDir()
-	log := filepath.Join(directory, "invocations.log")
-	script := "#!/bin/sh\necho \"$(pwd) :: $*\" >> " + strconv.Quote(log) + "\nexec " + strconv.Quote(goBinary) + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(directory, "go"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", directory+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return log
 }
 
 func gqlgenRuns(t *testing.T, log string) int {

@@ -8,6 +8,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/physical"
 	"github.com/eleven-am/golem/go/internal/tooling/codegen/bindings"
+	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain/gotoolchaintest"
 )
 
 type countingLowerer struct {
@@ -21,7 +22,10 @@ func (lowerer countingLowerer) Lower(ctx context.Context, model ir.ModelIR, opti
 }
 
 func TestAnalysisRunsEveryPreEmissionStageOnceAcrossItsBuilds(t *testing.T) {
-	log := recordGoInvocations(t)
+	log, recording := gotoolchaintest.Record(t)
+	if !recording {
+		return
+	}
 	discoveries := 0
 	discover := bindingDiscovery
 	bindingDiscovery = func(ctx context.Context, request bindings.DiscoveryRequest) bindings.Result {
