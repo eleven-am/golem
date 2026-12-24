@@ -365,14 +365,19 @@ func mutationCompilation() (compilerir.CompilationIR, mutationIDs) {
 	visible := func(field compilerir.FieldID, name string) compilerir.FieldContractIR {
 		return compilerir.FieldContractIR{FieldID: field, GraphQLName: name, Modes: []compilerir.FieldMode{compilerir.ModeVisible}}
 	}
+	writable := func(field compilerir.FieldID, name string) compilerir.FieldContractIR {
+		contract := visible(field, name)
+		contract.NestedWrites = compilerir.NestedWrite
+		return contract
+	}
 	return compilerir.CompilationIR{
 		Model: compilerir.ModelIR{Providers: []compilerir.Provider{compilerir.SQLite, compilerir.PostgreSQL}, Models: []compilerir.ModelDeclIR{
 			{ID: ids.user, Go: compilerir.GoNamedTypeIR{Name: "User"}, Fields: userFields, PrimaryKey: &compilerir.KeyIR{ID: ids.userPK, Kind: compilerir.KeyPrimary, Fields: []compilerir.FieldID{ids.id}}, Uniques: []compilerir.KeyIR{{ID: ids.userTenantHandle, Kind: compilerir.KeyUnique, Fields: []compilerir.FieldID{ids.tenantID, ids.handle}}}},
 			{ID: ids.post, Go: compilerir.GoNamedTypeIR{Name: "Post"}, Fields: postFields, PrimaryKey: &compilerir.KeyIR{ID: ids.postPK, Kind: compilerir.KeyPrimary, Fields: []compilerir.FieldID{ids.postID}}},
 		}, Relations: []compilerir.RelationIR{{ID: ids.relation, SourceModel: ids.post, TargetModel: ids.user, SourceField: ids.author, InverseField: ptrFieldID(ids.posts), Cardinality: compilerir.RelationMany}}},
 		Contract: compilerir.ContractIR{Models: []compilerir.ModelContractIR{
-			{ModelID: ids.user, GraphQLName: "User", Exposed: true, Fields: []compilerir.FieldContractIR{visible(ids.id, "id"), visible(ids.tenantID, "tenantID"), visible(ids.handle, "handle"), visible(ids.name, "name"), visible(ids.big, "big"), visible(ids.amount, "amount"), visible(ids.meta, "meta"), visible(ids.posts, "posts")}, Selectors: []compilerir.SelectorContractIR{{KeyID: ids.userPK, Kind: compilerir.KeyPrimary, Name: "id", Fields: []compilerir.FieldID{ids.id}}, {KeyID: ids.userTenantHandle, Kind: compilerir.KeyUnique, Name: "tenantHandle", Fields: []compilerir.FieldID{ids.tenantID, ids.handle}}}},
-			{ModelID: ids.post, GraphQLName: "Post", Exposed: true, Fields: []compilerir.FieldContractIR{visible(ids.postID, "id"), visible(ids.title, "title"), visible(ids.author, "author")}, Selectors: []compilerir.SelectorContractIR{{KeyID: ids.postPK, Kind: compilerir.KeyPrimary, Name: "id", Fields: []compilerir.FieldID{ids.postID}}}},
+			{ModelID: ids.user, GraphQLName: "User", Exposed: true, Fields: []compilerir.FieldContractIR{visible(ids.id, "id"), visible(ids.tenantID, "tenantID"), visible(ids.handle, "handle"), visible(ids.name, "name"), visible(ids.big, "big"), visible(ids.amount, "amount"), visible(ids.meta, "meta"), writable(ids.posts, "posts")}, Selectors: []compilerir.SelectorContractIR{{KeyID: ids.userPK, Kind: compilerir.KeyPrimary, Name: "id", Fields: []compilerir.FieldID{ids.id}}, {KeyID: ids.userTenantHandle, Kind: compilerir.KeyUnique, Name: "tenantHandle", Fields: []compilerir.FieldID{ids.tenantID, ids.handle}}}},
+			{ModelID: ids.post, GraphQLName: "Post", Exposed: true, Fields: []compilerir.FieldContractIR{visible(ids.postID, "id"), visible(ids.title, "title"), writable(ids.author, "author")}, Selectors: []compilerir.SelectorContractIR{{KeyID: ids.postPK, Kind: compilerir.KeyPrimary, Name: "id", Fields: []compilerir.FieldID{ids.postID}}}},
 		}},
 	}, ids
 }

@@ -4,6 +4,7 @@ import golem "github.com/eleven-am/golem/go/golem"
 
 func DefineSchema(schema *golem.Schema) {
 	golem.SchemaName(schema, "social_complete")
+	golem.NestedWrites(schema, golem.NestedWrite)
 	golem.Actor[Actor](schema)
 	golem.Model[User](schema)
 	golem.Model[Post](schema)

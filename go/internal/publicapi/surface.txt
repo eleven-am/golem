@@ -2561,6 +2561,7 @@ golem.GraphQLInt func() GraphQLType[int32]
 golem.GraphQLJSON func() GraphQLType[JSON[any]]
 golem.GraphQLList func[T any](GraphQLType[T], uint32) GraphQLType[[]T]
 golem.GraphQLModel[M any] type struct
+golem.GraphQLNestedWrites func(NestedWriteLevel) GraphQLOption
 golem.GraphQLObject func[M any]() GraphQLType[Row[M]]
 golem.GraphQLObjectOption type interface {} sealed
 golem.GraphQLOperation comparable
@@ -2779,9 +2780,15 @@ golem.MutationRelationUpsertCreateBranch const MutationRelationBranch = 2
 golem.MutationRelationUpsertUpdateBranch const MutationRelationBranch = 3
 golem.MutationTarget[M any] type interface {} sealed
 golem.NamedRelationDimension func[M any, V any](string, RelationDimensionPath[M, V]) RelationDimensionSpec[M]
+golem.NestedConnect const NestedWriteLevel = "connect"
 golem.NestedCreateValue[M any] type interface {} sealed
+golem.NestedNone const NestedWriteLevel = "none"
 golem.NestedUpdateValue[M any] type interface {} sealed
 golem.NestedValue[M any] type interface {} sealed
+golem.NestedWrite const NestedWriteLevel = "write"
+golem.NestedWriteLevel comparable
+golem.NestedWriteLevel type string
+golem.NestedWrites func(*Schema, NestedWriteLevel)
 golem.NewDate func(int, time.Month, int) (Date, error)
 golem.NewDecimal func(int64, uint8) (Decimal, error)
 golem.NewExactInteger func(int64) ExactInteger

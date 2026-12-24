@@ -640,6 +640,7 @@ type Field struct {
 	graphqlName      string
 	logicalName      string
 	modes            []compilerir.FieldMode
+	nestedWrites     compilerir.NestedWriteLevel
 	relation         golem.RelationID
 	relationRole     compilerir.RelationEndpointRole
 }
@@ -667,6 +668,13 @@ func (field Field) GraphQLName() string    { return field.graphqlName }
 func (field Field) LogicalName() string    { return field.logicalName }
 func (field Field) Modes() []compilerir.FieldMode {
 	return append([]compilerir.FieldMode(nil), field.modes...)
+}
+
+// RelationWriteRule is the authoritative nested write rule of a relation
+// field: its contract modes and its resolved client nested write level. The
+// level is empty for a field of a retained historical contract.
+func (field Field) RelationWriteRule() compilerir.RelationWriteRule {
+	return compilerir.RelationWriteRule{Modes: field.Modes(), Level: field.nestedWrites}
 }
 
 // Visible reports whether the field belongs to the default public projection.

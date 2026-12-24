@@ -488,16 +488,21 @@ type scalarMutationCapabilities struct {
 	arithmetic bool
 }
 
+// fieldContractOf returns the contract entry of field, or the zero entry when
+// the model contract does not list it.
+func fieldContractOf(field ir.FieldID, contract ir.ModelContractIR) ir.FieldContractIR {
+	for _, entry := range contract.Fields {
+		if entry.FieldID == field {
+			return entry
+		}
+	}
+	return ir.FieldContractIR{}
+}
+
 func fieldModes(field ir.FieldID, contract ir.ModelContractIR) map[ir.FieldMode]bool {
 	result := make(map[ir.FieldMode]bool)
-	for _, entry := range contract.Fields {
-		if entry.FieldID != field {
-			continue
-		}
-		for _, mode := range entry.Modes {
-			result[mode] = true
-		}
-		break
+	for _, mode := range fieldContractOf(field, contract).Modes {
+		result[mode] = true
 	}
 	return result
 }
@@ -817,64 +822,30 @@ type relationMutationCapabilities struct {
 	readable bool
 }
 
+// relationMutationCapabilitiesFor describes the typed Go nested write surface
+// of a relation field. Which parent inputs may write the relation is the
+// server rule of ir.RelationWriteRule; the remaining members are its shape.
 func relationMutationCapabilitiesFor(field ir.FieldIR, model ir.ModelDeclIR, contract ir.ModelContractIR, models map[ir.ModelID]ir.ModelDeclIR, relations map[ir.RelationID]ir.RelationIR) (relationMutationCapabilities, error) {
 	if field.Relation == nil {
 		return relationMutationCapabilities{}, nil
 	}
-	modes := fieldModes(field.ID, contract)
-	if modes[ir.ModeHidden] || modes[ir.ModeReadOnly] {
-		return relationMutationCapabilities{}, nil
-	}
+	fieldContract := fieldContractOf(field.ID, contract)
+	rule := fieldContract.RelationWriteRule()
 	result := relationMutationCapabilities{
-		create:   true,
-		update:   !modes[ir.ModeImmutable],
+		create:   rule.Allowed(ir.AudienceServer, ir.ParentCreate).Any(),
+		update:   rule.Allowed(ir.AudienceServer, ir.ParentUpdate).Any(),
 		many:     field.Relation.Kind == ir.RelationHasMany,
 		inverse:  field.Relation.Role == ir.RelationInverse,
-		readable: !modes[ir.ModeWriteOnly],
+		readable: ir.ModesReadable(fieldContract.Modes),
 	}
-	if result.many {
-		return result, nil
+	if !result.create && !result.update {
+		return relationMutationCapabilities{}, nil
 	}
-	relation, ok := relations[field.Relation.RelationID]
-	if !ok {
-		return relationMutationCapabilities{}, fmt.Errorf("model codegen: missing relation %s", field.Relation.RelationID)
+	required, err := ir.RelationRequired(field, model, models, relations)
+	if err != nil {
+		return relationMutationCapabilities{}, fmt.Errorf("model codegen: %w", err)
 	}
-	// A source-side to-one is required exactly when every normalized local FK
-	// component is non-null. If an old hand-built fixture omits mappings, fail
-	// closed by withholding optional-only operations instead of guessing.
-	if len(relation.LocalFields) == 0 {
-		result.required = true
-		return result, nil
-	}
-	ownerID := model.ID
-	if field.Relation.Role == ir.RelationInverse {
-		ownerID = relation.SourceModel
-	}
-	owner, ok := models[ownerID]
-	if !ok {
-		return relationMutationCapabilities{}, fmt.Errorf("model codegen: missing relation correlation owner model %s", ownerID)
-	}
-	fields := make(map[ir.FieldID]ir.FieldIR, len(owner.Fields))
-	for _, candidate := range owner.Fields {
-		fields[candidate.ID] = candidate
-	}
-	nullable := false
-	nonNullable := false
-	for _, fieldID := range relation.LocalFields {
-		local, exists := fields[fieldID]
-		if !exists || local.Scalar == nil {
-			return relationMutationCapabilities{}, fmt.Errorf("model codegen: relation %s local field %s is unavailable or not scalar", relation.ID, fieldID)
-		}
-		if local.Scalar.Nullable {
-			nullable = true
-		} else {
-			nonNullable = true
-		}
-	}
-	if nullable && nonNullable {
-		return relationMutationCapabilities{}, fmt.Errorf("model codegen: relation %s has mixed local nullability", relation.ID)
-	}
-	result.required = nonNullable
+	result.required = required
 	return result, nil
 }
 

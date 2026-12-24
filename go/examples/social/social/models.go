@@ -43,8 +43,8 @@ type User struct {
 	Email     string     `db:"email" golem:"type=varchar(255)"`
 	CreatedAt time.Time  `db:"created_at" golem:"default=now;readonly"`
 	Sessions  []Session  `db:"-" golem:"relation=has_many;fields=id;references=user_id;hidden"`
-	Posts     []Post     `db:"-" golem:"relation=has_many;fields=id;references=author_id"`
-	Comments  []Comment  `db:"-" golem:"relation=has_many;fields=id;references=author_id"`
+	Posts     []Post     `db:"-" golem:"relation=has_many;fields=id;references=author_id;nested=none"`
+	Comments  []Comment  `db:"-" golem:"relation=has_many;fields=id;references=author_id;nested=none"`
 }
 
 func (User) GolemModel() golem.ModelSpec[User] {
@@ -63,7 +63,7 @@ type Session struct {
 	TokenHash []byte     `db:"token_hash"`
 	ExpiresAt time.Time  `db:"expires_at"`
 	CreatedAt time.Time  `db:"created_at" golem:"default=now;readonly"`
-	User      *User      `db:"-" golem:"relation=belongs_to;fields=user_id;references=id"`
+	User      *User      `db:"-" golem:"relation=belongs_to;fields=user_id;references=id;nested=connect"`
 }
 
 func (Session) GolemModel() golem.ModelSpec[Session] {
@@ -97,9 +97,9 @@ type Post struct {
 	Topics     golem.List[string]       `db:"topics"`
 	CreatedAt  time.Time                `db:"created_at" golem:"default=now;readonly"`
 	UpdatedAt  time.Time                `db:"updated_at" golem:"updated;readonly"`
-	Author     *User                    `db:"-" golem:"relation=belongs_to;fields=author_id;references=id;immutable"`
-	Comments   []Comment                `db:"-" golem:"relation=has_many;fields=id;references=post_id"`
-	PostTags   []PostTag                `db:"-" golem:"relation=has_many;fields=id;references=post_id"`
+	Author     *User                    `db:"-" golem:"relation=belongs_to;fields=author_id;references=id;immutable;nested=connect"`
+	Comments   []Comment                `db:"-" golem:"relation=has_many;fields=id;references=post_id;nested=none"`
+	PostTags   []PostTag                `db:"-" golem:"relation=has_many;fields=id;references=post_id;nested=none"`
 }
 
 func (Post) GolemModel() golem.ModelSpec[Post] {
@@ -137,10 +137,10 @@ type Comment struct {
 	ParentID  golem.Null[golem.UUID] `db:"parent_id"`
 	Body      string                 `db:"body"`
 	CreatedAt time.Time              `db:"created_at" golem:"default=now;readonly"`
-	Post      *Post                  `db:"-" golem:"relation=belongs_to;fields=post_id;references=id"`
-	Author    *User                  `db:"-" golem:"relation=belongs_to;fields=author_id;references=id"`
-	Parent    *Comment               `db:"-" golem:"relation=belongs_to;name=CommentTree;fields=parent_id;references=id"`
-	Replies   []Comment              `db:"-" golem:"relation=has_many;name=CommentTree;fields=id;references=parent_id"`
+	Post      *Post                  `db:"-" golem:"relation=belongs_to;fields=post_id;references=id;nested=connect"`
+	Author    *User                  `db:"-" golem:"relation=belongs_to;fields=author_id;references=id;nested=connect"`
+	Parent    *Comment               `db:"-" golem:"relation=belongs_to;name=CommentTree;fields=parent_id;references=id;nested=connect"`
+	Replies   []Comment              `db:"-" golem:"relation=has_many;name=CommentTree;fields=id;references=parent_id;nested=none"`
 }
 
 func (Comment) GolemModel() golem.ModelSpec[Comment] {
@@ -158,7 +158,7 @@ type Tag struct {
 
 	ID       golem.UUID `db:"id" golem:"id=example.social.Tag.ID;pk;default=uuid"`
 	Name     string     `db:"name" golem:"type=varchar(64)"`
-	PostTags []PostTag  `db:"-" golem:"relation=has_many;fields=name;references=tag_name"`
+	PostTags []PostTag  `db:"-" golem:"relation=has_many;fields=name;references=tag_name;nested=none"`
 }
 
 type PostTag struct {
@@ -168,8 +168,8 @@ type PostTag struct {
 
 	PostID  golem.UUID `db:"post_id"`
 	TagName string     `db:"tag_name" golem:"type=varchar(64)"`
-	Post    *Post      `db:"-" golem:"relation=belongs_to;fields=post_id;references=id"`
-	Tag     *Tag       `db:"-" golem:"relation=belongs_to;fields=tag_name;references=name"`
+	Post    *Post      `db:"-" golem:"relation=belongs_to;fields=post_id;references=id;nested=connect"`
+	Tag     *Tag       `db:"-" golem:"relation=belongs_to;fields=tag_name;references=name;nested=connect"`
 }
 
 func (PostTag) GolemModel() golem.ModelSpec[PostTag] {

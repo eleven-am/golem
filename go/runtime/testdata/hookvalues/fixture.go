@@ -71,6 +71,7 @@ func (Entry) GolemModel() golem.ModelSpec[Entry] {
 
 func DefineSchema(schema *golem.Schema) {
 	golem.SchemaName(schema, "hook_values")
+	golem.NestedWrites(schema, golem.NestedWrite)
 	golem.Actor[Actor](schema)
 	golem.Model[Owner](schema)
 	golem.Model[Entry](schema)

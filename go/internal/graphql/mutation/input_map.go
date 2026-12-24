@@ -199,7 +199,7 @@ func (state *mapInputState) input(modelID compilerir.ModelID, kind InputKind, ra
 		if kind == UpdateManyInput {
 			return nil, compileerr.New(compileerr.KindNotAllowedHere, compileerr.NotAllowedBatchRelation, compileerr.Path(name), compileerr.Model(contract.GraphQLName))
 		}
-		relations, err := state.relation(model, field, kind, object[name], depth+1)
+		relations, err := state.relation(model, field, fieldContract, kind, object[name], depth+1)
 		if err != nil {
 			return nil, compileerr.On(compileerr.At(err, name), contract.GraphQLName)
 		}
@@ -267,7 +267,7 @@ func (state *mapInputState) scalar(model compilerir.ModelID, field compilerir.Fi
 	return Scalar{Field: publicField, Operation: operation, Value: exact}, nil
 }
 
-func (state *mapInputState) relation(parent compilerir.ModelDeclIR, field compilerir.FieldIR, kind InputKind, raw any, depth int) ([]Relation, error) {
+func (state *mapInputState) relation(parent compilerir.ModelDeclIR, field compilerir.FieldIR, fieldContract compilerir.FieldContractIR, kind InputKind, raw any, depth int) ([]Relation, error) {
 	if field.Relation == nil {
 		return nil, compileerr.Invariantf("mutation field %s is not relational", field.ID)
 	}
@@ -299,49 +299,41 @@ func (state *mapInputState) relation(parent compilerir.ModelDeclIR, field compil
 		return nil, compileerr.New(compileerr.KindEmpty, compileerr.DetailNone)
 	}
 	many := field.Relation.Kind == compilerir.RelationHasMany
-	order := []struct {
-		name   string
-		action golem.MutationRelationAction
-	}{
-		{"create", golem.MutationRelationCreate}, {"createMany", golem.MutationRelationCreateMany}, {"connect", golem.MutationRelationConnect},
-		{"connectOrCreate", golem.MutationRelationConnectOrCreate}, {"disconnect", golem.MutationRelationDisconnect}, {"set", golem.MutationRelationSet},
-		{"update", golem.MutationRelationUpdate}, {"updateMany", golem.MutationRelationUpdateMany}, {"upsert", golem.MutationRelationUpsert},
-		{"delete", golem.MutationRelationDelete}, {"deleteMany", golem.MutationRelationDeleteMany},
-	}
-	known := map[string]bool{}
-	for _, item := range order {
-		known[item.name] = true
-	}
 	for _, name := range sortedMapKeys(envelope) {
-		if !known[name] {
+		if _, known := compilerir.RelationWriteActionNamed(name); !known {
 			return nil, compileerr.New(compileerr.KindOperatorUnsupported, compileerr.OperatorNotSupported, compileerr.Path(name))
 		}
 	}
+	permission := clientRelationPermission(fieldContract, kind)
 	var result []Relation
-	for _, item := range order {
-		value, present := envelope[item.name]
+	for _, writeAction := range compilerir.RelationWriteActions() {
+		name, action := writeAction.GraphQLName(), golem.MutationRelationAction(writeAction)
+		value, present := envelope[name]
 		if !present {
 			continue
 		}
-		if kind == CreateInput && item.action > golem.MutationRelationConnectOrCreate {
-			return nil, compileerr.New(compileerr.KindNotAllowedHere, compileerr.NotAllowedNestedInCreate, compileerr.Path(item.name))
+		if !permission.Permits(writeAction) {
+			return nil, compileerr.New(compileerr.KindFieldUnavailable, compileerr.UnavailableInput, compileerr.Path(name))
+		}
+		if kind == CreateInput && action > golem.MutationRelationConnectOrCreate {
+			return nil, compileerr.New(compileerr.KindNotAllowedHere, compileerr.NotAllowedNestedInCreate, compileerr.Path(name))
 		}
 		_, targetVersioned := state.binder.versioned[targetID]
-		writesExistingTarget := item.action == golem.MutationRelationUpdate || item.action == golem.MutationRelationUpdateMany || item.action == golem.MutationRelationUpsert || item.action == golem.MutationRelationDelete || item.action == golem.MutationRelationDeleteMany
-		writesVersionedInverseOwner := field.Relation.Role == compilerir.RelationInverse && (item.action == golem.MutationRelationConnect || item.action == golem.MutationRelationConnectOrCreate || item.action == golem.MutationRelationDisconnect || item.action == golem.MutationRelationSet)
+		writesExistingTarget := action == golem.MutationRelationUpdate || action == golem.MutationRelationUpdateMany || action == golem.MutationRelationUpsert || action == golem.MutationRelationDelete || action == golem.MutationRelationDeleteMany
+		writesVersionedInverseOwner := field.Relation.Role == compilerir.RelationInverse && (action == golem.MutationRelationConnect || action == golem.MutationRelationConnectOrCreate || action == golem.MutationRelationDisconnect || action == golem.MutationRelationSet)
 		if targetVersioned && (writesExistingTarget || writesVersionedInverseOwner) {
-			return nil, compileerr.New(compileerr.KindNotAllowedHere, compileerr.NotAllowedNestedNeedsExpectation, compileerr.Path(item.name))
+			return nil, compileerr.New(compileerr.KindNotAllowedHere, compileerr.NotAllowedNestedNeedsExpectation, compileerr.Path(name))
 		}
-		if !many && (item.action == golem.MutationRelationCreateMany || item.action == golem.MutationRelationSet || item.action == golem.MutationRelationUpdateMany || item.action == golem.MutationRelationDeleteMany) {
-			return nil, compileerr.New(compileerr.KindNotAllowedHere, compileerr.NotAllowedNestedToOne, compileerr.Path(item.name))
+		if !many && (action == golem.MutationRelationCreateMany || action == golem.MutationRelationSet || action == golem.MutationRelationUpdateMany || action == golem.MutationRelationDeleteMany) {
+			return nil, compileerr.New(compileerr.KindNotAllowedHere, compileerr.NotAllowedNestedToOne, compileerr.Path(name))
 		}
-		entries, err := state.relationEntries(targetID, item.action, many, value, excluded, depth)
+		entries, err := state.relationEntries(targetID, action, many, value, excluded, depth)
 		if err != nil {
-			return nil, compileerr.At(err, item.name)
+			return nil, compileerr.At(err, name)
 		}
 		result = append(result, Relation{
 			Field: golem.FieldID(mustIdentity(field.ID)), Relation: golem.RelationID(mustIdentity(edge.ID)),
-			TargetModel: golem.ModelID(mustIdentity(targetID)), Action: item.action, Entries: entries,
+			TargetModel: golem.ModelID(mustIdentity(targetID)), Action: action, Entries: entries,
 		})
 	}
 	return result, nil
@@ -561,6 +553,9 @@ func mutationField(model compilerir.ModelDeclIR, contract compilerir.ModelContra
 }
 
 func mutationFieldRefusal(field compilerir.FieldIR, contract compilerir.FieldContractIR, kind InputKind) bool {
+	if field.Relation != nil {
+		return !clientRelationPermission(contract, kind).Any()
+	}
 	for _, mode := range contract.Modes {
 		if mode == compilerir.ModeHidden || mode == compilerir.ModeInternal || mode == compilerir.ModeReadOnly || mode == compilerir.ModeSystem {
 			return true
@@ -570,6 +565,16 @@ func mutationFieldRefusal(field compilerir.FieldIR, contract compilerir.FieldCon
 		}
 	}
 	return field.Scalar != nil && (field.Scalar.DatabaseReadOnly || field.Scalar.Generation != nil || field.Scalar.Updated)
+}
+
+// clientRelationPermission is the owner's client rule for a relation field
+// inside an input of kind.
+func clientRelationPermission(contract compilerir.FieldContractIR, kind InputKind) compilerir.RelationWritePermission {
+	parent := compilerir.ParentUpdate
+	if kind == CreateInput {
+		parent = compilerir.ParentCreate
+	}
+	return contract.RelationWriteRule().Allowed(compilerir.AudienceClient, parent)
 }
 
 func (state *mapInputState) runtimeOwned(model compilerir.ModelID, field compilerir.FieldIR) bool {

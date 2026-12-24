@@ -75,6 +75,7 @@ func NewPolicyCaptureOrdinaryGuardGraph(t testing.TB) OrdinaryGuardGraphFixture 
 	f.SQLite = ordinaryGuardMust(testproviders.SQLite().Lower(context.Background(), compilation.Model, physical.LowerOptions{}))
 	f.PostgreSQL = ordinaryGuardMust(testproviders.PostgreSQL().Lower(context.Background(), compilation.Model, physical.LowerOptions{}))
 	modelBytes := ordinaryGuardMust(compilerir.CanonicalModel(compilation.Model))
+	restoreNestedWrites(compilation.Model, &compilation.Contract)
 	contractBytes := ordinaryGuardMust(compilerir.CanonicalContract(compilation.Contract))
 	model := golem.GeneratedSchemaDocument(uint32(compilerir.ModelFormatVersion), uint32(compilerir.CanonicalFormatVersion), ordinaryGuardDigest(t, string(ordinaryGuardMust(compilerir.ModelFingerprint(compilation.Model)))), modelBytes)
 	contract := golem.GeneratedSchemaDocument(uint32(compilerir.ContractFormatVersion), uint32(compilerir.CanonicalFormatVersion), ordinaryGuardDigest(t, string(ordinaryGuardMust(compilerir.ContractFingerprint(compilation.Contract)))), contractBytes)

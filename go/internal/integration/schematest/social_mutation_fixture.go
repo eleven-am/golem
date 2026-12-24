@@ -210,6 +210,7 @@ func newSocialMutation(t testing.TB, postgresNamespace, postgresSystemNamespace 
 		fingerprint, err := compilerir.ModelFingerprint(model)
 		return payload, fingerprint, err
 	})
+	restoreNestedWrites(model, &contract)
 	contractDocument := document(t, uint32(compilerir.ContractFormatVersion), func() ([]byte, compilerir.Fingerprint, error) {
 		payload, err := compilerir.CanonicalContract(contract)
 		if err != nil {

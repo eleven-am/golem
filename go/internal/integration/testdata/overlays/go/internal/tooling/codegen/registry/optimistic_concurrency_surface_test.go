@@ -163,7 +163,7 @@ func TestNonVersionedRegistryEmissionBytesRemainFrozenAcrossConcurrencyBranch(t 
 		t.Fatal(err)
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256(result.Source))
-	const want = "14e5ea6d64af8b8de4ef163293e38ab317932189fe7197b4735604c7713b70b6"
+	const want = "cdb59001ac0a1ba22e3b1a7116faafdb5fbd37274052ad026fdee7e4532736f2"
 	if digest != want {
 		t.Fatalf("non-versioned registry source digest=%s; want %s", digest, want)
 	}

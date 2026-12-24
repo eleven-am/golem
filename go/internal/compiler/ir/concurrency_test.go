@@ -80,19 +80,19 @@ func TestCanonicalContractSortsAndFingerprintsOptimisticConcurrencyProjection(t 
 	}
 }
 
-func TestOptimisticConcurrencyContractFormatIsV6AndCurrentIsV8(t *testing.T) {
+func TestOptimisticConcurrencyContractFormatIsV6AndCurrentIsV9(t *testing.T) {
 	if OptimisticConcurrencyContractFormatVersionRequired != 6 {
 		t.Fatalf("required optimistic concurrency ContractIR version = %d, want reviewed v6", OptimisticConcurrencyContractFormatVersionRequired)
 	}
-	if ContractFormatVersion != 8 {
-		t.Fatalf("current ContractIR version = %d, want v8", ContractFormatVersion)
+	if ContractFormatVersion != 9 {
+		t.Fatalf("current ContractIR version = %d, want v9", ContractFormatVersion)
 	}
 }
 
-func TestContractV8CanonicalEmptyBytesAndFingerprintAreExact(t *testing.T) {
+func TestContractV9CanonicalEmptyBytesAndFingerprintAreExact(t *testing.T) {
 	const (
-		wantBytes       = `{"formatVersion":8,"graphqlAbiVersion":5,"models":[],"enums":[],"methods":[],"customOperations":[]}`
-		wantFingerprint = Fingerprint("5eb46fd8f5993c6744d445acbdf822d7a7a3832d31adec954792b0e19c90747c")
+		wantBytes       = `{"formatVersion":9,"graphqlAbiVersion":5,"models":[],"enums":[],"methods":[],"customOperations":[]}`
+		wantFingerprint = Fingerprint("05fa400a25544169c2f5892124565c4a27de0da103400598e47df38742512ff5")
 	)
 	contract := ContractIR{FormatVersion: ContractFormatVersion, GraphQLABIVersion: 5}
 	encoded, err := CanonicalContract(contract)
@@ -100,14 +100,14 @@ func TestContractV8CanonicalEmptyBytesAndFingerprintAreExact(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(encoded) != wantBytes {
-		t.Fatalf("canonical v8 bytes changed:\n got %s\nwant %s", encoded, wantBytes)
+		t.Fatalf("canonical v9 bytes changed:\n got %s\nwant %s", encoded, wantBytes)
 	}
 	fingerprint, err := ContractFingerprint(contract)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if fingerprint != wantFingerprint {
-		t.Fatalf("canonical v7 fingerprint changed: got %s want %s", fingerprint, wantFingerprint)
+		t.Fatalf("canonical v9 fingerprint changed: got %s want %s", fingerprint, wantFingerprint)
 	}
 }
 

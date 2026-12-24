@@ -92,23 +92,6 @@ input ParentWhereUniqueInput @oneOf {
 input ParentCreateInput {
   id: UUID!
   name: String!
-  children: ParentChildrenCreateRelationInput
-}
-
-input ParentChildrenCreateRelationInput {
-  create: [ChildCreateWithoutParentChildrenInput!]
-  createMany: [ChildCreateWithoutParentChildrenInput!]
-  connect: [ChildWhereUniqueInput!]
-  connectOrCreate: [ChildConnectOrCreateWithoutParentChildrenInput!]
-}
-
-input ChildConnectOrCreateWithoutParentChildrenInput {
-  where: ChildWhereUniqueInput!
-  create: ChildCreateWithoutParentChildrenInput!
-}
-
-input ChildCreateWithoutParentChildrenInput {
-  id: UUID!
 }
 
 input ChildListRelationFilter {

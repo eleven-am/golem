@@ -114,6 +114,7 @@ func newGraphConfigured(t testing.TB, subscribed, runtimeDefaults bool, postgres
 		fingerprint, err := compilerir.ModelFingerprint(model)
 		return payload, fingerprint, err
 	})
+	restoreNestedWrites(model, &contract)
 	contractDocument := document(t, uint32(compilerir.ContractFormatVersion), func() ([]byte, compilerir.Fingerprint, error) {
 		payload, err := compilerir.CanonicalContract(contract)
 		if err != nil {
@@ -271,4 +272,23 @@ func graphPhysicalSchema(provider compilerir.Provider, user, post, comment compi
 		result.Tables[1].Columns = append(result.Tables[1].Columns, physical.PhysicalColumn{ID: postUpdatedAt, Name: "updated_at", Ordinal: 3, Storage: storage, Default: physical.PhysicalDefault{Kind: physical.DefaultNone}})
 	}
 	return result
+}
+
+// restoreNestedWrites gives every relation field of model the NestedWrite
+// level in contract, as golem.NestedWrites(schema, golem.NestedWrite) does,
+// so hand-built fixtures keep the full GraphQL nested write surface.
+func restoreNestedWrites(model compilerir.ModelIR, contract *compilerir.ContractIR) {
+	relations := map[compilerir.FieldID]bool{}
+	for _, declaration := range model.Models {
+		for _, field := range declaration.Fields {
+			relations[field.ID] = field.Relation != nil
+		}
+	}
+	for modelIndex := range contract.Models {
+		for fieldIndex := range contract.Models[modelIndex].Fields {
+			if relations[contract.Models[modelIndex].Fields[fieldIndex].FieldID] {
+				contract.Models[modelIndex].Fields[fieldIndex].NestedWrites = compilerir.NestedWrite
+			}
+		}
+	}
 }

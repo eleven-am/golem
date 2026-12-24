@@ -24,6 +24,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/tooling/codegen/manifest"
 	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
+	"github.com/eleven-am/golem/go/internal/tooling/generate/nestedwrites"
 	"github.com/eleven-am/golem/go/internal/tooling/generate/pipeline"
 	"github.com/eleven-am/golem/go/internal/tooling/generate/publication"
 	graphqlcodegen "github.com/eleven-am/golem/go/internal/tooling/graphql/codegen"
@@ -48,7 +49,7 @@ const usage = `usage:
   golem queue storage upgrade --provider <sqlite|postgresql> --dsn <explicit> [--system-namespace <name>] [--sqlite-profile <local|network|network-wal>]
     Queue storage upgrade requires all queue producers and workers, including older binaries, to have stopped.`
 
-const generationOutputFormatVersion uint16 = 1
+const generationOutputFormatVersion uint16 = 2
 const buildDiagnosticsOutputFormatVersion uint16 = 1
 
 type commonOptions struct {
@@ -93,11 +94,12 @@ type inspectOperator struct {
 }
 
 type generateOutput struct {
-	FormatVersion    uint16   `json:"formatVersion"`
-	GenerationDigest string   `json:"generationDigest"`
-	Changed          []string `json:"changed"`
-	Stale            []string `json:"stale"`
-	Checked          bool     `json:"checked,omitempty"`
+	FormatVersion    uint16              `json:"formatVersion"`
+	GenerationDigest string              `json:"generationDigest"`
+	Changed          []string            `json:"changed"`
+	Stale            []string            `json:"stale"`
+	Checked          bool                `json:"checked,omitempty"`
+	NestedWrites     nestedwrites.Report `json:"nestedWrites"`
 }
 
 type buildDiagnosticsOutput struct {
@@ -281,6 +283,20 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 	if err != nil {
 		return writeBuildFailure(stdout, stderr, err)
 	}
+	baseline, err := nestedwrites.ReadBaseline(result.ModuleDir, previous)
+	if err != nil {
+		writeError(stderr, err)
+		return 1
+	}
+	nested, err := nestedwrites.Build(baseline, nestedwrites.Generation{Schema: result.GraphQLSchema, Compilation: result.Compilation, LevelSources: result.NestedWriteSources})
+	if err != nil {
+		writeError(stderr, err)
+		return 1
+	}
+	if err := nestedwrites.WriteSummary(stderr, nested); err != nil {
+		writeError(stderr, err)
+		return 1
+	}
 	published, err := publication.Apply(ctx, publication.Request{
 		ModuleDir: result.ModuleDir, ManifestPath: *manifestPath,
 		Prospective: result.Prospective, Mode: mode,
@@ -289,7 +305,7 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 		writeError(stderr, err)
 		return 1
 	}
-	if err := encodeJSON(stdout, generateOutput{FormatVersion: generationOutputFormatVersion, GenerationDigest: result.Prospective.GenerationDigest, Changed: published.Changed, Stale: published.Stale, Checked: published.Checked}); err != nil {
+	if err := encodeJSON(stdout, generateOutput{FormatVersion: generationOutputFormatVersion, GenerationDigest: result.Prospective.GenerationDigest, Changed: published.Changed, Stale: published.Stale, Checked: published.Checked, NestedWrites: nested}); err != nil {
 		writeError(stderr, err)
 		return 1
 	}

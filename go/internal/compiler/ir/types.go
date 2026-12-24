@@ -15,7 +15,7 @@ const (
 	// ModelIR format that owns the optimistic-concurrency field identity.
 	// Released v1 documents remain owned by CanonicalDecodeModelV1.
 	OptimisticConcurrencyModelFormatVersionRequired uint16 = 2
-	ContractFormatVersion                           uint16 = 8
+	ContractFormatVersion                           uint16 = 9
 	// OptimisticConcurrencyContractFormatVersionRequired freezes the first
 	// ContractIR format that carries the optimistic-concurrency projection.
 	OptimisticConcurrencyContractFormatVersionRequired uint16 = 6
@@ -78,7 +78,10 @@ type RawSchemaDecl struct {
 	Models          []RawModelRef       `json:"models"`
 	DataIncarnation bool                `json:"dataIncarnation,omitempty"`
 	WithoutGraphQL  bool                `json:"withoutGraphQL,omitempty"`
-	Span            SourceSpan          `json:"span"`
+	// NestedWrites is the schema-wide nested write level that NestedWrites
+	// declares, or empty when the schema keeps the per-relation defaults.
+	NestedWrites NestedWriteLevel `json:"nestedWrites,omitempty"`
+	Span         SourceSpan       `json:"span"`
 }
 
 type RawEmbeddingSpace struct {
@@ -787,10 +790,14 @@ func ModesGraphQLHidden(modes []FieldMode) bool {
 	return HasMode(modes, ModeHidden) || HasMode(modes, ModeInternal)
 }
 
+// FieldContractIR is the transport contract of one model field. NestedWrites
+// is the resolved client nested write level of a relation field and is empty
+// on a scalar field.
 type FieldContractIR struct {
-	FieldID     FieldID     `json:"fieldId"`
-	GraphQLName string      `json:"graphqlName"`
-	Modes       []FieldMode `json:"modes"`
+	FieldID      FieldID          `json:"fieldId"`
+	GraphQLName  string           `json:"graphqlName"`
+	Modes        []FieldMode      `json:"modes"`
+	NestedWrites NestedWriteLevel `json:"nestedWrites,omitempty"`
 }
 
 // SelectorContractIR is transport-facing identity metadata. KeyID is its

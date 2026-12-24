@@ -60,6 +60,32 @@ func Providers(_ *Schema, _ ...Provider) {}
 // compiler reads the call from source; calling it has no run-time effect.
 func WithoutGraphQL(_ *Schema) {}
 
+// NestedWriteLevel is how much of a related model GraphQL clients may write
+// through one relation field of a parent's create and update inputs. It
+// binds only generated GraphQL input; typed Go writes keep every nested
+// action the relation's field modes allow.
+type NestedWriteLevel string
+
+const (
+	// NestedNone offers clients no relation input for the field.
+	NestedNone NestedWriteLevel = "none"
+	// NestedConnect offers clients connect, plus disconnect and set where
+	// the relation's shape allows them; a create input offers connect only.
+	NestedConnect NestedWriteLevel = "connect"
+	// NestedWrite offers clients every nested action the relation's shape
+	// allows: create, connect-or-create, update, upsert and delete included.
+	NestedWrite NestedWriteLevel = "write"
+)
+
+// NestedWrites sets the schema-wide nested write level of every relation field
+// that neither a nested= tag nor GraphQLNestedWrites names. Without it a
+// belongs_to field is NestedConnect and a has_one or has_many field is
+// NestedNone. golem.NestedWrites(schema, golem.NestedWrite) restores the
+// surface of releases before v0.12. It may be declared once in DefineSchema
+// and takes one NestedWriteLevel constant. The golem compiler reads the call
+// from source; calling it has no run-time effect.
+func NestedWrites(_ *Schema, _ NestedWriteLevel) {}
+
 // EmbeddingSpace declares one schema-wide embedding space. Dimensions are
 // frozen into reviewed provider migrations; runtime configuration must supply
 // an embedding.Provider with the same dimensions.
@@ -380,7 +406,7 @@ func ScopedReads[M any]() ModelOption[M] { return modelOption[M]{} }
 
 // GraphQLOption is one option of GraphQL, built by GraphQLOperations,
 // GraphQLPlural, GraphQLRoots, GraphQLPageSizes, GraphQLHidden,
-// GraphQLWithoutIndexSearch or GraphQLHookOwned.
+// GraphQLWithoutIndexSearch, GraphQLHookOwned or GraphQLNestedWrites.
 type GraphQLOption struct{ _ graphqlOptionMarker }
 type graphqlOptionMarker struct{}
 
@@ -431,6 +457,13 @@ func GraphQLWithoutIndexSearch() GraphQLOption { return GraphQLOption{} }
 // non-null key must be hook-owned and that relation is omitted from create
 // inputs too.
 func GraphQLHookOwned[M any](_ ...Column[M]) GraphQLOption { return GraphQLOption{} }
+
+// GraphQLNestedWrites sets the nested write level of every relation field of
+// the model that no nested= tag names, overriding the schema-wide NestedWrites
+// level and the defaults. It takes one NestedWriteLevel constant. The level
+// decides what the model's own create and update inputs offer through its
+// relation fields, not what other models offer when writing it.
+func GraphQLNestedWrites(_ NestedWriteLevel) GraphQLOption { return GraphQLOption{} }
 
 // Subscriptions opts one model into durable event capture, generated typed
 // events, and its GraphQL subscription root. It is a compile-time declaration;

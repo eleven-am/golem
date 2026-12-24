@@ -128,40 +128,10 @@ input CategoryCreateInput {
   id: UUID!
   name: String!
   parent: CategoryParentCreateRelationInput
-  children: CategoryChildrenCreateRelationInput
-  metrics: CategoryMetricsCreateRelationInput
 }
 
 input CategoryParentCreateRelationInput @oneOf {
-  create: CategoryCreateWithoutChildrenInput
   connect: CategoryWhereUniqueInput
-  connectOrCreate: CategoryConnectOrCreateWithoutChildrenInput
-}
-
-input CategoryConnectOrCreateWithoutChildrenInput { where: CategoryWhereUniqueInput! create: CategoryCreateWithoutChildrenInput! }
-
-input CategoryChildrenCreateRelationInput {
-  create: [CategoryCreateWithoutParentInput!]
-  createMany: [CategoryCreateWithoutParentInput!]
-  connect: [CategoryWhereUniqueInput!]
-  connectOrCreate: [CategoryConnectOrCreateWithoutParentInput!]
-}
-
-input CategoryConnectOrCreateWithoutParentInput {
-  where: CategoryWhereUniqueInput!
-  create: CategoryCreateWithoutParentInput!
-}
-
-input CategoryMetricsCreateRelationInput {
-  create: [MetricCreateWithoutCategoryInput!]
-  createMany: [MetricCreateWithoutCategoryInput!]
-  connect: [MetricWhereUniqueInput!]
-  connectOrCreate: [MetricConnectOrCreateWithoutCategoryInput!]
-}
-
-input MetricConnectOrCreateWithoutCategoryInput {
-  where: MetricWhereUniqueInput!
-  create: MetricCreateWithoutCategoryInput!
 }
 
 type Metric {
@@ -295,12 +265,8 @@ input MetricCreateInput {
 }
 
 input MetricCategoryCreateRelationInput @oneOf {
-  create: CategoryCreateWithoutMetricsInput
   connect: CategoryWhereUniqueInput
-  connectOrCreate: CategoryConnectOrCreateWithoutMetricsInput
 }
-
-input CategoryConnectOrCreateWithoutMetricsInput { where: CategoryWhereUniqueInput! create: CategoryCreateWithoutMetricsInput! }
 
 type MetricCountAggregate {
   amount: BigInt!
@@ -690,50 +656,6 @@ input MetricGroupOrderByInput {
   avg: MetricAvgAggregateOrderByInput
   min: MetricMinAggregateOrderByInput
   max: MetricMaxAggregateOrderByInput
-}
-
-input CategoryCreateWithoutChildrenInput {
-  id: UUID!
-  name: String!
-  parent: CategoryParentCreateRelationInput
-  metrics: CategoryMetricsCreateRelationInput
-}
-
-input CategoryCreateWithoutMetricsInput {
-  id: UUID!
-  name: String!
-  parent: CategoryParentCreateRelationInput
-  children: CategoryChildrenCreateRelationInput
-}
-
-input CategoryCreateWithoutParentInput {
-  id: UUID!
-  name: String!
-  children: CategoryChildrenCreateRelationInput
-  metrics: CategoryMetricsCreateRelationInput
-}
-
-input MetricCreateWithoutCategoryInput {
-  id: UUID!
-  flag: Boolean!
-  small: Int!
-  integer: Int!
-  big: BigInt!
-  float: Float!
-  double: Float!
-  amount: Decimal!
-  label: String!
-  reference: UUID!
-  day: Date!
-  clock: Time!
-  occurredAt: DateTime!
-  state: Status!
-  optionalBig: BigInt
-  optionalAmount: Decimal
-  optionalLabel: String
-  optionalDay: Date
-  optionalClock: Time
-  optionalInstant: DateTime
 }
 
 input CategoryListRelationFilter {
