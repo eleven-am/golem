@@ -2,14 +2,16 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
 )
 
 var (
@@ -76,23 +78,69 @@ func TestGenerateAndCheckReportBuildFailuresBeforeMissingHistory(t *testing.T) {
 	}
 }
 
+// recordCommandGoInvocations makes every go command the golem processes of
+// this test start append its directory and arguments to the returned log. The
+// recorder is the go command of a GOROOT that mirrors the linked release's own
+// and is first in PATH, so golem resolves it as the linked release and runs it
+// for its own go commands and its libraries' package loads alike.
 func recordCommandGoInvocations(t *testing.T) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("the go invocation recorder is a POSIX shell script")
 	}
-	goBinary, err := exec.LookPath("go")
+	linked := linkedGoRoot(t)
+	directory := t.TempDir()
+	log := filepath.Join(directory, "invocations.log")
+	recordingRoot := filepath.Join(directory, "goroot")
+	mirrorGoRoot(t, linked, recordingRoot)
+	script := "#!/bin/sh\necho \"$(pwd) :: $*\" >> " + strconv.Quote(log) + "\nGOROOT=" + strconv.Quote(recordingRoot) + " exec " + strconv.Quote(filepath.Join(linked, "bin", "go")) + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(recordingRoot, "bin", "go"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Join(recordingRoot, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return log
+}
+
+func linkedGoRoot(t *testing.T) string {
+	t.Helper()
+	command, err := gotoolchain.Command(context.Background(), nil, "env", "GOROOT")
 	if err != nil {
 		t.Fatal(err)
 	}
-	directory := t.TempDir()
-	log := filepath.Join(directory, "invocations.log")
-	script := "#!/bin/sh\necho \"$(pwd) :: $*\" >> " + strconv.Quote(log) + "\nexec " + strconv.Quote(goBinary) + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(directory, "go"), []byte(script), 0o700); err != nil {
+	output, err := command.Output()
+	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", directory+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return log
+	return strings.TrimSpace(string(output))
+}
+
+func mirrorGoRoot(t *testing.T, goroot, mirror string) {
+	t.Helper()
+	entries, err := os.ReadDir(goroot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(mirror, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Name() != "bin" {
+			if err := os.Symlink(filepath.Join(goroot, entry.Name()), filepath.Join(mirror, entry.Name())); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	tools, err := os.ReadDir(filepath.Join(goroot, "bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools {
+		if tool.Name() != "go" {
+			if err := os.Symlink(filepath.Join(goroot, "bin", tool.Name()), filepath.Join(mirror, "bin", tool.Name())); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 }
 
 func runCountedGolem(t *testing.T, module, log string, args []string, want int) commandStageCounts {

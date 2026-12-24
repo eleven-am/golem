@@ -7,7 +7,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
+	"github.com/eleven-am/golem/go/internal/tooling/gotoolchain"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -100,9 +100,9 @@ func loadTyped(ctx context.Context, config Config) (loaded, []ir.Diagnostic) {
 		packages.NeedImports | packages.NeedDeps | packages.NeedExportFile |
 		packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo |
 		packages.NeedTypesSizes | packages.NeedModule
-	environment := config.Env
-	if len(environment) != 0 {
-		environment = append(os.Environ(), environment...)
+	environment, err := gotoolchain.PinnedEnvironment(config.Env)
+	if err != nil {
+		return loaded{}, []ir.Diagnostic{ir.NewError("P1_METHOD_LOAD", err.Error(), ir.SourceSpan{})}
 	}
 	loadedPackages, err := packages.Load(&packages.Config{
 		Context: ctx, Dir: config.Dir, Env: environment,
@@ -145,9 +145,9 @@ func discoverPackageSpecs(ctx context.Context, config Config) ([]modelcodegen.Pa
 	sort.Strings(missing)
 	missing = compactStrings(missing)
 	if len(missing) != 0 {
-		environment := config.Env
-		if len(environment) != 0 {
-			environment = append(os.Environ(), environment...)
+		environment, err := gotoolchain.PinnedEnvironment(config.Env)
+		if err != nil {
+			return nil, []ir.Diagnostic{ir.NewError("P1_METHOD_PACKAGE_DISCOVERY", err.Error(), ir.SourceSpan{})}
 		}
 		listed, err := packages.Load(&packages.Config{Context: ctx, Dir: config.Dir, Env: environment, Mode: packages.NeedName | packages.NeedFiles | packages.NeedModule}, missing...)
 		if err != nil {

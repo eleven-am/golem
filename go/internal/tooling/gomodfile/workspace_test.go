@@ -1,4 +1,4 @@
-package pipeline
+package gomodfile
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestProspectivePackageResolutionSupportsNestedExternalWorkspace(t *testing.T) {
+func TestBuildFlagsSupportNestedExternalWorkspace(t *testing.T) {
 	root := t.TempDir()
 	consumer := filepath.Join(root, "consumer")
 	if err := os.MkdirAll(consumer, 0o755); err != nil {
@@ -29,8 +29,7 @@ func TestProspectivePackageResolutionSupportsNestedExternalWorkspace(t *testing.
 		t.Fatal(err)
 	}
 
-	environment := append(os.Environ(), "GOWORK="+workspace)
-	flags, cleanup, err := prospectivePackageBuildFlags(context.Background(), consumer, environment)
+	flags, cleanup, err := BuildFlags(context.Background(), consumer, []string{"GOWORK=" + workspace}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,8 +41,7 @@ func TestProspectivePackageResolutionSupportsNestedExternalWorkspace(t *testing.
 		t.Fatalf("workspace resolution created alternate modfile: matches=%v err=%v", matches, err)
 	}
 
-	offEnvironment := append(os.Environ(), "GOWORK=off")
-	flags, cleanup, err = prospectivePackageBuildFlags(context.Background(), consumer, offEnvironment)
+	flags, cleanup, err = BuildFlags(context.Background(), consumer, []string{"GOWORK=off"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

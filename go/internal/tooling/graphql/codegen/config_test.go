@@ -24,15 +24,6 @@ import (
 )
 
 func TestGeneratedExecutableUsesLinkedGQLGenVersion(t *testing.T) {
-	source, err := privateGQLGenModuleSource("example.test/framework", moduleResolution{
-		Path: "example.test/framework", Version: "v1.2.3",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(source, []byte("github.com/99designs/gqlgen "+gqlgraphql.Version+"\n")) {
-		t.Errorf("private module does not require linked gqlgen %s:\n%s", gqlgraphql.Version, source)
-	}
 	stamped := stampGeneratedSource([]byte("package app\n"), Request{
 		GenerationDigest: "generation", GeneratorVersion: "generator", TemplateABIVersion: "template",
 	})
@@ -261,7 +252,7 @@ func TestPinnedGQLGenRestoresWorkingDirectoryAfterSuccessAndFailure(t *testing.T
 	failure.Exec.Filename = filepath.Join(outside, "failure", "exec.go")
 	failure.Model.Filename = filepath.Join(outside, "failure", "models.go")
 	failure.Resolver.Filename = filepath.Join(outside, "failure", "resolvers.go")
-	if err := runPinnedGQLGen(failure, moduleDirectory); err == nil {
+	if err := runPinnedGQLGenPrivate(failure, moduleDirectory, privateModuleEnvironment(nil), newTypeOwnerPlugin(nil)); err == nil {
 		t.Fatal("incomplete gqlgen configuration unexpectedly succeeded")
 	}
 	assertWorkingDirectory(t, outside)
@@ -310,7 +301,7 @@ func TestPrivatePinnedGQLGenRestoresProcessStateAfterSuccessErrorAndPanic(t *tes
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			err := runPinnedGQLGenPrivateWith(NewConfig(), private, test.generate)
+			err := runPinnedGQLGenPrivateWith(NewConfig(), private, privateModuleEnvironment(nil), test.generate)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("private generation error=%v wantErr=%t", err, test.wantErr)
 			}
@@ -322,75 +313,6 @@ func TestPrivatePinnedGQLGenRestoresProcessStateAfterSuccessErrorAndPanic(t *tes
 				t.Fatalf("GOFLAGS=%q after private generation", got)
 			}
 		})
-	}
-}
-
-func TestPrivateGQLGenModuleSourceCoversVersionMainReplaceAndFork(t *testing.T) {
-	tests := []struct {
-		name, module string
-		resolved     moduleResolution
-		contains     []string
-	}{
-		{name: "versioned", module: "example.test/framework", resolved: moduleResolution{Path: "example.test/framework", Version: "v1.2.3"}, contains: []string{"example.test/framework v1.2.3"}},
-		{name: "workspace-main", module: "example.test/framework", resolved: moduleResolution{Path: "example.test/framework", Dir: "/tmp/framework"}, contains: []string{"example.test/framework v0.0.0", `replace example.test/framework => "/tmp/framework"`}},
-		{name: "local-replace", module: "example.test/framework", resolved: moduleResolution{Path: "example.test/framework", Version: "v0.0.0", Replace: &struct {
-			Path    string `json:"Path"`
-			Version string `json:"Version"`
-			Dir     string `json:"Dir"`
-		}{Dir: "/tmp/fork"}}, contains: []string{"example.test/framework v0.0.0", `replace example.test/framework => "/tmp/fork"`}},
-		{name: "module-replace", module: "example.test/framework", resolved: moduleResolution{Path: "example.test/framework", Version: "v1.0.0", Replace: &struct {
-			Path    string `json:"Path"`
-			Version string `json:"Version"`
-			Dir     string `json:"Dir"`
-		}{Path: "example.test/fork", Version: "v1.1.0"}}, contains: []string{"example.test/framework v1.0.0", "replace example.test/framework => example.test/fork v1.1.0"}},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			source, err := privateGQLGenModuleSource(test.module, test.resolved)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, want := range append(test.contains, "github.com/99designs/gqlgen "+GQLGenVersion) {
-				if !strings.Contains(string(source), want) {
-					t.Fatalf("private module missing %q:\n%s", want, source)
-				}
-			}
-		})
-	}
-}
-
-func TestPrivateGQLGenResolutionUsesRequestWorkspaceEnvironment(t *testing.T) {
-	framework, err := filepath.Abs(filepath.Join("../../../.."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	consumer := t.TempDir()
-	if err := os.WriteFile(filepath.Join(consumer, "go.mod"), []byte("module example.test/consumer\n\ngo 1.26.0\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	workspace := filepath.Join(t.TempDir(), "go.work")
-	work := "go 1.26.0\n\nuse (\n\t" + filepath.ToSlash(framework) + "\n\t" + filepath.ToSlash(consumer) + "\n)\n"
-	if err := os.WriteFile(workspace, []byte(work), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	resolved, err := resolveConsumerModule(consumer, []string{"GOWORK=" + workspace}, "github.com/eleven-am/golem/go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resolved.Version != "" || resolved.Dir == "" {
-		t.Fatalf("workspace main resolution=%+v", resolved)
-	}
-	private := t.TempDir()
-	request := Request{GolemImportPath: DefaultGolemImportPath, GraphQLImportPath: DefaultGraphQLImportPath, Env: []string{"GOWORK=" + workspace}}
-	if err := writePrivateGQLGenModule(private, request, consumer); err != nil {
-		t.Fatal(err)
-	}
-	source, err := os.ReadFile(filepath.Join(private, "go.mod"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(source), "replace github.com/eleven-am/golem/go => ") || !strings.Contains(string(source), filepath.ToSlash(resolved.Dir)) {
-		t.Fatalf("workspace resolution missing from private module:\n%s", source)
 	}
 }
 
