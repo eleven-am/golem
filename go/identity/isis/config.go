@@ -57,7 +57,9 @@ type Config struct {
 	// from. ModeGate requires at least one, and rejects an assertion that
 	// arrives from any other peer address. The peer is the request's
 	// RemoteAddr, so no middleware that rewrites RemoteAddr from forwarding
-	// headers may run before Bind. Unused in ModeResource.
+	// headers may run before Bind. The isis SDK enforces the list, so a prefix
+	// must be valid and list IPv4 as IPv4, not as an IPv4-mapped IPv6 prefix.
+	// Unused in ModeResource.
 	TrustedProxies []netip.Prefix
 	// Profile selects the token rules of the issuer. Nil means
 	// sdk.ProfileIsis.
@@ -120,7 +122,7 @@ func (config Config) normalized() (Config, error) {
 	if config.Origin == "" {
 		config.Origin = config.Audience
 	}
-	config.Origin = canonicalOrigin(config.Origin)
+	config.Origin = sdk.CanonicalOrigin(config.Origin)
 	if config.Leeway == 0 {
 		config.Leeway = DefaultLeeway
 	}
@@ -137,6 +139,10 @@ func (config Config) normalized() (Config, error) {
 		config.Clock = time.Now
 	}
 	return config, nil
+}
+
+func (config Config) gateOptions() []sdk.GateOption {
+	return []sdk.GateOption{sdk.WithTrustedProxies(config.TrustedProxies...), sdk.WithSessionOrigins(config.Origin)}
 }
 
 func (config Config) sdkOptions() []sdk.Option {

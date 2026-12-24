@@ -36,7 +36,7 @@ func Open(ctx context.Context, config Config) (*Authenticator, error) {
 	authenticator := &Authenticator{config: config}
 	switch config.Mode {
 	case ModeGate:
-		authenticator.gate, err = issuer.Gate(config.Audience)
+		authenticator.gate, err = issuer.Gate(config.Audience, config.gateOptions()...)
 	case ModeResource:
 		authenticator.resource, err = issuer.Resource(sdk.ResourceConfig{
 			URI:           config.Audience,
@@ -67,8 +67,6 @@ func (authenticator *Authenticator) Authenticate(request *http.Request) (Identit
 		return Identity{}, fmt.Errorf("%w: %w", ErrNoCredential, err)
 	case errors.Is(err, sdk.ErrKeysUnavailable), errors.Is(err, sdk.ErrReplayUnavailable), errors.Is(err, sdk.ErrIntrospectionUnavailable):
 		return Identity{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
-	case errors.Is(err, ErrRejected):
-		return Identity{}, err
 	case err != nil:
 		return Identity{}, fmt.Errorf("%w: %w", ErrRejected, err)
 	}
@@ -82,17 +80,7 @@ func (authenticator *Authenticator) verify(request *http.Request) (sdk.Caller, e
 	if request.Header.Get(assertionHeader) == "" {
 		return sdk.Caller{}, sdk.ErrNoCredential
 	}
-	if !fromTrustedPeer(request, authenticator.config.TrustedProxies) {
-		return sdk.Caller{}, fmt.Errorf("%w: the assertion did not arrive from a trusted proxy", ErrRejected)
-	}
-	caller, err := authenticator.gate.Verify(request)
-	if err != nil {
-		return sdk.Caller{}, err
-	}
-	if err := authenticator.checkSessionOrigin(request, caller); err != nil {
-		return sdk.Caller{}, err
-	}
-	return caller, nil
+	return authenticator.gate.Verify(request)
 }
 
 func (authenticator *Authenticator) verifyAccessToken(request *http.Request) (sdk.Caller, error) {
@@ -101,18 +89,4 @@ func (authenticator *Authenticator) verifyAccessToken(request *http.Request) (sd
 		return sdk.Caller{}, errSessionAccessToken
 	}
 	return caller, err
-}
-
-// checkSessionOrigin refuses a browser session whose request names another
-// origin, which is how a cross-site request rides a session. Tokens and
-// personal keys are presented deliberately by their holder, from any origin,
-// so their Origin is not checked.
-func (authenticator *Authenticator) checkSessionOrigin(request *http.Request, caller sdk.Caller) error {
-	if caller.Credential != sdk.CredentialSession {
-		return nil
-	}
-	if origin := request.Header.Get("Origin"); origin != "" && canonicalOrigin(origin) != authenticator.config.Origin {
-		return fmt.Errorf("%w: foreign origin %q", ErrRejected, origin)
-	}
-	return nil
 }

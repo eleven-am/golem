@@ -61,13 +61,6 @@ type missingScopeError struct {
 	granted []string
 }
 
-// requested is the one scope a caller is told to request: the first granted
-// scope, which alone is enough to be offered a capability. Naming every
-// granted scope would read as all of them being required.
-func (failure missingScopeError) requested() string {
-	return failure.granted[0]
-}
-
 func (failure missingScopeError) Error() string {
 	return fmt.Sprintf("%v: the token holds none of the granted scopes %q", ErrDenied, failure.granted)
 }

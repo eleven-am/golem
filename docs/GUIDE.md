@@ -3511,7 +3511,8 @@ It runs in one of two modes:
 
 - **`ModeGate`**: the app sits behind the isis proxy, which signs an
   `X-Isis-Assertion` for every request. The assertion is accepted only from an
-  address in `TrustedProxies`. A browser session is also refused when its
+  address in `TrustedProxies`, which must list IPv4 networks as IPv4 prefixes,
+  never as IPv4-mapped IPv6 ones. A browser session is also refused when its
   `Origin` header names another origin than `Origin` (default: the origin of
   `Audience`); OAuth tokens and personal keys may come from any origin. The
   address is the request's `RemoteAddr`, so do not put middleware that rewrites
@@ -3703,7 +3704,7 @@ with `500` and goes to `BindOptions.ReportError`.
 
 **The identity.** A `Decision` and `IsOwner` both receive an `isis.Identity`.
 `Identity.Caller` is the caller the isis SDK verified: `Subject`, `ClientID`,
-`Scopes`, `Groups`, `Expires`, `Person` (email, name) for a user, and
+`Scopes`, `Groups`, `Expires`, `CredentialExpires`, `Person` (email, name) for a user, and
 `Service` for a machine, whose `OwnerID` lets a service account count as its
 owner's in `IsOwner`. It also carries the `Actor` of a delegated token,
 `AuthTime`, `ACR`, `TokenID`, and `Caller.Claims` for any other verified
@@ -3731,19 +3732,23 @@ server all run under that context, and `Decision.Deadline` reports it:
   `SocketLifetime` (10m by default, at least 1m). The client chooses this by
   its `Accept` header, so an ordinary request can ask for `SocketLifetime`
   instead of `RequestWindow`; the two need no particular order.
-- In `ModeResource` the token's expiry plus `Leeway` (30s) can end a live
-  request sooner. An ordinary request already admitted runs to its window, so
-  a token expiring mid-request cannot cut a mutation short.
+- A live request can end sooner than that, at the credential's own end plus
+  `Leeway` (30s). In `ModeResource` that end is the token's expiry. In
+  `ModeGate` it is `Identity.Caller.CredentialExpires`, which isis states in
+  the assertion; when it states none, the time is unknown and the socket is
+  bounded by `SocketLifetime` alone. An ordinary request already admitted runs
+  to its window, so a credential expiring mid-request cannot cut a mutation
+  short.
 - A gate assertion's own one-minute expiry does not bound the socket, because
-  the proxy signs a fresh assertion on every reconnect. The assertion does not
-  yet carry the credential's own deadline either, so in `ModeGate` set
+  the proxy signs a fresh assertion on every reconnect. Only
+  `CredentialExpires` does, and an assertion that does not state it leaves the
+  credential's end unknown, never unlimited. So in `ModeGate` also set
   `SocketLifetime` no longer than the app's isis check-in interval, and no
   longer than its re-check interval if it has one. Both apply to every
   credential the gate passes: browser sessions, OAuth and assistant (MCP)
   tokens, and personal keys. If the app has an isis idle lock, a browser
   session's socket should also be no longer than the idle limit; the idle lock
-  applies only to browser sessions, never to tokens or personal keys. These
-  limits stand until isis adds a deadline claim to the gate assertion.
+  applies only to browser sessions, never to tokens or personal keys.
 
 No principal is marked with `WithoutCredentialExpiry`.
 
@@ -8200,6 +8205,12 @@ isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
   first.
 - In `ModeGate` only a browser session is refused for a foreign `Origin`;
   OAuth tokens and personal keys are accepted from any origin.
+- Moving to the isis SDK v0.6.0, the `ModeGate` checks of `TrustedProxies` and
+  `Origin` are the SDK's own: `TrustedProxies` must list IPv4 as IPv4 prefixes,
+  and an IPv4-mapped IPv6 prefix is refused by `Open` with `ErrConfig`. A live
+  request in `ModeGate` also ends at the `CredentialExpires` the assertion
+  states. An assertion whose `credential_exp` is malformed is refused as a
+  rejected credential, with `401`.
 - In `ModeResource` an ordinary request runs to `RequestWindow` even when its
   token expires sooner; live sockets still end at the token's expiry.
 - `Config` gains `Introspection`, `ReplayStore` and `PublicURL` for

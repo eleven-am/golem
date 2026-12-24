@@ -19,7 +19,8 @@ github.com/eleven-am/golem/go/provider/postgresql v0.12.1 h1:uyavZF8N+6+Ou4i4yXs
 github.com/eleven-am/golem/go/provider/postgresql v0.12.1/go.mod h1:yGL7uICwlf65qml+6V3yeiB0+/L8PSzIUUPbQj+uoEc=
 github.com/eleven-am/golem/go/provider/sqlite v0.12.1 h1:4aHpYZ5TkB4wtGJMjzbYf7EZWTS6NcTEEhNec6rj0E8=
 github.com/eleven-am/golem/go/provider/sqlite v0.12.1/go.mod h1:mdfH6BZFSqVX6Ms00Fc8AzbdI0kJ88AX8UH/MNvVga8=
-github.com/eleven-am/isis-sdk/go v0.5.0 h1:vEHTs+ihyeF7aRJ8ZdnJE7bYAYdFvKnt3wFSlJS6F98=
+github.com/eleven-am/isis-sdk/go v0.6.0 h1:Y5M8PR4mT9eiu+cDC1/hIue3eMY9NGwp4h9JvPOk2VI=
+github.com/eleven-am/isis-sdk/go v0.6.0/go.mod h1:Qph3L38ouPu3AsFtoY3cZare+/Z7oG4f8504zbC8vKo=
 github.com/go-jose/go-jose/v4 v4.1.9 h1:pKfeQkig1NmgK4hJrZYXLEYURXfoJB61Larw0uIW4gY=
 github.com/go-sql-driver/mysql v1.11.0 h1:0dFnuu2mR7g+8Smo/rL18y1WnTLgVrHttzSahf20Gb4=
 github.com/go-sql-driver/mysql v1.11.0/go.mod h1:evJsoGjlO/9BFsnfXyjtluDYb3OSGzPNOnUaBl/2Dao=

@@ -1,7 +1,6 @@
 package isis
 
 import (
-	"slices"
 	"strings"
 
 	sdk "github.com/eleven-am/isis-sdk/go"
@@ -49,7 +48,7 @@ func (identity Identity) HasScope(scope string) bool {
 // to the application in isis are stated, so any other group is reported as
 // not held.
 func (identity Identity) HasGroup(group string) bool {
-	return slices.Contains(identity.Caller.Groups, group)
+	return identity.Caller.HasGroup(group)
 }
 
 func identityOf(issuer string, machineSuffix string, caller sdk.Caller) Identity {
