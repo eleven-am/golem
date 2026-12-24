@@ -1583,7 +1583,7 @@ func (manager *Manager) strikeRefusals(ctx context.Context, index Index, pass *e
 // proveLiveness re-embeds documents this index already stored until one of
 // them answers. Only a provider call that succeeds here can turn a refusal into
 // a strike, so an outage can never spend a strike a healthy pass earned
-// earlier. A candidate that fails is not tried again in this pass, and the
+// earlier. A candidate that fails is spent, so later passes skip it, and the
 // candidate that answers becomes the next pass's first choice, so a document
 // the provider has stopped accepting cannot pin the probe. Results are
 // discarded: the records are already stored and unchanged. A pass that
