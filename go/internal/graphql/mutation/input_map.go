@@ -206,7 +206,7 @@ func (state *mapInputState) input(modelID compilerir.ModelID, kind InputKind, ra
 		result.Relations = append(result.Relations, relations...)
 	}
 	if kind != CreateInput {
-		if _, versioned := state.binder.versioned[modelID]; versioned && len(result.Relations) != 0 {
+		if !model.OffersRelationUpdates() && len(result.Relations) != 0 {
 			return nil, compileerr.New(compileerr.KindNotAllowedHere, compileerr.NotAllowedVersionedRelation, compileerr.Model(contract.GraphQLName))
 		}
 	}

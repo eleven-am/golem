@@ -155,6 +155,14 @@ type RelationWriteRule struct {
 	Level NestedWriteLevel
 }
 
+// OffersRelationUpdates reports whether the update input of the model may
+// carry nested relation writes. A model with optimistic concurrency offers
+// none, because nested relation writes carry no per-row expectation; its
+// update is guarded by one expected version instead.
+func (model ModelDeclIR) OffersRelationUpdates() bool {
+	return model.OptimisticConcurrency == nil
+}
+
 // RelationWritePermission is the outcome of RelationWriteRule.Allowed: for
 // each action, either permission or the reason it is refused. The zero value
 // was never evaluated and refuses every action.
