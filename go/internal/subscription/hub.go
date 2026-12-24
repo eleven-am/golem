@@ -145,6 +145,9 @@ func NewModelHub[T any](config Config[T]) (*ModelHub[T], error) {
 // every event published after it returns is either delivered or ends the
 // stream with an error. A transient source failure before that point is
 // retried while Subscribe waits; nobody holds a stream that could miss events.
+// A ctx that has already ended is refused with GOLEM_SUBSCRIPTION_CANCELLED
+// wrapping its error; GOLEM_SUBSCRIPTION_INVALID is kept for a nil ctx or a
+// key that belongs to another generation or model.
 func (hub *ModelHub[T]) Subscribe(ctx context.Context, key SubscriberKey) (*Stream[T], error) {
 	return hub.subscribe(ctx, key, nil, nil)
 }
@@ -162,8 +165,11 @@ func (hub *ModelHub[T]) SubscribeWithState(ctx context.Context, key SubscriberKe
 }
 
 func (hub *ModelHub[T]) subscribe(ctx context.Context, key SubscriberKey, state any, drop func(any, error)) (*Stream[T], error) {
-	if ctx == nil || ctx.Err() != nil || key.generation != hub.config.Generation || key.model != hub.config.Model {
+	if ctx == nil || key.generation != hub.config.Generation || key.model != hub.config.Model {
 		return nil, events.Failure(events.CodeSubscriptionInvalid)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, events.Cancelled(err)
 	}
 	hub.mu.Lock()
 	if hub.closed {

@@ -3,6 +3,7 @@ package subscription
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -610,6 +611,25 @@ type keyStrings struct{ principal, policy, filter, selection, dependencies, enco
 func (input keyStrings) build(t testing.TB, shareable bool) SubscriberKey {
 	return testKey(t, input.principal, input.policy, input.filter, input.selection, input.dependencies, input.encoder, input.membership, shareable)
 }
+
+func TestSubscribeWithAnEndedContextIsCancelledNotInvalid(t *testing.T) {
+	hub := newTestHub(t, sourceFactory(newFakeSource()), events.Limits{}, func(_ context.Context, notice events.Notice, _ SubscriberKey) (Evaluation[golem.EventID], error) {
+		return Deliver(notice.EventID()), nil
+	}, nil)
+	defer shutdown(t, hub)
+	key := testKey(t, "p", "v", "f", "s", "d", "e", "member", true)
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	stream, err := hub.Subscribe(ended, key)
+	if stream != nil || code(t, err) != events.CodeSubscriptionCancelled || !errors.Is(err, context.Canceled) {
+		t.Fatalf("subscribe with an ended context returned stream=%v err=%v, want no stream and %s wrapping the context error", stream != nil, err, events.CodeSubscriptionCancelled)
+	}
+	var absent context.Context
+	if stream, err := hub.Subscribe(absent, key); stream != nil || code(t, err) != events.CodeSubscriptionInvalid {
+		t.Fatalf("subscribe without a context returned stream=%v err=%v, want no stream and %s", stream != nil, err, events.CodeSubscriptionInvalid)
+	}
+}
+
 func testKey(t testing.TB, principal, policy, filter, selection, dependencies, encoder, membership string, shareable bool) SubscriberKey {
 	t.Helper()
 	identity := func(domain, value string) CanonicalIdentity {
