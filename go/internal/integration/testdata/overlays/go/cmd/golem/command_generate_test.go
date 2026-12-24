@@ -1,0 +1,139 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/eleven-am/golem/go/internal/tooling/codegen/manifest"
+)
+
+func TestGenerateMovesRegistryBetweenGeneratedOnlyPackages(t *testing.T) {
+	t.Parallel()
+	module := writeSocialModule(t, false)
+	createInitialReviewedMigration(t, module)
+	var stdout, stderr bytes.Buffer
+	if code := runGolem(t, module, []string{"generate", "--app-out", "./first"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("first generate code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+	oldRegistry := filepath.Join(module, "first", "zz_golem_registry.gen.go")
+	if _, err := os.Stat(oldRegistry); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := runGolem(t, module, []string{"generate", "--app-out", "./second"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("moved generate code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(oldRegistry); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale registry remains after app-out move: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(module, "second", "zz_golem_registry.gen.go")); err != nil {
+		t.Fatalf("new registry was not published: %v", err)
+	}
+}
+
+func TestGeneratePublishesThenCheckIsReadOnlyAndDeterministic(t *testing.T) {
+	t.Parallel()
+	module := writeSocialModule(t, false)
+	createInitialReviewedMigration(t, module)
+	migrationBefore := treeSnapshot(t, filepath.Join(module, "migrations"))
+	args := []string{"generate", "--schema", ".", "--app-out", "./app"}
+	var stdout, stderr bytes.Buffer
+	if code := runGolem(t, module, args, &stdout, &stderr); code != 0 {
+		t.Fatalf("generate code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+	var generated generateOutput
+	if err := json.Unmarshal(stdout.Bytes(), &generated); err != nil {
+		t.Fatal(err)
+	}
+	if generated.GenerationDigest == "" || len(generated.Changed) == 0 || generated.Checked {
+		t.Fatalf("generate output = %#v", generated)
+	}
+	manifestBytes, err := os.ReadFile(filepath.Join(module, filepath.FromSlash(manifest.DefaultPath)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := manifest.Parse(manifestBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.GenerationDigest != generated.GenerationDigest {
+		t.Fatal("published manifest digest differs from command result")
+	}
+	before := artifactContents(t, module, parsed)
+
+	stdout.Reset()
+	stderr.Reset()
+	checkArgs := []string{"check", "--schema", ".", "--app-out", "./app"}
+	if code := runGolem(t, module, checkArgs, &stdout, &stderr); code != 0 {
+		t.Fatalf("check code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+	var checked generateOutput
+	if err := json.Unmarshal(stdout.Bytes(), &checked); err != nil || !checked.Checked || len(checked.Changed) != 0 || len(checked.Stale) != 0 {
+		t.Fatalf("check output=%#v error=%v", checked, err)
+	}
+	if after := artifactContents(t, module, parsed); !reflect.DeepEqual(before, after) {
+		t.Fatal("journal-free check modified manifest-owned files")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := runGolem(t, module, args, &stdout, &stderr); code != 0 {
+		t.Fatalf("repeat generate code=%d stderr=%s", code, stderr.String())
+	}
+	var repeated generateOutput
+	if err := json.Unmarshal(stdout.Bytes(), &repeated); err != nil || repeated.GenerationDigest != generated.GenerationDigest || len(repeated.Changed) != 0 || len(repeated.Stale) != 0 {
+		t.Fatalf("repeat generation = %#v, %v", repeated, err)
+	}
+	if migrationAfter := treeSnapshot(t, filepath.Join(module, "migrations")); !reflect.DeepEqual(migrationBefore, migrationAfter) {
+		t.Fatal("ordinary generation changed reviewed migration history")
+	}
+}
+
+func TestDiagnosticsAndFailedCheckDoNotPublishPartialOutput(t *testing.T) {
+	t.Parallel()
+	t.Run("diagnostics", func(t *testing.T) {
+		t.Parallel()
+		module := writeSocialModule(t, true)
+		before := treeSnapshot(t, module)
+		var stdout, stderr bytes.Buffer
+		code := runGolem(t, module, []string{"generate", "--schema", ".", "--app-out", "./app"}, &stdout, &stderr)
+		if code != 1 || !bytes.Contains(stdout.Bytes(), []byte("P1_BINDING_POLICY_SIGNATURE")) {
+			t.Fatalf("code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+		}
+		if after := treeSnapshot(t, module); !reflect.DeepEqual(before, after) {
+			t.Fatal("diagnostic generation modified the module")
+		}
+	})
+	t.Run("stale check", func(t *testing.T) {
+		t.Parallel()
+		module := writeSocialModule(t, false)
+		createInitialReviewedMigration(t, module)
+		var stdout, stderr bytes.Buffer
+		generateArgs := []string{"generate", "--schema", ".", "--app-out", "./app"}
+		if code := runGolem(t, module, generateArgs, &stdout, &stderr); code != 0 {
+			t.Fatal(stderr.String())
+		}
+		target := filepath.Join(module, "app", "zz_golem_registry.gen.go")
+		tampered := []byte("// Code generated by golem. DO NOT EDIT.\npackage app\n")
+		if err := os.WriteFile(target, tampered, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		before := treeSnapshot(t, module)
+		stdout.Reset()
+		stderr.Reset()
+		code := runGolem(t, module, []string{"check", "--schema", ".", "--app-out", "./app"}, &stdout, &stderr)
+		if code != 1 || !strings.Contains(stderr.String(), "generated artifacts are stale") {
+			t.Fatalf("code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+		}
+		if after := treeSnapshot(t, module); !reflect.DeepEqual(before, after) {
+			t.Fatal("failed journal-free check modified module files")
+		}
+	})
+}
