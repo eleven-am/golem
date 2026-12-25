@@ -8131,11 +8131,12 @@ Queue errors now wrap the error that caused them. A `QUEUE_STORE_FAILURE` from
 database. The message text and `queue.CodeOf` are unchanged.
 
 `Open` no longer reports a startup deadline, a cancellation or a transient
-database failure during the migration check as `P8_RUNTIME_MIGRATION`. It
-returns the context error or a store failure that wraps the cause, so a locked
-database or a slow startup no longer reads as a migration problem. A real
-migration mismatch still returns exactly the same `P8_RUNTIME_MIGRATION`
-message, and now wraps its cause.
+database failure while it reads the migration ledger as `P8_RUNTIME_MIGRATION`.
+It returns the context error, or the database error itself (for example
+`errors.Is(err, sqlite3.BUSY)`), so a locked database or a slow startup no
+longer reads as a migration problem. A real migration mismatch, invalid reviewed
+migration state or a database without a ledger still returns exactly the same
+`P8_RUNTIME_MIGRATION` message, and now wraps its cause.
 
 ### go/v0.13.0
 
