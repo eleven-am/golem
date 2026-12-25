@@ -5,6 +5,7 @@ package worker
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sync"
@@ -192,8 +193,9 @@ func (worker *Worker) Wake() {
 }
 
 // Run owns the claim loop for the lifetime of ctx. It returns on cancellation
-// or on an unrecoverable configuration failure; a store failure is retried
-// rather than ending the worker. Handlers that ignore their context may still
+// or on an unrecoverable failure: invalid configuration, or storage that
+// requires an upgrade, is unrecognised, or sits on a closed database. Other
+// store failures are retried rather than ending the worker. Handlers that ignore their context may still
 // be running when Run returns: Go cannot kill a goroutine, so shutdown requests
 // termination and then stops waiting.
 func (worker *Worker) Run(ctx context.Context) error {
@@ -273,7 +275,7 @@ func (worker *Worker) ensureSchema(ctx context.Context, observer observe.Observe
 		if ctx.Err() != nil {
 			return false, nil
 		}
-		if errors.Is(err, queueprovider.ErrStorageUpgradeRequired) || errors.Is(err, queueprovider.ErrStorageUnrecognized) {
+		if errors.Is(err, queueprovider.ErrStorageUpgradeRequired) || errors.Is(err, queueprovider.ErrStorageUnrecognized) || errors.Is(err, sql.ErrConnDone) {
 			return false, queue.Fail(queue.CodeStoreFailure, "durable job storage is unavailable: %v", err)
 		}
 		observeexec.EmitQueue(observer, worker.provider, schemaQueueType, observe.PhaseApply, observe.OutcomeFailure, observe.ReasonProvider, failures, time.Since(started))

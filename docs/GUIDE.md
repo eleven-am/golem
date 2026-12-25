@@ -4516,10 +4516,12 @@ application: a second concurrent call on the same application returns
 `CodeWorkerRunning`. Several processes may each run one against the same
 database, and claims are exclusive.
 
-Schema setup at start and store failures while running are retried with
-backoff, so a database that is briefly locked or unreachable does not end the
-worker. Storage that requires an upgrade or is unrecognised is permanent and
-makes `RunQueueWorker` return an error.
+When `RunQueueWorker` starts, schema setup and later store failures are
+retried with backoff, so a database that is briefly locked or unreachable does
+not end the worker. Storage that requires an upgrade or is unrecognised, and a
+closed database, are permanent and make `RunQueueWorker` return an error. The
+initial creation of queue storage when the application opens is not retried
+and fails the open.
 
 <a id="queue-leases"></a>
 
@@ -4774,6 +4776,9 @@ status, err := app.ReconfigureQueue(ctx, queue.Plan{
   for costs and membership.
 - **Observation.** Each plan outcome emits one `PhaseApply` queue observation
   with the type name `plan`.
+- **Worker pseudo types.** A failed retention pass and a failed schema setup
+  at worker start each emit one `PhaseApply` failure observation with the
+  type name `retention` or `schema`.
 
 <a id="queue-retention"></a>
 
@@ -7926,7 +7931,9 @@ Worth alerting on: `runtime.maintenance` failures (SQLite statistics refresh,
 failures, `events.ObservationTopology`, `events.ObservationDeleteCoverage`,
 `events.ObservationDeleteSnapshotOversize`. Custom operations are observed as
 `mutation.custom` and transaction operations as `mutation.operation`; each
-`ReconfigureQueue` outcome emits one queue observation with type `plan`.
+`ReconfigureQueue` outcome emits one queue observation with type `plan`, and a
+failed retention pass or schema setup emits one with type `retention` or
+`schema`.
 
 ---
 

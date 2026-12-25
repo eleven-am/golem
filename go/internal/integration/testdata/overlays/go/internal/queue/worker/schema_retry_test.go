@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -58,7 +59,9 @@ func TestRunRetriesSchemaSetupWhileTheDatabaseIsWriteLocked(t *testing.T) {
 	if _, err := locker.ExecContext(context.Background(), "BEGIN IMMEDIATE"); err != nil {
 		t.Fatal(err)
 	}
-	worker, err := New(fixture.store, registry, gateLimits(), golem.SQLite, nil, nil)
+	failures := make(chan observe.Observation, 16)
+	observer := queueObserverFunc(func(_ context.Context, value observe.Observation) { failures <- value })
+	worker, err := New(fixture.store, registry, gateLimits(), golem.SQLite, observer, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,9 +69,14 @@ func TestRunRetriesSchemaSetupWhileTheDatabaseIsWriteLocked(t *testing.T) {
 	defer cancel()
 	done := runInBackground(t, worker, ctx)
 	select {
+	case value := <-failures:
+		if value.QueueType() != schemaQueueType || value.Outcome() != observe.OutcomeFailure {
+			t.Fatalf("unexpected observation %#v", value)
+		}
 	case err := <-done:
-		t.Fatalf("Run returned while the write lock outlasted the busy timeout: %v", err)
-	case <-time.After(6 * time.Second):
+		t.Fatalf("Run returned while the database was write locked: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("no schema failure observed while the database was write locked")
 	}
 	if _, err := locker.ExecContext(context.Background(), "ROLLBACK"); err != nil {
 		t.Fatal(err)
@@ -86,6 +94,7 @@ func TestRunEndsOnPermanentStorageFailure(t *testing.T) {
 	for name, permanent := range map[string]error{
 		"upgrade required": queueprovider.ErrStorageUpgradeRequired,
 		"unrecognised":     queueprovider.ErrStorageUnrecognized,
+		"closed database":  sql.ErrConnDone,
 	} {
 		t.Run(name, func(t *testing.T) {
 			fixture := newHarness(t)
