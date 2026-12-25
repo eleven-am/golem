@@ -1,13 +1,13 @@
 {"_golemGenerated":"golem:p1:artifact:v1",
   "kind": "contract_metadata",
   "formatVersion": 1,
-  "modelFingerprint": "27b9a195558f3d51748349b62fcd6bbd4effd9f1115ada56c5fc0673b00853b1",
-  "contractFingerprint": "0fa4a6abbc491d4f14c844499ddbf7be3237503ffacb64ba0649acea20e64556",
-  "generationDigest": "5dcb5235844835ec4ac134bb5bf5368605a14fc2aea25462e39e7df1a8eb847d",
+  "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
+  "contractFingerprint": "b52e502478e87ce3c1c2f1a91a739429d182bc33c765c1cdfdbd93296cbd0db8",
+  "generationDigest": "efb8cc1e675efc7295012bbfacc4f243502a2759dc484862ca9c36f2fa23191d",
   "generatorVersion": "p1-v1",
   "templateAbiVersion": "p8-go-abi-v8",
   "payload": {
-    "formatVersion": 8,
+    "formatVersion": 9,
     "graphqlAbiVersion": 6,
     "models": [
       {
@@ -69,7 +69,8 @@
             "graphqlName": "article",
             "modes": [
               "visible"
-            ]
+            ],
+            "nestedWrites": "connect"
           },
           {
             "fieldId": "d149806fe15d3ee32ce7e2f5bfd35dfd",
@@ -147,7 +148,8 @@
             "graphqlName": "chatThreads",
             "modes": [
               "visible"
-            ]
+            ],
+            "nestedWrites": "none"
           },
           {
             "fieldId": "2601a50b10536d9947b484d20fe7440f",
@@ -182,7 +184,8 @@
             "graphqlName": "articles",
             "modes": [
               "visible"
-            ]
+            ],
+            "nestedWrites": "none"
           }
         ],
         "hookOwnedCreateFields": [],
@@ -387,7 +390,8 @@
             "graphqlName": "user",
             "modes": [
               "immutable"
-            ]
+            ],
+            "nestedWrites": "connect"
           },
           {
             "fieldId": "73dcb9b88f324c411c3503278905aabe",
@@ -492,7 +496,8 @@
             "graphqlName": "sessions",
             "modes": [
               "visible"
-            ]
+            ],
+            "nestedWrites": "none"
           },
           {
             "fieldId": "e720b30ed567702fc61ecb18170a291a",
@@ -506,7 +511,8 @@
             "graphqlName": "audioArtifact",
             "modes": [
               "visible"
-            ]
+            ],
+            "nestedWrites": "none"
           },
           {
             "fieldId": "ea6f9415858c95572cfb744931582362",
@@ -541,7 +547,8 @@
             "graphqlName": "thread",
             "modes": [
               "visible"
-            ]
+            ],
+            "nestedWrites": "none"
           }
         ],
         "hookOwnedCreateFields": [],
@@ -876,7 +883,8 @@
             "graphqlName": "thread",
             "modes": [
               "visible"
-            ]
+            ],
+            "nestedWrites": "connect"
           }
         ],
         "hookOwnedCreateFields": [],
@@ -1043,7 +1051,8 @@
             "graphqlName": "user",
             "modes": [
               "immutable"
-            ]
+            ],
+            "nestedWrites": "connect"
           },
           {
             "fieldId": "3829582e695a8d0deb4cea4fcc8ccd50",
@@ -1071,7 +1080,8 @@
             "graphqlName": "article",
             "modes": [
               "immutable"
-            ]
+            ],
+            "nestedWrites": "connect"
           },
           {
             "fieldId": "5b06d85a649abbc162651ddc653d0578",
@@ -1295,7 +1305,8 @@
             "graphqlName": "messages",
             "modes": [
               "visible"
-            ]
+            ],
+            "nestedWrites": "none"
           },
           {
             "fieldId": "3ab845433e2944c2012090b3f417aeb1",
@@ -1323,14 +1334,16 @@
             "graphqlName": "article",
             "modes": [
               "visible"
-            ]
+            ],
+            "nestedWrites": "connect"
           },
           {
             "fieldId": "bc15d4a920448fef25bd7cd9eaa91cd1",
             "graphqlName": "user",
             "modes": [
               "immutable"
-            ]
+            ],
+            "nestedWrites": "connect"
           },
           {
             "fieldId": "bc4e65af4cce9950a4ee3fa8d7362ff0",

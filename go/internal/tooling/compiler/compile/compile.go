@@ -184,6 +184,7 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, relation.Validate(resolved.Compilation.Model, shapes.Relations)...)
 		diagnostics = append(diagnostics, applyRelationOptions(&resolved.Compilation.Model, interpreted.RelationOptions)...)
+		diagnostics = append(diagnostics, relation.ApplyForeignKeyIndexes(&resolved.Compilation.Model, resolved.IDs)...)
 	}
 	populateContractFields(raw, &resolved.Compilation)
 	if !hasErrors(diagnostics) {
@@ -371,6 +372,9 @@ func CompileRawWithPrevious(raw ir.RawDeclIR, previous *ir.ModelIR) Result {
 		if !hasErrors(relations.Diagnostics) {
 			diagnostics = append(diagnostics, relation.ApplyFragments(&resolved.Compilation.Model, relations.Relations, relations.Fragments)...)
 		}
+	}
+	if !hasErrors(diagnostics) {
+		diagnostics = append(diagnostics, relation.ApplyForeignKeyIndexes(&resolved.Compilation.Model, resolved.IDs)...)
 	}
 	if !hasErrors(diagnostics) {
 		populateContractFields(raw, &resolved.Compilation)

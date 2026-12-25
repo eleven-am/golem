@@ -1,0 +1,166 @@
+package relation
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/eleven-am/golem/go/internal/compiler/ir"
+)
+
+func foreignKeyModels(posts ir.ModelDeclIR, localFields ...ir.FieldID) ir.ModelIR {
+	user := model("user", "User", "users", []column{{"ID", "id", ir.TypeInt64, false}}, []string{"id"}, nil)
+	return ir.ModelIR{
+		Models: []ir.ModelDeclIR{posts, user},
+		Relations: []ir.RelationIR{{
+			ID: "rel", SourceModel: posts.ID, TargetModel: "user", LocalFields: localFields,
+			ForeignKey: &ir.ForeignKeyIR{ID: "fk"},
+		}},
+	}
+}
+
+func authorPosts(primary []string, uniques [][]string) ir.ModelDeclIR {
+	return model("post", "Post", "posts", []column{
+		{"ID", "id", ir.TypeInt64, false},
+		{"AuthorID", "author_id", ir.TypeInt64, false},
+		{"EditorID", "editor_id", ir.TypeInt64, false},
+	}, primary, uniques)
+}
+
+func postIndexes(base ir.ModelIR) []ir.IndexIR {
+	for _, entry := range base.Models {
+		if entry.ID == "post" {
+			return entry.Indexes
+		}
+	}
+	return nil
+}
+
+func TestApplyForeignKeyIndexesGeneratesUncoveredIndex(t *testing.T) {
+	base := foreignKeyModels(authorPosts([]string{"id"}, nil), "post.AuthorID")
+	if diagnostics := ApplyForeignKeyIndexes(&base, ir.NewIDRegistry()); len(diagnostics) != 0 {
+		t.Fatalf("diagnostics: %v", diagnostics)
+	}
+	indexes := postIndexes(base)
+	if len(indexes) != 1 {
+		t.Fatalf("indexes = %#v, want one", indexes)
+	}
+	index := indexes[0]
+	if index.PhysicalName != "idx_posts_author_id" || index.Unique || index.Method != ir.IndexBTree || index.Provider != ir.ProviderScopePortable || index.ModelID != "post" {
+		t.Fatalf("unexpected generated index: %+v", index)
+	}
+	if len(index.Keys) != 1 || index.Keys[0].Column == nil || *index.Keys[0].Column != "post.AuthorID" {
+		t.Fatalf("unexpected keys: %+v", index.Keys)
+	}
+}
+
+func TestApplyForeignKeyIndexesSkipsCoveredColumns(t *testing.T) {
+	declared := authorPosts([]string{"id"}, nil)
+	author := ir.FieldID("post.AuthorID")
+	declared.Indexes = []ir.IndexIR{{ID: "declared", ModelID: "post", PhysicalName: "idx_declared", Method: ir.IndexBTree, Provider: ir.ProviderScopePortable, Keys: []ir.IndexKeyIR{{Column: &author}, {Column: new(ir.FieldID)}}}}
+	unscoped := authorPosts([]string{"id"}, nil)
+	unscoped.Indexes = []ir.IndexIR{{ID: "scoped", ModelID: "post", PhysicalName: "idx_scoped", Method: ir.IndexBTree, Provider: ir.ProviderScopeSQLite, Keys: []ir.IndexKeyIR{{Column: &author}}}}
+	partial := authorPosts([]string{"id"}, nil)
+	partial.Indexes = []ir.IndexIR{{ID: "partial", ModelID: "post", PhysicalName: "idx_partial", Method: ir.IndexBTree, Provider: ir.ProviderScopePortable, Predicate: &ir.SchemaPredicateIR{Kind: "isNotNull"}, Keys: []ir.IndexKeyIR{{Column: &author}}}}
+
+	cases := []struct {
+		name     string
+		posts    ir.ModelDeclIR
+		local    []ir.FieldID
+		wantName string
+	}{
+		{"leading primary key column", authorPosts([]string{"author_id", "id"}, nil), []ir.FieldID{"post.AuthorID"}, ""},
+		{"leading unique column", authorPosts([]string{"id"}, [][]string{{"author_id", "editor_id"}}), []ir.FieldID{"post.AuthorID"}, ""},
+		{"declared index", declared, []ir.FieldID{"post.AuthorID"}, ""},
+		{"non-leading primary key column", authorPosts([]string{"id", "author_id"}, nil), []ir.FieldID{"post.AuthorID"}, "idx_posts_author_id"},
+		{"provider-scoped index", unscoped, []ir.FieldID{"post.AuthorID"}, "idx_posts_author_id"},
+		{"partial index", partial, []ir.FieldID{"post.AuthorID"}, "idx_posts_author_id"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			base := foreignKeyModels(tc.posts, tc.local...)
+			before := len(postIndexes(base))
+			if diagnostics := ApplyForeignKeyIndexes(&base, ir.NewIDRegistry()); len(diagnostics) != 0 {
+				t.Fatalf("diagnostics: %v", diagnostics)
+			}
+			indexes := postIndexes(base)
+			if tc.wantName == "" {
+				if len(indexes) != before {
+					t.Fatalf("covered foreign key gained an index: %+v", indexes)
+				}
+				return
+			}
+			if len(indexes) != before+1 || !slices.ContainsFunc(indexes, func(index ir.IndexIR) bool { return index.PhysicalName == ir.SQLIdentifier(tc.wantName) }) {
+				t.Fatalf("indexes = %+v, want generated %s", indexes, tc.wantName)
+			}
+		})
+	}
+}
+
+func TestApplyForeignKeyIndexesCompositeKeepsForeignKeyOrder(t *testing.T) {
+	base := foreignKeyModels(authorPosts([]string{"id"}, nil), "post.EditorID", "post.AuthorID")
+	if diagnostics := ApplyForeignKeyIndexes(&base, ir.NewIDRegistry()); len(diagnostics) != 0 {
+		t.Fatalf("diagnostics: %v", diagnostics)
+	}
+	indexes := postIndexes(base)
+	if len(indexes) != 1 || indexes[0].PhysicalName != "idx_posts_editor_id_author_id" {
+		t.Fatalf("indexes = %+v", indexes)
+	}
+	var order []ir.FieldID
+	for _, key := range indexes[0].Keys {
+		order = append(order, *key.Column)
+	}
+	if !slices.Equal(order, []ir.FieldID{"post.EditorID", "post.AuthorID"}) {
+		t.Fatalf("key order = %v", order)
+	}
+}
+
+func TestApplyForeignKeyIndexesIsStableAndSharesColumns(t *testing.T) {
+	build := func() ir.ModelIR {
+		base := foreignKeyModels(authorPosts([]string{"id"}, nil), "post.AuthorID")
+		base.Relations = append(base.Relations, ir.RelationIR{ID: "rel2", SourceModel: "post", TargetModel: "user", LocalFields: []ir.FieldID{"post.AuthorID"}, ForeignKey: &ir.ForeignKeyIR{ID: "fk2"}})
+		return base
+	}
+	first, second := build(), build()
+	ApplyForeignKeyIndexes(&first, ir.NewIDRegistry())
+	ApplyForeignKeyIndexes(&second, ir.NewIDRegistry())
+	if len(postIndexes(first)) != 1 {
+		t.Fatalf("two foreign keys on the same columns must share one index: %+v", postIndexes(first))
+	}
+	if !slices.EqualFunc(postIndexes(first), postIndexes(second), func(left, right ir.IndexIR) bool {
+		return left.ID == right.ID && left.PhysicalName == right.PhysicalName
+	}) {
+		t.Fatalf("generated index differs between runs: %+v vs %+v", postIndexes(first), postIndexes(second))
+	}
+}
+
+func TestApplyForeignKeyIndexesBoundsLongNames(t *testing.T) {
+	long := strings.Repeat("c", 40)
+	posts := model("post", "Post", "posts_with_a_long_table_name", []column{
+		{"ID", "id", ir.TypeInt64, false},
+		{"A", long + "_a", ir.TypeInt64, false},
+		{"B", long + "_b", ir.TypeInt64, false},
+	}, []string{"id"}, nil)
+	base := foreignKeyModels(posts, "post.A")
+	other := foreignKeyModels(posts, "post.B")
+	ApplyForeignKeyIndexes(&base, ir.NewIDRegistry())
+	ApplyForeignKeyIndexes(&other, ir.NewIDRegistry())
+	first, second := postIndexes(base)[0].PhysicalName, postIndexes(other)[0].PhysicalName
+	if len(first) != maxIndexNameLength || len(second) != maxIndexNameLength || first == second {
+		t.Fatalf("names must be bounded and distinct: %q %q", first, second)
+	}
+}
+
+func TestApplyForeignKeyIndexesReportsNameCollision(t *testing.T) {
+	posts := authorPosts([]string{"id"}, nil)
+	editor := ir.FieldID("post.EditorID")
+	posts.Indexes = []ir.IndexIR{{ID: "taken", ModelID: "post", PhysicalName: "idx_posts_author_id", Method: ir.IndexBTree, Provider: ir.ProviderScopePortable, Keys: []ir.IndexKeyIR{{Column: &editor}}}}
+	base := foreignKeyModels(posts, "post.AuthorID")
+	diagnostics := ApplyForeignKeyIndexes(&base, ir.NewIDRegistry())
+	if len(diagnostics) != 1 || diagnostics[0].Code != "P1_FOREIGN_KEY_INDEX_NAME_COLLISION" {
+		t.Fatalf("diagnostics = %v", diagnostics)
+	}
+	if len(postIndexes(base)) != 1 {
+		t.Fatalf("a collision must leave the model unchanged: %+v", postIndexes(base))
+	}
+}
