@@ -145,7 +145,6 @@ type Program struct {
 	semantic    bool
 }
 
-func (program Program) Provider() policyir.Provider                    { return program.context.provider }
 func (program Program) Operation() mutationir.Operation                { return program.context.node.Operation() }
 func (program Program) ModelID() policyir.ModelID                      { return program.context.node.ModelID() }
 func (program Program) TransactionRequirement() TransactionRequirement { return program.transaction }
@@ -155,7 +154,6 @@ func (program Program) CaptureStatement() Statement {
 	copy.columns = program.capture.Columns()
 	return copy
 }
-func (program Program) MaxRows() uint32 { return program.maxRows }
 func (program Program) Writes() []mutationir.ScalarOperation {
 	return program.context.node.ScalarOperations()
 }
