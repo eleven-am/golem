@@ -393,6 +393,9 @@ gate() {
 	check_example kernel "$GO_DIR/bin/golem" || return 1
 	workspace_go vet ./examples/kernel/... || return 1
 	go_test -p=1 -count=1 -timeout=30m ./examples/kernel/... || return 1
+	check_example loadmix "$GO_DIR/bin/golem" || return 1
+	workspace_go build ./examples/loadmix/... || return 1
+	workspace_go vet ./examples/loadmix/... || return 1
 	generated_fixtures || return 1
 	go_test -count=1 "${GATE_PACKAGES[@]}"
 }
