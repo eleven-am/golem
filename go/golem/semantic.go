@@ -4,8 +4,6 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"math"
-
-	semantickey "github.com/eleven-am/golem/go/internal/semantic/key"
 )
 
 // RuntimeSemanticIdentityProjection selects only the identity needed to apply
@@ -86,22 +84,4 @@ func RuntimeSemanticRowFromResult[M any](result SemanticResult[M]) (RuntimeModel
 		return RuntimeModelRow{}, fmt.Errorf("semantic result: row identity is unavailable")
 	}
 	return RuntimeModelRowFromTyped(result.row), nil
-}
-
-// RuntimeSemanticRecordKey derives the opaque managed-storage key from an
-// already authorized row. Null, masked, or unselected identity fields fail
-// closed and therefore cannot participate in semantic ranking.
-func RuntimeSemanticRecordKey[M any](row Row[M], fields []FieldID) (string, error) {
-	if row.model == (ModelID{}) || len(fields) == 0 {
-		return "", fmt.Errorf("semantic key: row and identity fields are required")
-	}
-	values := make([]any, len(fields))
-	for index, field := range fields {
-		cell, ok := row.cells[field]
-		if !ok || cell.state != ReadPresent {
-			return "", fmt.Errorf("semantic key: authorized identity is unavailable")
-		}
-		values[index] = cloneReadCell(cell).value
-	}
-	return semantickey.Encode(values)
 }
