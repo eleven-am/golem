@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/99designs/gqlgen v0.17.98
-	github.com/eleven-am/golem/go v0.12.1
+	github.com/eleven-am/golem/go v0.13.0
 	github.com/eleven-am/golem/go/identity/isis v0.2.0
 	github.com/eleven-am/isis-sdk/go v0.6.0
 	github.com/gorilla/websocket v1.5.3
@@ -19,8 +19,8 @@ require (
 
 require (
 	github.com/agnivade/levenshtein v1.2.2 // indirect
-	github.com/eleven-am/golem/go/provider/postgresql v0.12.1
-	github.com/eleven-am/golem/go/provider/sqlite v0.12.1
+	github.com/eleven-am/golem/go/provider/postgresql v0.13.0
+	github.com/eleven-am/golem/go/provider/sqlite v0.13.0
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect

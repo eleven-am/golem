@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.12.1`
+**Go module:** `go/v0.13.0`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.12.1
-go get github.com/eleven-am/golem/go@v0.12.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.13.0
+go get github.com/eleven-am/golem/go@v0.13.0
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.12.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.13.0
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.12.1
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.12.1
+go get github.com/eleven-am/golem/go@v0.13.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.13.0
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -8091,7 +8091,19 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
-### Next release
+### go/v0.13.0
+
+Upgrade the core, selected provider, and CLI together. This example uses SQLite.
+Use `provider/postgresql` for PostgreSQL.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.13.0 github.com/eleven-am/golem/go/provider/sqlite@v0.13.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.13.0
+```
+
+Run `golem generate` after upgrading, then `golem migration new` to write the
+migration for the indexes below. Review it before applying; on PostgreSQL read
+the lock note first.
 
 Every foreign key now gets an index on its columns, unless a primary key,
 unique constraint or portable plain B-tree index you declared already starts
@@ -8101,25 +8113,53 @@ bytes, already used by another object, or the same for two generated indexes,
 uses a stable hash suffix instead for every index that clashes. A longer
 generated index also covers a shorter foreign key that leads it, so adding a
 foreign key on `(a, b)` replaces an existing generated `idx_<table>_a` with
-`idx_<table>_a_b` (a drop plus a create in the next migration). Without the index, a cascade or `SetNull` delete
-and every to-many relation read scan the whole dependent table, on SQLite and
-PostgreSQL alike.
+`idx_<table>_a_b` (a drop plus a create in the next migration). Without the
+index, a cascade or `SetNull` delete and every to-many relation read scan the
+whole dependent table, on SQLite and PostgreSQL alike.
 
-Run `golem generate` after upgrading. `golem check` reports the new indexes as
-a schema change, and `golem migration new` writes the `CreateIndex` migration
-for each uncovered foreign key. To opt out of one generated index, declare an
-index of your own that starts with the foreign-key columns. If a declared
-object already uses both the generated name and its hash-suffixed form,
-`golem generate` refuses with `P1_FOREIGN_KEY_INDEX_NAME_COLLISION`; declare an
-index on those columns under another name.
+`golem check` reports the new indexes as a schema change, and `golem migration
+new` writes the `CreateIndex` migration for each uncovered foreign key. Review
+that migration like any other: it should hold one `CreateIndex` per foreign key
+no declared index covers, and nothing else. To opt out of one generated index,
+declare an index of your own that starts with the foreign-key columns. If a
+declared object already uses both the generated name and its hash-suffixed
+form, `golem generate` refuses with `P1_FOREIGN_KEY_INDEX_NAME_COLLISION`;
+declare an index on those columns under another name.
 
 On PostgreSQL, `CREATE INDEX` takes a `SHARE` lock that blocks writes to the
 table, not reads, and the migration holds it until its transaction commits. A
-large table can be unwritable for minutes. Golem migrations run in one transaction and the provider rejects
-non-transactional phases, so `CREATE INDEX CONCURRENTLY` is not available. An
-index created by hand first would make the migration's starting schema check
-fail. Apply this migration to a table that is large during a quiet period or
-a maintenance window. SQLite builds the index while holding its write lock.
+large table can be unwritable for minutes. Golem migrations run in one
+transaction and the provider rejects non-transactional phases, so `CREATE INDEX
+CONCURRENTLY` is not available. An index created by hand first would make the
+migration's starting schema check fail. Apply this migration to a table that is
+large during a quiet period or a maintenance window. SQLite builds the index
+while holding its write lock.
+
+Capturing the rows a cascade deletes now starts from the parent rows and joins
+to the dependent table through its foreign-key index, so it no longer scans the
+dependent table, including when `ANALYZE` statistics are skewed. No change is
+needed in your application.
+
+QUEUE-PLACEHOLDER: `RunQueueWorker` and `Open` retry transient queue-storage
+failures. Text pending the final queue change.
+
+A model that uses optimistic concurrency now refuses nested relation writes at
+runtime as well, not only in the generated GraphQL surface. An update or upsert
+on such a model whose input carries a nested relation write fails with
+`versioned nested mutation requires an expectation for every written row`
+(`versioned nested upsert requires an expectation for every written row` for an
+upsert), because a nested row has no expectation of its own. Write the related
+rows through their own roots, or remove the nested input.
+
+Two exported identifiers are removed. Nothing in golem calls them:
+
+- `golem.RuntimeSemanticRecordKey`: managed semantic record keys are derived
+  inside golem. Remove any call; there is no replacement.
+- `testenv.DisposableSocialPostgreSQL` in `provider/postgresql/testenv`: remove
+  any call; there is no replacement.
+
+Internal code that nothing used was also removed, and the `loadmix` example now
+builds and checks in CI. Neither changes behavior.
 
 ### go/v0.12.1
 
