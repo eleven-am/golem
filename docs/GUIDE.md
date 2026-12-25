@@ -8179,15 +8179,6 @@ at startup while a transient lock persists instead of failing. `Open`'s context
 bounds only opening: the opened application does not keep using it, so cancel
 it as soon as `Open` returns.
 
-A model that uses optimistic concurrency now refuses nested relation writes at
-runtime as well, not only in the generated GraphQL surface. An update or upsert
-on such a model whose input carries a nested relation write fails with
-`BAD_USER_INPUT` "mutation request is invalid", and its cause reads
-`versioned nested mutation requires an expectation for every written row`
-(`versioned nested upsert requires an expectation for every written row` for an
-upsert), because a nested row has no expectation of its own. Write the related
-rows through their own roots, or remove the nested input.
-
 Two exported identifiers are removed. Nothing in golem calls them:
 
 - `golem.RuntimeSemanticRecordKey`: managed semantic record keys are derived
