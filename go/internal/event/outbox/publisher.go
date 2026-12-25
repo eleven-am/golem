@@ -525,34 +525,3 @@ func waitContext(ctx context.Context, duration time.Duration) bool {
 		return true
 	}
 }
-
-// Operator exposes only causation-specific state recovery and bounded
-// retention. It cannot read fact bytes or mutate application data.
-type Operator struct{ coordinator eventprovider.Coordinator }
-
-func (operator Operator) Inspect(ctx context.Context, causation string) (eventprovider.Delivery, error) {
-	return operator.coordinator.Inspect(ctx, causation)
-}
-func (operator Operator) Resume(ctx context.Context, causation string) error {
-	changed, err := operator.coordinator.Resume(ctx, causation)
-	if err != nil {
-		return err
-	}
-	if !changed {
-		return fmt.Errorf("P7_OPERATOR_STATE: causation is not blocked")
-	}
-	return nil
-}
-func (operator Operator) Retire(ctx context.Context, causation string) error {
-	changed, err := operator.coordinator.Retire(ctx, causation)
-	if err != nil {
-		return err
-	}
-	if !changed {
-		return fmt.Errorf("P7_OPERATOR_STATE: causation is not blocked")
-	}
-	return nil
-}
-func (operator Operator) RunRetention(ctx context.Context, policy eventprovider.RetentionPolicy) (eventprovider.RetentionResult, error) {
-	return operator.coordinator.RunRetention(ctx, policy)
-}

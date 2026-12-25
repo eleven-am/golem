@@ -13,8 +13,6 @@ import (
 
 const sequenceName = physical.RowVersionObject
 
-func Column() physical.PhysicalName { return physical.RowVersionColumn }
-
 func Next(provider policyir.Provider, systemNamespace physical.PhysicalName) (string, error) {
 	switch provider {
 	case policyir.ProviderPostgreSQL:
