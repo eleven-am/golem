@@ -2,14 +2,22 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/physical"
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
+	"github.com/eleven-am/golem/go/observe"
 	providerapi "github.com/eleven-am/golem/go/provider"
 	"github.com/jmoiron/sqlx"
+)
+
+const (
+	reviewedStateInvalidMessage  = "P8_RUNTIME_MIGRATION: reviewed migration state is invalid"
+	liveStateIncompatibleMessage = "P8_RUNTIME_MIGRATION: live migration state is incompatible"
 )
 
 type reviewedMigrationStartup struct {
@@ -26,21 +34,67 @@ func prepareReviewedMigrationStartup(database *providerapi.Database, bundle gole
 	}
 	manifest, err := migration.PrepareReviewedStartup(bundle, provider, expected)
 	if err != nil {
-		return nil, fmt.Errorf("P8_RUNTIME_MIGRATION: %w", err)
+		return nil, migrationStateError{message: reviewedStateInvalidMessage, cause: err}
 	}
 	return &reviewedMigrationStartup{manifest: manifest}, nil
 }
 
+// verifyReviewedMigrationLedger checks the live migration ledger against the
+// reviewed manifest and returns nil when they match or when startup is nil.
+// A ledger that was read and does not match, or cannot be read for a reason
+// that is not transient, is a migration problem: its text is exactly
+// P8_RUNTIME_MIGRATION: live migration state is incompatible and Unwrap
+// returns the detail. A read that failed because ctx ended returns the context
+// error and the read failure together, and a read the provider classifies as
+// interference or unavailability returns the read failure itself.
 func verifyReviewedMigrationLedger(ctx context.Context, database *sqlx.DB, backend providerhandle.Operations, system physical.SystemSchema, startup *reviewedMigrationStartup) error {
 	if startup == nil {
 		return nil
 	}
 	ledger, err := backend.ReadLedgerForSchema(ctx, database, system)
 	if err != nil {
-		return fmt.Errorf("P8_RUNTIME_MIGRATION: read live migration ledger: %w", err)
+		return ledgerReadFailure(ctx, backend, fmt.Errorf("read live migration ledger: %w", err))
 	}
 	if err := migration.VerifyLedger(startup.manifest, ledger); err != nil {
-		return fmt.Errorf("P8_RUNTIME_MIGRATION: live migration ledger does not exactly match the reviewed manifest: %w", err)
+		return migrationStateError{message: liveStateIncompatibleMessage, cause: fmt.Errorf("live migration ledger does not exactly match the reviewed manifest: %w", err)}
 	}
 	return nil
+}
+
+type migrationStateError struct {
+	message string
+	cause   error
+}
+
+func (failure migrationStateError) Error() string { return failure.message }
+
+func (failure migrationStateError) Unwrap() error { return failure.cause }
+
+// ledgerReadFailure classifies a failed ledger read. Only a failure that is
+// neither an ended context nor transient is a migration problem.
+func ledgerReadFailure(ctx context.Context, faults providerfault.Classifier, readFailure error) error {
+	if ended := ctx.Err(); ended != nil {
+		return fmt.Errorf("%w: %w", readFailure, ended)
+	}
+	kind := faults.ClassifyProviderFault(readFailure)
+	if kind == providerfault.Interference || kind == providerfault.Unavailable {
+		return readFailure
+	}
+	return migrationStateError{message: liveStateIncompatibleMessage, cause: readFailure}
+}
+
+// migrationCheckObservation reports how a failed migration check ended: a
+// migration problem is refused as migration history, an ended context is
+// cancelled, and any other failure is a provider failure.
+func migrationCheckObservation(err error) (observe.Outcome, observe.Reason) {
+	var state migrationStateError
+	switch {
+	case errors.As(err, &state):
+		return observe.OutcomeRefused, observe.ReasonMigrationHistory
+	case errors.Is(err, context.DeadlineExceeded):
+		return observe.OutcomeCancelled, observe.ReasonTimeout
+	case errors.Is(err, context.Canceled):
+		return observe.OutcomeCancelled, observe.ReasonNone
+	}
+	return observe.OutcomeFailure, observe.ReasonProvider
 }

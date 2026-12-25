@@ -44,7 +44,7 @@ func (app *App[P, A]) initializeQueueRuntime(ctx context.Context, config *QueueC
 	}
 	store, err := app.queueStoreFor()
 	if err != nil {
-		return queue.Fail(queue.CodeConfigInvalid, "durable job storage is unavailable: %v", err)
+		return queue.Fail(queue.CodeConfigInvalid, "durable job storage is unavailable: %w", err)
 	}
 	registry := config.Registry.Clone()
 	if len(app.semantic.IndexRefs()) > 0 {
@@ -65,7 +65,7 @@ func (app *App[P, A]) initializeQueueRuntime(ctx context.Context, config *QueueC
 		return err
 	}
 	if err := worker.EnsureStorage(ctx, app.observer, queueworker.RetryClassifiedTransient(app.backend)); err != nil {
-		return queue.Fail(queue.CodeStoreFailure, "create durable job storage: %v", err)
+		return queue.Fail(queue.CodeStoreFailure, "create durable job storage: %w", err)
 	}
 	app.queueStore = store
 	app.queueWorker = worker
@@ -225,14 +225,14 @@ func txCancelJob[P, A any](ctx context.Context, app *App[P, A], binding *executi
 	}
 	value := string(id)
 	if err := queueprovider.ValidateOperatorIDs([]string{value}); err != nil {
-		return false, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return false, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	result, err := app.queueStore.Cancel(ctx, executor, value)
 	if err != nil {
 		if providerInterference(err, app.backend) {
 			return false, transactionConflict("cancel job conflicted with another transaction", err)
 		}
-		return false, queue.Fail(queue.CodeStoreFailure, "cancel job %s: %v", id, err)
+		return false, queue.Fail(queue.CodeStoreFailure, "cancel job %s: %w", id, err)
 	}
 	binding.afterCommit(func() { queueworker.EmitCanceled(app.observer, app.eventProvider, result) })
 	return result.Changed, nil
@@ -251,7 +251,7 @@ func (app *App[P, A]) enqueueOn(ctx context.Context, executor queueprovider.Exec
 	}
 	identity, err := queueprovider.NewIdentifier()
 	if err != nil {
-		return queueprovider.EnqueueResult{}, queue.Fail(queue.CodeStoreFailure, "job identity: %v", err)
+		return queueprovider.EnqueueResult{}, queue.Fail(queue.CodeStoreFailure, "job identity: %w", err)
 	}
 	stored, err := app.queueStore.Enqueue(ctx, executor, queueprovider.EnqueueRequest{
 		ID: identity, Priority: int(pending.Priority()), Type: pending.TypeName(), Payload: payload,
@@ -262,7 +262,7 @@ func (app *App[P, A]) enqueueOn(ctx context.Context, executor queueprovider.Exec
 		if providerInterference(err, app.backend) {
 			return queueprovider.EnqueueResult{}, transactionConflict("enqueue conflicted with another transaction", err)
 		}
-		return queueprovider.EnqueueResult{}, queue.Fail(queue.CodeStoreFailure, "enqueue job type %q: %v", pending.TypeName(), err)
+		return queueprovider.EnqueueResult{}, queue.Fail(queue.CodeStoreFailure, "enqueue job type %q: %w", pending.TypeName(), err)
 	}
 	return stored, nil
 }

@@ -9,7 +9,7 @@ import (
 
 func (control operator) Promote(ctx context.Context, id queue.JobID, priority queue.Priority, options ...queue.PromotionOption) (bool, error) {
 	if err := queueprovider.ValidateJobIdentity(string(id)); err != nil {
-		return false, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return false, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	promotion, err := queue.ResolvePromotion(priority, options...)
 	if err != nil {
@@ -17,7 +17,7 @@ func (control operator) Promote(ctx context.Context, id queue.JobID, priority qu
 	}
 	changed, err := control.store.Promote(ctx, nil, string(id), int(promotion.Priority()), promotion.ReadyNow())
 	if err != nil {
-		return false, queue.Fail(queue.CodeStoreFailure, "promote job %s: %v", id, err)
+		return false, queue.Fail(queue.CodeStoreFailure, "promote job %s: %w", id, err)
 	}
 	return changed, nil
 }

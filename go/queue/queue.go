@@ -69,16 +69,29 @@ const (
 )
 
 type queueError struct {
-	code   ErrorCode
-	detail string
+	code  ErrorCode
+	cause error
 }
 
-func (failure queueError) Error() string { return string(failure.code) + ": " + failure.detail }
+func (failure queueError) Error() string { return string(failure.code) + ": " + failure.cause.Error() }
+
+func (failure queueError) Unwrap() []error {
+	switch formatted := failure.cause.(type) {
+	case interface{ Unwrap() []error }:
+		return formatted.Unwrap()
+	case interface{ Unwrap() error }:
+		return []error{formatted.Unwrap()}
+	}
+	return nil
+}
 
 // Fail builds a classified queue error. It exists so the worker and runtime
-// report the same closed vocabulary this package defines.
+// report the same closed vocabulary this package defines. The format follows
+// fmt.Errorf: an error argument given to %w stays reachable through errors.Is
+// and errors.As, while Error reports exactly the code, a colon, a space and the
+// formatted text.
 func Fail(code ErrorCode, format string, arguments ...any) error {
-	return queueError{code: code, detail: fmt.Sprintf(format, arguments...)}
+	return queueError{code: code, cause: fmt.Errorf(format, arguments...)}
 }
 
 // CodeOf reports the classification of a queue failure. It recognises wrapped

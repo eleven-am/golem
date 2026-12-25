@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.13.0`
+**Go module:** `go/v0.13.1`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.13.0
-go get github.com/eleven-am/golem/go@v0.13.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.13.1
+go get github.com/eleven-am/golem/go@v0.13.1
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.13.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.13.1
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.13.0
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.13.0
+go get github.com/eleven-am/golem/go@v0.13.1
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.13.1
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -4531,6 +4531,10 @@ as does a context that ends during the retries. Storage that requires an
 upgrade or is unrecognised is permanent: setup fails at once at both `Open`
 and `RunQueueWorker`.
 
+Queue errors wrap their cause, so `errors.Is` and `errors.As` reach the
+provider error behind a `CodeStoreFailure`; `queue.CodeOf(err)` still gives the
+classification.
+
 <a id="queue-leases"></a>
 
 #### Leases
@@ -8111,6 +8115,29 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
+### go/v0.13.1
+
+A patch release: errors keep their cause. Upgrade the core, selected provider,
+and CLI together; no regeneration or migration is needed.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.13.1 github.com/eleven-am/golem/go/provider/sqlite@v0.13.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.13.1
+```
+
+Queue errors now wrap the error that caused them. A `QUEUE_STORE_FAILURE` from
+`Open` or a worker reaches the provider error through `errors.Is` and
+`errors.As`, so `errors.Is(err, sqlite3.BUSY)` holds for a locked SQLite
+database. The message text and `queue.CodeOf` are unchanged.
+
+`Open` no longer reports a startup deadline, a cancellation or a transient
+database failure while it reads the migration ledger as `P8_RUNTIME_MIGRATION`.
+It returns the context error, or the database error itself (for example
+`errors.Is(err, sqlite3.BUSY)`), so a locked database or a slow startup no
+longer reads as a migration problem. A real migration mismatch, invalid reviewed
+migration state or a database without a ledger still returns exactly the same
+`P8_RUNTIME_MIGRATION` message, and now wraps its cause.
+
 ### go/v0.13.0
 
 Upgrade the core, selected provider, and CLI together. This example uses SQLite.
@@ -8484,6 +8511,15 @@ Every Open still validates its own database, reviewed migration history,
 bindings and configuration and reads its durable data identity. Actor permissions
 and query results are not shared by the metadata cache. Physical-schema and
 migration validation remain separate startup costs.
+
+A failed migration check at Open is reported as `P8_RUNTIME_MIGRATION` only when
+the reviewed migration state or the live ledger is genuinely wrong. If the Open
+context ends while the ledger is being read, Open returns that context error
+together with the read failure. A transient read failure (a locked SQLite
+database or an unreachable PostgreSQL server) is returned as the database error
+itself, not as a `P8_RUNTIME_MIGRATION` or `QUEUE_STORE_FAILURE` error. The
+`P8_RUNTIME_MIGRATION` error keeps its text and wraps its cause, so
+`errors.Unwrap` reaches the detailed mismatch.
 
 This patch changes no schema or contract formats, schema fingerprints,
 migrations, event storage, handshake requirements or browser package versions.

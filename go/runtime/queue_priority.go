@@ -46,14 +46,14 @@ func txPromoteJob[P, A any](ctx context.Context, app *App[P, A], binding *execut
 		return false, err
 	}
 	if err := queueprovider.ValidateJobIdentity(string(id)); err != nil {
-		return false, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return false, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	changed, err := app.queueStore.Promote(ctx, executor, string(id), int(promotion.Priority()), promotion.ReadyNow())
 	if err != nil {
 		if providerInterference(err, app.backend) {
 			return false, transactionConflict("promote job conflicted with another transaction", err)
 		}
-		return false, queue.Fail(queue.CodeStoreFailure, "promote job %s: %v", id, err)
+		return false, queue.Fail(queue.CodeStoreFailure, "promote job %s: %w", id, err)
 	}
 	if changed {
 		binding.afterCommit(app.queueWorker.Wake)

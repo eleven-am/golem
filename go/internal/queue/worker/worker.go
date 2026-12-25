@@ -137,7 +137,7 @@ func normalizeClaimGroups(registrations []queue.Registration, resources []queue.
 			plan.Costs[name] = int64(cost)
 		}
 		if err := queueprovider.ValidateClaimResource(plan); err != nil {
-			return nil, queue.Fail(queue.CodeConfigInvalid, "resource %q is invalid: %v", resource.Name, err)
+			return nil, queue.Fail(queue.CodeConfigInvalid, "resource %q is invalid: %w", resource.Name, err)
 		}
 		if _, exists := resourceNames[plan.Name]; exists {
 			return nil, queue.Fail(queue.CodeConfigInvalid, "resource %q is repeated", plan.Name)

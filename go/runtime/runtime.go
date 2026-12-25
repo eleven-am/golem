@@ -447,13 +447,14 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 	migrationStartup, err := prepareReviewedMigrationStartup(databaseHandle, config.Bundle, providerIdentity, expected)
 	if err != nil {
 		openReason = observe.ReasonMigrationHistory
-		return nil, fmt.Errorf("P8_RUNTIME_MIGRATION: reviewed migration state is invalid")
+		return nil, err
 	}
 	migrationContext, migrationObservation := observeexec.BeginChild(ctx, golem.ModelID{}, observe.KindMigration, observe.OperationMigrationInspect, observe.PhaseVerify)
 	if err := verifyReviewedMigrationLedger(migrationContext, database, backend, expected.System, migrationStartup); err != nil {
-		observeexec.Finish(migrationObservation, observe.OutcomeRefused, observe.ReasonMigrationHistory)
-		openReason = observe.ReasonMigrationHistory
-		return nil, fmt.Errorf("P8_RUNTIME_MIGRATION: live migration state is incompatible")
+		outcome, reason := migrationCheckObservation(err)
+		observeexec.Finish(migrationObservation, outcome, reason)
+		openReason = reason
+		return nil, err
 	}
 	observeexec.Finish(migrationObservation, observe.OutcomeSuccess, observe.ReasonNone)
 	openReason = observe.ReasonCapability

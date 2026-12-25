@@ -33,7 +33,7 @@ func (control operator) Inspect(ctx context.Context, id queue.JobID) (queue.Stat
 		return queue.Status{}, queue.Fail(queue.CodeJobNotFound, "job %s is absent", id)
 	}
 	if err != nil {
-		return queue.Status{}, queue.Fail(queue.CodeStoreFailure, "inspect job %s: %v", id, err)
+		return queue.Status{}, queue.Fail(queue.CodeStoreFailure, "inspect job %s: %w", id, err)
 	}
 	return statusFromSummary(queueprovider.Summary{
 		ID: record.ID, Priority: record.Priority, Type: record.Type, State: record.State,
@@ -57,11 +57,11 @@ func (control operator) List(ctx context.Context, query queue.JobQuery) (queue.J
 		providerQuery.Before = &queueprovider.JobCursor{EnqueuedAt: query.Before.EnqueuedAt.UTC().Truncate(time.Microsecond), ID: string(query.Before.ID)}
 	}
 	if err := queueprovider.ValidateJobQuery(providerQuery); err != nil {
-		return queue.JobPage{}, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return queue.JobPage{}, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	page, err := control.store.List(ctx, providerQuery)
 	if err != nil {
-		return queue.JobPage{}, queue.Fail(queue.CodeStoreFailure, "list jobs: %v", err)
+		return queue.JobPage{}, queue.Fail(queue.CodeStoreFailure, "list jobs: %w", err)
 	}
 	result := queue.JobPage{Jobs: make([]queue.Status, len(page.Jobs))}
 	for index, job := range page.Jobs {
@@ -80,11 +80,11 @@ func (control operator) ListFailed(ctx context.Context, query queue.FailedQuery)
 		providerQuery.Before = &queueprovider.FailedCursor{FinishedAt: query.Before.FinishedAt.UTC().Truncate(time.Microsecond), ID: string(query.Before.ID)}
 	}
 	if err := queueprovider.ValidateFailedQuery(providerQuery); err != nil {
-		return queue.FailedPage{}, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return queue.FailedPage{}, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	page, err := control.store.ListFailed(ctx, providerQuery)
 	if err != nil {
-		return queue.FailedPage{}, queue.Fail(queue.CodeStoreFailure, "list failed jobs: %v", err)
+		return queue.FailedPage{}, queue.Fail(queue.CodeStoreFailure, "list failed jobs: %w", err)
 	}
 	result := queue.FailedPage{Jobs: make([]queue.Status, len(page.Jobs))}
 	for index, job := range page.Jobs {
@@ -103,11 +103,11 @@ func (control operator) ListFailed(ctx context.Context, query queue.FailedQuery)
 func (control operator) CountByState(ctx context.Context, query queue.CountQuery) (queue.StateCounts, error) {
 	providerQuery := queueprovider.CountQuery{Types: append([]string(nil), query.Types...)}
 	if err := queueprovider.ValidateCountQuery(providerQuery); err != nil {
-		return queue.StateCounts{}, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return queue.StateCounts{}, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	counts, err := control.store.CountByState(ctx, providerQuery)
 	if err != nil {
-		return queue.StateCounts{}, queue.Fail(queue.CodeStoreFailure, "count jobs by state: %v", err)
+		return queue.StateCounts{}, queue.Fail(queue.CodeStoreFailure, "count jobs by state: %w", err)
 	}
 	return queue.StateCounts{
 		Pending: counts.Pending, Leased: counts.Leased, Succeeded: counts.Succeeded,
@@ -118,11 +118,11 @@ func (control operator) CountByState(ctx context.Context, query queue.CountQuery
 func (control operator) Cancel(ctx context.Context, id queue.JobID) (bool, error) {
 	value := string(id)
 	if err := queueprovider.ValidateOperatorIDs([]string{value}); err != nil {
-		return false, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return false, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	result, err := control.store.Cancel(ctx, nil, value)
 	if err != nil {
-		return false, queue.Fail(queue.CodeStoreFailure, "cancel job %s: %v", id, err)
+		return false, queue.Fail(queue.CodeStoreFailure, "cancel job %s: %w", id, err)
 	}
 	EmitCanceled(control.observer, control.provider, result)
 	return result.Changed, nil
@@ -140,14 +140,14 @@ func (control operator) CancelMany(ctx context.Context, ids []queue.JobID) (int,
 		values[index] = string(id)
 	}
 	if err := queueprovider.ValidateOperatorIDs(values); err != nil {
-		return 0, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return 0, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	batch, err := control.store.CancelMany(ctx, values)
 	for _, result := range batch.Terminal {
 		observeexec.EmitQueue(control.observer, control.provider, result.Type, observe.PhaseCancel, observe.OutcomeCancelled, observe.ReasonNone, int(result.AttemptCount), 0)
 	}
 	if err != nil {
-		return batch.Changed, queue.Fail(queue.CodeStoreFailure, "cancel jobs: %v", err)
+		return batch.Changed, queue.Fail(queue.CodeStoreFailure, "cancel jobs: %w", err)
 	}
 	return batch.Changed, nil
 }
@@ -155,11 +155,11 @@ func (control operator) CancelMany(ctx context.Context, ids []queue.JobID) (int,
 func (control operator) Requeue(ctx context.Context, id queue.JobID) (bool, error) {
 	value := string(id)
 	if err := queueprovider.ValidateOperatorIDs([]string{value}); err != nil {
-		return false, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return false, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	changed, err := control.store.Requeue(ctx, value)
 	if err != nil {
-		return false, queue.Fail(queue.CodeStoreFailure, "requeue job %s: %v", id, err)
+		return false, queue.Fail(queue.CodeStoreFailure, "requeue job %s: %w", id, err)
 	}
 	return changed, nil
 }
@@ -170,11 +170,11 @@ func (control operator) RequeueFailed(ctx context.Context, ids []queue.JobID) (i
 		values[index] = string(id)
 	}
 	if err := queueprovider.ValidateOperatorIDs(values); err != nil {
-		return 0, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return 0, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	changed, err := control.store.RequeueFailed(ctx, values)
 	if err != nil {
-		return changed, queue.Fail(queue.CodeStoreFailure, "requeue failed jobs: %v", err)
+		return changed, queue.Fail(queue.CodeStoreFailure, "requeue failed jobs: %w", err)
 	}
 	return changed, nil
 }
@@ -186,11 +186,11 @@ func (control operator) RunRetention(ctx context.Context, policy queue.Retention
 	}
 	providerPolicy := queueprovider.RetentionPolicy{OlderThan: policy.OlderThan, MaxRows: policy.MaxRows, States: states}
 	if err := queueprovider.ValidateRetention(providerPolicy); err != nil {
-		return 0, queue.Fail(queue.CodeConfigInvalid, "%v", err)
+		return 0, queue.Fail(queue.CodeConfigInvalid, "%w", err)
 	}
 	deleted, err := control.store.RunRetention(ctx, providerPolicy)
 	if err != nil {
-		return 0, queue.Fail(queue.CodeStoreFailure, "run job retention: %v", err)
+		return 0, queue.Fail(queue.CodeStoreFailure, "run job retention: %w", err)
 	}
 	return deleted, nil
 }
