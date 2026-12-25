@@ -27,6 +27,15 @@ func TestFailKeepsTheWrappedCauseForErrorsAs(t *testing.T) {
 	}
 }
 
+func TestFailKeepsEveryWrappedCause(t *testing.T) {
+	other := &customCause{Reason: "second"}
+	err := Fail(CodeStoreFailure, "close: %w; release: %w", errSentinel, other)
+	var cause *customCause
+	if !errors.Is(err, errSentinel) || !errors.As(err, &cause) || cause.Reason != "second" {
+		t.Fatalf("a wrapped cause is unreachable behind %v", err)
+	}
+}
+
 func TestCodeOfSeesAFailThroughAnotherWrapper(t *testing.T) {
 	err := fmt.Errorf("open: %w", Fail(CodeStoreFailure, "create storage: %w", errSentinel))
 	code, ok := CodeOf(err)
@@ -40,8 +49,9 @@ func TestCodeOfSeesAFailThroughAnotherWrapper(t *testing.T) {
 
 func TestFailWithoutAWrappedErrorHasNoCause(t *testing.T) {
 	err := Fail(CodeConfigInvalid, "job type %q has no handler", "x")
-	if errors.Unwrap(err) != nil {
-		t.Fatalf("unexpected cause %v", errors.Unwrap(err))
+	var cause *customCause
+	if errors.As(err, &cause) {
+		t.Fatalf("errors.As found a cause behind %v", err)
 	}
 	if errors.Is(err, errSentinel) {
 		t.Fatal("errors.Is matched an unrelated sentinel")

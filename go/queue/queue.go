@@ -75,7 +75,15 @@ type queueError struct {
 
 func (failure queueError) Error() string { return string(failure.code) + ": " + failure.cause.Error() }
 
-func (failure queueError) Unwrap() error { return errors.Unwrap(failure.cause) }
+func (failure queueError) Unwrap() []error {
+	switch formatted := failure.cause.(type) {
+	case interface{ Unwrap() []error }:
+		return formatted.Unwrap()
+	case interface{ Unwrap() error }:
+		return []error{formatted.Unwrap()}
+	}
+	return nil
+}
 
 // Fail builds a classified queue error. It exists so the worker and runtime
 // report the same closed vocabulary this package defines. The format follows
