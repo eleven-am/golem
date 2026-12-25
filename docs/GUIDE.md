@@ -8152,6 +8152,13 @@ with a deadline; any other failure still fails `Open` at once with
 fails at once in both. Every retry emits a `schema` failure observation, so a
 waiting startup shows in your logs.
 
+Upgrade step: bound `Open` with a startup deadline, for example
+`ctx, cancel := context.WithTimeout(serveCtx, time.Minute)`. An application
+that passes a context without a deadline, such as its serve context, now waits
+at startup while a transient lock persists instead of failing. `Open`'s context
+bounds only opening: the opened application does not keep using it, so cancel
+it as soon as `Open` returns.
+
 A model that uses optimistic concurrency now refuses nested relation writes at
 runtime as well, not only in the generated GraphQL surface. An update or upsert
 on such a model whose input carries a nested relation write fails with
