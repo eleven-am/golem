@@ -14,6 +14,8 @@ import (
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
 
 	"github.com/eleven-am/golem/go/internal/integration/testproviders"
+	"github.com/eleven-am/golem/go/observe"
+	providerapi "github.com/eleven-am/golem/go/provider"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -55,15 +57,28 @@ func openTransactionFixture(t *testing.T) transactionFixture {
 
 func openTransactionFixtureWith(t *testing.T, queueConfig *QueueConfig) transactionFixture {
 	t.Helper()
-	ctx := context.Background()
-	fixture := schematest.New(t)
-	database, err := testproviders.SQLite().Open(ctx, "file:"+filepath.Join(t.TempDir(), "transactions.db"))
+	fixture, err := attemptTransactionFixture(t, context.Background(), schematest.New(t), filepath.Join(t.TempDir(), "transactions.db"), queueConfig, fixtureOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	return fixture
+}
+
+type fixtureOptions struct {
+	observer    observe.Observer
+	beforeOpen  func(*sqlx.DB) error
+	wrapBackend func(*sqlx.DB) *providerapi.Database
+}
+
+func attemptTransactionFixture(t *testing.T, ctx context.Context, fixture schematest.Fixture, path string, queueConfig *QueueConfig, options fixtureOptions) (transactionFixture, error) {
+	t.Helper()
+	database, err := testproviders.SQLite().Open(context.Background(), "file:"+path)
+	if err != nil {
+		return transactionFixture{}, err
+	}
 	t.Cleanup(func() { _ = database.Close() })
-	if err := testproviders.SQLite().ApplyInitial(ctx, database, fixture.SQLite); err != nil {
-		t.Fatal(err)
+	if err := testproviders.SQLite().ApplyInitial(context.Background(), database, fixture.SQLite); err != nil {
+		return transactionFixture{}, err
 	}
 
 	userDescriptor := golem.GeneratedModelDescriptor[testUser](fixture.User, golem.GeneratedDescriptorShape([]golem.FieldID{fixture.UserID, fixture.UserName}, nil, nil, nil))
@@ -71,7 +86,7 @@ func openTransactionFixtureWith(t *testing.T, queueConfig *QueueConfig) transact
 	descriptorPackage := golem.GeneratedStampedPackageDescriptors(fixture.Bundle.GenerationDigest(), userDescriptor.Metadata(), postDescriptor.Metadata())
 	descriptors, err := golem.GeneratedApplicationDescriptors(fixture.Bundle.GenerationDigest(), descriptorPackage)
 	if err != nil {
-		t.Fatal(err)
+		return transactionFixture{}, err
 	}
 	userPolicy := golem.GeneratedPolicyBinding[testActor, testUser](fixture.User, func(actor testActor) (golem.FrozenPolicy, error) {
 		rules := golem.NewRules[testUser]()
@@ -94,17 +109,26 @@ func openTransactionFixtureWith(t *testing.T, queueConfig *QueueConfig) transact
 	bindingPackage := golem.GeneratedStampedPackageBindings(fixture.Bundle.GenerationDigest(), []golem.PolicyBinding[testActor]{userPolicy, postPolicy}, nil)
 	bindings, err := golem.GeneratedApplicationBindings(fixture.Bundle.GenerationDigest(), bindingPackage)
 	if err != nil {
-		t.Fatal(err)
+		return transactionFixture{}, err
+	}
+	if options.beforeOpen != nil {
+		if err := options.beforeOpen(database); err != nil {
+			return transactionFixture{}, err
+		}
+	}
+	runtimeDatabase := p8RuntimeTestDatabase(database, golem.SQLite)
+	if options.wrapBackend != nil {
+		runtimeDatabase = options.wrapBackend(database)
 	}
 	app, err := Open(ctx, Config[testPrincipal, testActor]{
-		Database: p8RuntimeTestDatabase(database, golem.SQLite), Bundle: fixture.Bundle, Bindings: bindings, Descriptors: descriptors,
+		Database: runtimeDatabase, Bundle: fixture.Bundle, Bindings: bindings, Descriptors: descriptors,
 		ResolvePrincipal: func(_ context.Context, principal testPrincipal) (testActor, error) {
 			return testActor{Allow: principal.Allow}, nil
 		},
-		Queue: queueConfig,
+		Queue: queueConfig, Observer: options.observer,
 	})
 	if err != nil {
-		t.Fatal(err)
+		return transactionFixture{}, err
 	}
 	return transactionFixture{
 		database:       database,
@@ -115,7 +139,7 @@ func openTransactionFixtureWith(t *testing.T, queueConfig *QueueConfig) transact
 		userName:       golem.GeneratedTextField[testUser, string](fixture.UserName),
 		postTitle:      golem.GeneratedTextField[testPost, string](fixture.PostTitle),
 		posts:          golem.GeneratedToMany[testUser, testPost](fixture.UserPosts, fixture.Authorship, fixture.Post),
-	}
+	}, nil
 }
 
 func TestCallerTransactionReadsUncommittedRootCountAndRelationsWithoutConnectionEscape(t *testing.T) {

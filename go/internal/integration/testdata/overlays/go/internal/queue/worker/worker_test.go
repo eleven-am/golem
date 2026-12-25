@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jmoiron/sqlx"
+
 	"github.com/eleven-am/golem/go/golem"
 
 	"github.com/eleven-am/golem/go/internal/integration/testproviders"
@@ -22,7 +24,8 @@ type gatePayload struct {
 }
 
 type harness struct {
-	store queueprovider.Store
+	store    queueprovider.Store
+	database *sqlx.DB
 }
 
 func newHarness(t *testing.T) *harness {
@@ -40,7 +43,7 @@ func newHarness(t *testing.T) *harness {
 	if err := store.EnsureSchema(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	return &harness{store: store}
+	return &harness{store: store, database: database}
 }
 
 func (fixture *harness) enqueue(t *testing.T, pending queue.Pending) string {
@@ -111,7 +114,15 @@ type stubStore struct {
 	canceled  func(context.Context, string, string, string) (bool, error)
 	release   func(context.Context, string, string) (bool, error)
 	retention func(context.Context, queueprovider.RetentionPolicy) (int, error)
+	ensure    func(context.Context) error
 	deferred  func(context.Context, string, string, string) (bool, error)
+}
+
+func (stub stubStore) EnsureSchema(ctx context.Context) error {
+	if stub.ensure != nil {
+		return stub.ensure(ctx)
+	}
+	return stub.Store.EnsureSchema(ctx)
 }
 
 func (stub stubStore) DeferFailure(ctx context.Context, id, token, code string) (bool, error) {

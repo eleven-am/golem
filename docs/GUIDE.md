@@ -4516,6 +4516,21 @@ application: a second concurrent call on the same application returns
 `CodeWorkerRunning`. Several processes may each run one against the same
 database, and claims are exclusive.
 
+Transient queue-storage failures are retried with backoff at both `Open` and
+`RunQueueWorker`, and every retry emits a `schema` failure observation, so a
+waiting startup is visible in logs. This concerns storage setup. At
+`RunQueueWorker`, setup retries every failure except the permanent ones below.
+Once the worker is running it retries every claim failure and never ends
+because of one. At `Open`, only failures the provider classifies as transient
+are retried: a locked SQLite database, a PostgreSQL serialization failure, and
+PostgreSQL connection failures (connection exceptions, or a server that is
+shutting down or not accepting connections). The retry lasts only until
+`Open`'s context ends, so pass a context with a deadline. An unclassified
+failure fails `Open` at once with `CodeStoreFailure`,
+as does a context that ends during the retries. Storage that requires an
+upgrade or is unrecognised is permanent: setup fails at once at both `Open`
+and `RunQueueWorker`.
+
 <a id="queue-leases"></a>
 
 #### Leases
@@ -4769,6 +4784,9 @@ status, err := app.ReconfigureQueue(ctx, queue.Plan{
   for costs and membership.
 - **Observation.** Each plan outcome emits one `PhaseApply` queue observation
   with the type name `plan`.
+- **Worker pseudo types.** A failed retention pass and each failed
+  queue-storage setup attempt, at `Open` or at worker start, emit one
+  `PhaseApply` failure observation with the type name `retention` or `schema`.
 
 <a id="queue-retention"></a>
 
@@ -7921,7 +7939,9 @@ Worth alerting on: `runtime.maintenance` failures (SQLite statistics refresh,
 failures, `events.ObservationTopology`, `events.ObservationDeleteCoverage`,
 `events.ObservationDeleteSnapshotOversize`. Custom operations are observed as
 `mutation.custom` and transaction operations as `mutation.operation`; each
-`ReconfigureQueue` outcome emits one queue observation with type `plan`.
+`ReconfigureQueue` outcome emits one queue observation with type `plan`, and a
+failed retention pass or schema setup emits one with type `retention` or
+`schema`.
 
 ---
 
