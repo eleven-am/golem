@@ -19,11 +19,6 @@ func DisposablePostgreSQL(t testing.TB, variable string) string {
 	return disposablePostgreSQL(t, PostgreSQLDSN(t, variable), SkipMissingPostgreSQLf)
 }
 
-func DisposableSocialPostgreSQL(t testing.TB) string {
-	t.Helper()
-	return disposablePostgreSQL(t, SocialPostgreSQLDSN(t), SkipMissingPostgreSQLf)
-}
-
 func DisposablePostgreSQLFrom(t testing.TB, base string) string {
 	t.Helper()
 	return disposablePostgreSQL(t, base, SkipMissingPostgreSQLf)
