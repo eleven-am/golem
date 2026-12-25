@@ -8490,12 +8490,13 @@ and query results are not shared by the metadata cache. Physical-schema and
 migration validation remain separate startup costs.
 
 A failed migration check at Open is reported as `P8_RUNTIME_MIGRATION` only when
-the reviewed migration state or the live ledger is genuinely wrong. A deadline
-or cancellation of the Open context during the check is returned as that context
-error, and a transient database failure (a locked SQLite database or an
-unreachable PostgreSQL server) is returned as a `QUEUE_STORE_FAILURE` wrapping
-the database error. The `P8_RUNTIME_MIGRATION` error keeps its text and wraps
-its cause, so `errors.Unwrap` reaches the detailed mismatch.
+the reviewed migration state or the live ledger is genuinely wrong. If the Open
+context ends while the ledger is being read, Open returns that context error
+together with the read failure. A transient read failure (a locked SQLite
+database or an unreachable PostgreSQL server) is returned as the database error
+itself, not as a `P8_RUNTIME_MIGRATION` or `QUEUE_STORE_FAILURE` error. The
+`P8_RUNTIME_MIGRATION` error keeps its text and wraps its cause, so
+`errors.Unwrap` reaches the detailed mismatch.
 
 This patch changes no schema or contract formats, schema fingerprints,
 migrations, event storage, handshake requirements or browser package versions.

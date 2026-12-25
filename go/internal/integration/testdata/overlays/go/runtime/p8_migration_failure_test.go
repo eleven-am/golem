@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/integration/testproviders"
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/physical"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
-	"github.com/eleven-am/golem/go/queue"
+	publicsqlite "github.com/eleven-am/golem/go/provider/sqlite"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -21,13 +22,22 @@ const (
 	invalidMessage      = "P8_RUNTIME_MIGRATION: reviewed migration state is invalid"
 )
 
-type busyLedgerBackend struct {
-	providerhandle.Operations
-	failure error
+func isInvalidReviewedState(err error, detail string) bool {
+	return err != nil && err.Error() == invalidMessage && errors.Unwrap(err) != nil && strings.Contains(errors.Unwrap(err).Error(), detail)
 }
 
-func (backend busyLedgerBackend) ReadLedgerForSchema(context.Context, *sqlx.DB, physical.SystemSchema) ([]migration.LedgerEntry, error) {
-	return nil, backend.failure
+type scriptedLedgerBackend struct {
+	providerhandle.Operations
+	ledger  []migration.LedgerEntry
+	failure error
+	after   func()
+}
+
+func (backend scriptedLedgerBackend) ReadLedgerForSchema(context.Context, *sqlx.DB, physical.SystemSchema) ([]migration.LedgerEntry, error) {
+	if backend.after != nil {
+		backend.after()
+	}
+	return backend.ledger, backend.failure
 }
 
 func ledgerCheckSystem() physical.SystemSchema {
@@ -42,7 +52,7 @@ func ledgerCheck(ctx context.Context, t *testing.T, backend providerhandle.Opera
 	if err == nil {
 		t.Fatal("ledger check unexpectedly passed")
 	}
-	return migrationCheckFailure(ctx, backend, "verify live migration state", incompatibleMessage, err)
+	return err
 }
 
 func realBusyFailure(t *testing.T) error {
@@ -81,46 +91,99 @@ func realBusyFailure(t *testing.T) error {
 	return busy
 }
 
-func TestMigrationCheckReportsACancelledContextAsItself(t *testing.T) {
+func TestLedgerReadOnAnEndedContextReportsTheContextError(t *testing.T) {
+	read := errors.New("driver read failure")
+	for name, ended := range map[string]func() (context.Context, error){
+		"cancelled": func() (context.Context, error) {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			return ctx, context.Canceled
+		},
+		"expired": func() (context.Context, error) {
+			ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+			t.Cleanup(cancel)
+			return ctx, context.DeadlineExceeded
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, want := ended()
+			err := ledgerCheck(ctx, t, scriptedLedgerBackend{Operations: testproviders.SQLite(), failure: read})
+			if strings.Contains(err.Error(), "P8_RUNTIME_MIGRATION") || !errors.Is(err, want) || !errors.Is(err, read) {
+				t.Fatalf("ended ledger read reported %v", err)
+			}
+		})
+	}
+}
+
+func TestLedgerReadBusyIsReturnedAsTheDatabaseError(t *testing.T) {
+	busy := realBusyFailure(t)
+	err := ledgerCheck(context.Background(), t, scriptedLedgerBackend{Operations: testproviders.SQLite(), failure: busy})
+	if strings.Contains(err.Error(), "P8_RUNTIME_MIGRATION") || !errors.Is(err, busy) {
+		t.Fatalf("busy ledger read reported %v", err)
+	}
+}
+
+func TestLedgerMismatchAfterTheContextEndsStillReportsP8(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	err := ledgerCheck(ctx, t, scriptedLedgerBackend{Operations: testproviders.SQLite(), after: cancel})
+	if err.Error() != incompatibleMessage || errors.Unwrap(err) == nil || errors.Is(err, context.Canceled) {
+		t.Fatalf("mismatch after cancellation reported %v", err)
+	}
+}
+
+type verifiedLedgerFixture struct {
+	config   Config[policyFactRuntimePrincipal, policyFactRuntimeActor]
+	database *sqlx.DB
+}
+
+func newVerifiedLedgerFixture(t *testing.T) verifiedLedgerFixture {
+	t.Helper()
+	source := sqliteRestoreFixture(t)
+	source.stop()
+	if err := source.applicationConfig.Database.Close(); err != nil {
+		t.Fatal(err)
+	}
+	database, err := publicsqlite.Open(context.Background(), source.databaseConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	config := source.applicationConfig
+	config.Database = database
+	return verifiedLedgerFixture{config: config, database: database.UnsafeSQLX()}
+}
+
+func TestOpenReportsAMismatchedLedgerAsP8(t *testing.T) {
+	fixture := newVerifiedLedgerFixture(t)
+	fixture.database.MustExec(`DELETE FROM _golem_migrations`)
+	_, err := Open(context.Background(), fixture.config)
+	if err == nil || err.Error() != incompatibleMessage || errors.Unwrap(err) == nil {
+		t.Fatalf("mismatched ledger reported %v", err)
+	}
+}
+
+func TestOpenReportsAnUnmigratedDatabaseAsP8(t *testing.T) {
+	fixture := newVerifiedLedgerFixture(t)
+	fixture.database.MustExec(`DROP TABLE _golem_migrations`)
+	_, err := Open(context.Background(), fixture.config)
+	if err == nil || err.Error() != incompatibleMessage || errors.Unwrap(err) == nil {
+		t.Fatalf("unmigrated database reported %v", err)
+	}
+}
+
+func TestOpenReportsInvalidReviewedStateAsP8WhateverTheContext(t *testing.T) {
+	fixture := newVerifiedLedgerFixture(t)
+	original := fixture.config.Bundle
+	var providers []golem.ProviderSchemaDocument
+	for _, provider := range original.Providers() {
+		providers = append(providers, golem.GeneratedProviderSchemaDocument(provider.Provider(), provider.SystemFingerprint(), provider.Schema()))
+	}
+	fixture.config.Bundle = golem.GeneratedSchemaBundle(original.GenerationDigest(), original.GeneratorVersion(), original.TemplateABIVersion(), original.Model(), original.Contract(), providers...)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := ledgerCheck(ctx, t, testproviders.SQLite())
-	if strings.HasPrefix(err.Error(), "P8_RUNTIME_MIGRATION") || !errors.Is(err, context.Canceled) {
-		t.Fatalf("cancelled ledger check reported %v", err)
-	}
-}
-
-func TestMigrationCheckReportsAnExpiredDeadlineAsItself(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
-	defer cancel()
-	err := ledgerCheck(ctx, t, testproviders.SQLite())
-	if strings.HasPrefix(err.Error(), "P8_RUNTIME_MIGRATION") || !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expired ledger check reported %v", err)
-	}
-}
-
-func TestMigrationCheckReportsTransientDatabaseFailureAsAStoreFailure(t *testing.T) {
-	busy := realBusyFailure(t)
-	err := ledgerCheck(context.Background(), t, busyLedgerBackend{Operations: testproviders.SQLite(), failure: busy})
-	if strings.HasPrefix(err.Error(), "P8_RUNTIME_MIGRATION") || !errors.Is(err, busy) {
-		t.Fatalf("busy ledger check reported %v", err)
-	}
-	if code, ok := queue.CodeOf(err); !ok || code != queue.CodeStoreFailure {
-		t.Fatalf("busy ledger check code = %q, %v", code, ok)
-	}
-}
-
-func TestMigrationCheckKeepsTheExactP8TextAndWrapsTheCause(t *testing.T) {
-	err := ledgerCheck(context.Background(), t, testproviders.SQLite())
-	if err.Error() != incompatibleMessage {
-		t.Fatalf("ledger mismatch reported %q", err)
-	}
-	if errors.Unwrap(err) == nil {
-		t.Fatal("ledger mismatch dropped its cause")
-	}
-	cause := errors.New("manifest rejected")
-	invalid := migrationCheckFailure(context.Background(), testproviders.SQLite(), "prepare reviewed migration state", invalidMessage, cause)
-	if invalid.Error() != invalidMessage || !errors.Is(invalid, cause) {
-		t.Fatalf("invalid reviewed state reported %q", invalid)
+	_, err := Open(ctx, fixture.config)
+	if err == nil || err.Error() != invalidMessage || errors.Unwrap(err) == nil {
+		t.Fatalf("invalid reviewed state under a cancelled context reported %v", err)
 	}
 }

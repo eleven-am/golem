@@ -91,7 +91,7 @@ func TestReviewedMigrationPreflightRejectsMissingEmptyAndForeignBeforeDatabaseWo
 	copy(systemDigest[:], decodedSystem)
 	missing := golem.GeneratedSchemaBundle(generation, "generator", "p8-go-abi-v5", model, contract,
 		golem.GeneratedProviderSchemaDocument(golem.SQLite, systemDigest, physicalDocument))
-	if _, err := prepareReviewedMigrationStartup(nil, missing, golem.SQLite, expected); err == nil || !strings.Contains(err.Error(), "P8_RUNTIME_MIGRATION: provider sqlite reviewed migration manifest is missing or does not match the generated application") {
+	if _, err := prepareReviewedMigrationStartup(nil, missing, golem.SQLite, expected); !isInvalidReviewedState(err, "provider sqlite reviewed migration manifest is missing or does not match the generated application") {
 		t.Fatalf("missing preflight error = %v", err)
 	}
 
@@ -106,14 +106,14 @@ func TestReviewedMigrationPreflightRejectsMissingEmptyAndForeignBeforeDatabaseWo
 	emptyDocument := golem.GeneratedMigrationManifestDocument(generation, golem.SQLite, emptyBytes)
 	empty := golem.GeneratedSchemaBundle(generation, "generator", "p8-go-abi-v5", model, contract,
 		golem.GeneratedProviderSchemaDocumentWithMigration(golem.SQLite, systemDigest, physicalDocument, emptyDocument))
-	if _, err := prepareReviewedMigrationStartup(nil, empty, golem.SQLite, expected); err == nil || !strings.Contains(err.Error(), "P8_RUNTIME_MIGRATION: reviewed migration manifest is empty") {
+	if _, err := prepareReviewedMigrationStartup(nil, empty, golem.SQLite, expected); !isInvalidReviewedState(err, "reviewed migration manifest is empty") {
 		t.Fatalf("empty preflight error = %v", err)
 	}
 
 	foreignDocument := golem.GeneratedMigrationManifestDocument(golem.SchemaDigest{9}, golem.SQLite, emptyBytes)
 	foreign := golem.GeneratedSchemaBundle(generation, "generator", "p8-go-abi-v5", model, contract,
 		golem.GeneratedProviderSchemaDocumentWithMigration(golem.SQLite, systemDigest, physicalDocument, foreignDocument))
-	if _, err := prepareReviewedMigrationStartup(nil, foreign, golem.SQLite, expected); err == nil || !strings.Contains(err.Error(), "P8_RUNTIME_MIGRATION: provider sqlite reviewed migration manifest is missing or does not match the generated application") {
+	if _, err := prepareReviewedMigrationStartup(nil, foreign, golem.SQLite, expected); !isInvalidReviewedState(err, "provider sqlite reviewed migration manifest is missing or does not match the generated application") {
 		t.Fatalf("foreign preflight error = %v", err)
 	}
 }

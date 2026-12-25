@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -107,7 +108,7 @@ func TestSQLiteDataCorrectionRequiresFreshReviewedGenerationAndPreservesWork(t *
 	if err != nil || startup == nil {
 		t.Fatalf("old reviewed bundle cannot prepare startup: %v", err)
 	}
-	if err := verifyReviewedMigrationLedger(ctx, database.UnsafeSQLX(), testproviders.SQLite(), source.schema.SQLite.System, startup); err == nil || !strings.Contains(err.Error(), "live migration ledger does not exactly match") {
+	if err := verifyReviewedMigrationLedger(ctx, database.UnsafeSQLX(), testproviders.SQLite(), source.schema.SQLite.System, startup); err == nil || err.Error() != incompatibleMessage || !strings.Contains(errors.Unwrap(err).Error(), "live migration ledger does not exactly match") {
 		t.Fatalf("old reviewed ledger refused at unrelated boundary: %v", err)
 	}
 	if _, err := Open(ctx, oldConfig); err == nil || err.Error() != "P8_RUNTIME_MIGRATION: live migration state is incompatible" {

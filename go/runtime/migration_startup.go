@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -10,8 +11,12 @@ import (
 	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	providerapi "github.com/eleven-am/golem/go/provider"
-	"github.com/eleven-am/golem/go/queue"
 	"github.com/jmoiron/sqlx"
+)
+
+const (
+	reviewedStateInvalidMessage  = "P8_RUNTIME_MIGRATION: reviewed migration state is invalid"
+	liveStateIncompatibleMessage = "P8_RUNTIME_MIGRATION: live migration state is incompatible"
 )
 
 type reviewedMigrationStartup struct {
@@ -28,25 +33,29 @@ func prepareReviewedMigrationStartup(database *providerapi.Database, bundle gole
 	}
 	manifest, err := migration.PrepareReviewedStartup(bundle, provider, expected)
 	if err != nil {
-		return nil, fmt.Errorf("P8_RUNTIME_MIGRATION: %w", err)
+		return nil, migrationStateError{message: reviewedStateInvalidMessage, cause: err}
 	}
 	return &reviewedMigrationStartup{manifest: manifest}, nil
 }
 
 // verifyReviewedMigrationLedger checks the live migration ledger against the
 // reviewed manifest and returns nil when they match or when startup is nil.
-// A failure carries its detailed cause; callers classify it with
-// migrationCheckFailure.
+// A ledger that was read and does not match, or cannot be read for a reason
+// that is not transient, is a migration problem: its text is exactly
+// P8_RUNTIME_MIGRATION: live migration state is incompatible and Unwrap
+// returns the detail. A read that failed because ctx ended returns the context
+// error and the read failure together, and a read the provider classifies as
+// interference or unavailability returns the read failure itself.
 func verifyReviewedMigrationLedger(ctx context.Context, database *sqlx.DB, backend providerhandle.Operations, system physical.SystemSchema, startup *reviewedMigrationStartup) error {
 	if startup == nil {
 		return nil
 	}
 	ledger, err := backend.ReadLedgerForSchema(ctx, database, system)
 	if err != nil {
-		return fmt.Errorf("P8_RUNTIME_MIGRATION: read live migration ledger: %w", err)
+		return ledgerReadFailure(ctx, backend, fmt.Errorf("read live migration ledger: %w", err))
 	}
 	if err := migration.VerifyLedger(startup.manifest, ledger); err != nil {
-		return fmt.Errorf("P8_RUNTIME_MIGRATION: live migration ledger does not exactly match the reviewed manifest: %w", err)
+		return migrationStateError{message: liveStateIncompatibleMessage, cause: fmt.Errorf("live migration ledger does not exactly match the reviewed manifest: %w", err)}
 	}
 	return nil
 }
@@ -60,19 +69,15 @@ func (failure migrationStateError) Error() string { return failure.message }
 
 func (failure migrationStateError) Unwrap() error { return failure.cause }
 
-// migrationCheckFailure reports why a startup migration check failed, naming
-// the failed stage. A context that has ended is reported as its own error, and
-// a failure the provider classifies as interference or unavailability is
-// reported as a durable store failure that wraps the cause. Only a failure
-// that is neither is reported as a migration problem: its text is exactly
-// message and Unwrap returns the cause.
-func migrationCheckFailure(ctx context.Context, faults providerfault.Classifier, stage string, message string, cause error) error {
+// ledgerReadFailure classifies a failed ledger read. Only a failure that is
+// neither an ended context nor transient is a migration problem.
+func ledgerReadFailure(ctx context.Context, faults providerfault.Classifier, readFailure error) error {
 	if ended := ctx.Err(); ended != nil {
-		return fmt.Errorf("%s: %w", stage, ended)
+		return errors.Join(fmt.Errorf("read live migration ledger: %w", ended), readFailure)
 	}
-	kind := faults.ClassifyProviderFault(cause)
+	kind := faults.ClassifyProviderFault(readFailure)
 	if kind == providerfault.Interference || kind == providerfault.Unavailable {
-		return queue.Fail(queue.CodeStoreFailure, "%s: %w", stage, cause)
+		return readFailure
 	}
-	return migrationStateError{message: message, cause: cause}
+	return migrationStateError{message: liveStateIncompatibleMessage, cause: readFailure}
 }
