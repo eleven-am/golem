@@ -19,7 +19,6 @@ import (
 	policysql "github.com/eleven-am/golem/go/internal/policy/sql"
 )
 
-type historicalWatch struct{}
 type historicalFixture struct {
 	graph                                      schematest.GraphFixture
 	watch                                      golem.ModelID

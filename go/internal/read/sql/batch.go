@@ -26,7 +26,6 @@ const (
 // injected into the child plan by the planner.
 type BatchStatement struct {
 	statement Statement
-	keys      []policyir.FieldID
 	extraKeys []policyir.FieldID
 }
 
@@ -34,9 +33,6 @@ func (statement BatchStatement) SQL() string          { return statement.stateme
 func (statement BatchStatement) Args() []any          { return statement.statement.Args() }
 func (statement BatchStatement) PlanMap() PlanMap     { return statement.statement.PlanMap() }
 func (statement BatchStatement) ReverseBuckets() bool { return statement.statement.ReverseResult() }
-func (statement BatchStatement) CorrelationFields() []policyir.FieldID {
-	return append([]policyir.FieldID(nil), statement.keys...)
-}
 func (statement BatchStatement) ExtraCorrelationFields() []policyir.FieldID {
 	return append([]policyir.FieldID(nil), statement.extraKeys...)
 }
@@ -307,7 +303,7 @@ func RenderBatch(plan readplan.Plan, endpoint schema.RelationEndpoint, keys [][]
 	for index, field := range context.fields {
 		columns[index] = Column{field: field.FieldID(), alias: fmt.Sprintf("golem_c%d", index), public: field.Public()}
 	}
-	return BatchStatement{statement: Statement{text: text, args: args, columns: columns, counts: countColumns, planMap: context.planMap.clone(), reverse: context.reverse}, keys: context.keyIDs, extraKeys: extraKeys}, nil
+	return BatchStatement{statement: Statement{text: text, args: args, columns: columns, counts: countColumns, planMap: context.planMap.clone(), reverse: context.reverse}, extraKeys: extraKeys}, nil
 }
 
 func batchSeekBound(plan readplan.Plan) (int, bool) {

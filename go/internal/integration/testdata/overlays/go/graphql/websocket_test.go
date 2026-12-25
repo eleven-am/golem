@@ -35,7 +35,6 @@ func (executor *protocolExecutor) Subscribe(_ context.Context, principal int, op
 
 type protocolStream struct {
 	values chan Response
-	once   sync.Once
 }
 
 func (stream *protocolStream) Recv(ctx context.Context) (Response, error) {

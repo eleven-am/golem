@@ -421,10 +421,6 @@ func TestSelectionArgumentsUseBinderForNestedRelationAndCount(t *testing.T) {
 	}
 }
 
-type errFoundRelation struct{}
-
-func (errFoundRelation) Error() string { return "found relation" }
-
 func walkCondition(condition policyir.Condition, visit func(policyir.Condition) error) error {
 	if err := visit(condition); err != nil {
 		return err

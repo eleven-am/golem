@@ -188,10 +188,6 @@ const (
 	journalModeTransitionBackoff = 10 * time.Millisecond
 )
 
-func establishJournalMode(ctx context.Context, database *sqlx.DB) error {
-	return establishJournalModeForProfile(ctx, database, DurabilityWAL)
-}
-
 func establishJournalModeForProfile(ctx context.Context, database *sqlx.DB, durability DurabilityProfile) error {
 	connection, err := database.Connx(ctx)
 	if err != nil {
@@ -238,10 +234,6 @@ func establishJournalModeForProfile(ctx context.Context, database *sqlx.DB, dura
 		case <-time.After(journalModeTransitionBackoff):
 		}
 	}
-}
-
-func verifyProviderOwnedDurability(ctx context.Context, database *sqlx.DB, width int) error {
-	return verifyProviderOwnedDurabilityForProfile(ctx, database, width, DurabilityWAL)
 }
 
 func verifyProviderOwnedDurabilityForProfile(ctx context.Context, database *sqlx.DB, width int, durability DurabilityProfile) error {
@@ -302,10 +294,6 @@ func verifyProviderOwnedDurabilityForProfile(ctx context.Context, database *sqlx
 		return fmt.Errorf("sqlite durability verification observed concurrent pool use")
 	}
 	return nil
-}
-
-func requiredJournalMode(ctx context.Context, connection *sqlx.Conn) (string, error) {
-	return requiredJournalModeForProfile(ctx, connection, DurabilityWAL)
 }
 
 func requiredJournalModeForProfile(ctx context.Context, connection *sqlx.Conn, durability DurabilityProfile) (string, error) {
