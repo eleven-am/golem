@@ -28,7 +28,7 @@ type principal struct {
 }
 
 func principalOf(_ context.Context, decision Decision) (principal, error) {
-	return principal{subject: decision.Identity.Subject, authenticated: decision.Authenticated, capabilities: decision.Capabilities}, nil
+	return principal{subject: decision.Identity.Caller.Subject, authenticated: decision.Authenticated, capabilities: decision.Capabilities}, nil
 }
 
 func mustBind(t *testing.T, authenticator *Authenticator, admission Admission, resolve Resolver[principal], options BindOptions) *Binding[principal] {
@@ -221,6 +221,23 @@ func TestGateRejectsUntrustedPeerAndForeignOrigin(t *testing.T) {
 	}
 }
 
+func TestGateAcceptsTokensAndPersonalKeysFromAForeignOrigin(t *testing.T) {
+	fake := isistest.NewServer(t)
+	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
+
+	for _, credential := range []sdk.Credential{sdk.CredentialOAuth, sdk.CredentialUserKey} {
+		caller := person()
+		caller.Credential = credential
+		request := gateRequest(fake.AssertionFor(appOrigin, caller), false)
+		request.Header.Set("Origin", "https://cli.example.com")
+
+		recorder, seen := serve(binding, request)
+		if recorder.Code != http.StatusOK || !seen.found {
+			t.Fatalf("%s from a foreign origin: status %d, principal found %v; only browser sessions are bound to the app's origin", credential, recorder.Code, seen.found)
+		}
+	}
+}
+
 func TestRefusedWebSocketUpgradeReachesGolemWithoutPrincipal(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
@@ -250,7 +267,7 @@ func TestAnonymousRequestsFollowAllowAnonymous(t *testing.T) {
 	}
 }
 
-func TestResourceTokenUsesScopesAndCredentialExpiry(t *testing.T) {
+func TestResourceTokenUsesScopesAndAnOrdinaryRequestOutlivesItsExpiry(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
 	reader := sdk.Caller{Subject: "user-2", Kind: sdk.SubjectUser, Credential: sdk.CredentialOAuth, ClientID: "cli", Scopes: []string{"api.read"}, Person: &sdk.Person{Email: "b@example.com"}}
@@ -264,8 +281,8 @@ func TestResourceTokenUsesScopesAndCredentialExpiry(t *testing.T) {
 	if recorder.Code != http.StatusOK || seen.principal.capabilities != read {
 		t.Fatalf("status %d, principal %+v", recorder.Code, seen.principal)
 	}
-	if limit := before.Add(2*time.Minute + DefaultLeeway + time.Second); seen.deadline.After(limit) {
-		t.Fatalf("deadline %s outlives the token's expiry plus leeway", seen.deadline)
+	if seen.deadline.Before(before.Add(DefaultRequestWindow)) {
+		t.Fatalf("deadline %s cuts an ordinary request short at the token's expiry instead of the request window", seen.deadline)
 	}
 }
 

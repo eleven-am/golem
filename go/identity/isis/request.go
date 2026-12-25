@@ -1,10 +1,7 @@
 package isis
 
 import (
-	"net"
 	"net/http"
-	"net/netip"
-	"net/url"
 	"strings"
 )
 
@@ -12,43 +9,6 @@ const (
 	assertionHeader      = "X-Isis-Assertion"
 	eventStreamMediaType = "text/event-stream"
 )
-
-func fromTrustedPeer(request *http.Request, trusted []netip.Prefix) bool {
-	host, _, err := net.SplitHostPort(request.RemoteAddr)
-	if err != nil {
-		host = request.RemoteAddr
-	}
-	address, err := netip.ParseAddr(host)
-	if err != nil {
-		return false
-	}
-	address = address.Unmap()
-	for _, prefix := range trusted {
-		if prefix.Contains(address) {
-			return true
-		}
-	}
-	return false
-}
-
-func canonicalOrigin(raw string) string {
-	location, err := url.Parse(strings.TrimRight(raw, "/"))
-	if err != nil || location.Scheme == "" || location.Host == "" {
-		return strings.TrimRight(raw, "/")
-	}
-	scheme := strings.ToLower(location.Scheme)
-	host := strings.ToLower(location.Hostname())
-	port := location.Port()
-	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
-		port = ""
-	}
-	if port != "" {
-		host = net.JoinHostPort(host, port)
-	} else if strings.Contains(host, ":") {
-		host = "[" + host + "]"
-	}
-	return scheme + "://" + host
-}
 
 func isWebSocketUpgrade(request *http.Request) bool {
 	return request.Method == http.MethodGet &&

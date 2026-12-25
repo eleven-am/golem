@@ -84,7 +84,7 @@ func TestResourceTokensGetTheCapabilitiesOfTheirScopes(t *testing.T) {
 		{name: "a read token gets read", subject: guestSubject, scopes: []string{"hermes.read"}, status: http.StatusOK, capabilities: read},
 		{name: "a use token gets use", subject: guestSubject, scopes: []string{"hermes.use"}, status: http.StatusOK, capabilities: use},
 		{name: "two scopes give the union", subject: guestSubject, scopes: []string{"hermes.read", "hermes.use"}, status: http.StatusOK, capabilities: read | use},
-		{name: "an unmapped scope is forbidden with the granted scopes", subject: ownerSubject, scopes: []string{"other.scope"}, status: http.StatusForbidden, challenge: `Bearer error="insufficient_scope", scope="hermes.read hermes.use hermes.operate", resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/v1"`},
+		{name: "an unmapped scope is forbidden with the first granted scope", subject: ownerSubject, scopes: []string{"other.scope"}, status: http.StatusForbidden, challenge: `Bearer error="insufficient_scope", scope="hermes.read", resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/v1"`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			records := &ownerRecords{owners: []string{ownerSubject}}

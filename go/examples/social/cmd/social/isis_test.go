@@ -49,7 +49,7 @@ func TestIsisBindingCarriesCapabilitiesIntoSocialPolicies(t *testing.T) {
 	world := openIsisWorld(t)
 	admission := isis.Admission{
 		Session:      social.Moderate | member,
-		Scopes:       []isis.ScopeGrant{{Scope: moderateScope, Capabilities: social.Moderate}, {Scope: memberScope, Capabilities: member}},
+		Scopes:       []isis.ScopeGrant{{Scope: memberScope, Capabilities: member}, {Scope: moderateScope, Capabilities: social.Moderate}},
 		Requirements: []isis.Requirement{{Capabilities: social.Moderate, Group: moderators}},
 	}
 
@@ -90,10 +90,10 @@ func TestIsisBindingCarriesCapabilitiesIntoSocialPolicies(t *testing.T) {
 			t.Fatalf("status %d, posts %v, want the draft %s", status, posts, world.draftID)
 		}
 	})
-	t.Run("a token with an unmapped scope is forbidden with the granted scopes", func(t *testing.T) {
+	t.Run("a token with an unmapped scope is told to request the least-privileged scope", func(t *testing.T) {
 		handler := world.handler(t, isis.ModeResource, isisResourceURI, admission)
 		status, challenges, _ := world.listPosts(t, handler, world.tokenRequest("moderator", "social.other"))
-		want := []string{`Bearer error="insufficient_scope", scope="social.moderate social.member", resource_metadata="https://api.social.example.test/.well-known/oauth-protected-resource/graphql"`}
+		want := []string{`Bearer error="insufficient_scope", scope="social.member", resource_metadata="https://api.social.example.test/.well-known/oauth-protected-resource/graphql"`}
 		if status != http.StatusForbidden || !slices.Equal(challenges, want) {
 			t.Fatalf("status %d, challenges %q, want 403 with %q", status, challenges, want)
 		}
@@ -206,7 +206,7 @@ func (world isisWorld) handler(t *testing.T, mode isis.Mode, audience string, ad
 }
 
 func (world isisWorld) resolve(_ context.Context, decision isis.Decision) (isisPrincipal, error) {
-	userID, known := world.users[decision.Identity.Subject]
+	userID, known := world.users[decision.Identity.Caller.Subject]
 	if !known {
 		return isisPrincipal{}, isis.ErrDenied
 	}
