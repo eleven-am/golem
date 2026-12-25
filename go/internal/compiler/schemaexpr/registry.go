@@ -5,7 +5,6 @@ package schemaexpr
 
 import (
 	"fmt"
-	"sort"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 )
@@ -169,19 +168,6 @@ func (registry *Registry) Register(spec SymbolSpec) *ir.Diagnostic {
 	spec.MinimumArity = len(spec.Inputs)
 	registry.symbols[spec.Ref.Identity] = spec
 	return nil
-}
-
-func (registry *Registry) Symbols() []ir.SchemaSymbolRef {
-	identities := make([]string, 0, len(registry.symbols))
-	for identity := range registry.symbols {
-		identities = append(identities, identity)
-	}
-	sort.Strings(identities)
-	result := make([]ir.SchemaSymbolRef, len(identities))
-	for index, identity := range identities {
-		result[index] = registry.symbols[identity].Ref
-	}
-	return result
 }
 
 func (registry *Registry) must(spec SymbolSpec) { registry.symbols[spec.Ref.Identity] = spec }
