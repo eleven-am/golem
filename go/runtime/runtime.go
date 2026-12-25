@@ -451,8 +451,9 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 	}
 	migrationContext, migrationObservation := observeexec.BeginChild(ctx, golem.ModelID{}, observe.KindMigration, observe.OperationMigrationInspect, observe.PhaseVerify)
 	if err := verifyReviewedMigrationLedger(migrationContext, database, backend, expected.System, migrationStartup); err != nil {
-		observeexec.Finish(migrationObservation, observe.OutcomeRefused, observe.ReasonMigrationHistory)
-		openReason = observe.ReasonMigrationHistory
+		outcome, reason := migrationCheckObservation(err)
+		observeexec.Finish(migrationObservation, outcome, reason)
+		openReason = reason
 		return nil, err
 	}
 	observeexec.Finish(migrationObservation, observe.OutcomeSuccess, observe.ReasonNone)

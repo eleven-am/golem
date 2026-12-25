@@ -10,6 +10,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/physical"
 	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
+	"github.com/eleven-am/golem/go/observe"
 	providerapi "github.com/eleven-am/golem/go/provider"
 	"github.com/jmoiron/sqlx"
 )
@@ -73,11 +74,27 @@ func (failure migrationStateError) Unwrap() error { return failure.cause }
 // neither an ended context nor transient is a migration problem.
 func ledgerReadFailure(ctx context.Context, faults providerfault.Classifier, readFailure error) error {
 	if ended := ctx.Err(); ended != nil {
-		return errors.Join(fmt.Errorf("read live migration ledger: %w", ended), readFailure)
+		return fmt.Errorf("%w: %w", readFailure, ended)
 	}
 	kind := faults.ClassifyProviderFault(readFailure)
 	if kind == providerfault.Interference || kind == providerfault.Unavailable {
 		return readFailure
 	}
 	return migrationStateError{message: liveStateIncompatibleMessage, cause: readFailure}
+}
+
+// migrationCheckObservation reports how a failed migration check ended: a
+// migration problem is refused as migration history, an ended context is
+// cancelled, and any other failure is a provider failure.
+func migrationCheckObservation(err error) (observe.Outcome, observe.Reason) {
+	var state migrationStateError
+	switch {
+	case errors.As(err, &state):
+		return observe.OutcomeRefused, observe.ReasonMigrationHistory
+	case errors.Is(err, context.DeadlineExceeded):
+		return observe.OutcomeCancelled, observe.ReasonTimeout
+	case errors.Is(err, context.Canceled):
+		return observe.OutcomeCancelled, observe.ReasonNone
+	}
+	return observe.OutcomeFailure, observe.ReasonProvider
 }

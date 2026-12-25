@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/physical"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
+	"github.com/eleven-am/golem/go/observe"
 	publicsqlite "github.com/eleven-am/golem/go/provider/sqlite"
 	"github.com/jmoiron/sqlx"
 )
@@ -110,6 +112,45 @@ func TestLedgerReadOnAnEndedContextReportsTheContextError(t *testing.T) {
 			err := ledgerCheck(ctx, t, scriptedLedgerBackend{Operations: testproviders.SQLite(), failure: read})
 			if strings.Contains(err.Error(), "P8_RUNTIME_MIGRATION") || !errors.Is(err, want) || !errors.Is(err, read) {
 				t.Fatalf("ended ledger read reported %v", err)
+			}
+		})
+	}
+}
+
+func TestLedgerReadFailureThatIsNotTransientReportsP8WithItsCause(t *testing.T) {
+	read := errors.New("ledger table is unreadable")
+	err := ledgerCheck(context.Background(), t, scriptedLedgerBackend{Operations: testproviders.SQLite(), failure: read})
+	if err.Error() != incompatibleMessage || !errors.Is(err, read) {
+		t.Fatalf("unclassified ledger read reported %v", err)
+	}
+}
+
+func TestEndedLedgerReadErrorIsOneLine(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := ledgerCheck(ctx, t, scriptedLedgerBackend{Operations: testproviders.SQLite(), failure: errors.New("driver read failure")})
+	if want := "read live migration ledger: driver read failure: context canceled"; err.Error() != want {
+		t.Fatalf("ended ledger read text = %q, want %q", err.Error(), want)
+	}
+}
+
+func TestMigrationCheckObservationMatchesTheReportedFailure(t *testing.T) {
+	cases := []struct {
+		name    string
+		err     error
+		outcome observe.Outcome
+		reason  observe.Reason
+	}{
+		{"migration problem", migrationStateError{message: incompatibleMessage, cause: errors.New("mismatch")}, observe.OutcomeRefused, observe.ReasonMigrationHistory},
+		{"deadline", fmt.Errorf("read: %w", context.DeadlineExceeded), observe.OutcomeCancelled, observe.ReasonTimeout},
+		{"cancelled", fmt.Errorf("read: %w", context.Canceled), observe.OutcomeCancelled, observe.ReasonNone},
+		{"transient", errors.New("database is locked"), observe.OutcomeFailure, observe.ReasonProvider},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			outcome, reason := migrationCheckObservation(test.err)
+			if outcome != test.outcome || reason != test.reason {
+				t.Fatalf("observed %v/%v, want %v/%v", outcome, reason, test.outcome, test.reason)
 			}
 		})
 	}
