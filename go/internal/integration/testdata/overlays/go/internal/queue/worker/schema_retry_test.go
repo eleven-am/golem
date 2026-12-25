@@ -9,6 +9,7 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	queueprovider "github.com/eleven-am/golem/go/internal/queue/provider"
 	"github.com/eleven-am/golem/go/observe"
 	"github.com/eleven-am/golem/go/queue"
@@ -163,5 +164,60 @@ func TestRunStopsPromptlyWhenCancelledDuringSchemaRetryWait(t *testing.T) {
 	cancel()
 	if err := awaitRunResult(t, done, 2*time.Second, "cancellation during the retry wait"); err != nil {
 		t.Fatalf("Run returned %v, want nil", err)
+	}
+}
+
+type fixedFaultClassifier providerfault.Kind
+
+func (classifier fixedFaultClassifier) ClassifyProviderFault(error) providerfault.Kind {
+	return providerfault.Kind(classifier)
+}
+
+func TestClassifiedTransientRetryCoversUnavailableAndInterference(t *testing.T) {
+	for name, kind := range map[string]providerfault.Kind{
+		"unavailable":  providerfault.Unavailable,
+		"interference": providerfault.Interference,
+	} {
+		t.Run(name, func(t *testing.T) {
+			fixture := newHarness(t)
+			var attempts atomic.Int32
+			store := stubStore{Store: fixture.store, ensure: func(ctx context.Context) error {
+				if attempts.Add(1) < 3 {
+					return errors.New("connection refused")
+				}
+				return fixture.store.EnsureSchema(ctx)
+			}}
+			worker, err := New(store, idleRegistry(t), gateLimits(), golem.SQLite, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			if err := worker.EnsureStorage(ctx, nil, RetryClassifiedTransient(fixedFaultClassifier(kind))); err != nil {
+				t.Fatalf("EnsureStorage returned %v", err)
+			}
+			if attempts.Load() != 3 {
+				t.Fatalf("attempts=%d, want 3", attempts.Load())
+			}
+		})
+	}
+}
+
+func TestClassifiedTransientRetryFailsAtOnceOnUnclassifiedFailure(t *testing.T) {
+	fixture := newHarness(t)
+	var attempts atomic.Int32
+	store := stubStore{Store: fixture.store, ensure: func(context.Context) error {
+		attempts.Add(1)
+		return errors.New("disk exploded")
+	}}
+	worker, err := New(store, idleRegistry(t), gateLimits(), golem.SQLite, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.EnsureStorage(context.Background(), nil, RetryClassifiedTransient(fixedFaultClassifier(providerfault.None))); err == nil {
+		t.Fatal("unclassified failure was swallowed")
+	}
+	if attempts.Load() != 1 {
+		t.Fatalf("attempts=%d, want 1", attempts.Load())
 	}
 }

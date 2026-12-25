@@ -4522,9 +4522,11 @@ waiting startup is visible in logs. This concerns storage setup. At
 `RunQueueWorker`, setup retries every failure except the permanent ones below.
 Once the worker is running it retries every claim failure and never ends
 because of one. At `Open`, only failures the provider classifies as transient
-are retried, such as a locked SQLite database or a PostgreSQL serialization
-failure, and only until `Open`'s context ends, so pass a context with a
-deadline. An unclassified failure fails `Open` at once with `CodeStoreFailure`,
+are retried: a locked SQLite database, a PostgreSQL serialization failure, and
+PostgreSQL connection failures (connection exceptions, or a server that is
+shutting down or not accepting connections). The retry lasts only until
+`Open`'s context ends, so pass a context with a deadline. An unclassified
+failure fails `Open` at once with `CodeStoreFailure`,
 as does a context that ends during the retries. Storage that requires an
 upgrade or is unrecognised is permanent: setup fails at once at both `Open`
 and `RunQueueWorker`.

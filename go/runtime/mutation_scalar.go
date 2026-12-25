@@ -1079,10 +1079,12 @@ func cloneMutationPhysicalValue(value any) any {
 // fail closed as BAD_USER_INPUT at the public boundary rather than exposing or
 // guessing their semantics.
 func scalarMutationProviderFailureKind(err error, faults providerfault.Classifier) scalarMutationFailureKind {
-	if mutationupsert.ClassifyProviderFault(err, faults) == providerfault.None {
+	switch mutationupsert.ClassifyProviderFault(err, faults) {
+	case providerfault.Interference, providerfault.UniqueCollision:
+		return scalarMutationConflict
+	default:
 		return scalarMutationProvider
 	}
-	return scalarMutationConflict
 }
 
 func rollbackScalarMutation(transaction *sqlx.Tx, cause error) error {

@@ -25,7 +25,8 @@ func RetryEveryFailure() StorageRetry {
 }
 
 // RetryClassifiedTransient retries only failures the provider classifies as
-// interference, such as a locked SQLite database. An unclassified failure ends
+// interference, such as a locked SQLite database, or as unavailable, such as a
+// PostgreSQL connection failure. An unclassified failure ends
 // setup at once. A classified failure that never clears keeps the caller
 // waiting until its context ends, so callers should pass a deadline.
 func RetryClassifiedTransient(faults providerfault.Classifier) StorageRetry {
@@ -36,7 +37,8 @@ func (retry StorageRetry) accepts(err error) bool {
 	if retry.transient == nil {
 		return true
 	}
-	return retry.transient.ClassifyProviderFault(err) == providerfault.Interference
+	kind := retry.transient.ClassifyProviderFault(err)
+	return kind == providerfault.Interference || kind == providerfault.Unavailable
 }
 
 // EnsureStorage creates or verifies the worker's durable job storage, waiting

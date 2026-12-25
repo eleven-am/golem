@@ -190,7 +190,11 @@ func retryDecision(class mutationir.RetryClass, ordinal, maxAttempts uint32, det
 }
 
 func retryableInterference(err error, classifier providerfault.Classifier) bool {
-	return !untrustedRetryCause(err) && ClassifyProviderFault(err, classifier) != providerfault.None
+	if untrustedRetryCause(err) {
+		return false
+	}
+	kind := ClassifyProviderFault(err, classifier)
+	return kind == providerfault.Interference || kind == providerfault.UniqueCollision
 }
 
 // RetryableInterference is the shared provider classification used by nested
