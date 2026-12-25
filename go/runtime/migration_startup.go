@@ -72,7 +72,7 @@ func migrationCheckFailure(ctx context.Context, faults providerfault.Classifier,
 	}
 	kind := faults.ClassifyProviderFault(cause)
 	if kind == providerfault.Interference || kind == providerfault.Unavailable {
-		return fmt.Errorf("%w: %w", queue.Fail(queue.CodeStoreFailure, "%s", stage), cause)
+		return queue.Fail(queue.CodeStoreFailure, "%s: %w", stage, cause)
 	}
 	return migrationStateError{message: message, cause: cause}
 }
