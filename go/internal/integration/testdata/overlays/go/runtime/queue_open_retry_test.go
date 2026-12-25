@@ -44,57 +44,69 @@ func newQueueOpenAttempt(t *testing.T) *queueOpenAttempt {
 
 func (open *queueOpenAttempt) observer() observe.Observer {
 	return observerFunc(func(_ context.Context, value observe.Observation) {
-		if value.QueueType() == "schema" {
-			open.failures <- value
+		if value.QueueType() != "schema" {
+			return
+		}
+		select {
+		case open.failures <- value:
+		default:
 		}
 	})
 }
 
-func (open *queueOpenAttempt) acquire(t *testing.T) func(*sqlx.DB) {
-	return func(*sqlx.DB) {
+func (open *queueOpenAttempt) acquire(t *testing.T) func(*sqlx.DB) error {
+	return func(*sqlx.DB) error {
 		database, err := testproviders.SQLite().Open(context.Background(), "file:"+open.path)
 		if err != nil {
-			t.Error(err)
-			return
+			return err
 		}
 		t.Cleanup(func() { _ = database.Close() })
 		open.locker, err = database.Connx(context.Background())
 		if err != nil {
-			t.Error(err)
-			return
+			return err
 		}
-		if _, err := open.locker.ExecContext(context.Background(), "BEGIN IMMEDIATE"); err != nil {
-			t.Error(err)
-		}
+		_, err = open.locker.ExecContext(context.Background(), "BEGIN IMMEDIATE")
+		return err
 	}
 }
 
 func (open *queueOpenAttempt) release(t *testing.T) {
 	t.Helper()
+	if open.locker == nil {
+		return
+	}
 	if _, err := open.locker.ExecContext(context.Background(), "ROLLBACK"); err != nil {
 		t.Fatal(err)
 	}
 }
 
+type queueOpenResult struct {
+	fixture transactionFixture
+	err     error
+}
+
+func (open *queueOpenAttempt) openInBackground(t *testing.T, ctx context.Context) <-chan queueOpenResult {
+	done := make(chan queueOpenResult, 1)
+	go func() {
+		fixture, err := attemptTransactionFixture(t, ctx, open.path, idleQueueConfig(t), fixtureOptions{observer: open.observer(), beforeOpen: open.acquire(t)})
+		done <- queueOpenResult{fixture, err}
+	}()
+	return done
+}
+
 func TestOpenRetriesQueueStorageWhileTheDatabaseIsWriteLocked(t *testing.T) {
 	open := newQueueOpenAttempt(t)
-	type result struct {
-		fixture transactionFixture
-		err     error
-	}
-	done := make(chan result, 1)
-	go func() {
-		fixture, err := attemptTransactionFixture(t, context.Background(), open.path, idleQueueConfig(t), fixtureOptions{observer: open.observer(), beforeOpen: open.acquire(t)})
-		done <- result{fixture, err}
-	}()
+	done := open.openInBackground(t, context.Background())
 	select {
 	case value := <-open.failures:
 		if value.Outcome() != observe.OutcomeFailure {
 			t.Fatalf("schema observation %#v", value)
 		}
 	case value := <-done:
+		open.release(t)
 		t.Fatalf("Open returned while the database was write locked: %v", value.err)
 	case <-time.After(30 * time.Second):
+		open.release(t)
 		t.Fatal("no schema failure observed while the database was write locked")
 	}
 	open.release(t)
@@ -110,15 +122,23 @@ func TestOpenRetriesQueueStorageWhileTheDatabaseIsWriteLocked(t *testing.T) {
 
 func TestOpenQueueStorageRetryEndsAtTheContextDeadline(t *testing.T) {
 	open := newQueueOpenAttempt(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	_, err := attemptTransactionFixture(t, ctx, open.path, idleQueueConfig(t), fixtureOptions{observer: open.observer(), beforeOpen: open.acquire(t)})
+	value := <-open.openInBackground(t, ctx)
 	open.release(t)
-	if code, _ := queue.CodeOf(err); code != queue.CodeStoreFailure {
-		t.Fatalf("Open returned %v, want a store failure", err)
+	if code, _ := queue.CodeOf(value.err); code != queue.CodeStoreFailure {
+		t.Fatalf("Open returned %v, want a store failure", value.err)
+	}
+	if !strings.Contains(value.err.Error(), "database is locked") {
+		t.Fatalf("Open error %q does not carry the provider failure", value.err)
 	}
 	if ctx.Err() == nil {
 		t.Fatal("Open returned before its deadline")
+	}
+	select {
+	case <-open.failures:
+	default:
+		t.Fatal("Open gave up without a single retry observation")
 	}
 }
 

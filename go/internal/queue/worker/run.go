@@ -13,8 +13,8 @@ import (
 
 // Run owns the claim loop for the lifetime of ctx. It returns on cancellation
 // or on an unrecoverable failure: invalid configuration, or storage that
-// requires an upgrade, is unrecognised, or sits on a closed database. Other
-// store failures are retried rather than ending the worker. Handlers that ignore their context may still
+// requires an upgrade or is unrecognised. Other store failures are retried
+// rather than ending the worker. Handlers that ignore their context may still
 // be running when Run returns: Go cannot kill a goroutine, so shutdown requests
 // termination and then stops waiting.
 func (worker *Worker) Run(ctx context.Context) error {
@@ -30,7 +30,7 @@ func (worker *Worker) Run(ctx context.Context) error {
 	var handlers sync.WaitGroup
 	handlerContext, cancelHandlers := context.WithCancelCause(context.WithoutCancel(ctx))
 	defer cancelHandlers(nil)
-	if err := EnsureStorage(ctx, worker.store, worker.limits, runObserver, worker.provider, RetryEveryFailure()); err != nil {
+	if err := worker.EnsureStorage(ctx, runObserver, RetryEveryFailure()); err != nil {
 		if ctx.Err() != nil {
 			return nil
 		}

@@ -2,7 +2,6 @@ package worker
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -60,7 +59,11 @@ func TestRunRetriesSchemaSetupWhileTheDatabaseIsWriteLocked(t *testing.T) {
 		t.Fatal(err)
 	}
 	failures := make(chan observe.Observation, 16)
-	observer := queueObserverFunc(func(_ context.Context, value observe.Observation) { failures <- value })
+	observer := queueObserverFunc(func(_ context.Context, value observe.Observation) {
+		if value.QueueType() == schemaQueueType {
+			failures <- value
+		}
+	})
 	worker, err := New(fixture.store, registry, gateLimits(), golem.SQLite, observer, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +97,6 @@ func TestRunEndsOnPermanentStorageFailure(t *testing.T) {
 	for name, permanent := range map[string]error{
 		"upgrade required": queueprovider.ErrStorageUpgradeRequired,
 		"unrecognised":     queueprovider.ErrStorageUnrecognized,
-		"closed database":  sql.ErrConnDone,
 	} {
 		t.Run(name, func(t *testing.T) {
 			fixture := newHarness(t)

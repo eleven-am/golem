@@ -2,11 +2,9 @@ package worker
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 
-	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/observeexec"
 	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	queueprovider "github.com/eleven-am/golem/go/internal/queue/provider"
@@ -16,49 +14,57 @@ import (
 
 // StorageRetry decides whether a failed storage setup attempt is worth
 // retrying. It is only consulted for failures that are not permanent.
-type StorageRetry func(err error) bool
+type StorageRetry struct {
+	transient providerfault.Classifier
+}
 
 // RetryEveryFailure retries any failure that is not permanent. It suits a
 // worker that must outlast a database that is briefly unavailable.
 func RetryEveryFailure() StorageRetry {
-	return func(error) bool { return true }
+	return StorageRetry{}
 }
 
 // RetryClassifiedTransient retries only failures the provider classifies as
 // interference, such as a locked SQLite database. An unclassified failure ends
-// setup at once so a caller without a deadline is never held indefinitely.
+// setup at once. A classified failure that never clears keeps the caller
+// waiting until its context ends, so callers should pass a deadline.
 func RetryClassifiedTransient(faults providerfault.Classifier) StorageRetry {
-	return func(err error) bool {
-		return faults != nil && faults.ClassifyProviderFault(err) == providerfault.Interference
-	}
+	return StorageRetry{transient: faults}
 }
 
-// EnsureStorage creates or verifies durable job storage, waiting out failures
-// that retry accepts with the worker's retry backoff. Every failed attempt
-// emits a schema failure observation. Storage that needs an upgrade, is
-// unrecognised, or sits on a closed database is permanent and fails at once
-// under every rule. It returns nil on success. Otherwise it returns the store
-// error that ended setup: the permanent or unretryable failure, or the last
-// failure seen when ctx ended.
-func EnsureStorage(ctx context.Context, store queueprovider.Store, limits queue.Limits, observer observe.Observer, provider golem.Provider, retry StorageRetry) error {
+func (retry StorageRetry) accepts(err error) bool {
+	if retry.transient == nil {
+		return true
+	}
+	return retry.transient.ClassifyProviderFault(err) == providerfault.Interference
+}
+
+// EnsureStorage creates or verifies the worker's durable job storage, waiting
+// out failures that retry accepts with the worker's retry backoff. Every
+// failed attempt emits a schema failure observation. Storage that needs an
+// upgrade or is unrecognised is permanent and fails at once under every rule.
+// It returns nil on success. Otherwise it returns the store error that ended
+// setup: the permanent or unretryable failure, or the last failure seen when
+// ctx ended.
+func (worker *Worker) EnsureStorage(ctx context.Context, observer observe.Observer, retry StorageRetry) error {
 	for failures := 1; ; failures++ {
 		started := time.Now()
-		err := store.EnsureSchema(ctx)
+		err := worker.store.EnsureSchema(ctx)
 		if err == nil {
 			return nil
 		}
-		if ctx.Err() != nil || permanentStorageFailure(err) || !retry(err) {
+		if ctx.Err() != nil || permanentStorageFailure(err) || !retry.accepts(err) {
 			return err
 		}
-		observeexec.EmitQueue(observer, provider, schemaQueueType, observe.PhaseApply, observe.OutcomeFailure, observe.ReasonProvider, failures, time.Since(started))
-		if !waitForRetry(ctx, retryDelay(limits, failures)) {
+		observeexec.EmitQueue(observer, worker.provider, schemaQueueType, observe.PhaseApply, observe.OutcomeFailure, observe.ReasonProvider, failures, time.Since(started))
+		if !waitForRetry(ctx, retryDelay(worker.limits, failures)) {
 			return err
 		}
 	}
 }
 
 func permanentStorageFailure(err error) bool {
-	return errors.Is(err, queueprovider.ErrStorageUpgradeRequired) || errors.Is(err, queueprovider.ErrStorageUnrecognized) || errors.Is(err, sql.ErrConnDone)
+	return errors.Is(err, queueprovider.ErrStorageUpgradeRequired) || errors.Is(err, queueprovider.ErrStorageUnrecognized)
 }
 
 // retryDelay is the wait after the given number of consecutive store failures:

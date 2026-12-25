@@ -66,7 +66,7 @@ func openTransactionFixtureWith(t *testing.T, queueConfig *QueueConfig) transact
 
 type fixtureOptions struct {
 	observer    observe.Observer
-	beforeOpen  func(*sqlx.DB)
+	beforeOpen  func(*sqlx.DB) error
 	wrapBackend func(*sqlx.DB) *providerapi.Database
 }
 
@@ -75,11 +75,11 @@ func attemptTransactionFixture(t *testing.T, ctx context.Context, path string, q
 	fixture := schematest.New(t)
 	database, err := testproviders.SQLite().Open(context.Background(), "file:"+path)
 	if err != nil {
-		t.Fatal(err)
+		return transactionFixture{}, err
 	}
 	t.Cleanup(func() { _ = database.Close() })
 	if err := testproviders.SQLite().ApplyInitial(context.Background(), database, fixture.SQLite); err != nil {
-		t.Fatal(err)
+		return transactionFixture{}, err
 	}
 
 	userDescriptor := golem.GeneratedModelDescriptor[testUser](fixture.User, golem.GeneratedDescriptorShape([]golem.FieldID{fixture.UserID, fixture.UserName}, nil, nil, nil))
@@ -87,7 +87,7 @@ func attemptTransactionFixture(t *testing.T, ctx context.Context, path string, q
 	descriptorPackage := golem.GeneratedStampedPackageDescriptors(fixture.Bundle.GenerationDigest(), userDescriptor.Metadata(), postDescriptor.Metadata())
 	descriptors, err := golem.GeneratedApplicationDescriptors(fixture.Bundle.GenerationDigest(), descriptorPackage)
 	if err != nil {
-		t.Fatal(err)
+		return transactionFixture{}, err
 	}
 	userPolicy := golem.GeneratedPolicyBinding[testActor, testUser](fixture.User, func(actor testActor) (golem.FrozenPolicy, error) {
 		rules := golem.NewRules[testUser]()
@@ -110,10 +110,12 @@ func attemptTransactionFixture(t *testing.T, ctx context.Context, path string, q
 	bindingPackage := golem.GeneratedStampedPackageBindings(fixture.Bundle.GenerationDigest(), []golem.PolicyBinding[testActor]{userPolicy, postPolicy}, nil)
 	bindings, err := golem.GeneratedApplicationBindings(fixture.Bundle.GenerationDigest(), bindingPackage)
 	if err != nil {
-		t.Fatal(err)
+		return transactionFixture{}, err
 	}
 	if options.beforeOpen != nil {
-		options.beforeOpen(database)
+		if err := options.beforeOpen(database); err != nil {
+			return transactionFixture{}, err
+		}
 	}
 	runtimeDatabase := p8RuntimeTestDatabase(database, golem.SQLite)
 	if options.wrapBackend != nil {
