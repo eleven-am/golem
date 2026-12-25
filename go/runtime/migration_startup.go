@@ -7,8 +7,10 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/physical"
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	providerapi "github.com/eleven-am/golem/go/provider"
+	"github.com/eleven-am/golem/go/queue"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -31,6 +33,10 @@ func prepareReviewedMigrationStartup(database *providerapi.Database, bundle gole
 	return &reviewedMigrationStartup{manifest: manifest}, nil
 }
 
+// verifyReviewedMigrationLedger checks the live migration ledger against the
+// reviewed manifest and returns nil when they match or when startup is nil.
+// A failure carries its detailed cause; callers classify it with
+// migrationCheckFailure.
 func verifyReviewedMigrationLedger(ctx context.Context, database *sqlx.DB, backend providerhandle.Operations, system physical.SystemSchema, startup *reviewedMigrationStartup) error {
 	if startup == nil {
 		return nil
@@ -43,4 +49,30 @@ func verifyReviewedMigrationLedger(ctx context.Context, database *sqlx.DB, backe
 		return fmt.Errorf("P8_RUNTIME_MIGRATION: live migration ledger does not exactly match the reviewed manifest: %w", err)
 	}
 	return nil
+}
+
+type migrationStateError struct {
+	message string
+	cause   error
+}
+
+func (failure migrationStateError) Error() string { return failure.message }
+
+func (failure migrationStateError) Unwrap() error { return failure.cause }
+
+// migrationCheckFailure reports why a startup migration check failed, naming
+// the failed stage. A context that has ended is reported as its own error, and
+// a failure the provider classifies as interference or unavailability is
+// reported as a durable store failure that wraps the cause. Only a failure
+// that is neither is reported as a migration problem: its text is exactly
+// message and Unwrap returns the cause.
+func migrationCheckFailure(ctx context.Context, faults providerfault.Classifier, stage string, message string, cause error) error {
+	if ended := ctx.Err(); ended != nil {
+		return fmt.Errorf("%s: %w", stage, ended)
+	}
+	kind := faults.ClassifyProviderFault(cause)
+	if kind == providerfault.Interference || kind == providerfault.Unavailable {
+		return fmt.Errorf("%w: %w", queue.Fail(queue.CodeStoreFailure, "%s", stage), cause)
+	}
+	return migrationStateError{message: message, cause: cause}
 }
