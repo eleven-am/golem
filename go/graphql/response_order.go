@@ -25,10 +25,6 @@ func (data executableData) decode() (any, error) {
 	return value, nil
 }
 
-func canonicalExecutableData(raw []byte) (executableData, error) {
-	return canonicalExecutableDataWithLimit(raw, 0)
-}
-
 func canonicalExecutableDataWithLimit(raw []byte, maximum int) (executableData, error) {
 	if !json.Valid(raw) {
 		var value any
