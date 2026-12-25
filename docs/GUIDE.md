@@ -8140,12 +8140,21 @@ to the dependent table through its foreign-key index, so it no longer scans the
 dependent table, including when `ANALYZE` statistics are skewed. No change is
 needed in your application.
 
-QUEUE-PLACEHOLDER: `RunQueueWorker` and `Open` retry transient queue-storage
-failures. Text pending the final queue change.
+Queue storage setup no longer ends a worker or fails startup on a transient
+database error, such as a SQLite database another writer holds locked past its
+busy timeout. `RunQueueWorker` retries setup with backoff until it succeeds or
+its context ends. `Open` retries only failures the provider classifies as
+transient (a locked SQLite database, a PostgreSQL serialization, deadlock or
+lock-not-available failure) until its context ends, so pass `Open` a context
+with a deadline; any other failure still fails `Open` at once with
+`CodeStoreFailure`. Storage that requires an upgrade or is unrecognised still
+fails at once in both. Every retry emits a `schema` failure observation, so a
+waiting startup shows in your logs.
 
 A model that uses optimistic concurrency now refuses nested relation writes at
 runtime as well, not only in the generated GraphQL surface. An update or upsert
 on such a model whose input carries a nested relation write fails with
+`BAD_USER_INPUT` "mutation request is invalid", and its cause reads
 `versioned nested mutation requires an expectation for every written row`
 (`versioned nested upsert requires an expectation for every written row` for an
 upsert), because a nested row has no expectation of its own. Write the related
