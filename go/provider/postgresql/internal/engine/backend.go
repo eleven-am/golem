@@ -3,6 +3,7 @@ package postgresql
 import (
 	"context"
 	"errors"
+	"net"
 	"strings"
 
 	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
@@ -35,9 +36,11 @@ func (*Provider) ClassifyProviderFault(err error) providerfault.Kind {
 		if strings.HasPrefix(failure.Code, "08") {
 			return providerfault.Unavailable
 		}
+		return providerfault.None
 	}
 	var connect *pgconn.ConnectError
-	if errors.As(err, &connect) {
+	var network net.Error
+	if errors.As(err, &connect) && errors.As(err, &network) {
 		return providerfault.Unavailable
 	}
 	return providerfault.None
