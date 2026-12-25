@@ -54,8 +54,8 @@ func lockedRelationRows(ctx context.Context, request SQLExpansionRequest, statem
 	})
 }
 
-// ExpandRelationSQL is the production database-expansion half of the nested
-// TransactionAdapter. It covers every relation-position kind, truthful branch
+// ExpandRelationSQL is the production database expansion of nested
+// mutations. It covers every relation-position kind, truthful branch
 // selection, source/inverse ownership, and exact set-difference effects. Root
 // scalar expansion remains runtime-owned because its locked image is produced
 // by the scalar mutation program itself.

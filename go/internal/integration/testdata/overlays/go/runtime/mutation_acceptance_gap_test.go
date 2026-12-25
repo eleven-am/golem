@@ -2351,20 +2351,6 @@ func deterministicCreatePlan(t *testing.T, fixture schematest.Fixture, reverse b
 	return scalarMutationPlan(t, graph, after)
 }
 
-func assertMutationAcceptanceCounts(t testing.TB, fixture mutationResultFixture, ids []byte, wantFacts int) {
-	t.Helper()
-	for _, id := range ids {
-		var count int
-		if err := fixture.app.database.GetContext(context.Background(), &count, `SELECT COUNT(*) FROM "posts" WHERE "id"=?`, mutationResultUUIDText(id)); err != nil || count != 0 {
-			t.Fatalf("rolled-back id=%d rows=%d err=%v", id, count, err)
-		}
-	}
-	var facts int
-	if err := fixture.app.database.GetContext(context.Background(), &facts, `SELECT COUNT(*) FROM "_golem_outbox"`); err != nil || facts != wantFacts {
-		t.Fatalf("outbox facts=%d want=%d err=%v", facts, wantFacts, err)
-	}
-}
-
 func assertMutationProviderAcceptanceCounts(t testing.TB, profile mutationProviderAcceptanceFixture, ids []byte, wantFacts int) {
 	t.Helper()
 	for _, id := range ids {

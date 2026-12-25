@@ -67,9 +67,6 @@ func (graph *mutationHistoryGraph) affectedRoots() []mutationHistoryRoot {
 func (graph *mutationHistoryGraph) root(phase mutationHistoryPhase, key string) (*mutationdecode.Row, bool) {
 	return graph.value.FindRoot(policyhistory.Phase(phase), key)
 }
-func (graph *mutationHistoryGraph) row(phase mutationHistoryPhase, key string) (mutationdecode.Row, bool) {
-	return graph.value.FindRow(policyhistory.Phase(phase), key)
-}
 func (graph *mutationHistoryGraph) children(phase mutationHistoryPhase, parent string, field policyir.FieldID, relation policyir.RelationID) ([]mutationdecode.Row, bool) {
 	return graph.value.Children(policyhistory.Phase(phase), parent, field, relation)
 }

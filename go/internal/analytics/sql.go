@@ -26,7 +26,6 @@ type Statement struct {
 	text                  string
 	args                  []any
 	columns               []Column
-	grouped               bool
 	maxContributionRows   int
 	maxIntermediateGroups int
 	maxResultRows         int
@@ -44,7 +43,6 @@ type RenderOptions struct {
 func (s Statement) SQL() string               { return s.text }
 func (s Statement) Args() []any               { return append([]any(nil), s.args...) }
 func (s Statement) Columns() []Column         { return append([]Column(nil), s.columns...) }
-func (s Statement) Grouped() bool             { return s.grouped }
 func (s Statement) PlanMap() AnalyticsPlanMap { return s.planMap.clone() }
 func (s Statement) ScanColumnCount() int {
 	count := len(s.columns)
@@ -537,7 +535,7 @@ func Render(plan Plan, registry *schema.Registry, provider policyir.Provider, ca
 	if contributionCTE != "" && !(len(dimensions) > 0 && guardColumns) {
 		text = "WITH " + dialect.Quote(contributionAlias) + " AS MATERIALIZED (" + contributionCTE + ") " + text
 	}
-	return Statement{text: text, args: args, columns: columns, grouped: len(dimensions) > 0, maxContributionRows: maxContributionRows, maxIntermediateGroups: maxIntermediateGroups, maxResultRows: maxResultRows, guardColumns: guardColumns, guardRowColumn: guardRowColumn, planMap: planMap.freeze()}, nil
+	return Statement{text: text, args: args, columns: columns, maxContributionRows: maxContributionRows, maxIntermediateGroups: maxIntermediateGroups, maxResultRows: maxResultRows, guardColumns: guardColumns, guardRowColumn: guardRowColumn, planMap: planMap.freeze()}, nil
 }
 
 type analyticsOrderSpec struct {

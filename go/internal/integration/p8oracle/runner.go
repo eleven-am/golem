@@ -316,14 +316,6 @@ func provisionProfile(t testing.TB, profile liveProfile) string {
 	}
 	return testenv.DisposablePostgreSQLFrom(t, profile.baseDSN)
 }
-func postgresIdentifier(value string) string {
-	return `"` + strings.ReplaceAll(value, `"`, `""`) + `"`
-}
-
-func postgresLiteral(value string) string {
-	return `'` + strings.ReplaceAll(value, `'`, `''`) + `'`
-}
-
 func setEnvironment(environment []string, name, value string) []string {
 	prefix := name + "="
 	result := make([]string, 0, len(environment)+1)

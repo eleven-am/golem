@@ -106,7 +106,6 @@ type Error struct {
 	expectedType  string
 	example       string
 	allowedValues []string
-	response      string
 	min           *int
 	max           *int
 	limit         string

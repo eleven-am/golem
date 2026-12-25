@@ -1101,10 +1101,6 @@ func newMutationResultPostgresFixtureWithLimits(t *testing.T, ctx context.Contex
 	return openMutationResultPostgresAppWithLimits(t, ctx, database, schemaFixture, limits), namespace
 }
 
-func openMutationResultPostgresApp(t *testing.T, ctx context.Context, database *sqlx.DB, schemaFixture schematest.Fixture) mutationResultFixture {
-	return openMutationResultPostgresAppWithLimits(t, ctx, database, schemaFixture, MutationLimits{})
-}
-
 func openMutationResultPostgresAppWithLimits(t *testing.T, ctx context.Context, database *sqlx.DB, schemaFixture schematest.Fixture, limits MutationLimits) mutationResultFixture {
 	t.Helper()
 	userIdentity := golem.GeneratedIdentityMetadata(schemaFixture.User, schemaFixture.UserKey, golem.PrimaryIdentity, schemaFixture.UserID)

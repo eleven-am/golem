@@ -567,15 +567,6 @@ func baseRequest(t testing.TB, fixture schematest.Fixture, policies PolicySet, s
 	return RootRequest{Stance: stance, Operation: operation, Model: policyir.ModelID(fixture.Post), Registry: fixture.Registry, Policies: policies, Retry: mutationir.NoRetry, Bounds: bounds}
 }
 
-func factCodec(t testing.TB, fixture schematest.Fixture) *mutationir.FactCodecRequirement {
-	t.Helper()
-	codec, err := mutationir.NewFactCodecRequirement(1, "golem.exact.v1", [32]byte(fixture.Registry.GenerationDigest()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &codec
-}
-
 func policySet(fixture schematest.Fixture, policy policyir.Policy) testPolicies {
 	values := map[policyir.ModelID]policyir.Policy{policy.ModelID(): policy}
 	if user := policyir.ModelID(fixture.User); user != policy.ModelID() && user != (policyir.ModelID{}) {

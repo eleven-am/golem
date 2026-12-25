@@ -63,7 +63,6 @@ type Harness struct {
 	cancel    context.CancelFunc
 	drainCtx  context.Context
 	stopDrain context.CancelFunc
-	faults    []string
 	origin    time.Time
 	sequence  atomic.Int64
 
