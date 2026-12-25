@@ -64,7 +64,7 @@ func (app *App[P, A]) initializeQueueRuntime(ctx context.Context, config *QueueC
 	if err != nil {
 		return err
 	}
-	if err := store.EnsureSchema(ctx); err != nil {
+	if err := queueworker.EnsureStorage(ctx, store, config.Limits.Resolved(), app.observer, app.eventProvider, queueworker.RetryClassifiedTransient(app.backend)); err != nil {
 		return queue.Fail(queue.CodeStoreFailure, "create durable job storage: %v", err)
 	}
 	app.queueStore = store

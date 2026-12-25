@@ -2,8 +2,6 @@ package worker
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"sync"
 	"time"
 
@@ -32,8 +30,11 @@ func (worker *Worker) Run(ctx context.Context) error {
 	var handlers sync.WaitGroup
 	handlerContext, cancelHandlers := context.WithCancelCause(context.WithoutCancel(ctx))
 	defer cancelHandlers(nil)
-	if ready, err := worker.ensureSchema(ctx, runObserver); !ready {
-		return err
+	if err := EnsureStorage(ctx, worker.store, worker.limits, runObserver, worker.provider, RetryEveryFailure()); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return queue.Fail(queue.CodeStoreFailure, "durable job storage is unavailable: %v", err)
 	}
 	storeFailures := 0
 	retentionFailures := 0
@@ -55,7 +56,7 @@ func (worker *Worker) Run(ctx context.Context) error {
 			if retentionErr != nil {
 				retentionFailures++
 				observeexec.EmitQueue(runObserver, worker.provider, retentionQueueType, observe.PhaseApply, observe.OutcomeFailure, observe.ReasonProvider, retentionFailures, time.Since(started))
-				nextRetention = now.Add(worker.retryDelay(retentionFailures))
+				nextRetention = now.Add(retryDelay(worker.limits, retentionFailures))
 			} else {
 				retentionFailures = 0
 				nextRetention = now.Add(worker.limits.RetentionEvery)
@@ -68,7 +69,7 @@ func (worker *Worker) Run(ctx context.Context) error {
 		}
 		if err != nil {
 			storeFailures++
-			if worker.waitForRetry(ctx, worker.retryDelay(storeFailures)) {
+			if waitForRetry(ctx, retryDelay(worker.limits, storeFailures)) {
 				continue
 			}
 			worker.awaitHandlers(&handlers, cancelHandlers)
@@ -80,36 +81,6 @@ func (worker *Worker) Run(ctx context.Context) error {
 			return nil
 		}
 	}
-}
-
-// ensureSchema prepares durable job storage, retrying transient store failures
-// with backoff until it succeeds or ctx ends. It reports ready when the worker
-// may start claiming. Storage that needs an upgrade or is unrecognised is
-// permanent and is returned as a failure; cancellation yields (false, nil).
-func (worker *Worker) ensureSchema(ctx context.Context, observer observe.Observer) (bool, error) {
-	for failures := 1; ; failures++ {
-		started := time.Now()
-		err := worker.store.EnsureSchema(ctx)
-		if err == nil {
-			return true, nil
-		}
-		if ctx.Err() != nil {
-			return false, nil
-		}
-		if errors.Is(err, queueprovider.ErrStorageUpgradeRequired) || errors.Is(err, queueprovider.ErrStorageUnrecognized) || errors.Is(err, sql.ErrConnDone) {
-			return false, queue.Fail(queue.CodeStoreFailure, "durable job storage is unavailable: %v", err)
-		}
-		observeexec.EmitQueue(observer, worker.provider, schemaQueueType, observe.PhaseApply, observe.OutcomeFailure, observe.ReasonProvider, failures, time.Since(started))
-		if !worker.waitForRetry(ctx, worker.retryDelay(failures)) {
-			return false, nil
-		}
-	}
-}
-
-// retryDelay is the wait after the given number of consecutive store failures:
-// one poll interval plus capped exponential backoff.
-func (worker *Worker) retryDelay(failures int) time.Duration {
-	return worker.limits.PollInterval + (queue.Backoff{Base: worker.limits.PollInterval, Cap: 30 * time.Second}).Delay(failures)
 }
 
 func (worker *Worker) idle(ctx context.Context) bool {
@@ -129,7 +100,7 @@ func (worker *Worker) idleFor(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
-func (worker *Worker) waitForRetry(ctx context.Context, delay time.Duration) bool {
+func waitForRetry(ctx context.Context, delay time.Duration) bool {
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
 	select {

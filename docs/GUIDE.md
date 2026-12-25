@@ -4516,12 +4516,17 @@ application: a second concurrent call on the same application returns
 `CodeWorkerRunning`. Several processes may each run one against the same
 database, and claims are exclusive.
 
-When `RunQueueWorker` starts, schema setup and later store failures are
-retried with backoff, so a database that is briefly locked or unreachable does
-not end the worker. Storage that requires an upgrade or is unrecognised, and a
-closed database, are permanent and make `RunQueueWorker` return an error. The
-initial creation of queue storage when the application opens is not retried
-and fails the open.
+Transient queue-storage failures are retried with backoff at both `Open` and
+`RunQueueWorker`, and every retry emits a `schema` failure observation, so a
+waiting startup is visible in logs. At `RunQueueWorker`, every failure except
+the permanent ones below is retried, including store failures while running,
+so a database that is briefly locked or unreachable does not end the worker.
+At `Open`, only failures the provider classifies as transient are retried,
+such as a locked SQLite database or a PostgreSQL serialization failure, and
+only until `Open`'s context ends: pass a context with a deadline. An
+unclassified failure fails `Open` at once with `CodeStoreFailure`, as does a
+context that ends during the retries. Storage that requires an upgrade or is
+unrecognised, and a closed database, are permanent and fail both immediately.
 
 <a id="queue-leases"></a>
 
@@ -4776,9 +4781,9 @@ status, err := app.ReconfigureQueue(ctx, queue.Plan{
   for costs and membership.
 - **Observation.** Each plan outcome emits one `PhaseApply` queue observation
   with the type name `plan`.
-- **Worker pseudo types.** A failed retention pass and a failed schema setup
-  at worker start each emit one `PhaseApply` failure observation with the
-  type name `retention` or `schema`.
+- **Worker pseudo types.** A failed retention pass and each failed
+  queue-storage setup attempt, at `Open` or at worker start, emit one
+  `PhaseApply` failure observation with the type name `retention` or `schema`.
 
 <a id="queue-retention"></a>
 
