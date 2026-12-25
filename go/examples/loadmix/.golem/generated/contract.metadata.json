@@ -1,9 +1,9 @@
 {"_golemGenerated":"golem:p1:artifact:v1",
   "kind": "contract_metadata",
   "formatVersion": 1,
-  "modelFingerprint": "27b9a195558f3d51748349b62fcd6bbd4effd9f1115ada56c5fc0673b00853b1",
+  "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
   "contractFingerprint": "b52e502478e87ce3c1c2f1a91a739429d182bc33c765c1cdfdbd93296cbd0db8",
-  "generationDigest": "e17077bc200a4fde6ac228735a271aaf7a8782b9ebf899b779d005fed9b3d623",
+  "generationDigest": "33be9a8be2b35d0401225e13ea2a21d54103fee24f54b4b15e6d1ef9d4d556e9",
   "generatorVersion": "p1-v1",
   "templateAbiVersion": "p8-go-abi-v8",
   "payload": {
