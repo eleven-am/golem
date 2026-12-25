@@ -393,6 +393,9 @@ gate() {
 	check_example kernel "$GO_DIR/bin/golem" || return 1
 	workspace_go vet ./examples/kernel/... || return 1
 	go_test -p=1 -count=1 -timeout=30m ./examples/kernel/... || return 1
+	check_example loadmix "$GO_DIR/bin/golem" || return 1
+	workspace_go vet ./examples/loadmix/... || return 1
+	go_test -p=1 -count=1 -timeout=30m ./examples/loadmix/... || return 1
 	generated_fixtures || return 1
 	go_test -count=1 "${GATE_PACKAGES[@]}"
 }
@@ -401,6 +404,7 @@ generation_identity() {
 	make -C "$ROOT" --no-print-directory GO="$GO" go-build || return 1
 	check_example social "$GO_DIR/bin/golem" || return 1
 	check_example kernel "$GO_DIR/bin/golem" || return 1
+	check_example loadmix "$GO_DIR/bin/golem" || return 1
 	check_example_with_toolchain_cli social || return 1
 	generated_fixtures || return 1
 	go_test -count=1 "${GENERATION_PACKAGES[@]}"
