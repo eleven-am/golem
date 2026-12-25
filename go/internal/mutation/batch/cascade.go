@@ -30,6 +30,12 @@ type RowsRequest struct {
 	MaxParameters uint32
 }
 
+// RenderDependents renders the dependent capture of a delete effect: the child
+// rows whose foreign key matches any listed parent identity. The parents drive
+// a join into the child, so both providers can search an index on the child key
+// columns instead of scanning the child table: CROSS JOIN fixes that join order
+// on SQLite and is an ordinary inner join on PostgreSQL. A parent listed twice
+// matches its row once, so each child row is returned once.
 func RenderDependents(request DependentsRequest) ([]Statement, error) {
 	if request.MaxRows == 0 || request.MaxParameters == 0 || len(request.Parents) == 0 {
 		return nil, fail(CodeInput, request.Parent, policyir.FieldID{}, "dependent capture requires parents and positive bounds", nil)
@@ -63,6 +69,7 @@ func RenderDependents(request DependentsRequest) ([]Statement, error) {
 	if err != nil {
 		return nil, err
 	}
+	join := parent.dialect.Table(parent.model) + " AS " + parent.dialect.Quote(parent.alias) + " CROSS JOIN " + child.dialect.Table(child.model) + " AS " + child.dialect.Quote(child.alias)
 	var statements []Statement
 	for start := 0; start < len(identities); start += chunk {
 		end := min(start+chunk, len(identities))
@@ -70,8 +77,8 @@ func RenderDependents(request DependentsRequest) ([]Statement, error) {
 		if whereErr != nil {
 			return nil, whereErr
 		}
-		text := "SELECT " + strings.Join(fields, ", ") + " FROM " + child.dialect.Table(child.model) + " AS " + child.dialect.Quote(child.alias) +
-			" WHERE EXISTS (SELECT 1 FROM " + parent.dialect.Table(parent.model) + " AS " + parent.dialect.Quote(parent.alias) + " WHERE (" + where + ") AND " + strings.Join(correlations, " AND ") + ")" +
+		text := "SELECT " + strings.Join(fields, ", ") + " FROM " + join +
+			" WHERE (" + where + ") AND " + strings.Join(correlations, " AND ") +
 			" ORDER BY " + child.orderBy() + fmt.Sprintf(" LIMIT %d", uint64(request.MaxRows)+1)
 		statements = append(statements, Statement{role: CaptureDependents, text: text, bindings: bindings, columns: columns, cardinality: AtMostSentinelRows})
 	}
