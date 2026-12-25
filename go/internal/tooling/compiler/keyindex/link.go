@@ -431,10 +431,20 @@ func (linker *modelLinker) addIndex(declaration IndexDeclaration) {
 	}
 	linker.physical[declaration.PhysicalName] = "index"
 	linker.fragment.Indexes = append(linker.fragment.Indexes, index)
-	if index.Method == ir.IndexBTree && index.Keys[0].Column != nil && index.Keys[0].Expr == nil {
-		indexID := index.ID
-		linker.fragment.EqualityIndexes = append(linker.fragment.EqualityIndexes, ir.EqualityIndexIR{FieldID: *index.Keys[0].Column, Kind: ir.EqualityViaIndex, IndexID: &indexID})
+	if entry, ok := EqualityEntryForIndex(index); ok {
+		linker.fragment.EqualityIndexes = append(linker.fragment.EqualityIndexes, entry)
 	}
+}
+
+// EqualityEntryForIndex returns the equality access path an index provides for
+// its leading column. Only a B-tree index with a plain leading column provides
+// one.
+func EqualityEntryForIndex(index ir.IndexIR) (ir.EqualityIndexIR, bool) {
+	if index.Method != ir.IndexBTree || len(index.Keys) == 0 || index.Keys[0].Column == nil || index.Keys[0].Expr != nil {
+		return ir.EqualityIndexIR{}, false
+	}
+	indexID := index.ID
+	return ir.EqualityIndexIR{FieldID: *index.Keys[0].Column, Kind: ir.EqualityViaIndex, IndexID: &indexID}, true
 }
 
 func (linker *modelLinker) addCheck(declaration CheckDeclaration) {

@@ -1,15 +1,15 @@
 {
   "formatVersion": 2,
-  "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
+  "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
   "contractFingerprint": "b52e502478e87ce3c1c2f1a91a739429d182bc33c765c1cdfdbd93296cbd0db8",
   "providerFingerprints": [
     {
       "provider": "postgresql",
-      "fingerprint": "904a4dc84ac3873c0043952bd0e1fafd8e155b0520a019e12d06ae2b7012a193",
+      "fingerprint": "33c0fd82ddef5cc56ed4099bd9e642404b10869ea8de1f13088552cf029f4168",
       "systemFingerprint": "a8acfafea2807bf7220a2374057669178362f33eca8a9b1a3284159db81c4eb6"
     }
   ],
-  "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+  "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
   "generatorVersion": "golem-p1-migration-v1",
   "templateAbiVersion": "p8-go-abi-v8",
   "artifacts": [
@@ -17,8 +17,8 @@
       "path": "migrations/models/0001_initial.after.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "1fd9eb82f5723ed8dbd206994ffbfd30a603fdaf451a410c41fa30d86cf67df3",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -26,8 +26,8 @@
       "path": "migrations/models/0001_initial.before.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "78fc884004f307854a337c5a8507913e81cd9fc3166e65ad3695ba0c02c9e746",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -35,8 +35,8 @@
       "path": "migrations/models/0002_row_version.after.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "f54541fa98f4041d55799ab701aaa08b673c8ddcd5fedf195b0c323527b7aa42",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -44,17 +44,17 @@
       "path": "migrations/models/0002_row_version.before.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "1fd9eb82f5723ed8dbd206994ffbfd30a603fdaf451a410c41fa30d86cf67df3",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
     {
       "path": "migrations/models/0003_index_foreign_keys.after.snapshot.json",
       "kind": "migration_snapshot",
-      "contentSha256": "7f75df93cf81c5bd69b4bdab71f6d299bce5103ac9e17a689d6410decba10663",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "contentSha256": "e5ede72f40ddced51747783f7a87f08d24cf580aae6bf080e994d2b6c1fd7ca6",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -62,8 +62,8 @@
       "path": "migrations/models/0003_index_foreign_keys.before.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "f54541fa98f4041d55799ab701aaa08b673c8ddcd5fedf195b0c323527b7aa42",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -71,8 +71,8 @@
       "path": "migrations/postgresql/0001_initial.after.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "015aa6c68883d9e6d26bcfb72d9517489e841dfc5a83513d3c356c95c7b08e12",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -80,8 +80,8 @@
       "path": "migrations/postgresql/0001_initial.before.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "96dd3e78b8f423133f5e6e391e8bfc8873d9015c885b98a1567ba0757ed6b2ab",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -89,8 +89,8 @@
       "path": "migrations/postgresql/0001_initial.sql",
       "kind": "migration_sql",
       "contentSha256": "e5c506dc47cae4f8adc14bdb2d009f752f3608cfe042f2e93ee5f0a888a85d1b",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -98,8 +98,8 @@
       "path": "migrations/postgresql/0002_row_version.after.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "efede4df7b2f188d5baf7afc4f9d5a1b2751ec1e4ae273c81f29bb1b9045b7c9",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -107,8 +107,8 @@
       "path": "migrations/postgresql/0002_row_version.before.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "015aa6c68883d9e6d26bcfb72d9517489e841dfc5a83513d3c356c95c7b08e12",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -116,17 +116,17 @@
       "path": "migrations/postgresql/0002_row_version.sql",
       "kind": "migration_sql",
       "contentSha256": "716301fe6b9961f0bc88c9629748b57ed3fe11359b2e4a5fd1b29f0019b270d1",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
     {
       "path": "migrations/postgresql/0003_index_foreign_keys.after.snapshot.json",
       "kind": "migration_snapshot",
-      "contentSha256": "78d4caf08c97868ba319890df1c1f79927f1e2d082822a35f9cbdd2452372cf4",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "contentSha256": "44f766022238faaa2cccf55bee39656717f9237fbd07550b6052b732bad414a2",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
@@ -134,26 +134,26 @@
       "path": "migrations/postgresql/0003_index_foreign_keys.before.snapshot.json",
       "kind": "migration_snapshot",
       "contentSha256": "efede4df7b2f188d5baf7afc4f9d5a1b2751ec1e4ae273c81f29bb1b9045b7c9",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
     {
       "path": "migrations/postgresql/0003_index_foreign_keys.sql",
       "kind": "migration_sql",
-      "contentSha256": "4bd272a50c2513a69348e0733cc5150e657cf3d64087287baa92df63cafb6d29",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "contentSha256": "f604c66f71e329c59d2842dc5128917db5f1910396bc6b6c00f0ec95d4d2e27b",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1",
       "immutable": true
     },
     {
       "path": "migrations/postgresql/manifest.json",
       "kind": "migration_manifest",
-      "contentSha256": "654d23b1c703b062f25840ea34589186f528c52e1d8a904275510bf9cf62e2eb",
-      "modelFingerprint": "80ebb172405941163d091806484a84d4fb9b62a3a93781c36ab7acb8c5319c64",
-      "generationDigest": "66cca883f35542c372e3b60e3ecc41b847a8924c4d06edfc23cb14f006d22847",
+      "contentSha256": "01e4223b8639966dc2285c88e1dc5fa89599cc8e5e07abd4b8d324fa9285f8e8",
+      "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
+      "generationDigest": "5a0ba01ca2f10c0871d26e39394d2f4a47f7ff67001b21a995b6d5f76962305b",
       "generatorVersion": "golem-p1-migration-v1"
     }
   ]

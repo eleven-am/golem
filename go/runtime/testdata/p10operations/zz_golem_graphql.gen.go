@@ -16,7 +16,7 @@ import (
 
 const golemGeneratedGraphQLABI = "p8-graphql-abi-v6"
 const golemGeneratedGQLGenVersion = "v0.17.98"
-const golemGeneratedGraphQLGenerationDigest = "f2dfeda94837ba730723a1ca3fb81c5556b9bbe2a3af92c35e7ea11fbd904592"
+const golemGeneratedGraphQLGenerationDigest = "f7f5f4739e43d1c73ac8018ea2caf45d0884f5da59d96acf49681bf3da62112b"
 const golemGeneratedGraphQLGeneratorVersion = "p1-v1"
 const golemGeneratedGraphQLTemplateABI = "p8-go-abi-v8"
 const golemGeneratedGraphQLContractFingerprint = "2cf52d850b013437b409583fded6f16484d04a8785516f1b2f8ec402a83bacb9"

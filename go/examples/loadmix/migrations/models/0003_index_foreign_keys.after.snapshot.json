@@ -387,7 +387,7 @@
       "uniques": [],
       "indexes": [
         {
-          "id": "86b3ef217548ce9f9d0c9f73c6285bdc",
+          "id": "b929e63e1c9082ccc220b12f1472044f",
           "modelId": "1d29ec78f3084897a1e868ab1b6604d0",
           "physicalName": "idx_reading_sessions_article_id",
           "unique": false,
@@ -409,6 +409,11 @@
           "fieldId": "61b0a7caa4a88e9ab556cdc59dbb175d",
           "kind": "key",
           "keyId": "224ddcd62a5ff2164a72231ea41d3f4a"
+        },
+        {
+          "fieldId": "9eee4a5effa92d9086011f7fc33f020c",
+          "kind": "index",
+          "indexId": "b929e63e1c9082ccc220b12f1472044f"
         }
       ]
     },
@@ -2404,7 +2409,7 @@
       ],
       "indexes": [
         {
-          "id": "749c31bf13cbaec53e30cd652a353a28",
+          "id": "e5ccdab3102ad0a974ec9b81b8c7da54",
           "modelId": "9d17e6136a5709d5a83bb0cd4f12638f",
           "physicalName": "idx_chat_threads_user_id",
           "unique": false,
@@ -2426,6 +2431,11 @@
           "fieldId": "02863ab9c6bedc7e423ba183ee1a3ec6",
           "kind": "key",
           "keyId": "2fc3d549ba5deddd3bc973a41ef37606"
+        },
+        {
+          "fieldId": "3ab845433e2944c2012090b3f417aeb1",
+          "kind": "index",
+          "indexId": "e5ccdab3102ad0a974ec9b81b8c7da54"
         },
         {
           "fieldId": "4deb79eafe9e5a204dcdafe84fab1860",

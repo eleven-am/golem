@@ -34822,11 +34822,11 @@
       "id": "0011_index_foreign_keys",
       "parentId": "0010_post_tag_subscriptions",
       "parentChainHash": "c07b29eca50b58fccd5307c4a9f3d87f306ba9174bd294f9d4e8f108b2491ab8",
-      "chainHash": "09ae1098f2b0e794c043b177ede93e91122bacfbb98763e8b803fdb2f19ccfff",
+      "chainHash": "ad76735a65a7a5bf11c7900bd3eea23fe3f59126a7df490099e793ff65363f63",
       "files": [
         {
           "path": "migrations/postgresql/0011_index_foreign_keys.after.snapshot.json",
-          "sha256": "651ba33db3196c0c40be01a183462675bd1e77026c505111c14e8c9d97a5702f"
+          "sha256": "75de1f79db55b8d3ba756f52a78628a3e0c2f0fa5ff72d3e963f0d3048596ebb"
         },
         {
           "path": "migrations/postgresql/0011_index_foreign_keys.before.snapshot.json",
@@ -34840,39 +34840,39 @@
       "manual": null,
       "operations": [
         {
-          "id": "5c06fc1ed60af3a8d9f47b90e69997d5",
+          "id": "be2b409121610b56fe637181697057ab",
           "kind": "createIndex",
           "stage": 40,
-          "objectId": "898d136ff7eb4878330e0bb38f708b7b",
-          "after": "90f5371f3281d4c2f912abd498daaa1c296cb0864c53bfaa920f34f03f3f71cb",
+          "objectId": "4cda8851aaee011d8a0f9838395c700e",
+          "after": "f6e60e8226667cbafc29c8fcd373212fe73202884268d7d20bddcbabff2de8ca",
           "dependencies": null,
           "capabilities": null,
           "mode": "transactional",
           "risk": "safe",
-          "logicalPath": "898d136ff7eb4878330e0bb38f708b7b"
+          "logicalPath": "4cda8851aaee011d8a0f9838395c700e"
         },
         {
-          "id": "debf38e95985a9f6fac95c296d60fed4",
+          "id": "05dd0e5a4ad6f8e624f18c73403dc47b",
           "kind": "createIndex",
           "stage": 40,
-          "objectId": "f0a675fb8344280925e3a42f9995d3c6",
-          "after": "a7a2610f3dbcc871ce2258c35ac3bf808965d95a21d94cffa76011a8032dd869",
+          "objectId": "9334b98a86bb3d423eb89444ed03f2fe",
+          "after": "037796ef6bcec30bdc0eec3a8ad8aef41456b16d37bf7eaf3fd6138da2d0b3ca",
           "dependencies": null,
           "capabilities": null,
           "mode": "transactional",
           "risk": "safe",
-          "logicalPath": "f0a675fb8344280925e3a42f9995d3c6"
+          "logicalPath": "9334b98a86bb3d423eb89444ed03f2fe"
         },
         {
-          "id": "4fd36545f277b3473bcee9b102a11534",
+          "id": "de594e87b0dadfea913fc1e51836e5c8",
           "kind": "recordSchemaVersion",
           "stage": 100,
           "objectId": "schema-version",
           "before": "0af7db4a93dfb7f4993775990912fea9a12787aa84c7030e731da9da7eec86c7",
-          "after": "611a1d69a52013ed3dfed7a30670e458be7fba7c87a0fc9b31d75410c53be2f7",
+          "after": "52616e6e5b86782c77b1ab95c5f3affe00b7fc780dffaaf74d1009dad7d11361",
           "dependencies": [
-            "5c06fc1ed60af3a8d9f47b90e69997d5",
-            "debf38e95985a9f6fac95c296d60fed4"
+            "05dd0e5a4ad6f8e624f18c73403dc47b",
+            "be2b409121610b56fe637181697057ab"
           ],
           "capabilities": null,
           "mode": "transactional",
@@ -34885,33 +34885,33 @@
           "ordinal": 0,
           "mode": "transactional",
           "operations": [
-            "5c06fc1ed60af3a8d9f47b90e69997d5",
-            "debf38e95985a9f6fac95c296d60fed4",
-            "4fd36545f277b3473bcee9b102a11534"
+            "be2b409121610b56fe637181697057ab",
+            "05dd0e5a4ad6f8e624f18c73403dc47b",
+            "de594e87b0dadfea913fc1e51836e5c8"
           ],
           "beforeFingerprint": "0af7db4a93dfb7f4993775990912fea9a12787aa84c7030e731da9da7eec86c7",
-          "afterFingerprint": "611a1d69a52013ed3dfed7a30670e458be7fba7c87a0fc9b31d75410c53be2f7"
+          "afterFingerprint": "52616e6e5b86782c77b1ab95c5f3affe00b7fc780dffaaf74d1009dad7d11361"
         }
       ],
       "risks": [
         {
-          "operationId": "5c06fc1ed60af3a8d9f47b90e69997d5",
+          "operationId": "be2b409121610b56fe637181697057ab",
           "risk": "safe"
         },
         {
-          "operationId": "debf38e95985a9f6fac95c296d60fed4",
+          "operationId": "05dd0e5a4ad6f8e624f18c73403dc47b",
           "risk": "safe"
         },
         {
-          "operationId": "4fd36545f277b3473bcee9b102a11534",
+          "operationId": "de594e87b0dadfea913fc1e51836e5c8",
           "risk": "safe"
         }
       ],
       "approvals": null,
       "beforeModel": "27924791e418e41cecb527ee2ab12431720d0419ab2c9d283b298182f20f9cba",
-      "afterModel": "842ff3f46400254a384b140dbb8337d9f879f013b78d6582c57e202b11c12cb6",
+      "afterModel": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "beforePhysical": "0af7db4a93dfb7f4993775990912fea9a12787aa84c7030e731da9da7eec86c7",
-      "afterPhysical": "611a1d69a52013ed3dfed7a30670e458be7fba7c87a0fc9b31d75410c53be2f7",
+      "afterPhysical": "52616e6e5b86782c77b1ab95c5f3affe00b7fc780dffaaf74d1009dad7d11361",
       "beforeSnapshot": {
         "Version": 3,
         "CanonicalVersion": 3,
@@ -36996,13 +36996,33 @@
             "Checks": [],
             "Indexes": [
               {
-                "ID": "898d136ff7eb4878330e0bb38f708b7b",
+                "ID": "4cda8851aaee011d8a0f9838395c700e",
                 "Name": "idx_comments_parent_id",
                 "Unique": false,
                 "Method": "btree",
                 "Keys": [
                   {
                     "Column": "7e12e57c54b9b4785a8928db1172ad00",
+                    "Expression": null,
+                    "Direction": "asc",
+                    "Nulls": "default",
+                    "Collation": null,
+                    "OpClass": null
+                  }
+                ],
+                "Include": null,
+                "Predicate": null,
+                "CreationMode": "transactional",
+                "RequiredCapabilities": null
+              },
+              {
+                "ID": "9334b98a86bb3d423eb89444ed03f2fe",
+                "Name": "idx_comments_author_id",
+                "Unique": false,
+                "Method": "btree",
+                "Keys": [
+                  {
+                    "Column": "9a1015ac166c66934d347f7ec9daf925",
                     "Expression": null,
                     "Direction": "asc",
                     "Nulls": "default",
@@ -37047,26 +37067,6 @@
                   },
                   {
                     "Column": "a1b8335883c74028b9d15f7bba2d0f30",
-                    "Expression": null,
-                    "Direction": "asc",
-                    "Nulls": "default",
-                    "Collation": null,
-                    "OpClass": null
-                  }
-                ],
-                "Include": null,
-                "Predicate": null,
-                "CreationMode": "transactional",
-                "RequiredCapabilities": null
-              },
-              {
-                "ID": "f0a675fb8344280925e3a42f9995d3c6",
-                "Name": "idx_comments_author_id",
-                "Unique": false,
-                "Method": "btree",
-                "Keys": [
-                  {
-                    "Column": "9a1015ac166c66934d347f7ec9daf925",
                     "Expression": null,
                     "Direction": "asc",
                     "Nulls": "default",

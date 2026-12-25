@@ -5,10 +5,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/tooling/compiler/keyindex"
 )
 
 const (
@@ -19,16 +19,18 @@ const (
 // ApplyForeignKeyIndexes gives every foreign key whose local columns are not
 // already served by a leading primary key, unique constraint or portable plain
 // B-tree index a deterministic portable index named
-// idx_<table>_<column>_<column>. Names beyond the 63-byte identifier limit are
-// shortened with a stable hash suffix. Foreign keys sharing local columns share
-// one index. A name that collides with an existing schema object is reported
-// and leaves base unchanged.
+// idx_<table>_<column>_<column>, registered as the index equality-access path
+// of its leading column exactly as a declared index is. A name beyond the
+// 63-byte identifier limit, or already taken by another schema object
+// (compared case-insensitively), is replaced by a form carrying a stable hash
+// suffix; only a collision of that form is reported and leaves base unchanged.
+// Foreign keys sharing local columns share one index.
 func ApplyForeignKeyIndexes(base *ir.ModelIR, registry *ir.IDRegistry) []ir.Diagnostic {
 	if base == nil || registry == nil {
 		return []ir.Diagnostic{ir.NewError("P1_MODEL_IR_REQUIRED", "foreign-key indexing requires a ModelIR and the compilation-unit ID registry", ir.SourceSpan{})}
 	}
 	models := make(map[ir.ModelID]*ir.ModelDeclIR, len(base.Models))
-	taken := make(map[ir.SQLIdentifier]struct{})
+	taken := make(map[string]struct{})
 	for index := range base.Models {
 		model := &base.Models[index]
 		models[model.ID] = model
@@ -51,11 +53,13 @@ func ApplyForeignKeyIndexes(base *ir.ModelIR, registry *ir.IDRegistry) []ir.Diag
 			diagnostics = append(diagnostics, *diagnostic)
 			continue
 		}
-		if _, collision := taken[index.PhysicalName]; collision {
-			diagnostics = append(diagnostics, ir.NewError("P1_FOREIGN_KEY_INDEX_NAME_COLLISION", fmt.Sprintf("generated foreign-key index name %q collides with an existing schema object; declare an index on the foreign-key columns to override it", index.PhysicalName), ir.SourceSpan{}))
+		name, free := availableIndexName(index, taken)
+		if !free {
+			diagnostics = append(diagnostics, ir.NewError("P1_FOREIGN_KEY_INDEX_NAME_COLLISION", fmt.Sprintf("generated foreign-key index name %q collides with an existing schema object; declare an index on the foreign-key columns under another name", name), ir.SourceSpan{}))
 			continue
 		}
-		taken[index.PhysicalName] = struct{}{}
+		index.PhysicalName = name
+		taken[nameKey(name)] = struct{}{}
 		generated[model.ID] = append(pending, index)
 	}
 	if len(diagnostics) != 0 {
@@ -64,23 +68,40 @@ func ApplyForeignKeyIndexes(base *ir.ModelIR, registry *ir.IDRegistry) []ir.Diag
 	}
 	for modelID, indexes := range generated {
 		model := models[modelID]
-		model.Indexes = append(model.Indexes, indexes...)
-		sort.Slice(model.Indexes, func(i, j int) bool { return model.Indexes[i].ID < model.Indexes[j].ID })
+		for _, index := range indexes {
+			model.Indexes = append(model.Indexes, index)
+			if entry, ok := keyindex.EqualityEntryForIndex(index); ok {
+				model.EqualityIndexes = append(model.EqualityIndexes, entry)
+			}
+		}
 	}
 	return nil
 }
 
-func reserveSchemaNames(taken map[ir.SQLIdentifier]struct{}, model ir.ModelDeclIR) {
-	taken[model.Table.PhysicalName] = struct{}{}
+func nameKey(name ir.SQLIdentifier) string {
+	return strings.ToLower(string(name))
+}
+
+func reserveSchemaNames(taken map[string]struct{}, model ir.ModelDeclIR) {
+	taken[nameKey(model.Table.PhysicalName)] = struct{}{}
 	if model.PrimaryKey != nil {
-		taken[model.PrimaryKey.PhysicalName] = struct{}{}
+		taken[nameKey(model.PrimaryKey.PhysicalName)] = struct{}{}
 	}
 	for _, key := range model.Uniques {
-		taken[key.PhysicalName] = struct{}{}
+		taken[nameKey(key.PhysicalName)] = struct{}{}
 	}
 	for _, index := range model.Indexes {
-		taken[index.PhysicalName] = struct{}{}
+		taken[nameKey(index.PhysicalName)] = struct{}{}
 	}
+}
+
+func availableIndexName(index ir.IndexIR, taken map[string]struct{}) (ir.SQLIdentifier, bool) {
+	if _, collision := taken[nameKey(index.PhysicalName)]; !collision {
+		return index.PhysicalName, true
+	}
+	fallback := hashedIndexName(string(index.PhysicalName), string(index.ID))
+	_, collision := taken[nameKey(fallback)]
+	return fallback, !collision
 }
 
 func foreignKeyColumnsServed(model ir.ModelDeclIR, pending []ir.IndexIR, columns []ir.FieldID) bool {
@@ -118,7 +139,7 @@ func indexLeadsWith(index ir.IndexIR, columns []ir.FieldID) bool {
 }
 
 func foreignKeyIndex(model ir.ModelDeclIR, edge ir.RelationIR, registry *ir.IDRegistry) (ir.IndexIR, *ir.Diagnostic) {
-	identity, diagnostic := registry.Register(ir.ObjectIndex, ir.OwnedIdentity(string(model.ID), "foreign-key-index\x00"+string(edge.ForeignKey.ID)), ir.SourceSpan{})
+	identity, diagnostic := registry.Register(ir.ObjectIndex, ir.OwnedIdentity(string(model.ID), "foreign-key-index\x00"+joinFieldIDs(edge.LocalFields)), ir.SourceSpan{})
 	if diagnostic != nil {
 		return ir.IndexIR{}, diagnostic
 	}
@@ -146,11 +167,26 @@ func foreignKeyIndex(model ir.ModelDeclIR, edge ir.RelationIR, registry *ir.IDRe
 	}, nil
 }
 
+func joinFieldIDs(fields []ir.FieldID) string {
+	parts := make([]string, len(fields))
+	for position, field := range fields {
+		parts[position] = string(field)
+	}
+	return strings.Join(parts, "\x00")
+}
+
 func boundedIndexName(name string) ir.SQLIdentifier {
 	if len(name) <= maxIndexNameLength {
 		return ir.SQLIdentifier(name)
 	}
-	digest := sha256.Sum256([]byte(name))
+	return hashedIndexName(name, name)
+}
+
+func hashedIndexName(name, discriminator string) ir.SQLIdentifier {
+	digest := sha256.Sum256([]byte(discriminator))
 	suffix := "_" + hex.EncodeToString(digest[:])[:indexNameHashSize]
-	return ir.SQLIdentifier(name[:maxIndexNameLength-len(suffix)] + suffix)
+	if len(name)+len(suffix) > maxIndexNameLength {
+		name = name[:maxIndexNameLength-len(suffix)]
+	}
+	return ir.SQLIdentifier(name + suffix)
 }

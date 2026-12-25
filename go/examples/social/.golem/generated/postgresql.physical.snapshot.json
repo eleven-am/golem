@@ -1,12 +1,12 @@
 {"_golemGenerated":"golem:p1:artifact:v1",
   "kind": "physical_snapshot",
   "formatVersion": 1,
-  "modelFingerprint": "842ff3f46400254a384b140dbb8337d9f879f013b78d6582c57e202b11c12cb6",
+  "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
   "contractFingerprint": "84d4404d108895d867a3645a11af0afe2b731fecbe9e72d7f88634fc5bd0fd76",
   "provider": "postgresql",
-  "physicalFingerprint": "611a1d69a52013ed3dfed7a30670e458be7fba7c87a0fc9b31d75410c53be2f7",
+  "physicalFingerprint": "52616e6e5b86782c77b1ab95c5f3affe00b7fc780dffaaf74d1009dad7d11361",
   "systemFingerprint": "a8acfafea2807bf7220a2374057669178362f33eca8a9b1a3284159db81c4eb6",
-  "generationDigest": "8b0691f7d4d634e6a6c10d638969ca3c9b4a59a18784f6d5eb63516ffe2ba1c6",
+  "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
   "generatorVersion": "p1-v1",
   "templateAbiVersion": "p8-go-abi-v8",
   "payload": {
@@ -295,13 +295,33 @@
         "Checks": [],
         "Indexes": [
           {
-            "ID": "898d136ff7eb4878330e0bb38f708b7b",
+            "ID": "4cda8851aaee011d8a0f9838395c700e",
             "Name": "idx_comments_parent_id",
             "Unique": false,
             "Method": "btree",
             "Keys": [
               {
                 "Column": "7e12e57c54b9b4785a8928db1172ad00",
+                "Expression": null,
+                "Direction": "asc",
+                "Nulls": "default",
+                "Collation": null,
+                "OpClass": null
+              }
+            ],
+            "Include": null,
+            "Predicate": null,
+            "CreationMode": "transactional",
+            "RequiredCapabilities": null
+          },
+          {
+            "ID": "9334b98a86bb3d423eb89444ed03f2fe",
+            "Name": "idx_comments_author_id",
+            "Unique": false,
+            "Method": "btree",
+            "Keys": [
+              {
+                "Column": "9a1015ac166c66934d347f7ec9daf925",
                 "Expression": null,
                 "Direction": "asc",
                 "Nulls": "default",
@@ -346,26 +366,6 @@
               },
               {
                 "Column": "a1b8335883c74028b9d15f7bba2d0f30",
-                "Expression": null,
-                "Direction": "asc",
-                "Nulls": "default",
-                "Collation": null,
-                "OpClass": null
-              }
-            ],
-            "Include": null,
-            "Predicate": null,
-            "CreationMode": "transactional",
-            "RequiredCapabilities": null
-          },
-          {
-            "ID": "f0a675fb8344280925e3a42f9995d3c6",
-            "Name": "idx_comments_author_id",
-            "Unique": false,
-            "Method": "btree",
-            "Keys": [
-              {
-                "Column": "9a1015ac166c66934d347f7ec9daf925",
                 "Expression": null,
                 "Direction": "asc",
                 "Nulls": "default",

@@ -3209,7 +3209,7 @@
       "Checks": [],
       "Indexes": [
         {
-          "ID": "749c31bf13cbaec53e30cd652a353a28",
+          "ID": "e5ccdab3102ad0a974ec9b81b8c7da54",
           "Name": "idx_chat_threads_user_id",
           "Unique": false,
           "Method": "btree",
@@ -3446,7 +3446,7 @@
       "Checks": [],
       "Indexes": [
         {
-          "ID": "86b3ef217548ce9f9d0c9f73c6285bdc",
+          "ID": "b929e63e1c9082ccc220b12f1472044f",
           "Name": "idx_reading_sessions_article_id",
           "Unique": false,
           "Method": "btree",

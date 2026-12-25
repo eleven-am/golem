@@ -63202,11 +63202,11 @@
       "id": "0011_index_foreign_keys",
       "parentId": "0010_post_tag_subscriptions",
       "parentChainHash": "1c8895d4f3afeddb810852d989f75bd3d8939bdba9c82fe6c85dcbfb2a1c3127",
-      "chainHash": "bf4a00850f0ebeee8fb497d9d5ab53e35b89656598dc1634247d93bfa033fead",
+      "chainHash": "cdafdd73a8d3e97f3b27f9ad3ef1ffd07d70c1b405a56958235d57b6a9d62e32",
       "files": [
         {
           "path": "migrations/sqlite/0011_index_foreign_keys.after.snapshot.json",
-          "sha256": "eddf99af427e899d3c2ba4c2e057e136d6a4ae82c3337be0d287655bd8205081"
+          "sha256": "9c5a109ea30e838fb57153459a6df00561e70a1d504ee9362d8fc78ad43d65d5"
         },
         {
           "path": "migrations/sqlite/0011_index_foreign_keys.before.snapshot.json",
@@ -63220,39 +63220,39 @@
       "manual": null,
       "operations": [
         {
-          "id": "5c06fc1ed60af3a8d9f47b90e69997d5",
+          "id": "be2b409121610b56fe637181697057ab",
           "kind": "createIndex",
           "stage": 40,
-          "objectId": "898d136ff7eb4878330e0bb38f708b7b",
-          "after": "90f5371f3281d4c2f912abd498daaa1c296cb0864c53bfaa920f34f03f3f71cb",
+          "objectId": "4cda8851aaee011d8a0f9838395c700e",
+          "after": "f6e60e8226667cbafc29c8fcd373212fe73202884268d7d20bddcbabff2de8ca",
           "dependencies": null,
           "capabilities": null,
           "mode": "transactional",
           "risk": "safe",
-          "logicalPath": "898d136ff7eb4878330e0bb38f708b7b"
+          "logicalPath": "4cda8851aaee011d8a0f9838395c700e"
         },
         {
-          "id": "debf38e95985a9f6fac95c296d60fed4",
+          "id": "05dd0e5a4ad6f8e624f18c73403dc47b",
           "kind": "createIndex",
           "stage": 40,
-          "objectId": "f0a675fb8344280925e3a42f9995d3c6",
-          "after": "a7a2610f3dbcc871ce2258c35ac3bf808965d95a21d94cffa76011a8032dd869",
+          "objectId": "9334b98a86bb3d423eb89444ed03f2fe",
+          "after": "037796ef6bcec30bdc0eec3a8ad8aef41456b16d37bf7eaf3fd6138da2d0b3ca",
           "dependencies": null,
           "capabilities": null,
           "mode": "transactional",
           "risk": "safe",
-          "logicalPath": "f0a675fb8344280925e3a42f9995d3c6"
+          "logicalPath": "9334b98a86bb3d423eb89444ed03f2fe"
         },
         {
-          "id": "d3b204273ccb2d39f6756998b8d8f707",
+          "id": "94c3a58863ed2bddce06e6eea2c6686e",
           "kind": "recordSchemaVersion",
           "stage": 100,
           "objectId": "schema-version",
           "before": "cf27dec880cf99165157f18b220469de9846a058d635ab226c892897ea0ebdaa",
-          "after": "16f0b29804156c799241e0668e269db7921ea5ca502ea6af1d12cbd9ce11c81f",
+          "after": "a30d5510f343e23478645d30f13bfd528469adea5ccf964ec3c27c86002468d8",
           "dependencies": [
-            "5c06fc1ed60af3a8d9f47b90e69997d5",
-            "debf38e95985a9f6fac95c296d60fed4"
+            "05dd0e5a4ad6f8e624f18c73403dc47b",
+            "be2b409121610b56fe637181697057ab"
           ],
           "capabilities": null,
           "mode": "transactional",
@@ -63265,33 +63265,33 @@
           "ordinal": 0,
           "mode": "transactional",
           "operations": [
-            "5c06fc1ed60af3a8d9f47b90e69997d5",
-            "debf38e95985a9f6fac95c296d60fed4",
-            "d3b204273ccb2d39f6756998b8d8f707"
+            "be2b409121610b56fe637181697057ab",
+            "05dd0e5a4ad6f8e624f18c73403dc47b",
+            "94c3a58863ed2bddce06e6eea2c6686e"
           ],
           "beforeFingerprint": "cf27dec880cf99165157f18b220469de9846a058d635ab226c892897ea0ebdaa",
-          "afterFingerprint": "16f0b29804156c799241e0668e269db7921ea5ca502ea6af1d12cbd9ce11c81f"
+          "afterFingerprint": "a30d5510f343e23478645d30f13bfd528469adea5ccf964ec3c27c86002468d8"
         }
       ],
       "risks": [
         {
-          "operationId": "5c06fc1ed60af3a8d9f47b90e69997d5",
+          "operationId": "be2b409121610b56fe637181697057ab",
           "risk": "safe"
         },
         {
-          "operationId": "debf38e95985a9f6fac95c296d60fed4",
+          "operationId": "05dd0e5a4ad6f8e624f18c73403dc47b",
           "risk": "safe"
         },
         {
-          "operationId": "d3b204273ccb2d39f6756998b8d8f707",
+          "operationId": "94c3a58863ed2bddce06e6eea2c6686e",
           "risk": "safe"
         }
       ],
       "approvals": null,
       "beforeModel": "27924791e418e41cecb527ee2ab12431720d0419ab2c9d283b298182f20f9cba",
-      "afterModel": "842ff3f46400254a384b140dbb8337d9f879f013b78d6582c57e202b11c12cb6",
+      "afterModel": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "beforePhysical": "cf27dec880cf99165157f18b220469de9846a058d635ab226c892897ea0ebdaa",
-      "afterPhysical": "16f0b29804156c799241e0668e269db7921ea5ca502ea6af1d12cbd9ce11c81f",
+      "afterPhysical": "a30d5510f343e23478645d30f13bfd528469adea5ccf964ec3c27c86002468d8",
       "beforeSnapshot": {
         "Version": 3,
         "CanonicalVersion": 3,
@@ -67261,13 +67261,33 @@
             ],
             "Indexes": [
               {
-                "ID": "898d136ff7eb4878330e0bb38f708b7b",
+                "ID": "4cda8851aaee011d8a0f9838395c700e",
                 "Name": "idx_comments_parent_id",
                 "Unique": false,
                 "Method": "btree",
                 "Keys": [
                   {
                     "Column": "7e12e57c54b9b4785a8928db1172ad00",
+                    "Expression": null,
+                    "Direction": "asc",
+                    "Nulls": "default",
+                    "Collation": null,
+                    "OpClass": null
+                  }
+                ],
+                "Include": null,
+                "Predicate": null,
+                "CreationMode": "transactional",
+                "RequiredCapabilities": null
+              },
+              {
+                "ID": "9334b98a86bb3d423eb89444ed03f2fe",
+                "Name": "idx_comments_author_id",
+                "Unique": false,
+                "Method": "btree",
+                "Keys": [
+                  {
+                    "Column": "9a1015ac166c66934d347f7ec9daf925",
                     "Expression": null,
                     "Direction": "asc",
                     "Nulls": "default",
@@ -67312,26 +67332,6 @@
                   },
                   {
                     "Column": "a1b8335883c74028b9d15f7bba2d0f30",
-                    "Expression": null,
-                    "Direction": "asc",
-                    "Nulls": "default",
-                    "Collation": null,
-                    "OpClass": null
-                  }
-                ],
-                "Include": null,
-                "Predicate": null,
-                "CreationMode": "transactional",
-                "RequiredCapabilities": null
-              },
-              {
-                "ID": "f0a675fb8344280925e3a42f9995d3c6",
-                "Name": "idx_comments_author_id",
-                "Unique": false,
-                "Method": "btree",
-                "Keys": [
-                  {
-                    "Column": "9a1015ac166c66934d347f7ec9daf925",
                     "Expression": null,
                     "Direction": "asc",
                     "Nulls": "default",

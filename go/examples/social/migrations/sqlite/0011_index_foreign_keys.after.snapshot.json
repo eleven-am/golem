@@ -548,13 +548,33 @@
       ],
       "Indexes": [
         {
-          "ID": "898d136ff7eb4878330e0bb38f708b7b",
+          "ID": "4cda8851aaee011d8a0f9838395c700e",
           "Name": "idx_comments_parent_id",
           "Unique": false,
           "Method": "btree",
           "Keys": [
             {
               "Column": "7e12e57c54b9b4785a8928db1172ad00",
+              "Expression": null,
+              "Direction": "asc",
+              "Nulls": "default",
+              "Collation": null,
+              "OpClass": null
+            }
+          ],
+          "Include": null,
+          "Predicate": null,
+          "CreationMode": "transactional",
+          "RequiredCapabilities": null
+        },
+        {
+          "ID": "9334b98a86bb3d423eb89444ed03f2fe",
+          "Name": "idx_comments_author_id",
+          "Unique": false,
+          "Method": "btree",
+          "Keys": [
+            {
+              "Column": "9a1015ac166c66934d347f7ec9daf925",
               "Expression": null,
               "Direction": "asc",
               "Nulls": "default",
@@ -599,26 +619,6 @@
             },
             {
               "Column": "a1b8335883c74028b9d15f7bba2d0f30",
-              "Expression": null,
-              "Direction": "asc",
-              "Nulls": "default",
-              "Collation": null,
-              "OpClass": null
-            }
-          ],
-          "Include": null,
-          "Predicate": null,
-          "CreationMode": "transactional",
-          "RequiredCapabilities": null
-        },
-        {
-          "ID": "f0a675fb8344280925e3a42f9995d3c6",
-          "Name": "idx_comments_author_id",
-          "Unique": false,
-          "Method": "btree",
-          "Keys": [
-            {
-              "Column": "9a1015ac166c66934d347f7ec9daf925",
               "Expression": null,
               "Direction": "asc",
               "Nulls": "default",

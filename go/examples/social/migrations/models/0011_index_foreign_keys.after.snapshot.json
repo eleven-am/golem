@@ -255,7 +255,7 @@
       "uniques": [],
       "indexes": [
         {
-          "id": "898d136ff7eb4878330e0bb38f708b7b",
+          "id": "4cda8851aaee011d8a0f9838395c700e",
           "modelId": "364a3861c2d382ec0f02e83974f3b3c4",
           "physicalName": "idx_comments_parent_id",
           "unique": false,
@@ -263,6 +263,22 @@
           "keys": [
             {
               "column": "7e12e57c54b9b4785a8928db1172ad00",
+              "direction": "asc",
+              "nulls": "default"
+            }
+          ],
+          "include": [],
+          "provider": "portable"
+        },
+        {
+          "id": "9334b98a86bb3d423eb89444ed03f2fe",
+          "modelId": "364a3861c2d382ec0f02e83974f3b3c4",
+          "physicalName": "idx_comments_author_id",
+          "unique": false,
+          "method": "btree",
+          "keys": [
+            {
+              "column": "9a1015ac166c66934d347f7ec9daf925",
               "direction": "asc",
               "nulls": "default"
             }
@@ -300,22 +316,6 @@
           ],
           "include": [],
           "provider": "portable"
-        },
-        {
-          "id": "f0a675fb8344280925e3a42f9995d3c6",
-          "modelId": "364a3861c2d382ec0f02e83974f3b3c4",
-          "physicalName": "idx_comments_author_id",
-          "unique": false,
-          "method": "btree",
-          "keys": [
-            {
-              "column": "9a1015ac166c66934d347f7ec9daf925",
-              "direction": "asc",
-              "nulls": "default"
-            }
-          ],
-          "include": [],
-          "provider": "portable"
         }
       ],
       "checks": [],
@@ -324,6 +324,16 @@
           "fieldId": "025be8ae0426b680839a18767fd00978",
           "kind": "index",
           "indexId": "d66898568578c9181ee8eb4017e9de49"
+        },
+        {
+          "fieldId": "7e12e57c54b9b4785a8928db1172ad00",
+          "kind": "index",
+          "indexId": "4cda8851aaee011d8a0f9838395c700e"
+        },
+        {
+          "fieldId": "9a1015ac166c66934d347f7ec9daf925",
+          "kind": "index",
+          "indexId": "9334b98a86bb3d423eb89444ed03f2fe"
         },
         {
           "fieldId": "a1b8335883c74028b9d15f7bba2d0f30",
