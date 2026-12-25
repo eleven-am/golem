@@ -8091,6 +8091,36 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
+### Next release
+
+Every foreign key now gets an index on its columns, unless a primary key,
+unique constraint or portable plain B-tree index you declared already starts
+with those columns in the same order. The index is named
+`idx_<table>_<column>_<column>`, in foreign-key column order. A name past 63
+bytes, already used by another object, or the same for two generated indexes,
+uses a stable hash suffix instead for every index that clashes. A longer
+generated index also covers a shorter foreign key that leads it, so adding a
+foreign key on `(a, b)` replaces an existing generated `idx_<table>_a` with
+`idx_<table>_a_b` (a drop plus a create in the next migration). Without the index, a cascade or `SetNull` delete
+and every to-many relation read scan the whole dependent table, on SQLite and
+PostgreSQL alike.
+
+Run `golem generate` after upgrading. `golem check` reports the new indexes as
+a schema change, and `golem migration new` writes the `CreateIndex` migration
+for each uncovered foreign key. To opt out of one generated index, declare an
+index of your own that starts with the foreign-key columns. If a declared
+object already uses both the generated name and its hash-suffixed form,
+`golem generate` refuses with `P1_FOREIGN_KEY_INDEX_NAME_COLLISION`; declare an
+index on those columns under another name.
+
+On PostgreSQL, `CREATE INDEX` takes a `SHARE` lock that blocks writes to the
+table, not reads, and the migration holds it until its transaction commits. A
+large table can be unwritable for minutes. Golem migrations run in one transaction and the provider rejects
+non-transactional phases, so `CREATE INDEX CONCURRENTLY` is not available. An
+index created by hand first would make the migration's starting schema check
+fail. Apply this migration to a table that is large during a quiet period or
+a maintenance window. SQLite builds the index while holding its write lock.
+
 ### go/v0.12.1
 
 Upgrade the core, selected provider, and CLI together. This example uses SQLite.
