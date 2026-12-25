@@ -8098,7 +8098,10 @@ unique constraint or portable plain B-tree index you declared already starts
 with those columns in the same order. The index is named
 `idx_<table>_<column>_<column>`, in foreign-key column order. A name past 63
 bytes, already used by another object, or the same for two generated indexes,
-uses a stable hash suffix instead for every index that clashes. Without the index, a cascade or `SetNull` delete
+uses a stable hash suffix instead for every index that clashes. A longer
+generated index also covers a shorter foreign key that leads it, so adding a
+foreign key on `(a, b)` replaces an existing generated `idx_<table>_a` with
+`idx_<table>_a_b` (a drop plus a create in the next migration). Without the index, a cascade or `SetNull` delete
 and every to-many relation read scan the whole dependent table, on SQLite and
 PostgreSQL alike.
 

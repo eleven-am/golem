@@ -272,8 +272,11 @@ func TestApplyForeignKeyIndexesAreIndependentOfRelationOrder(t *testing.T) {
 		return base
 	}
 	forward, reverse := relations(0, 1, 2), relations(2, 1, 0)
-	ApplyForeignKeyIndexes(&forward, ir.NewIDRegistry())
-	ApplyForeignKeyIndexes(&reverse, ir.NewIDRegistry())
+	for _, base := range []*ir.ModelIR{&forward, &reverse} {
+		if diagnostics := ApplyForeignKeyIndexes(base, ir.NewIDRegistry()); len(diagnostics) != 0 {
+			t.Fatalf("diagnostics: %v", diagnostics)
+		}
+	}
 	want := map[string]string{"post.AuthorID,post.EditorID": "idx_posts_author_id_editor_id", "post.EditorID": "idx_posts_editor_id"}
 	if got := indexNamesByColumns(forward); !maps.Equal(got, want) {
 		t.Fatalf("forward = %v, want %v", got, want)
@@ -302,8 +305,11 @@ func TestApplyForeignKeyIndexesClashingNamesDoNotDependOnRelationOrder(t *testin
 		return []ir.SQLIdentifier{base.Models[0].Indexes[0].PhysicalName, base.Models[1].Indexes[0].PhysicalName}
 	}
 	forward, reverse := build(false), build(true)
-	ApplyForeignKeyIndexes(&forward, ir.NewIDRegistry())
-	ApplyForeignKeyIndexes(&reverse, ir.NewIDRegistry())
+	for _, base := range []*ir.ModelIR{&forward, &reverse} {
+		if diagnostics := ApplyForeignKeyIndexes(base, ir.NewIDRegistry()); len(diagnostics) != 0 {
+			t.Fatalf("diagnostics: %v", diagnostics)
+		}
+	}
 	if !slices.Equal(names(forward), names(reverse)) {
 		t.Fatalf("names depend on relation order: %v vs %v", names(forward), names(reverse))
 	}

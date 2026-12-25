@@ -1,11 +1,11 @@
 package relation
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
@@ -54,7 +54,7 @@ func ApplyForeignKeyIndexes(base *ir.ModelIR, registry *ir.IDRegistry) []ir.Diag
 			generated = append(generated, created)
 		}
 	}
-	generated, diagnostics = nameGeneratedIndexes(generated, taken, diagnostics)
+	diagnostics = nameGeneratedIndexes(generated, taken, diagnostics)
 	if len(diagnostics) != 0 {
 		ir.SortDiagnostics(diagnostics)
 		return diagnostics
@@ -80,11 +80,11 @@ func uncoveredColumnLists(model ir.ModelDeclIR, relations []ir.RelationIR) [][]i
 	for _, columns := range byIdentity {
 		candidates = append(candidates, columns)
 	}
-	sort.Slice(candidates, func(i, j int) bool {
-		if len(candidates[i]) != len(candidates[j]) {
-			return len(candidates[i]) > len(candidates[j])
+	slices.SortFunc(candidates, func(left, right []ir.FieldID) int {
+		if len(left) != len(right) {
+			return cmp.Compare(len(right), len(left))
 		}
-		return joinFieldIDs(candidates[i]) < joinFieldIDs(candidates[j])
+		return cmp.Compare(joinFieldIDs(left), joinFieldIDs(right))
 	})
 	var selected [][]ir.FieldID
 	for _, columns := range candidates {
@@ -95,7 +95,7 @@ func uncoveredColumnLists(model ir.ModelDeclIR, relations []ir.RelationIR) [][]i
 	return selected
 }
 
-func nameGeneratedIndexes(generated []ir.IndexIR, taken map[string]struct{}, diagnostics []ir.Diagnostic) ([]ir.IndexIR, []ir.Diagnostic) {
+func nameGeneratedIndexes(generated []ir.IndexIR, taken map[string]struct{}, diagnostics []ir.Diagnostic) []ir.Diagnostic {
 	wanted := make(map[string]int, len(generated))
 	for _, index := range generated {
 		wanted[nameKey(index.PhysicalName)]++
@@ -114,7 +114,7 @@ func nameGeneratedIndexes(generated []ir.IndexIR, taken map[string]struct{}, dia
 		}
 		final[key] = struct{}{}
 	}
-	return generated, diagnostics
+	return diagnostics
 }
 
 func nameKey(name ir.SQLIdentifier) string {
