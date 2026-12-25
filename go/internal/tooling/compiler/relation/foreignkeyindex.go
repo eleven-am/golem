@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
@@ -20,11 +21,14 @@ const (
 // already served by a leading primary key, unique constraint or portable plain
 // B-tree index a deterministic portable index named
 // idx_<table>_<column>_<column>, registered as the index equality-access path
-// of its leading column exactly as a declared index is. A name beyond the
-// 63-byte identifier limit, or already taken by another schema object
-// (compared case-insensitively), is replaced by a form carrying a stable hash
-// suffix; only a collision of that form is reported and leaves base unchanged.
-// Foreign keys sharing local columns share one index.
+// of its leading column exactly as a declared index is. The result does not
+// depend on relation order: candidate column lists are considered longest
+// first, so a generated index on (a, b) also serves a foreign key on (a), and
+// foreign keys sharing columns share one index. A name beyond the 63-byte
+// identifier limit, shared by several generated indexes, or already taken by
+// another schema object (compared case-insensitively) uses a form carrying a
+// stable hash suffix for every index that wants it; only a collision of that
+// form is reported and leaves base unchanged.
 func ApplyForeignKeyIndexes(base *ir.ModelIR, registry *ir.IDRegistry) []ir.Diagnostic {
 	if base == nil || registry == nil {
 		return []ir.Diagnostic{ir.NewError("P1_MODEL_IR_REQUIRED", "foreign-key indexing requires a ModelIR and the compilation-unit ID registry", ir.SourceSpan{})}
@@ -37,45 +41,80 @@ func ApplyForeignKeyIndexes(base *ir.ModelIR, registry *ir.IDRegistry) []ir.Diag
 		reserveSchemaNames(taken, *model)
 	}
 
-	generated := make(map[ir.ModelID][]ir.IndexIR)
 	var diagnostics []ir.Diagnostic
-	for _, edge := range base.Relations {
-		model := models[edge.SourceModel]
-		if edge.ForeignKey == nil || model == nil {
-			continue
+	var generated []ir.IndexIR
+	for index := range base.Models {
+		model := &base.Models[index]
+		for _, columns := range uncoveredColumnLists(*model, base.Relations) {
+			created, diagnostic := foreignKeyIndex(*model, columns, registry)
+			if diagnostic != nil {
+				diagnostics = append(diagnostics, *diagnostic)
+				continue
+			}
+			generated = append(generated, created)
 		}
-		pending := generated[model.ID]
-		if foreignKeyColumnsServed(*model, pending, edge.LocalFields) {
-			continue
-		}
-		index, diagnostic := foreignKeyIndex(*model, edge, registry)
-		if diagnostic != nil {
-			diagnostics = append(diagnostics, *diagnostic)
-			continue
-		}
-		name, free := availableIndexName(index, taken)
-		if !free {
-			diagnostics = append(diagnostics, ir.NewError("P1_FOREIGN_KEY_INDEX_NAME_COLLISION", fmt.Sprintf("generated foreign-key index name %q collides with an existing schema object; declare an index on the foreign-key columns under another name", name), ir.SourceSpan{}))
-			continue
-		}
-		index.PhysicalName = name
-		taken[nameKey(name)] = struct{}{}
-		generated[model.ID] = append(pending, index)
 	}
+	generated, diagnostics = nameGeneratedIndexes(generated, taken, diagnostics)
 	if len(diagnostics) != 0 {
 		ir.SortDiagnostics(diagnostics)
 		return diagnostics
 	}
-	for modelID, indexes := range generated {
-		model := models[modelID]
-		for _, index := range indexes {
-			model.Indexes = append(model.Indexes, index)
-			if entry, ok := keyindex.EqualityEntryForIndex(index); ok {
-				model.EqualityIndexes = append(model.EqualityIndexes, entry)
-			}
+	for _, index := range generated {
+		model := models[index.ModelID]
+		model.Indexes = append(model.Indexes, index)
+		if entry, ok := keyindex.EqualityEntryForIndex(index); ok {
+			model.EqualityIndexes = append(model.EqualityIndexes, entry)
 		}
 	}
 	return nil
+}
+
+func uncoveredColumnLists(model ir.ModelDeclIR, relations []ir.RelationIR) [][]ir.FieldID {
+	byIdentity := make(map[string][]ir.FieldID)
+	for _, edge := range relations {
+		if edge.ForeignKey != nil && edge.SourceModel == model.ID && !foreignKeyColumnsServed(model, edge.LocalFields) {
+			byIdentity[joinFieldIDs(edge.LocalFields)] = edge.LocalFields
+		}
+	}
+	candidates := make([][]ir.FieldID, 0, len(byIdentity))
+	for _, columns := range byIdentity {
+		candidates = append(candidates, columns)
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		if len(candidates[i]) != len(candidates[j]) {
+			return len(candidates[i]) > len(candidates[j])
+		}
+		return joinFieldIDs(candidates[i]) < joinFieldIDs(candidates[j])
+	})
+	var selected [][]ir.FieldID
+	for _, columns := range candidates {
+		if !slices.ContainsFunc(selected, func(chosen []ir.FieldID) bool { return leadsWith(chosen, columns) }) {
+			selected = append(selected, columns)
+		}
+	}
+	return selected
+}
+
+func nameGeneratedIndexes(generated []ir.IndexIR, taken map[string]struct{}, diagnostics []ir.Diagnostic) ([]ir.IndexIR, []ir.Diagnostic) {
+	wanted := make(map[string]int, len(generated))
+	for _, index := range generated {
+		wanted[nameKey(index.PhysicalName)]++
+	}
+	final := make(map[string]struct{}, len(generated))
+	for position := range generated {
+		index := &generated[position]
+		key := nameKey(index.PhysicalName)
+		if _, existing := taken[key]; existing || wanted[key] > 1 {
+			index.PhysicalName = hashedIndexName(string(index.PhysicalName), string(index.ID))
+			key = nameKey(index.PhysicalName)
+		}
+		_, existing := taken[key]
+		if _, duplicate := final[key]; existing || duplicate {
+			diagnostics = append(diagnostics, ir.NewError("P1_FOREIGN_KEY_INDEX_NAME_COLLISION", fmt.Sprintf("generated foreign-key index name %q collides with an existing schema object; declare an index on the foreign-key columns under another name", index.PhysicalName), ir.SourceSpan{}))
+		}
+		final[key] = struct{}{}
+	}
+	return generated, diagnostics
 }
 
 func nameKey(name ir.SQLIdentifier) string {
@@ -95,16 +134,7 @@ func reserveSchemaNames(taken map[string]struct{}, model ir.ModelDeclIR) {
 	}
 }
 
-func availableIndexName(index ir.IndexIR, taken map[string]struct{}) (ir.SQLIdentifier, bool) {
-	if _, collision := taken[nameKey(index.PhysicalName)]; !collision {
-		return index.PhysicalName, true
-	}
-	fallback := hashedIndexName(string(index.PhysicalName), string(index.ID))
-	_, collision := taken[nameKey(fallback)]
-	return fallback, !collision
-}
-
-func foreignKeyColumnsServed(model ir.ModelDeclIR, pending []ir.IndexIR, columns []ir.FieldID) bool {
+func foreignKeyColumnsServed(model ir.ModelDeclIR, columns []ir.FieldID) bool {
 	if model.PrimaryKey != nil && leadsWith(model.PrimaryKey.Fields, columns) {
 		return true
 	}
@@ -113,7 +143,7 @@ func foreignKeyColumnsServed(model ir.ModelDeclIR, pending []ir.IndexIR, columns
 			return true
 		}
 	}
-	for _, index := range slices.Concat(model.Indexes, pending) {
+	for _, index := range model.Indexes {
 		if indexLeadsWith(index, columns) {
 			return true
 		}
@@ -138,8 +168,8 @@ func indexLeadsWith(index ir.IndexIR, columns []ir.FieldID) bool {
 	return true
 }
 
-func foreignKeyIndex(model ir.ModelDeclIR, edge ir.RelationIR, registry *ir.IDRegistry) (ir.IndexIR, *ir.Diagnostic) {
-	identity, diagnostic := registry.Register(ir.ObjectIndex, ir.OwnedIdentity(string(model.ID), "foreign-key-index\x00"+joinFieldIDs(edge.LocalFields)), ir.SourceSpan{})
+func foreignKeyIndex(model ir.ModelDeclIR, localFields []ir.FieldID, registry *ir.IDRegistry) (ir.IndexIR, *ir.Diagnostic) {
+	identity, diagnostic := registry.Register(ir.ObjectIndex, ir.OwnedIdentity(string(model.ID), "foreign-key-index\x00"+joinFieldIDs(localFields)), ir.SourceSpan{})
 	if diagnostic != nil {
 		return ir.IndexIR{}, diagnostic
 	}
@@ -150,9 +180,9 @@ func foreignKeyIndex(model ir.ModelDeclIR, edge ir.RelationIR, registry *ir.IDRe
 		}
 	}
 	names := []string{"idx", string(model.Table.PhysicalName)}
-	keys := make([]ir.IndexKeyIR, len(edge.LocalFields))
-	for position := range edge.LocalFields {
-		fieldID := edge.LocalFields[position]
+	keys := make([]ir.IndexKeyIR, len(localFields))
+	for position := range localFields {
+		fieldID := localFields[position]
 		names = append(names, string(columns[fieldID]))
 		keys[position] = ir.IndexKeyIR{Column: &fieldID, Direction: ir.SortAsc, Nulls: ir.NullsDefault}
 	}

@@ -117,9 +117,6 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 		diagnostics = append(diagnostics, rowversion.Apply(&resolved.Compilation)...)
 	}
 	if !hasErrors(diagnostics) {
-		// Publish transport definitions together with their declarations. Base
-		// model normalization validates the contract it receives; a synthetic
-		// page definition without its owning PageQuery is an invalid contract.
 		resolved.Compilation.Contract.GraphQLTypes = interpreted.GraphQLTypes
 		diagnostics = append(diagnostics, graphqlextension.Normalize(&resolved.Compilation, interpreted.GraphQLComputed, interpreted.GraphQLCustom)...)
 	}

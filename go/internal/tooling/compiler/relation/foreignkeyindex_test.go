@@ -1,6 +1,7 @@
 package relation
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -208,8 +209,8 @@ func TestApplyForeignKeyIndexesGivesCollidingGeneratedNamesDistinctForms(t *test
 	}
 	names := map[ir.SQLIdentifier]struct{}{}
 	for _, entry := range base.Models[:2] {
-		if len(entry.Indexes) != 1 {
-			t.Fatalf("model %s indexes = %+v", entry.ID, entry.Indexes)
+		if len(entry.Indexes) != 1 || entry.Indexes[0].PhysicalName == "idx_posts_author_id" {
+			t.Fatalf("model %s must use the hash form for a shared plain name: %+v", entry.ID, entry.Indexes)
 		}
 		names[entry.Indexes[0].PhysicalName] = struct{}{}
 	}
@@ -241,5 +242,74 @@ func TestApplyForeignKeyIndexesRegistersEqualityAccess(t *testing.T) {
 	}
 	if len(posts.EqualityIndexes) != 1 || posts.EqualityIndexes[0].FieldID != "post.AuthorID" || posts.EqualityIndexes[0].Kind != ir.EqualityViaIndex || *posts.EqualityIndexes[0].IndexID != posts.Indexes[0].ID {
 		t.Fatalf("equality indexes = %+v", posts.EqualityIndexes)
+	}
+}
+
+func indexNamesByColumns(base ir.ModelIR) map[string]string {
+	result := map[string]string{}
+	for _, index := range postIndexes(base) {
+		var columns []string
+		for _, key := range index.Keys {
+			columns = append(columns, string(*key.Column))
+		}
+		result[strings.Join(columns, ",")] = string(index.PhysicalName)
+	}
+	return result
+}
+
+func TestApplyForeignKeyIndexesAreIndependentOfRelationOrder(t *testing.T) {
+	relations := func(order ...int) ir.ModelIR {
+		base := foreignKeyModels(authorPosts([]string{"id"}, nil), "post.AuthorID")
+		all := []ir.RelationIR{
+			{ID: "r1", SourceModel: "post", TargetModel: "user", LocalFields: []ir.FieldID{"post.AuthorID"}, ForeignKey: &ir.ForeignKeyIR{ID: "f1"}},
+			{ID: "r2", SourceModel: "post", TargetModel: "user", LocalFields: []ir.FieldID{"post.AuthorID", "post.EditorID"}, ForeignKey: &ir.ForeignKeyIR{ID: "f2"}},
+			{ID: "r3", SourceModel: "post", TargetModel: "user", LocalFields: []ir.FieldID{"post.EditorID"}, ForeignKey: &ir.ForeignKeyIR{ID: "f3"}},
+		}
+		base.Relations = nil
+		for _, position := range order {
+			base.Relations = append(base.Relations, all[position])
+		}
+		return base
+	}
+	forward, reverse := relations(0, 1, 2), relations(2, 1, 0)
+	ApplyForeignKeyIndexes(&forward, ir.NewIDRegistry())
+	ApplyForeignKeyIndexes(&reverse, ir.NewIDRegistry())
+	want := map[string]string{"post.AuthorID,post.EditorID": "idx_posts_author_id_editor_id", "post.EditorID": "idx_posts_editor_id"}
+	if got := indexNamesByColumns(forward); !maps.Equal(got, want) {
+		t.Fatalf("forward = %v, want %v", got, want)
+	}
+	if got := indexNamesByColumns(reverse); !maps.Equal(got, want) {
+		t.Fatalf("reverse = %v, want %v", got, want)
+	}
+}
+
+func TestApplyForeignKeyIndexesClashingNamesDoNotDependOnRelationOrder(t *testing.T) {
+	build := func(reversed bool) ir.ModelIR {
+		user := model("user", "User", "users", []column{{"ID", "id", ir.TypeInt64, false}}, []string{"id"}, nil)
+		first := model("a", "A", "posts_author", []column{{"ID", "id", ir.TypeInt64, false}, {"UserID", "uid", ir.TypeInt64, false}}, []string{"id"}, nil)
+		first.Fields[1].Scalar.Column = "id"
+		second := model("b", "B", "posts", []column{{"ID", "id", ir.TypeInt64, false}, {"AuthorID", "author_id", ir.TypeInt64, false}}, []string{"id"}, nil)
+		relations := []ir.RelationIR{
+			{ID: "r1", SourceModel: "a", TargetModel: "user", LocalFields: []ir.FieldID{"a.UserID"}, ForeignKey: &ir.ForeignKeyIR{ID: "fk1"}},
+			{ID: "r2", SourceModel: "b", TargetModel: "user", LocalFields: []ir.FieldID{"b.AuthorID"}, ForeignKey: &ir.ForeignKeyIR{ID: "fk2"}},
+		}
+		if reversed {
+			relations[0], relations[1] = relations[1], relations[0]
+		}
+		return ir.ModelIR{Models: []ir.ModelDeclIR{first, second, user}, Relations: relations}
+	}
+	names := func(base ir.ModelIR) []ir.SQLIdentifier {
+		return []ir.SQLIdentifier{base.Models[0].Indexes[0].PhysicalName, base.Models[1].Indexes[0].PhysicalName}
+	}
+	forward, reverse := build(false), build(true)
+	ApplyForeignKeyIndexes(&forward, ir.NewIDRegistry())
+	ApplyForeignKeyIndexes(&reverse, ir.NewIDRegistry())
+	if !slices.Equal(names(forward), names(reverse)) {
+		t.Fatalf("names depend on relation order: %v vs %v", names(forward), names(reverse))
+	}
+	for _, name := range names(forward) {
+		if !strings.HasPrefix(string(name), "idx_posts_author_id_") {
+			t.Fatalf("both clashing indexes must use the hash form, got %v", names(forward))
+		}
 	}
 }

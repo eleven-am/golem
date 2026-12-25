@@ -8097,7 +8097,8 @@ Every foreign key now gets an index on its columns, unless a primary key,
 unique constraint or portable plain B-tree index you declared already starts
 with those columns in the same order. The index is named
 `idx_<table>_<column>_<column>`, in foreign-key column order. A name past 63
-bytes, or already used by another object, gets a stable hash suffix instead. Without the index, a cascade or `SetNull` delete
+bytes, already used by another object, or the same for two generated indexes,
+uses a stable hash suffix instead for every index that clashes. Without the index, a cascade or `SetNull` delete
 and every to-many relation read scan the whole dependent table, on SQLite and
 PostgreSQL alike.
 
