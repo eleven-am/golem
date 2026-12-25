@@ -463,7 +463,6 @@ func TestConditionallyMaskedKeyStaysMasked(t *testing.T) {
 type reversedCompositeFixture struct {
 	compositeMutationFixture
 	itemsOf golem.ToMany[compositeMutationTenant, compositeMutationItem]
-	prefix  string
 }
 
 func openReversedComposite(t *testing.T, profile postgresAcceptanceProfile, provider golem.Provider) reversedCompositeFixture {
