@@ -4516,6 +4516,11 @@ application: a second concurrent call on the same application returns
 `CodeWorkerRunning`. Several processes may each run one against the same
 database, and claims are exclusive.
 
+Schema setup at start and store failures while running are retried with
+backoff, so a database that is briefly locked or unreachable does not end the
+worker. Storage that requires an upgrade or is unrecognised is permanent and
+makes `RunQueueWorker` return an error.
+
 <a id="queue-leases"></a>
 
 #### Leases
