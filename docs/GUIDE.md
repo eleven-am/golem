@@ -4531,6 +4531,10 @@ as does a context that ends during the retries. Storage that requires an
 upgrade or is unrecognised is permanent: setup fails at once at both `Open`
 and `RunQueueWorker`.
 
+Queue errors wrap their cause, so `errors.Is` and `errors.As` reach the
+provider error behind a `CodeStoreFailure`; `queue.CodeOf(err)` still gives the
+classification.
+
 <a id="queue-leases"></a>
 
 #### Leases

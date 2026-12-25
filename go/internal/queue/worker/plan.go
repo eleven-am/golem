@@ -117,7 +117,7 @@ func (worker *Worker) resolvePlan(base *activePlan, request queue.Plan) (*active
 		candidate := worker.resourceNamed(name)
 		candidate.Concurrency = int64(capacity)
 		if err := queueprovider.ValidateClaimResource(candidate); err != nil {
-			return nil, queue.Fail(queue.CodeConfigInvalid, "plan capacity for resource %q is invalid: %v", name, err)
+			return nil, queue.Fail(queue.CodeConfigInvalid, "plan capacity for resource %q is invalid: %w", name, err)
 		}
 		next.capacities[name] = capacity
 	}

@@ -34,7 +34,7 @@ func (worker *Worker) Run(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		return queue.Fail(queue.CodeStoreFailure, "durable job storage is unavailable: %v", err)
+		return queue.Fail(queue.CodeStoreFailure, "durable job storage is unavailable: %w", err)
 	}
 	storeFailures := 0
 	retentionFailures := 0
