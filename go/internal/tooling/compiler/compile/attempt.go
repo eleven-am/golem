@@ -225,14 +225,3 @@ func packageSpec(specs []modelcodegen.PackageSpec, importPath string) (modelcode
 	}
 	return modelcodegen.PackageSpec{}, false
 }
-
-func finishWithMetadata(raw ir.RawDeclIR, compilation ir.CompilationIR, diagnostics []ir.Diagnostic, nestedWriteSources map[ir.FieldID]resolve.LevelSource, specs []modelcodegen.PackageSpec, modulePath, moduleDir string) Result {
-	result := finish(raw, compilation, diagnostics)
-	if result.Compilation != nil {
-		result.NestedWriteSources = nestedWriteSources
-		result.Packages = append([]modelcodegen.PackageSpec(nil), specs...)
-		result.ModulePath = modulePath
-		result.ModuleDir = moduleDir
-	}
-	return result
-}
