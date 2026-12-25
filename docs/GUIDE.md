@@ -8144,8 +8144,9 @@ Queue storage setup no longer ends a worker or fails startup on a transient
 database error, such as a SQLite database another writer holds locked past its
 busy timeout. `RunQueueWorker` retries setup with backoff until it succeeds or
 its context ends. `Open` retries only failures the provider classifies as
-transient (a locked SQLite database, a PostgreSQL serialization, deadlock or
-lock-not-available failure) until its context ends, so pass `Open` a context
+transient (a locked SQLite database; a PostgreSQL serialization, deadlock or
+lock-not-available failure; a PostgreSQL connection failure, or a server that is
+shutting down or not yet accepting connections) until its context ends, so pass `Open` a context
 with a deadline; any other failure still fails `Open` at once with
 `CodeStoreFailure`. Storage that requires an upgrade or is unrecognised still
 fails at once in both. Every retry emits a `schema` failure observation, so a
