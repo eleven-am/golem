@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/eleven-am/golem/go/golem"
+	"github.com/eleven-am/golem/go/internal/integration/schematest"
 	"github.com/eleven-am/golem/go/internal/integration/testproviders"
 	providertestphysical "github.com/eleven-am/golem/go/internal/physical"
 	providertesthandle "github.com/eleven-am/golem/go/internal/provider/handle"
@@ -32,14 +33,22 @@ func idleQueueConfig(t *testing.T) *QueueConfig {
 }
 
 type queueOpenAttempt struct {
-	path     string
-	locker   *sqlx.Conn
-	failures chan observe.Observation
+	path        string
+	schema      schematest.Fixture
+	queueConfig *QueueConfig
+	locker      chan *sqlx.Conn
+	failures    chan observe.Observation
 }
 
 func newQueueOpenAttempt(t *testing.T) *queueOpenAttempt {
 	t.Helper()
-	return &queueOpenAttempt{path: filepath.Join(t.TempDir(), "locked.db"), failures: make(chan observe.Observation, 64)}
+	return &queueOpenAttempt{
+		path:        filepath.Join(t.TempDir(), "locked.db"),
+		schema:      schematest.New(t),
+		queueConfig: idleQueueConfig(t),
+		locker:      make(chan *sqlx.Conn, 1),
+		failures:    make(chan observe.Observation, 64),
+	}
 }
 
 func (open *queueOpenAttempt) observer() observe.Observer {
@@ -61,21 +70,25 @@ func (open *queueOpenAttempt) acquire(t *testing.T) func(*sqlx.DB) error {
 			return err
 		}
 		t.Cleanup(func() { _ = database.Close() })
-		open.locker, err = database.Connx(context.Background())
+		locker, err := database.Connx(context.Background())
 		if err != nil {
 			return err
 		}
-		_, err = open.locker.ExecContext(context.Background(), "BEGIN IMMEDIATE")
+		open.locker <- locker
+		_, err = locker.ExecContext(context.Background(), "BEGIN IMMEDIATE")
 		return err
 	}
 }
 
 func (open *queueOpenAttempt) release(t *testing.T) {
 	t.Helper()
-	if open.locker == nil {
+	var locker *sqlx.Conn
+	select {
+	case locker = <-open.locker:
+	default:
 		return
 	}
-	if _, err := open.locker.ExecContext(context.Background(), "ROLLBACK"); err != nil {
+	if _, err := locker.ExecContext(context.Background(), "ROLLBACK"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -88,7 +101,7 @@ type queueOpenResult struct {
 func (open *queueOpenAttempt) openInBackground(t *testing.T, ctx context.Context) <-chan queueOpenResult {
 	done := make(chan queueOpenResult, 1)
 	go func() {
-		fixture, err := attemptTransactionFixture(t, ctx, open.path, idleQueueConfig(t), fixtureOptions{observer: open.observer(), beforeOpen: open.acquire(t)})
+		fixture, err := attemptTransactionFixture(t, ctx, open.schema, open.path, open.queueConfig, fixtureOptions{observer: open.observer(), beforeOpen: open.acquire(t)})
 		done <- queueOpenResult{fixture, err}
 	}()
 	return done
@@ -145,7 +158,7 @@ func TestOpenQueueStorageRetryEndsAtTheContextDeadline(t *testing.T) {
 func TestOpenFailsAtOnceOnAnUnclassifiedQueueStorageError(t *testing.T) {
 	open := newQueueOpenAttempt(t)
 	errUnclassified := errors.New("disk exploded")
-	_, err := attemptTransactionFixture(t, context.Background(), open.path, idleQueueConfig(t), fixtureOptions{observer: open.observer(), wrapBackend: failingQueueStorage(errUnclassified)})
+	_, err := attemptTransactionFixture(t, context.Background(), open.schema, open.path, open.queueConfig, fixtureOptions{observer: open.observer(), wrapBackend: failingQueueStorage(errUnclassified)})
 	if code, _ := queue.CodeOf(err); code != queue.CodeStoreFailure {
 		t.Fatalf("Open returned %v, want a store failure", err)
 	}

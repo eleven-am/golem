@@ -57,7 +57,7 @@ func openTransactionFixture(t *testing.T) transactionFixture {
 
 func openTransactionFixtureWith(t *testing.T, queueConfig *QueueConfig) transactionFixture {
 	t.Helper()
-	fixture, err := attemptTransactionFixture(t, context.Background(), filepath.Join(t.TempDir(), "transactions.db"), queueConfig, fixtureOptions{})
+	fixture, err := attemptTransactionFixture(t, context.Background(), schematest.New(t), filepath.Join(t.TempDir(), "transactions.db"), queueConfig, fixtureOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,9 +70,8 @@ type fixtureOptions struct {
 	wrapBackend func(*sqlx.DB) *providerapi.Database
 }
 
-func attemptTransactionFixture(t *testing.T, ctx context.Context, path string, queueConfig *QueueConfig, options fixtureOptions) (transactionFixture, error) {
+func attemptTransactionFixture(t *testing.T, ctx context.Context, fixture schematest.Fixture, path string, queueConfig *QueueConfig, options fixtureOptions) (transactionFixture, error) {
 	t.Helper()
-	fixture := schematest.New(t)
 	database, err := testproviders.SQLite().Open(context.Background(), "file:"+path)
 	if err != nil {
 		return transactionFixture{}, err
