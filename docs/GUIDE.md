@@ -8115,6 +8115,28 @@ reads it from client input, and that is part of the contract.
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
 
+### go/v0.13.1
+
+A patch release: errors keep their cause. Upgrade the core, selected provider,
+and CLI together; no regeneration or migration is needed.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.13.1 github.com/eleven-am/golem/go/provider/sqlite@v0.13.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.13.1
+```
+
+Queue errors now wrap the error that caused them. A `QUEUE_STORE_FAILURE` from
+`Open` or a worker reaches the provider error through `errors.Is` and
+`errors.As`, so `errors.Is(err, sqlite3.BUSY)` holds for a locked SQLite
+database. The message text and `queue.CodeOf` are unchanged.
+
+`Open` no longer reports a startup deadline, a cancellation or a transient
+database failure during the migration check as `P8_RUNTIME_MIGRATION`. It
+returns the context error or a store failure that wraps the cause, so a locked
+database or a slow startup no longer reads as a migration problem. A real
+migration mismatch still returns exactly the same `P8_RUNTIME_MIGRATION`
+message, and now wraps its cause.
+
 ### go/v0.13.0
 
 Upgrade the core, selected provider, and CLI together. This example uses SQLite.
