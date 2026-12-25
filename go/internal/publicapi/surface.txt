@@ -3298,7 +3298,6 @@ golem.RuntimeSelectorValue.Value field any
 golem.RuntimeSemanticIdentityProjection func[M any](ModelDescriptor[M]) (Projection[M], error)
 golem.RuntimeSemanticIdentityToken comparable
 golem.RuntimeSemanticIdentityToken type struct
-golem.RuntimeSemanticRecordKey func[M any](Row[M], []FieldID) (string, error)
 golem.RuntimeSemanticResult func[M any](Row[M], float64) (SemanticResult[M], error)
 golem.RuntimeSemanticRowFromResult func[M any](SemanticResult[M]) (RuntimeModelRow, error)
 golem.RuntimeSemanticVectorCell func[V interface{Validate() error}](V, bool) (ReadValue[V], error)
