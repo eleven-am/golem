@@ -150,14 +150,6 @@ func postgreSQLDSNForDatabase(value, database string) (string, error) {
 	return value[:location[0]] + leading + "dbname=" + database + value[location[1]:], nil
 }
 
-func quoteP8PostgreSQLIdentifier(value string) string {
-	return `"` + strings.ReplaceAll(value, `"`, `""`) + `"`
-}
-
-func quoteP8PostgreSQLLiteral(value string) string {
-	return `'` + strings.ReplaceAll(value, `'`, `''`) + `'`
-}
-
 type postgreSQLDoctorSnapshot struct {
 	Catalog []string
 	Ledger  []string

@@ -854,11 +854,6 @@ func findLogicalField(model *ir.ModelIR, logicalModel, goName string) *ir.FieldI
 	panic("field")
 }
 
-type connectionGetter interface {
-	GetContext(context.Context, any, string, ...any) error
-	Close() error
-}
-
 func assertTwoConnectionsForeignKeys(t *testing.T, database interface {
 	Connx(context.Context) (*sqlx.Conn, error)
 }) {

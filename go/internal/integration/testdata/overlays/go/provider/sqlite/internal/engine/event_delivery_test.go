@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -575,15 +574,6 @@ func insertDeliveryFact(t *testing.T, database *sqlx.DB, causation, event string
 
 func deliveryUUID(value int) string {
 	return fmt.Sprintf("00000000-0000-4000-8000-%012x", value)
-}
-
-func sortedLeaseCausations(leases []eventprovider.Lease) []string {
-	result := make([]string, len(leases))
-	for index := range leases {
-		result[index] = leases[index].Delivery.CausationID
-	}
-	sort.Strings(result)
-	return result
 }
 
 func TestSQLiteClaimRefusesLiveLeaseWrittenWithoutAvailableAtAlignment(t *testing.T) {

@@ -20,7 +20,6 @@ type p8CoverageCoordinator struct {
 	mu       sync.Mutex
 	lease    eventprovider.Lease
 	issued   bool
-	mode     string
 	cancel   context.CancelFunc
 	depth    eventprovider.DepthSnapshot
 	retained eventprovider.RetentionResult
