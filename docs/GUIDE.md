@@ -8380,6 +8380,15 @@ isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
   keep `SocketLifetime` within the app's isis check-in and re-check
   intervals. See [Authenticating with isis](#application-isis).
 
+#### go/identity/isis v0.4.1
+
+`github.com/eleven-am/golem/go/identity/isis` v0.4.1 reads the assertion from
+the header the issuer's profile names, so a `ModeGate` app with a Standard
+profile and a custom `AssertionHeader` is admitted; v0.4.0 looked only at
+`X-Isis-Assertion`. A request from a peer outside `TrustedProxies` that
+carries no assertion is now refused with `401` rather than treated as having
+no credential. Bump to v0.4.1; nothing else changes.
+
 #### go/identity/isis v0.4.0
 
 `github.com/eleven-am/golem/go/identity/isis` v0.4.0 moves to the isis SDK

@@ -80,9 +80,6 @@ func (authenticator *Authenticator) verify(request *http.Request) (sdk.Caller, e
 	if authenticator.resource != nil {
 		return authenticator.verifyAccessToken(request)
 	}
-	if request.Header.Get(assertionHeader) == "" {
-		return sdk.Caller{}, sdk.ErrNoCredential
-	}
 	return authenticator.gate.Verify(request)
 }
 
