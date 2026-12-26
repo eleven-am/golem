@@ -54,10 +54,12 @@ func Open(ctx context.Context, config Config) (*Authenticator, error) {
 // Authenticate verifies the credential request presents and returns its
 // Identity. It returns an error wrapping ErrNoCredential when the request
 // presents none; an error wrapping ErrRejected when the credential is
-// invalid or, in ModeGate, arrives from an untrusted peer or is a browser
-// session with a foreign Origin header; and an error wrapping ErrUnavailable
-// when the issuer's keys, replay protection or token introspection cannot be
-// reached. Each error also wraps the SDK's own error, if any. In ModeGate the
+// invalid, was already presented (a replayed assertion or DPoP proof), is
+// bound to a different method or URL than the request's, or, in ModeGate,
+// arrives from an untrusted peer or is a browser session with a foreign
+// Origin header; and an error wrapping ErrUnavailable when the issuer's keys
+// or token introspection cannot be reached or the replay store is full or
+// failing. Each error also wraps the SDK's own error, if any. In ModeGate the
 // peer is checked before the assertion is verified, and a browser session's
 // Origin after it.
 func (authenticator *Authenticator) Authenticate(request *http.Request) (Identity, error) {

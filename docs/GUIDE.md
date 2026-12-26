@@ -3519,12 +3519,26 @@ It runs in one of two modes:
   it from `X-Forwarded-For` in front of the binding. One `ModeGate` binding
   covers browser sessions, OAuth tokens and personal keys: the proxy checks a
   token on the paths a registered isis resource serves and signs an assertion
-  for it.
+  for it. The assertion is also bound to the request it was signed for: it
+  carries the request method and URL, and the app refuses it with `401` when
+  the method differs (compared case-sensitively) or the URL differs from
+  `Audience`'s scheme and host plus the request's path (query and fragment
+  are ignored). An assertion states both or neither: one stating only one is
+  refused, and one stating neither, from a gate older than v0.0.28, is
+  accepted unbound. Each assertion is accepted once, until its expiry plus
+  leeway: a replayed one is refused with `401`. The default replay store is
+  per process and holds 65,536 entries, so processes that verify the same
+  credentials must share one `Config.ReplayStore`. A full or failing store
+  refuses the request with `503`. The SDK has no public-URL override for the
+  binding, so the proxy must forward the original path. The binding checks the
+  path of the request line as it reached the app, so in-app prefix stripping
+  such as `http.StripPrefix` in front of it is fine, but a proxy that rewrites
+  the path breaks every bound request.
 - **`ModeResource`**: callers send an access token issued for `Audience` as a
   Bearer or DPoP credential, without passing the proxy. Use it only when the
   app is reachable without the gate. The isis SDK answers a missing or
   rejected token with `401` and its `WWW-Authenticate` challenges, which name
-  the resource metadata. Three optional `Config` fields apply in this mode
+  the resource metadata. Two optional `Config` fields apply in this mode
   only; `ModeGate` rejects them with `isis.ErrConfig`:
   - `Introspection` asks the issuer about every token, so a revoked token is
     refused before it expires and an opaque token is accepted. A socket
@@ -3533,11 +3547,12 @@ It runs in one of two modes:
     endpoint is unreachable, or its client is misconfigured, requests are
     refused with `503`.
     Without it, tokens are verified offline and opaque tokens are rejected.
-  - `ReplayStore` remembers DPoP proofs. Share one store between the app's
-    processes to refuse a proof replayed to another process; the default
-    store is per process.
   - `PublicURL` returns the URL the client addressed, for a proxy that
     rewrites the path or host. DPoP proofs are checked against it.
+
+`ReplayStore` applies in both modes: in `ModeResource` it remembers DPoP
+proofs, in `ModeGate` assertion identifiers. Share one store between the
+app's processes to refuse a proof or assertion replayed to another process.
 
 **Before you bind: register an isis resource.** Register the app as an isis
 resource whose URI path covers the GraphQL endpoint. Without one a browser
@@ -3771,7 +3786,7 @@ with no capabilities. Other refusals:
 | Caller left with no capability | `403` |
 | `IsOwner` or the resolver returned an error wrapping `isis.ErrDenied` | `403` |
 | `IsOwner` or the resolver returned any other error | `500` |
-| Issuer, DPoP replay store or token introspection unreachable | `503` |
+| Issuer or token introspection unreachable, or the replay store (DPoP proofs or gate assertions) full or failing | `503` |
 
 Every `500` and `503` goes to `BindOptions.ReportError`.
 
@@ -8356,6 +8371,22 @@ isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
 - Register an isis resource covering the GraphQL endpoint, and in `ModeGate`
   keep `SocketLifetime` within the app's isis check-in and re-check
   intervals. See [Authenticating with isis](#application-isis).
+
+#### go/identity/isis v0.3.0
+
+`github.com/eleven-am/golem/go/identity/isis` v0.3.0 moves to the isis SDK
+v0.7.0. In `ModeGate` an assertion is now bound to its request and accepted
+once; see [Authenticating with isis](#application-isis). Upgrading:
+
+- Bump `github.com/eleven-am/golem/go/identity/isis` to v0.3.0 and
+  `github.com/eleven-am/isis-sdk/go` to v0.7.0.
+- When several processes verify the same credentials, give them one shared
+  `Config.ReplayStore`, which `ModeGate` now accepts as well as
+  `ModeResource`.
+- Have the proxy forward the original path: a rewrite in front of the app
+  breaks binding, while in-app `http.StripPrefix` is fine.
+- The binding needs isis gate v0.0.28, which signs bound assertions; older
+  gates keep working unbound.
 
 ### go/v0.11.5
 
