@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
-	"net/netip"
 	"testing"
 	"time"
 
@@ -13,17 +11,7 @@ import (
 	"github.com/eleven-am/isis-sdk/go/isistest"
 )
 
-func prefixedRequest(fake *isistest.Server, requestPath, boundURL string, headers map[string]string) *http.Request {
-	request := httptest.NewRequest(http.MethodGet, appOrigin+requestPath, nil)
-	request.RemoteAddr = proxyAddress
-	request.Header.Set("X-Isis-Assertion", fake.AssertionBoundTo(appOrigin, person(), http.MethodGet, boundURL))
-	for name, value := range headers {
-		request.Header.Set(name, value)
-	}
-	return request
-}
-
-func openWithPrefix(t *testing.T, fake *isistest.Server, prefix string) *Binding[principal] {
+func bindWithPrefix(t *testing.T, fake *isistest.Server, prefix string) *Binding[principal] {
 	t.Helper()
 	return bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin, func(config *Config) { config.PublicPathPrefix = prefix }), BindOptions{})
 }
@@ -56,7 +44,9 @@ func sessionAssertionWithout(fake *isistest.Server, claim string) string {
 func TestOpenBoundsLeewayAtMaxLeeway(t *testing.T) {
 	fake := isistest.NewServer(t)
 	config := func(leeway time.Duration) Config {
-		return Config{Issuer: fake.URL(), Mode: ModeGate, Audience: appOrigin, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, HTTPClient: fake.HTTPClient(), AllowInsecureIssuer: true, Leeway: leeway}
+		config := gateConfig(fake)
+		config.Leeway = leeway
+		return config
 	}
 
 	if _, err := Open(context.Background(), config(MaxLeeway+time.Second)); !errors.Is(err, ErrConfig) {
@@ -78,7 +68,8 @@ func TestGatePublicPathPrefixBindsTheAssertionToThePrefixedURL(t *testing.T) {
 		{name: "prefixed path", path: "/x", bound: appOrigin + "/api/x", status: http.StatusOK},
 		{name: "wrong prefix", path: "/x", bound: appOrigin + "/other/x", status: http.StatusUnauthorized},
 		{name: "unprefixed binding", path: "/x", bound: appOrigin + "/x", status: http.StatusUnauthorized},
-		{name: "dot segment", path: "/../x", bound: appOrigin + "/api/x", status: http.StatusUnauthorized},
+		{name: "dot segment", path: "/../x", bound: appOrigin + "/x", status: http.StatusUnauthorized},
+		{name: "escaped dot segment", path: "/%2e%2e/x", bound: appOrigin + "/x", status: http.StatusUnauthorized},
 		{name: "root maps to prefix", path: "/", bound: appOrigin + "/api", status: http.StatusOK},
 		{name: "forwarded prefix ignored", path: "/x", bound: appOrigin + "/api/x", headers: map[string]string{"X-Forwarded-Prefix": "/other"}, status: http.StatusOK},
 		{name: "forwarded prefix cannot select the binding", path: "/x", bound: appOrigin + "/other/x", headers: map[string]string{"X-Forwarded-Prefix": "/other"}, status: http.StatusUnauthorized},
@@ -86,9 +77,13 @@ func TestGatePublicPathPrefixBindsTheAssertionToThePrefixedURL(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			fake := isistest.NewServer(t)
-			binding := openWithPrefix(t, fake, "/api")
+			binding := bindWithPrefix(t, fake, "/api")
 
-			recorder, seen := serve(binding, prefixedRequest(fake, test.path, test.bound, test.headers))
+			request := assertionBoundRequest(fake, http.MethodGet, test.path, http.MethodGet, test.bound)
+			for name, value := range test.headers {
+				request.Header.Set(name, value)
+			}
+			recorder, seen := serve(binding, request)
 
 			if recorder.Code != test.status || seen.called != (test.status == http.StatusOK) {
 				t.Fatalf("status %d, next called %v, want %d", recorder.Code, seen.called, test.status)
@@ -109,9 +104,10 @@ func TestOpenRefusesAPublicPathPrefixItCannotUse(t *testing.T) {
 		"dot segment":      {mode: ModeGate, prefix: "/a/../b"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			config := Config{Issuer: fake.URL(), Mode: test.mode, Audience: appOrigin, HTTPClient: fake.HTTPClient(), AllowInsecureIssuer: true, PublicPathPrefix: test.prefix}
-			if test.mode == ModeGate {
-				config.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}
+			config := gateConfig(fake)
+			config.Mode, config.PublicPathPrefix = test.mode, test.prefix
+			if test.mode == ModeResource {
+				config.TrustedProxies = nil
 			}
 
 			if _, err := Open(context.Background(), config); !errors.Is(err, ErrConfig) {

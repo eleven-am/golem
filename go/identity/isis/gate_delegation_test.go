@@ -131,7 +131,7 @@ func TestOpenRefusesGateChecksTheSDKRejects(t *testing.T) {
 		},
 		"an origin that is no URL": func(config *Config) { config.Origin = "app.example.com" },
 	} {
-		config := Config{Issuer: fake.URL(), Mode: ModeGate, Audience: appOrigin, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, HTTPClient: fake.HTTPClient(), AllowInsecureIssuer: true}
+		config := gateConfig(fake)
 		adjust(&config)
 		if _, err := Open(context.Background(), config); !errors.Is(err, ErrConfig) {
 			t.Fatalf("%s: error %v, want ErrConfig", name, err)

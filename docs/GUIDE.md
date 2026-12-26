@@ -3527,15 +3527,15 @@ It runs in one of two modes:
   (`jti`), method (`htm`) and URL (`htu`); one missing any of them is refused
   with `401`, so the proxy must run isis gate v0.0.28 or later. Each assertion
   is accepted once, until its expiry plus leeway: a replayed one is refused
-  with `401`. `Leeway` is 30s by default and may be set from 0 to 30s
-  (`isis.MaxLeeway`); a larger value fails `Open` with
+  with `401`. `Leeway` is 30s when left zero and may be at most 30s
+  (`isis.MaxLeeway`); a larger or negative value fails `Open` with
   `isis.ErrConfig`. The default replay store is one per process, shared by
   DPoP and every gate in the process, and holds 65,536 entries. An assertion
   holds its slot for about 90s, so about 730 new assertions a second fill it,
   and then requests are refused with `503`. Processes that verify the same
-  credentials must share one atomic `Config.ReplayStore`, which can also be
-  sized for the traffic. A full or failing store refuses the request with
-  `503`. The binding checks the path of the request line as it reached the
+  credentials must share one atomic `Config.ReplayStore`, which also
+  remembers DPoP proofs in `ModeResource` and can be sized for the traffic.
+  The binding checks the path of the request line as it reached the
   app, so in-app prefix stripping such as `http.StripPrefix` in front of it is
   fine and `PublicPathPrefix` stays empty. A proxy that strips a fixed prefix
   before forwarding sets `Config.PublicPathPrefix` to it (`ModeGate` only;
@@ -3561,10 +3561,6 @@ It runs in one of two modes:
     Without it, tokens are verified offline and opaque tokens are rejected.
   - `PublicURL` returns the URL the client addressed, for a proxy that
     rewrites the path or host. DPoP proofs are checked against it.
-
-`ReplayStore` applies in both modes: in `ModeResource` it remembers DPoP
-proofs, in `ModeGate` assertion identifiers. Share one store between the
-app's processes to refuse a proof or assertion replayed to another process.
 
 **Before you bind: register an isis resource.** Register the app as an isis
 resource whose URI path covers the GraphQL endpoint. Without one a browser
@@ -8400,7 +8396,8 @@ v0.8.0, which makes the gate assertion binding strict; see
 - If your proxy strips a fixed path prefix before forwarding, set
   `Config.PublicPathPrefix` to it; in-app `http.StripPrefix` needs nothing.
 - Size or share `Config.ReplayStore`: the default holds 65,536 entries per
-  process, about 730 new assertions a second, and a full store answers `503`.
+  process, which about 730 new assertions a second fill in about 90s, and a
+  full store answers `503`.
   Several replicas need one shared atomic store.
 
 #### go/identity/isis v0.3.0
