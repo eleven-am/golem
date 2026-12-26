@@ -25,6 +25,10 @@ func assertionBoundRequest(fake *isistest.Server, requestMethod, requestPath, bo
 	return request
 }
 
+func gateConfig(fake *isistest.Server) Config {
+	return Config{Issuer: fake.URL(), Mode: ModeGate, Audience: appOrigin, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, HTTPClient: fake.HTTPClient(), AllowInsecureIssuer: true}
+}
+
 func TestGateAdmitsAnAssertionBoundToTheRequestMethodAndURL(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
@@ -83,17 +87,6 @@ func TestGateAdmitsAnAssertionOnceAndRefusesItsReplay(t *testing.T) {
 	}
 }
 
-func TestGateAdmitsAnUnboundAssertionAsOlderIsisServersSendIt(t *testing.T) {
-	fake := isistest.NewServer(t)
-	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
-
-	recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, person()), false))
-
-	if recorder.Code != http.StatusOK || !seen.found {
-		t.Fatalf("unbound assertion: status %d, principal found %v, want 200", recorder.Code, seen.found)
-	}
-}
-
 func TestGateRefusesWithUnavailableWhenTheReplayStoreCannotRecord(t *testing.T) {
 	fake := isistest.NewServer(t)
 	authenticator := openAuthenticator(t, fake, ModeGate, appOrigin, func(config *Config) { config.ReplayStore = failingReplayStore{} })
@@ -111,7 +104,8 @@ func TestGateRefusesWithUnavailableWhenTheReplayStoreCannotRecord(t *testing.T) 
 
 func TestOpenAcceptsAReplayStoreInGateMode(t *testing.T) {
 	fake := isistest.NewServer(t)
-	config := Config{Issuer: fake.URL(), Mode: ModeGate, Audience: appOrigin, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, HTTPClient: fake.HTTPClient(), AllowInsecureIssuer: true, ReplayStore: failingReplayStore{}}
+	config := gateConfig(fake)
+	config.ReplayStore = failingReplayStore{}
 
 	if _, err := Open(context.Background(), config); err != nil {
 		t.Fatalf("ReplayStore in ModeGate: %v, want it accepted", err)

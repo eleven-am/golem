@@ -34,7 +34,7 @@ func TestGateSessionIsOfferedSessionWithinItsEntitlement(t *testing.T) {
 			records := &ownerRecords{owners: []string{ownerSubject}}
 			binding := mustBind(t, authenticator, hermesAdmission(records), principalOf, BindOptions{})
 
-			recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, entitledSession(ownerSubject, test.entitlement, operators)), false))
+			recorder, seen := serve(binding, gateRequest(graphqlAssertion(fake, entitledSession(ownerSubject, test.entitlement, operators)), false))
 
 			if recorder.Code != test.status || seen.principal.capabilities != test.capabilities {
 				t.Fatalf("status %d, capabilities %b, want status %d and %b", recorder.Code, seen.principal.capabilities, test.status, test.capabilities)
@@ -54,7 +54,7 @@ func TestGateKeyAndTokenAssertionsAreOfferedTheirScopesNeverSession(t *testing.T
 			records := &ownerRecords{owners: []string{ownerSubject}}
 			binding := mustBind(t, authenticator, hermesAdmission(records), principalOf, BindOptions{})
 
-			recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, caller), false))
+			recorder, seen := serve(binding, gateRequest(graphqlAssertion(fake, caller), false))
 
 			if recorder.Code != http.StatusOK || seen.principal.capabilities != read {
 				t.Fatalf("status %d, capabilities %b, want status 200 and only the hermes.read grant %b", recorder.Code, seen.principal.capabilities, read)

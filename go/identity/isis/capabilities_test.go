@@ -28,7 +28,7 @@ func TestGateSessionOfAnOwnerInTheOperatorGroupKeepsOperate(t *testing.T) {
 	records := &ownerRecords{owners: []string{ownerSubject}}
 	binding := mustBind(t, openAuthenticator(t, fake, ModeGate, appOrigin), hermesAdmission(records), principalOf, BindOptions{})
 
-	recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, sessionCaller(ownerSubject, operators)), false))
+	recorder, seen := serve(binding, gateRequest(graphqlAssertion(fake, sessionCaller(ownerSubject, operators)), false))
 
 	if recorder.Code != http.StatusOK || !seen.found {
 		t.Fatalf("status %d, principal found %v", recorder.Code, seen.found)
@@ -55,7 +55,7 @@ func TestGateSessionsWithoutOwnershipOrTheOperatorGroupGetUseOnly(t *testing.T) 
 			records := &ownerRecords{owners: []string{ownerSubject}}
 			binding := mustBind(t, authenticator, hermesAdmission(records), principalOf, BindOptions{})
 
-			recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, test.caller), false))
+			recorder, seen := serve(binding, gateRequest(graphqlAssertion(fake, test.caller), false))
 
 			if recorder.Code != http.StatusOK || seen.principal.capabilities != use {
 				t.Fatalf("status %d, capabilities %b, want use only", recorder.Code, seen.principal.capabilities)
@@ -126,7 +126,7 @@ func TestOwnerLookupFailuresMapToForbiddenAndInternalError(t *testing.T) {
 			options := BindOptions{ReportError: func(_ *http.Request, err error) { reported = append(reported, err) }}
 			binding := mustBind(t, authenticator, hermesAdmission(&ownerRecords{err: test.err}), principalOf, options)
 
-			recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, sessionCaller(ownerSubject, operators)), false))
+			recorder, seen := serve(binding, gateRequest(graphqlAssertion(fake, sessionCaller(ownerSubject, operators)), false))
 
 			if recorder.Code != test.status || seen.called {
 				t.Fatalf("status %d, next called %v, want status %d", recorder.Code, seen.called, test.status)

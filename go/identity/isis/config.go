@@ -11,9 +11,12 @@ import (
 )
 
 const (
+	// MaxLeeway is the largest accepted Config.Leeway; the isis SDK refuses a
+	// longer clock skew.
+	MaxLeeway = 30 * time.Second
 	// DefaultLeeway is the clock skew tolerated when a credential's expiry is
 	// checked and when it bounds a request deadline.
-	DefaultLeeway = 30 * time.Second
+	DefaultLeeway = MaxLeeway
 	// DefaultSocketLifetime is how long a live connection admitted by Bind, a
 	// WebSocket or a server-sent event stream, may last before Golem closes it
 	// as unauthenticated.
@@ -64,6 +67,14 @@ type Config struct {
 	// must be valid and list IPv4 as IPv4, not as an IPv4-mapped IPv6 prefix.
 	// Unused in ModeResource.
 	TrustedProxies []netip.Prefix
+	// PublicPathPrefix, in ModeGate, is the fixed path prefix a trusted proxy
+	// strips before the request reaches the application. Assertion URLs are
+	// checked against Audience, this prefix and the request path. Leave it
+	// empty when the application strips the prefix itself, such as with
+	// http.StripPrefix, which keeps RequestURI. It is configuration, never
+	// read from request headers. Open refuses an invalid prefix with
+	// ErrConfig. Invalid in ModeResource.
+	PublicPathPrefix string
 	// Profile selects the token rules of the issuer. Nil means
 	// sdk.ProfileIsis.
 	Profile *sdk.Profile
@@ -71,7 +82,8 @@ type Config struct {
 	// machines, for issuers that do not state a service kind. Empty disables
 	// the rule; callers of kind service are always machines.
 	MachineSubjectSuffix string
-	// Leeway is the clock skew tolerated on expiry. Zero means DefaultLeeway.
+	// Leeway is the clock skew tolerated on expiry. Zero means DefaultLeeway;
+	// it must not be negative or exceed MaxLeeway.
 	Leeway time.Duration
 	// SocketLifetime bounds a WebSocket upgrade, or any request whose Accept
 	// header names text/event-stream, admitted by Bind. The client chooses
@@ -123,6 +135,9 @@ func (config Config) normalized() (Config, error) {
 	if config.Mode == ModeGate && (config.Introspection != nil || config.PublicURL != nil) {
 		return Config{}, fmt.Errorf("%w: Introspection and PublicURL apply only to ModeResource", ErrConfig)
 	}
+	if config.Mode == ModeResource && config.PublicPathPrefix != "" {
+		return Config{}, fmt.Errorf("%w: PublicPathPrefix applies only to ModeGate", ErrConfig)
+	}
 	if config.Origin == "" {
 		config.Origin = config.Audience
 	}
@@ -136,8 +151,8 @@ func (config Config) normalized() (Config, error) {
 	if config.RequestWindow == 0 {
 		config.RequestWindow = DefaultRequestWindow
 	}
-	if config.Leeway < 0 || config.RequestWindow < 0 || config.SocketLifetime < MinimumSocketLifetime {
-		return Config{}, fmt.Errorf("%w: Leeway and RequestWindow must not be negative and SocketLifetime must be at least %s", ErrConfig, MinimumSocketLifetime)
+	if config.Leeway < 0 || config.Leeway > MaxLeeway || config.RequestWindow < 0 || config.SocketLifetime < MinimumSocketLifetime {
+		return Config{}, fmt.Errorf("%w: Leeway must be between 0 and %s, RequestWindow must not be negative and SocketLifetime must be at least %s", ErrConfig, MaxLeeway, MinimumSocketLifetime)
 	}
 	if config.Clock == nil {
 		config.Clock = time.Now
@@ -146,7 +161,11 @@ func (config Config) normalized() (Config, error) {
 }
 
 func (config Config) gateOptions() []sdk.GateOption {
-	return []sdk.GateOption{sdk.WithTrustedProxies(config.TrustedProxies...), sdk.WithSessionOrigins(config.Origin)}
+	options := []sdk.GateOption{sdk.WithTrustedProxies(config.TrustedProxies...), sdk.WithSessionOrigins(config.Origin)}
+	if config.PublicPathPrefix != "" {
+		options = append(options, sdk.WithPublicPathPrefix(config.PublicPathPrefix))
+	}
+	return options
 }
 
 func (config Config) sdkOptions() []sdk.Option {

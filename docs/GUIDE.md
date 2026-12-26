@@ -3523,17 +3523,29 @@ It runs in one of two modes:
   carries the request method and URL, and the app refuses it with `401` when
   the method differs (compared case-sensitively) or the URL differs from
   `Audience`'s scheme and host plus the request's path (query and fragment
-  are ignored). An assertion states both or neither: one stating only one is
-  refused, and one stating neither, from a gate older than v0.0.28, is
-  accepted unbound. Each assertion is accepted once, until its expiry plus
-  leeway: a replayed one is refused with `401`. The default replay store is
-  per process and holds 65,536 entries, so processes that verify the same
-  credentials must share one `Config.ReplayStore`. A full or failing store
-  refuses the request with `503`. The SDK has no public-URL override for the
-  binding, so the proxy must forward the original path. The binding checks the
-  path of the request line as it reached the app, so in-app prefix stripping
-  such as `http.StripPrefix` in front of it is fine, but a proxy that rewrites
-  the path breaks every bound request.
+  are ignored). An assertion must carry its identifier
+  (`jti`), method (`htm`) and URL (`htu`); one missing any of them is refused
+  with `401`, so the proxy must run isis gate v0.0.28 or later. Each assertion
+  is accepted once, until its expiry plus leeway: a replayed one is refused
+  with `401`. `Leeway` is 30s when left zero and may be at most 30s
+  (`isis.MaxLeeway`); a larger or negative value fails `Open` with
+  `isis.ErrConfig`. The default replay store is one per process, shared by
+  DPoP and every gate in the process, and holds 65,536 entries. An assertion
+  holds its slot for about 90s, so about 730 new assertions a second fill it,
+  and then requests are refused with `503`. Processes that verify the same
+  credentials must share one atomic `Config.ReplayStore`, which also
+  remembers DPoP proofs in `ModeResource` and can be sized for the traffic.
+  The binding checks the path of the request line as it reached the
+  app, so in-app prefix stripping such as `http.StripPrefix` in front of it is
+  fine and `PublicPathPrefix` stays empty. A proxy that strips a fixed prefix
+  before forwarding sets `Config.PublicPathPrefix` to it (`ModeGate` only;
+  `ModeResource` rejects it with `isis.ErrConfig`): the URL is then checked
+  against `Audience` plus the prefix plus the request path, and `/` maps to
+  the prefix itself. The prefix needs a leading `/` and unreserved ASCII
+  segments, none empty, `.` or `..`, or `Open` fails with `isis.ErrConfig`; a
+  `.` or `..` segment in the request path is refused. It is never read from a
+  header, so `X-Forwarded-Prefix` is ignored. A proxy that rewrites the path
+  in any other way breaks every bound request.
 - **`ModeResource`**: callers send an access token issued for `Audience` as a
   Bearer or DPoP credential, without passing the proxy. Use it only when the
   app is reachable without the gate. The isis SDK answers a missing or
@@ -3549,10 +3561,6 @@ It runs in one of two modes:
     Without it, tokens are verified offline and opaque tokens are rejected.
   - `PublicURL` returns the URL the client addressed, for a proxy that
     rewrites the path or host. DPoP proofs are checked against it.
-
-`ReplayStore` applies in both modes: in `ModeResource` it remembers DPoP
-proofs, in `ModeGate` assertion identifiers. Share one store between the
-app's processes to refuse a proof or assertion replayed to another process.
 
 **Before you bind: register an isis resource.** Register the app as an isis
 resource whose URI path covers the GraphQL endpoint. Without one a browser
@@ -8371,6 +8379,26 @@ isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
 - Register an isis resource covering the GraphQL endpoint, and in `ModeGate`
   keep `SocketLifetime` within the app's isis check-in and re-check
   intervals. See [Authenticating with isis](#application-isis).
+
+#### go/identity/isis v0.4.0
+
+`github.com/eleven-am/golem/go/identity/isis` v0.4.0 moves to the isis SDK
+v0.8.0, which makes the gate assertion binding strict; see
+[Authenticating with isis](#application-isis). Upgrading:
+
+- Bump `github.com/eleven-am/golem/go/identity/isis` to v0.4.0 and
+  `github.com/eleven-am/isis-sdk/go` to v0.8.0.
+- **Breaking:** run isis gate v0.0.28 or later first. In `ModeGate` an
+  assertion without `jti`, `htm` and `htu` is now refused with `401`; v0.3.0
+  accepted unbound ones from older gates. Standard-profile gates are
+  unaffected.
+- A `Leeway` over 30s is now refused by `Open` with `isis.ErrConfig`.
+- If your proxy strips a fixed path prefix before forwarding, set
+  `Config.PublicPathPrefix` to it; in-app `http.StripPrefix` needs nothing.
+- Size or share `Config.ReplayStore`: the default holds 65,536 entries per
+  process, which about 730 new assertions a second fill in about 90s, and a
+  full store answers `503`.
+  Several replicas need one shared atomic store.
 
 #### go/identity/isis v0.3.0
 

@@ -217,7 +217,7 @@ func (world isisWorld) sessionRequest(subject string, entitlement []string, grou
 	caller := sdk.Caller{Subject: subject, Kind: sdk.SubjectUser, Credential: sdk.CredentialSession, ClientID: "web", Scopes: entitlement, Groups: groups, GroupsStated: true}
 	request := postsQuery(isisAppOrigin + "/graphql")
 	request.RemoteAddr = isisProxy
-	request.Header.Set("X-Isis-Assertion", world.fake.AssertionFor(isisAppOrigin, caller))
+	request.Header.Set("X-Isis-Assertion", world.fake.AssertionBoundTo(isisAppOrigin, caller, request.Method, isisAppOrigin+"/graphql"))
 	return request
 }
 
