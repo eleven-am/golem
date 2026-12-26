@@ -3530,8 +3530,10 @@ It runs in one of two modes:
   per process and holds 65,536 entries, so processes that verify the same
   credentials must share one `Config.ReplayStore`. A full or failing store
   refuses the request with `503`. The SDK has no public-URL override for the
-  binding, so the proxy must forward the original path, and no middleware may
-  rewrite the path or strip a prefix before the binding runs.
+  binding, so the proxy must forward the original path. The binding checks the
+  path of the request line as it reached the app, so in-app prefix stripping
+  such as `http.StripPrefix` in front of it is fine, but a proxy that rewrites
+  the path breaks every bound request.
 - **`ModeResource`**: callers send an access token issued for `Audience` as a
   Bearer or DPoP credential, without passing the proxy. Use it only when the
   app is reachable without the gate. The isis SDK answers a missing or
@@ -3784,7 +3786,7 @@ with no capabilities. Other refusals:
 | Caller left with no capability | `403` |
 | `IsOwner` or the resolver returned an error wrapping `isis.ErrDenied` | `403` |
 | `IsOwner` or the resolver returned any other error | `500` |
-| Issuer, DPoP replay store or token introspection unreachable | `503` |
+| Issuer or token introspection unreachable, or the replay store (DPoP proofs or gate assertions) full or failing | `503` |
 
 Every `500` and `503` goes to `BindOptions.ReportError`.
 
@@ -8381,8 +8383,8 @@ once; see [Authenticating with isis](#application-isis). Upgrading:
 - When several processes verify the same credentials, give them one shared
   `Config.ReplayStore`, which `ModeGate` now accepts as well as
   `ModeResource`.
-- Mount the binding before any path rewriting or prefix stripping, and have
-  the proxy forward the original path.
+- Have the proxy forward the original path: a rewrite in front of the app
+  breaks binding, while in-app `http.StripPrefix` is fine.
 - The binding needs isis gate v0.0.28, which signs bound assertions; older
   gates keep working unbound.
 

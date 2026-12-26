@@ -30,8 +30,8 @@ var (
 	ErrDenied = errors.New("isis: access denied")
 	// ErrUnavailable reports that the issuer's signing keys or token
 	// introspection could not be reached, or that the replay store is full
-	// or failing, so no decision could be made. A misconfigured introspection client is reported the
-	// same way.
+	// or failing, so no decision could be made. A misconfigured
+	// introspection client is reported the same way.
 	ErrUnavailable = errors.New("isis: identity provider unavailable")
 )
 

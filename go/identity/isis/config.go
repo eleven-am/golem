@@ -33,7 +33,8 @@ const (
 	// every request it allows. The request must arrive from a trusted proxy.
 	ModeGate Mode = iota + 1
 	// ModeResource verifies a JWT OAuth access token presented as a Bearer or
-	// DPoP credential to a protected API. Opaque tokens are rejected.
+	// DPoP credential to a protected API. Opaque tokens are rejected unless
+	// Config.Introspection is set.
 	ModeResource
 )
 

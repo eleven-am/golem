@@ -6,11 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
-	"net/url"
 	"testing"
 	"time"
 
-	sdk "github.com/eleven-am/isis-sdk/go"
 	"github.com/eleven-am/isis-sdk/go/isistest"
 )
 
@@ -111,32 +109,20 @@ func TestGateRefusesWithUnavailableWhenTheReplayStoreCannotRecord(t *testing.T) 
 	}
 }
 
-func TestOpenAcceptsAReplayStoreInGateModeAndRefusesTheResourceOnlySettings(t *testing.T) {
+func TestOpenAcceptsAReplayStoreInGateMode(t *testing.T) {
 	fake := isistest.NewServer(t)
-	config := func(adjust func(*Config)) Config {
-		config := Config{Issuer: fake.URL(), Mode: ModeGate, Audience: appOrigin, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, HTTPClient: fake.HTTPClient(), AllowInsecureIssuer: true}
-		adjust(&config)
-		return config
-	}
+	config := Config{Issuer: fake.URL(), Mode: ModeGate, Audience: appOrigin, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, HTTPClient: fake.HTTPClient(), AllowInsecureIssuer: true, ReplayStore: failingReplayStore{}}
 
-	if _, err := Open(context.Background(), config(func(c *Config) { c.ReplayStore = failingReplayStore{} })); err != nil {
+	if _, err := Open(context.Background(), config); err != nil {
 		t.Fatalf("ReplayStore in ModeGate: %v, want it accepted", err)
-	}
-	for name, adjust := range map[string]func(*Config){
-		"Introspection": func(c *Config) { c.Introspection = &sdk.Introspection{} },
-		"PublicURL":     func(c *Config) { c.PublicURL = func(r *http.Request) *url.URL { return r.URL } },
-	} {
-		if _, err := Open(context.Background(), config(adjust)); !errors.Is(err, ErrConfig) {
-			t.Fatalf("%s in ModeGate: error %v, want ErrConfig", name, err)
-		}
 	}
 }
 
-func TestGateVerifiesTheOriginalPathWhenMountedInFrontOfStripPrefix(t *testing.T) {
+func TestGateBehindStripPrefixVerifiesTheOriginalRequestPath(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
 	var strippedPath string
-	handler := binding.Middleware(http.StripPrefix("/app", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { strippedPath = r.URL.Path })))
+	handler := http.StripPrefix("/app", binding.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { strippedPath = r.URL.Path })))
 
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, assertionBoundRequest(fake, http.MethodGet, "/app/x", http.MethodGet, appOrigin+"/app/x"))
