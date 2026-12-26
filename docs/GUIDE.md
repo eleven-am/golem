@@ -3510,7 +3510,8 @@ each request its principal and its deadline, so the application writes neither.
 It runs in one of two modes:
 
 - **`ModeGate`**: the app sits behind the isis proxy, which signs an
-  `X-Isis-Assertion` for every request. The assertion is accepted only from an
+  assertion for every request, sent in `X-Isis-Assertion` or in the header a
+  Standard `Profile`'s `AssertionHeader` names. The assertion is accepted only from an
   address in `TrustedProxies`, which must list IPv4 networks as IPv4 prefixes,
   never as IPv4-mapped IPv6 ones. A browser session is also refused when its
   `Origin` header names another origin than `Origin` (default: the origin of
@@ -3783,7 +3784,9 @@ ownership takes effect on the next request or reconnect.
 
 **Refusals.** An ordinary request with no credential gets `401`, unless
 `AllowAnonymous` passes it to your resolver as an unauthenticated `Decision`
-with no capabilities. Other refusals:
+with no capabilities. In `ModeGate`, a request from outside `TrustedProxies`
+gets `401` even without a credential; `AllowAnonymous` does not apply. Other
+refusals:
 
 | Cause | Status |
 | --- | --- |

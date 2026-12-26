@@ -53,7 +53,8 @@ func Open(ctx context.Context, config Config) (*Authenticator, error) {
 
 // Authenticate verifies the credential request presents and returns its
 // Identity. It returns an error wrapping ErrNoCredential when the request
-// presents none; an error wrapping ErrRejected when the credential is
+// presents none (in ModeGate, only from a peer in TrustedProxies; any other
+// peer is rejected even without a credential); an error wrapping ErrRejected when the credential is
 // invalid (in ModeGate, including an assertion that lacks an ID, method or
 // URL binding), was already presented (a replayed assertion or DPoP proof), is
 // bound to a different method or URL than the request's, or, in ModeGate,

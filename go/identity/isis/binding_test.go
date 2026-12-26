@@ -271,6 +271,18 @@ func TestAnonymousRequestsFollowAllowAnonymous(t *testing.T) {
 	}
 }
 
+func TestAllowAnonymousStillRefusesAnUntrustedPeer(t *testing.T) {
+	fake := isistest.NewServer(t)
+	request := gateRequest("", false)
+	request.RemoteAddr = "203.0.113.9:443"
+
+	recorder, seen := serve(bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{AllowAnonymous: true}), request)
+
+	if recorder.Code != http.StatusUnauthorized || seen.called {
+		t.Fatalf("status %d, next called %v, want 401", recorder.Code, seen.called)
+	}
+}
+
 func TestResourceTokenUsesScopesAndAnOrdinaryRequestOutlivesItsExpiry(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeResource, resourceURI), BindOptions{})
