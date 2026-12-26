@@ -3510,7 +3510,8 @@ each request its principal and its deadline, so the application writes neither.
 It runs in one of two modes:
 
 - **`ModeGate`**: the app sits behind the isis proxy, which signs an
-  `X-Isis-Assertion` for every request. The assertion is accepted only from an
+  assertion for every request, sent in `X-Isis-Assertion` or in the header a
+  Standard `Profile`'s `AssertionHeader` names. The assertion is accepted only from an
   address in `TrustedProxies`, which must list IPv4 networks as IPv4 prefixes,
   never as IPv4-mapped IPv6 ones. A browser session is also refused when its
   `Origin` header names another origin than `Origin` (default: the origin of
@@ -3783,7 +3784,9 @@ ownership takes effect on the next request or reconnect.
 
 **Refusals.** An ordinary request with no credential gets `401`, unless
 `AllowAnonymous` passes it to your resolver as an unauthenticated `Decision`
-with no capabilities. Other refusals:
+with no capabilities. In `ModeGate`, a request from outside `TrustedProxies`
+gets `401` even without a credential; `AllowAnonymous` does not apply. Other
+refusals:
 
 | Cause | Status |
 | --- | --- |
@@ -8379,6 +8382,15 @@ isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
 - Register an isis resource covering the GraphQL endpoint, and in `ModeGate`
   keep `SocketLifetime` within the app's isis check-in and re-check
   intervals. See [Authenticating with isis](#application-isis).
+
+#### go/identity/isis v0.4.1
+
+`github.com/eleven-am/golem/go/identity/isis` v0.4.1 reads the assertion from
+the header the issuer's profile names, so a `ModeGate` app with a Standard
+profile and a custom `AssertionHeader` is admitted; v0.4.0 looked only at
+`X-Isis-Assertion`. A request from a peer outside `TrustedProxies` that
+carries no assertion is now refused with `401` rather than treated as having
+no credential. Bump to v0.4.1; nothing else changes.
 
 #### go/identity/isis v0.4.0
 

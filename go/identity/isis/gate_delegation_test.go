@@ -112,17 +112,6 @@ func TestGateReadsTheNetworkPeerNeverForwardingHeaders(t *testing.T) {
 	}
 }
 
-func TestGateWithoutAnAssertionIsNoCredentialFromAnyPeer(t *testing.T) {
-	fake := isistest.NewServer(t)
-	authenticator := openAuthenticator(t, fake, ModeGate, appOrigin)
-	request := gateRequest("", false)
-	request.RemoteAddr = "203.0.113.5:4000"
-
-	if _, err := authenticator.Authenticate(request); !errors.Is(err, ErrNoCredential) {
-		t.Fatalf("error %v, want ErrNoCredential", err)
-	}
-}
-
 func TestOpenRefusesGateChecksTheSDKRejects(t *testing.T) {
 	fake := isistest.NewServer(t)
 	for name, adjust := range map[string]func(*Config){

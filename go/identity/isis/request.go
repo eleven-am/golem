@@ -6,7 +6,6 @@ import (
 )
 
 const (
-	assertionHeader      = "X-Isis-Assertion"
 	eventStreamMediaType = "text/event-stream"
 )
 
