@@ -13,14 +13,19 @@ import (
 )
 
 func sessionAssertion(fake *isistest.Server, extra map[string]any) string {
+	return fake.Sign(isistest.TypeAssertion, sessionClaims(fake, extra))
+}
+
+func sessionClaims(fake *isistest.Server, extra map[string]any) map[string]any {
 	claims := fake.StandardClaims(appOrigin, time.Minute)
+	claims["htm"], claims["htu"] = http.MethodGet, appOrigin+"/graphql"
 	for name, value := range map[string]any{"sub": "user-1", "subject_type": "user", "credential": "session", "client_id": "web", "scope": "hermes.use", "groups": []string{"members"}} {
 		claims[name] = value
 	}
 	for name, value := range extra {
 		claims[name] = value
 	}
-	return fake.Sign(isistest.TypeAssertion, claims)
+	return claims
 }
 
 func TestGateLiveConnectionEndsAtTheCredentialExpiryTheAssertionStates(t *testing.T) {
@@ -76,9 +81,9 @@ func TestGateRefusalsFromTheSDKAreRejectedCredentialsWithNoCaller(t *testing.T) 
 	fake := isistest.NewServer(t)
 	authenticator := openAuthenticator(t, fake, ModeGate, appOrigin)
 
-	untrusted := gateRequest(fake.AssertionFor(appOrigin, person()), false)
+	untrusted := gateRequest(graphqlAssertion(fake, person()), false)
 	untrusted.RemoteAddr = "203.0.113.5:4000"
-	foreign := gateRequest(fake.AssertionFor(appOrigin, person()), false)
+	foreign := gateRequest(graphqlAssertion(fake, person()), false)
 	foreign.Header.Set("Origin", "https://evil.example.com")
 
 	for name, test := range map[string]struct {
@@ -98,7 +103,7 @@ func TestGateRefusalsFromTheSDKAreRejectedCredentialsWithNoCaller(t *testing.T) 
 func TestGateReadsTheNetworkPeerNeverForwardingHeaders(t *testing.T) {
 	fake := isistest.NewServer(t)
 	authenticator := openAuthenticator(t, fake, ModeGate, appOrigin)
-	request := gateRequest(fake.AssertionFor(appOrigin, person()), false)
+	request := gateRequest(graphqlAssertion(fake, person()), false)
 	request.RemoteAddr = "203.0.113.5:4000"
 	request.Header.Set("X-Forwarded-For", "192.0.2.10")
 

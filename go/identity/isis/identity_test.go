@@ -78,10 +78,10 @@ func TestIdentityPictureIsThePersonsPictureAndEmptyForAMachine(t *testing.T) {
 		want         string
 	}{
 		{name: "a session carrying a picture claim", authenticate: func() (Identity, error) {
-			return gate.Authenticate(gateRequest(fake.AssertionFor(appOrigin, withPicture), false))
+			return gate.Authenticate(gateRequest(graphqlAssertion(fake, withPicture), false))
 		}, want: picture},
 		{name: "a session without a picture claim", authenticate: func() (Identity, error) {
-			return gate.Authenticate(gateRequest(fake.AssertionFor(appOrigin, withoutPicture), false))
+			return gate.Authenticate(gateRequest(graphqlAssertion(fake, withoutPicture), false))
 		}},
 		{name: "a resource token carrying a picture claim", authenticate: func() (Identity, error) {
 			return resource.Authenticate(bearer(fake.AccessToken(isistest.AccessToken{Resource: resourceURI, Caller: withPicture})))

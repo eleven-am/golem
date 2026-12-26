@@ -83,14 +83,15 @@ func TestGateAdmitsAnAssertionOnceAndRefusesItsReplay(t *testing.T) {
 	}
 }
 
-func TestGateAdmitsAnUnboundAssertionAsOlderIsisServersSendIt(t *testing.T) {
+func TestGateRefusesAnAssertionMintedForTheOriginRootOnAnotherPath(t *testing.T) {
 	fake := isistest.NewServer(t)
-	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
+	authenticator := openAuthenticator(t, fake, ModeGate, appOrigin)
+	binding := bindForTest(t, authenticator, BindOptions{})
 
 	recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, person()), false))
 
-	if recorder.Code != http.StatusOK || !seen.found {
-		t.Fatalf("unbound assertion: status %d, principal found %v, want 200", recorder.Code, seen.found)
+	if recorder.Code != http.StatusUnauthorized || seen.called {
+		t.Fatalf("unbound assertion: status %d, next called %v, want 401", recorder.Code, seen.called)
 	}
 }
 

@@ -89,6 +89,10 @@ func serve(binding *Binding[principal], request *http.Request) (*httptest.Respon
 	return recorder, seen
 }
 
+func graphqlAssertion(fake *isistest.Server, caller sdk.Caller) string {
+	return fake.AssertionBoundTo(appOrigin, caller, http.MethodGet, appOrigin+"/graphql")
+}
+
 func gateRequest(assertion string, upgrade bool) *http.Request {
 	request := httptest.NewRequest(http.MethodGet, appOrigin+"/graphql", nil)
 	request.RemoteAddr = proxyAddress
@@ -107,7 +111,7 @@ func TestGateRequestResolvesPrincipalWithRequestWindowDeadline(t *testing.T) {
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
 
 	before := time.Now()
-	recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, person()), false))
+	recorder, seen := serve(binding, gateRequest(graphqlAssertion(fake, person()), false))
 
 	if recorder.Code != http.StatusOK || !seen.found {
 		t.Fatalf("status %d, principal found %v", recorder.Code, seen.found)
@@ -126,11 +130,11 @@ func TestGateLiveConnectionsOutliveTheOneMinuteAssertion(t *testing.T) {
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin, func(config *Config) {
 		config.SocketLifetime, config.RequestWindow = socketLifetime, requestWindow
 	}), BindOptions{})
-	stream := gateRequest(fake.AssertionFor(appOrigin, person()), false)
+	stream := gateRequest(fake.AssertionBoundTo(appOrigin, person(), http.MethodPost, appOrigin+"/graphql"), false)
 	stream.Method = http.MethodPost
 	stream.Header.Set("Accept", "text/event-stream, application/json;q=0.5")
 
-	for name, request := range map[string]*http.Request{"websocket": gateRequest(fake.AssertionFor(appOrigin, person()), true), "event stream": stream} {
+	for name, request := range map[string]*http.Request{"websocket": gateRequest(graphqlAssertion(fake, person()), true), "event stream": stream} {
 		before := time.Now()
 		_, seen := serve(binding, request)
 		if !seen.found {
@@ -147,7 +151,7 @@ func TestGateAcceptsTheConfiguredOriginInAnySpelling(t *testing.T) {
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin+"/"), BindOptions{})
 
 	for _, origin := range []string{appOrigin, "https://App.Example.com", appOrigin + ":443"} {
-		request := gateRequest(fake.AssertionFor(appOrigin, person()), false)
+		request := gateRequest(graphqlAssertion(fake, person()), false)
 		request.Header.Set("Origin", origin)
 		if recorder, seen := serve(binding, request); recorder.Code != http.StatusOK || !seen.found {
 			t.Fatalf("origin %q: status %d, principal found %v", origin, recorder.Code, seen.found)
@@ -160,7 +164,7 @@ func TestGateTrustsMappedAndIPv6ProxyAddresses(t *testing.T) {
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
 
 	for _, address := range []string{"[::ffff:192.0.2.10]:4000", "[2001:db8::7]:4000"} {
-		request := gateRequest(fake.AssertionFor(appOrigin, person()), false)
+		request := gateRequest(graphqlAssertion(fake, person()), false)
 		request.RemoteAddr = address
 		if recorder, seen := serve(binding, request); recorder.Code != http.StatusOK || !seen.found {
 			t.Fatalf("peer %s: status %d, principal found %v", address, recorder.Code, seen.found)
@@ -179,11 +183,11 @@ func TestDeniedCallerGetsForbiddenButADeniedUpgradeReachesGolem(t *testing.T) {
 	}))
 
 	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, gateRequest(fake.AssertionFor(appOrigin, person()), false))
+	handler.ServeHTTP(recorder, gateRequest(graphqlAssertion(fake, person()), false))
 	if recorder.Code != http.StatusForbidden || seen.called {
 		t.Fatalf("ordinary request: status %d, next called %v", recorder.Code, seen.called)
 	}
-	handler.ServeHTTP(httptest.NewRecorder(), gateRequest(fake.AssertionFor(appOrigin, person()), true))
+	handler.ServeHTTP(httptest.NewRecorder(), gateRequest(graphqlAssertion(fake, person()), true))
 	if !seen.called || seen.found {
 		t.Fatalf("upgrade: next called %v, principal found %v", seen.called, seen.found)
 	}
@@ -198,7 +202,7 @@ func TestPrincipalsDoNotLeakBetweenBindings(t *testing.T) {
 		_, foundInSecond = second.PrincipalFromContext(r.Context())
 	}))
 
-	handler.ServeHTTP(httptest.NewRecorder(), gateRequest(fake.AssertionFor(appOrigin, person()), false))
+	handler.ServeHTTP(httptest.NewRecorder(), gateRequest(graphqlAssertion(fake, person()), false))
 	if foundInSecond {
 		t.Fatal("a principal resolved by one Binding must not be visible through another")
 	}
@@ -208,9 +212,9 @@ func TestGateRejectsUntrustedPeerAndForeignOrigin(t *testing.T) {
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
 
-	untrusted := gateRequest(fake.AssertionFor(appOrigin, person()), false)
+	untrusted := gateRequest(graphqlAssertion(fake, person()), false)
 	untrusted.RemoteAddr = "203.0.113.5:4000"
-	foreign := gateRequest(fake.AssertionFor(appOrigin, person()), false)
+	foreign := gateRequest(graphqlAssertion(fake, person()), false)
 	foreign.Header.Set("Origin", "https://evil.example.com")
 
 	for name, request := range map[string]*http.Request{"untrusted peer": untrusted, "foreign origin": foreign} {
@@ -228,7 +232,7 @@ func TestGateAcceptsTokensAndPersonalKeysFromAForeignOrigin(t *testing.T) {
 	for _, credential := range []sdk.Credential{sdk.CredentialOAuth, sdk.CredentialUserKey} {
 		caller := person()
 		caller.Credential = credential
-		request := gateRequest(fake.AssertionFor(appOrigin, caller), false)
+		request := gateRequest(graphqlAssertion(fake, caller), false)
 		request.Header.Set("Origin", "https://cli.example.com")
 
 		recorder, seen := serve(binding, request)
@@ -331,7 +335,7 @@ func TestGateRefusalsCarryNoChallenge(t *testing.T) {
 	}{
 		{name: "no credential", request: gateRequest("", false), status: http.StatusUnauthorized},
 		{name: "forged assertion", request: gateRequest("forged", false), status: http.StatusUnauthorized},
-		{name: "denied machine", request: gateRequest(fake.AssertionFor(appOrigin, machine), false), status: http.StatusForbidden},
+		{name: "denied machine", request: gateRequest(graphqlAssertion(fake, machine), false), status: http.StatusForbidden},
 	} {
 		recorder, seen := serve(binding, test.request)
 		challenges := recorder.Header().Values("WWW-Authenticate")
@@ -377,7 +381,7 @@ func TestResolverFailuresMapToForbiddenAndInternalError(t *testing.T) {
 		binding := mustBind(t, authenticator, Admission{Session: use, Scopes: hermesGrants}, func(context.Context, Decision) (principal, error) {
 			return principal{}, test.err
 		}, options)
-		recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, person()), false))
+		recorder, seen := serve(binding, gateRequest(graphqlAssertion(fake, person()), false))
 		if recorder.Code != test.status || seen.called {
 			t.Fatalf("resolver error %v: status %d, next called %v", test.err, recorder.Code, seen.called)
 		}
@@ -420,7 +424,7 @@ func TestOwnerLookupAndResolverRunUnderTheRequestDeadline(t *testing.T) {
 	binding := mustBind(t, authenticator, admission, resolve, BindOptions{})
 
 	before := time.Now()
-	recorder, seen := serve(binding, gateRequest(fake.AssertionFor(appOrigin, person()), false))
+	recorder, seen := serve(binding, gateRequest(graphqlAssertion(fake, person()), false))
 
 	if recorder.Code != http.StatusOK || seen.deadline.IsZero() || seen.deadline.After(before.Add(DefaultRequestWindow+time.Second)) {
 		t.Fatalf("status %d, request deadline %s, want the request window", recorder.Code, seen.deadline)
