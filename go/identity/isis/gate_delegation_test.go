@@ -27,9 +27,10 @@ func TestGateLiveConnectionEndsAtTheCredentialExpiryTheAssertionStates(t *testin
 	fake := isistest.NewServer(t)
 	binding := bindForTest(t, openAuthenticator(t, fake, ModeGate, appOrigin), BindOptions{})
 	expires := time.Now().Add(2 * time.Minute)
-	assertion := sessionAssertion(fake, map[string]any{"credential_exp": expires.Unix()})
+	claims := map[string]any{"credential_exp": expires.Unix()}
 
-	live, ordinary := gateRequest(assertion, true), gateRequest(assertion, false)
+	live := gateRequest(sessionAssertion(fake, claims), true)
+	ordinary := gateRequest(sessionAssertion(fake, claims), false)
 	liveRecorder, liveSeen := serve(binding, live)
 	_, ordinarySeen := serve(binding, ordinary)
 
