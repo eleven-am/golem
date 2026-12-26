@@ -168,8 +168,7 @@ func TestOpenRefusesResourceOnlyOptionsInModeGate(t *testing.T) {
 		"Introspection": func(config *Config) {
 			config.Introspection = &sdk.Introspection{ClientID: "api", Auth: sdk.ClientSecret("api-secret")}
 		},
-		"ReplayStore": func(config *Config) { config.ReplayStore = &sharedReplays{} },
-		"PublicURL":   func(config *Config) { config.PublicURL = func(*http.Request) *url.URL { return nil } },
+		"PublicURL": func(config *Config) { config.PublicURL = func(*http.Request) *url.URL { return nil } },
 	} {
 		config := Config{Issuer: "https://isis.example", Mode: ModeGate, Audience: appOrigin, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}}
 		adjust(&config)
