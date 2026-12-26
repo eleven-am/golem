@@ -28,9 +28,9 @@ var (
 	// application refused. A Resolver or
 	// Admission.IsOwner may wrap it to refuse a caller with 403.
 	ErrDenied = errors.New("isis: access denied")
-	// ErrUnavailable reports that the issuer's signing keys, the replay
-	// protection or token introspection could not be reached, so no decision
-	// could be made. A misconfigured introspection client is reported the
+	// ErrUnavailable reports that the issuer's signing keys or token
+	// introspection could not be reached, or that the replay store is full
+	// or failing, so no decision could be made. A misconfigured introspection client is reported the
 	// same way.
 	ErrUnavailable = errors.New("isis: identity provider unavailable")
 )

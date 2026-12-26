@@ -95,10 +95,11 @@ type Config struct {
 	// ErrUnavailable while the endpoint cannot be reached. Nil verifies tokens
 	// offline only. Invalid in ModeGate.
 	Introspection *sdk.Introspection
-	// ReplayStore, in ModeResource, remembers the DPoP proofs it has seen.
-	// Share one store between the application's processes to refuse a proof
-	// replayed to another process. Nil means the SDK's in-process store.
-	// Invalid in ModeGate.
+	// ReplayStore remembers what the credentials have already presented: in
+	// ModeGate the assertion IDs, so each assertion is accepted once, and in
+	// ModeResource the DPoP proofs. The default is a store per process, so
+	// processes that verify the same credentials must share one store. A full
+	// or failing store refuses requests with ErrUnavailable.
 	ReplayStore sdk.ReplayStore
 	// PublicURL, in ModeResource, returns the URL the client addressed, for
 	// a proxy that rewrites the request's path or host before it reaches the
@@ -118,8 +119,8 @@ func (config Config) normalized() (Config, error) {
 	if config.Mode == ModeGate && len(config.TrustedProxies) == 0 {
 		return Config{}, fmt.Errorf("%w: ModeGate requires TrustedProxies", ErrConfig)
 	}
-	if config.Mode == ModeGate && (config.Introspection != nil || config.ReplayStore != nil || config.PublicURL != nil) {
-		return Config{}, fmt.Errorf("%w: Introspection, ReplayStore and PublicURL apply only to ModeResource", ErrConfig)
+	if config.Mode == ModeGate && (config.Introspection != nil || config.PublicURL != nil) {
+		return Config{}, fmt.Errorf("%w: Introspection and PublicURL apply only to ModeResource", ErrConfig)
 	}
 	if config.Origin == "" {
 		config.Origin = config.Audience
