@@ -3510,8 +3510,9 @@ each request its principal and its deadline, so the application writes neither.
 It runs in one of two modes:
 
 - **`ModeGate`**: the app sits behind the isis proxy, which signs an
-  assertion for every request, sent in `X-Isis-Assertion` or in the header a
-  Standard `Profile`'s `AssertionHeader` names. The assertion is accepted only from an
+  assertion for each authenticated request. It sends the assertion in
+  `X-Isis-Assertion` or the header named by a Standard `Profile`'s
+  `AssertionHeader`. The assertion is accepted only from an
   address in `TrustedProxies`, which must list IPv4 networks as IPv4 prefixes,
   never as IPv4-mapped IPv6 ones. A browser session is also refused when its
   `Origin` header names another origin than `Origin` (default: the origin of
@@ -3828,6 +3829,31 @@ principal, so golem closes the socket with its own unauthenticated code
 unauthenticated. The middleware must therefore wrap golem's GraphQL server, or
 a handler that checks `PrincipalFromContext` itself. An upgrade refused with
 `500` or `503` fails with that status.
+
+<a id="application-isis-anonymous-reads"></a>
+
+###### Anonymous reads
+
+For a public read that can also show a signed-in caller's data, pass
+`isis.BindOptions{AllowAnonymous: true}` to `isis.Bind`. In `ModeGate`, the
+binding uses the SDK's `Gate.VerifyOptional`. When a trusted proxy sends no
+assertion and no non-empty identity header, Golem skips admission and calls
+the resolver with `Decision.Authenticated` false and no capabilities. A valid
+assertion still goes through admission.
+
+On ordinary HTTP requests, an invalid, expired, replayed or mis-bound
+assertion gets `401`. So does a request from an untrusted peer or one with a
+non-empty identity header such as `X-Isis-User-Id` and no assertion. None of
+these requests becomes anonymous. The WebSocket refusal rules above still apply.
+
+The application decides which reads are public. Refuse writes without an
+authenticated caller, even on a route that also serves public reads. Set
+`Cache-Control: private, no-store` on responses built for a caller.
+
+With `AllowAnonymous`, the binding adds `Vary: Cookie, Authorization` before
+calling the handler, including on paths that end in a refusal. Preserve those
+fields when adding another cache key. For example, use
+`w.Header().Add("Vary", "Origin")`. Calling `Set` would replace them.
 
 <a id="application-event-transports"></a>
 
@@ -8382,6 +8408,15 @@ isis v0.2.0 follows a review by the isis maintainers. Moving from v0.1.0:
 - Register an isis resource covering the GraphQL endpoint, and in `ModeGate`
   keep `SocketLifetime` within the app's isis check-in and re-check
   intervals. See [Authenticating with isis](#application-isis).
+
+#### go/identity/isis v0.5.0
+
+Upgrade `github.com/eleven-am/golem/go/identity/isis` to v0.5.0 and
+`github.com/eleven-am/isis-sdk/go` to v0.9.0. In `ModeGate`, applications using
+`AllowAnonymous` now return `401` for a stray non-empty identity header without
+an assertion. Check that the proxy strips identity headers on anonymous
+requests and that handlers preserve the binding's new `Vary` fields. See
+[Anonymous reads](#application-isis-anonymous-reads).
 
 #### go/identity/isis v0.4.1
 
