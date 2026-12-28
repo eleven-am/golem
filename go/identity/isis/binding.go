@@ -2,7 +2,6 @@ package isis
 
 import (
 	"context"
-	"errors"
 	"net/http"
 )
 
@@ -98,25 +97,18 @@ func (binding *Binding[P]) PrincipalFromContext(ctx context.Context) (P, bool) {
 }
 
 func (binding *Binding[P]) authenticate(request *http.Request) (Identity, bool, *refusal) {
-	auth := binding.authenticator
 	var identity Identity
+	var anonymous bool
 	var err error
-	if binding.options.AllowAnonymous && auth.gate != nil {
-		caller, present, verifyErr := auth.gate.VerifyOptional(request)
-		if verifyErr == nil && !present {
-			return Identity{}, true, nil
-		}
-		identity, err = auth.identity(caller, verifyErr)
+	if binding.options.AllowAnonymous {
+		identity, anonymous, err = binding.authenticator.authenticateOptional(request)
 	} else {
-		identity, err = auth.Authenticate(request)
-		if binding.options.AllowAnonymous && errors.Is(err, ErrNoCredential) {
-			return Identity{}, true, nil
-		}
+		identity, err = binding.authenticator.Authenticate(request)
 	}
 	if err != nil {
 		return Identity{}, false, credentialRefusal(err)
 	}
-	return identity, false, nil
+	return identity, anonymous, nil
 }
 
 func (binding *Binding[P]) admit(ctx context.Context, identity Identity, anonymous bool) (Decision, *refusal) {

@@ -3830,6 +3830,8 @@ unauthenticated. The middleware must therefore wrap golem's GraphQL server, or
 a handler that checks `PrincipalFromContext` itself. An upgrade refused with
 `500` or `503` fails with that status.
 
+<a id="application-isis-anonymous-reads"></a>
+
 ###### Anonymous reads
 
 For a public read that can also show a signed-in caller's data, pass
@@ -8414,7 +8416,7 @@ Upgrade `github.com/eleven-am/golem/go/identity/isis` to v0.5.0 and
 `AllowAnonymous` now return `401` for a stray non-empty identity header without
 an assertion. Check that the proxy strips identity headers on anonymous
 requests and that handlers preserve the binding's new `Vary` fields. See
-[Anonymous reads](#anonymous-reads).
+[Anonymous reads](#application-isis-anonymous-reads).
 
 #### go/identity/isis v0.4.1
 
