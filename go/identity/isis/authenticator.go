@@ -65,7 +65,10 @@ func Open(ctx context.Context, config Config) (*Authenticator, error) {
 // peer is checked before the assertion is verified, and a browser session's
 // Origin after it.
 func (authenticator *Authenticator) Authenticate(request *http.Request) (Identity, error) {
-	caller, err := authenticator.verify(request)
+	return authenticator.identity(authenticator.verify(request))
+}
+
+func (authenticator *Authenticator) identity(caller sdk.Caller, err error) (Identity, error) {
 	switch {
 	case errors.Is(err, sdk.ErrNoCredential):
 		return Identity{}, fmt.Errorf("%w: %w", ErrNoCredential, err)

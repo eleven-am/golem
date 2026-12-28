@@ -19,7 +19,9 @@ type Resolver[P any] func(ctx context.Context, decision Decision) (P, error)
 type BindOptions struct {
 	// AllowAnonymous passes a request that presents no credential to the
 	// Resolver as an unauthenticated Decision. When false such a request is
-	// refused with 401.
+	// refused with 401. In ModeGate a non-empty identity header without an
+	// assertion is refused even when anonymous requests are allowed.
+	// Middleware adds Cookie and Authorization to Vary when enabled.
 	AllowAnonymous bool
 	// ReportError receives every 500 and 503 failure. Nil discards them.
 	ReportError func(*http.Request, error)
@@ -60,6 +62,9 @@ func Bind[P any](authenticator *Authenticator, admission Admission, resolve Reso
 // therefore be Golem's GraphQL server, or check PrincipalFromContext itself.
 func (binding *Binding[P]) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if binding.options.AllowAnonymous {
+			writer.Header().Add("Vary", "Cookie, Authorization")
+		}
 		upgrade := isWebSocketUpgrade(request)
 		identity, anonymous, refused := binding.authenticate(request)
 		if refused != nil {
@@ -93,11 +98,22 @@ func (binding *Binding[P]) PrincipalFromContext(ctx context.Context) (P, bool) {
 }
 
 func (binding *Binding[P]) authenticate(request *http.Request) (Identity, bool, *refusal) {
-	identity, err := binding.authenticator.Authenticate(request)
-	switch {
-	case errors.Is(err, ErrNoCredential) && binding.options.AllowAnonymous:
-		return Identity{}, true, nil
-	case err != nil:
+	auth := binding.authenticator
+	var identity Identity
+	var err error
+	if binding.options.AllowAnonymous && auth.gate != nil {
+		caller, present, verifyErr := auth.gate.VerifyOptional(request)
+		if verifyErr == nil && !present {
+			return Identity{}, true, nil
+		}
+		identity, err = auth.identity(caller, verifyErr)
+	} else {
+		identity, err = auth.Authenticate(request)
+		if binding.options.AllowAnonymous && errors.Is(err, ErrNoCredential) {
+			return Identity{}, true, nil
+		}
+	}
+	if err != nil {
 		return Identity{}, false, credentialRefusal(err)
 	}
 	return identity, false, nil
