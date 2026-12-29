@@ -672,12 +672,17 @@ const (
 )
 
 type semanticJob struct {
-	Model string `json:"model"`
-	Index string `json:"index"`
+	Model      string `json:"model"`
+	Index      string `json:"index"`
+	Projection string `json:"projection"`
 }
 
 func semanticJobKey(prefix string, job semanticJob) string {
-	return prefix + ":" + job.Model + ":" + job.Index
+	return prefix + ":" + job.Projection
+}
+
+func semanticJobFor(reference semanticruntime.IndexRef) semanticJob {
+	return semanticJob{Model: string(reference.Model), Index: reference.Name, Projection: reference.Projection}
 }
 
 func semanticJobExclusiveKey(job semanticJob) string {
@@ -747,16 +752,16 @@ func (app *App[P, A]) runSemanticReconcile(ctx context.Context, job queue.Job[se
 	return queue.RetryInWithoutAttempt(interval, refreshErr)
 }
 
-// semanticJobTarget refuses a job left behind by a schema that no longer
-// declares its index. Retrying cannot make the index reappear, so the attempt
-// budget is not spent on it.
+// semanticJobTarget retires jobs from an absent or replaced projection.
+// Startup recovers durable pending work under the current projection's key,
+// including after upgrades from unqualified payloads.
 func (app *App[P, A]) semanticJobTarget(payload semanticJob) error {
 	for _, reference := range app.semantic.IndexRefs() {
-		if string(reference.Model) == payload.Model && reference.Name == payload.Index {
+		if payload.Projection != "" && semanticJobFor(reference) == payload {
 			return nil
 		}
 	}
-	return queue.Terminal(queue.Fail(queue.CodePayloadInvalid, "semantic index is absent"))
+	return queue.Terminal(queue.Fail(queue.CodePayloadInvalid, "semantic job projection is no longer active"))
 }
 
 // startSemanticJobs refuses an application that declares a semantic index
@@ -779,7 +784,7 @@ func (app *App[P, A]) startSemanticJobs(ctx context.Context) error {
 		needsDrain[reference] = true
 	}
 	for _, reference := range references {
-		payload := semanticJob{Model: string(reference.Model), Index: reference.Name}
+		payload := semanticJobFor(reference)
 		if needsDrain[reference] {
 			if _, err := app.enqueueSemanticJob(ctx, nil, app.semanticDrain, payload, semanticJobKey(semanticDrainJobType, payload)); err != nil {
 				return err
@@ -806,7 +811,7 @@ func (app *App[P, A]) enqueueSemanticDrains(ctx context.Context, executor queuep
 		if reference.Model != identity {
 			continue
 		}
-		payload := semanticJob{Model: string(reference.Model), Index: reference.Name}
+		payload := semanticJobFor(reference)
 		base := semanticJobKey(semanticDrainJobType, payload)
 		stored, err := app.enqueueSemanticJob(ctx, executor, app.semanticDrain, payload, base)
 		if err != nil {

@@ -126,8 +126,9 @@ const (
 // scheduling work against an index without exposing the embedding provider or
 // the physical storage behind it.
 type IndexRef struct {
-	Model ir.ModelID
-	Name  string
+	Model      ir.ModelID
+	Name       string
+	Projection string
 }
 
 func (manager *Manager) IndexFields(model ir.ModelID, name string) ([]ir.FieldID, bool) {
@@ -147,7 +148,7 @@ func (manager *Manager) IndexRefs() []IndexRef {
 	}
 	result := make([]IndexRef, 0, len(manager.indexes))
 	for _, index := range manager.indexes {
-		result = append(result, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name})
+		result = append(result, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name, Projection: index.projection})
 	}
 	return result
 }
@@ -172,7 +173,7 @@ func (manager *Manager) RecoverPending(ctx context.Context) ([]IndexRef, error) 
 			return nil, fmt.Errorf("P9_SEMANTIC_REFRESH: pending work check failed")
 		}
 		if exists {
-			pending = append(pending, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name})
+			pending = append(pending, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name, Projection: index.projection})
 		}
 	}
 	return pending, nil
@@ -2073,81 +2074,31 @@ func (manager *Manager) storeBatch(ctx context.Context, index Index, fingerprint
 }
 
 func (manager *Manager) storeChunk(ctx context.Context, transaction *sqlx.Tx, index Index, fingerprint string, records []sourceRecord, vectors []embedding.Vector) error {
-	columns := []string{"record_key", "source_hash", "space_fingerprint", "status", "attempt_count", "error_code", "updated_at"}
-	assignments := []string{"source_hash=excluded.source_hash", "space_fingerprint=excluded.space_fingerprint", "status='ready'", "error_code=NULL", "updated_at=excluded.updated_at"}
-	if manager.tracksStrikes(index) {
-		assignments = append(assignments, "ambiguous_strikes=0")
-	}
-	for _, column := range index.Descriptor.Identity {
-		name := manager.quote(column.Name)
-		columns = append(columns, name)
-		assignments = append(assignments, name+"=excluded."+name)
-	}
-	state := manager.hidden(index, "_state")
-	attempt := manager.quote("attempt_count") + "+1"
-	guardTarget := manager.quote("updated_at")
-	if manager.provider == ir.PostgreSQL {
-		attempt = state + "." + manager.quote("attempt_count") + "+1"
-		guardTarget = state + "." + manager.quote("updated_at")
-	}
-	assignments = append(assignments, "attempt_count="+attempt)
-	arguments := make([]any, 0, len(records)*(len(index.Descriptor.Identity)+6))
-	tuples := make([]string, 0, len(records))
-	now := time.Now().UTC().UnixMicro()
+	observed := make([]sourceRecord, 0, len(records))
+	unobserved := make([]sourceRecord, 0, len(records))
 	for _, record := range records {
 		if len(record.identity) != len(index.Descriptor.Identity) {
 			return fmt.Errorf("P9_SEMANTIC_REFRESH: identity width does not match the shadow contract")
 		}
-		row := make([]string, 0, len(index.Descriptor.Identity)+7)
-		for _, value := range []any{record.key, record.hash[:], fingerprint} {
-			arguments = append(arguments, value)
-			row = append(row, manager.placeholder(len(arguments)))
+		if record.updatedAt == semanticUnobserved {
+			unobserved = append(unobserved, record)
+		} else {
+			observed = append(observed, record)
 		}
-		row = append(row, "'ready'", "1", "NULL")
-		arguments = append(arguments, now)
-		row = append(row, manager.placeholder(len(arguments)))
-		for _, value := range record.identity {
-			arguments = append(arguments, value)
-			row = append(row, manager.placeholder(len(arguments)))
-		}
-		tuples = append(tuples, "("+strings.Join(row, ",")+")")
-	}
-	guard := make([]string, 0, len(records)*2+1)
-	guard = append(guard, "CASE excluded."+manager.quote("record_key"))
-	for _, record := range records {
-		arguments = append(arguments, record.key)
-		key := manager.placeholder(len(arguments))
-		arguments = append(arguments, record.updatedAt)
-		observed := manager.placeholder(len(arguments))
-		if manager.provider == ir.PostgreSQL {
-			observed += "::bigint"
-		}
-		guard = append(guard, "WHEN "+key+" THEN "+observed)
-	}
-	guard = append(guard, "END")
-	statement := "INSERT INTO " + state + " (" + strings.Join(columns, ",") + ") VALUES " + strings.Join(tuples, ",") +
-		" ON CONFLICT(" + manager.quote("record_key") + ") DO UPDATE SET " + strings.Join(assignments, ",") +
-		" WHERE " + guardTarget + "=" + strings.Join(guard, " ") + " RETURNING " + manager.quote("record_key")
-	observeexec.RecordStatement(ctx)
-	rows, err := transaction.QueryxContext(ctx, statement, arguments...)
-	if err != nil {
-		return err
 	}
 	accepted := make(map[string]struct{}, len(records))
-	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
-			_ = rows.Close()
+	now := time.Now().UTC().UnixMicro()
+	if len(observed) != 0 {
+		statement, arguments := manager.updateObservedState(index, fingerprint, now, observed)
+		if err := collectStoredKeys(ctx, transaction, accepted, statement, arguments); err != nil {
 			return err
 		}
-		accepted[key] = struct{}{}
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	if err := rows.Close(); err != nil {
-		return err
+	if len(unobserved) != 0 {
+		statement, arguments := manager.insertUnobservedState(index, fingerprint, now, unobserved)
+		if err := collectStoredKeys(ctx, transaction, accepted, statement, arguments); err != nil {
+			return err
+		}
 	}
 	keys := make([]string, 0, len(accepted))
 	values := make([]any, 0, len(accepted)*2)
@@ -2174,8 +2125,77 @@ func (manager *Manager) storeChunk(ctx context.Context, transaction *sqlx.Tx, in
 	}
 	vectorTable := manager.hidden(index, "_vec")
 	observeexec.RecordStatement(ctx)
-	_, err = transaction.ExecContext(ctx, "INSERT INTO "+vectorTable+" (record_key,embedding) VALUES "+strings.Join(vectorTuples, ",")+" ON CONFLICT(record_key) DO UPDATE SET embedding=excluded.embedding", values...)
+	_, err := transaction.ExecContext(ctx, "INSERT INTO "+vectorTable+" (record_key,embedding) VALUES "+strings.Join(vectorTuples, ",")+" ON CONFLICT(record_key) DO UPDATE SET embedding=excluded.embedding", values...)
 	return err
+}
+
+// Previously observed state can only be updated. An upsert could recreate it
+// after retirement, deletion or a physical rebuild removed the original row.
+func (manager *Manager) updateObservedState(index Index, fingerprint string, now int64, records []sourceRecord) (string, []any) {
+	state := manager.hidden(index, "_state")
+	arguments := make([]any, 0, len(records)*3+2)
+	tuples := make([]string, 0, len(records))
+	for _, record := range records {
+		first := len(arguments) + 1
+		arguments = append(arguments, record.key, record.hash[:], record.updatedAt)
+		key, hash, observed := manager.placeholder(first), manager.placeholder(first+1), manager.placeholder(first+2)
+		if manager.provider == ir.PostgreSQL {
+			key += "::text"
+			hash += "::bytea"
+			observed += "::bigint"
+		}
+		tuples = append(tuples, "("+key+","+hash+","+observed+")")
+	}
+	arguments = append(arguments, fingerprint, now)
+	statement := "WITH incoming(matched_key,new_hash,observed_at) AS (VALUES " + strings.Join(tuples, ",") + ") UPDATE " + state +
+		" AS stored SET source_hash=incoming.new_hash,space_fingerprint=" + manager.placeholder(len(arguments)-1) +
+		",status='ready',attempt_count=stored.attempt_count+1,error_code=NULL,updated_at=" + manager.placeholder(len(arguments))
+	if manager.tracksStrikes(index) {
+		statement += ",ambiguous_strikes=0"
+	}
+	return statement + " FROM incoming WHERE stored.record_key=incoming.matched_key AND stored.updated_at=incoming.observed_at RETURNING record_key", arguments
+}
+
+func (manager *Manager) insertUnobservedState(index Index, fingerprint string, now int64, records []sourceRecord) (string, []any) {
+	columns := []string{"record_key", "source_hash", "space_fingerprint", "status", "attempt_count", "error_code", "updated_at"}
+	for _, column := range index.Descriptor.Identity {
+		columns = append(columns, manager.quote(column.Name))
+	}
+	var arguments []any
+	bind := func(value any) string {
+		arguments = append(arguments, value)
+		return manager.placeholder(len(arguments))
+	}
+	tuples := make([]string, 0, len(records))
+	for _, record := range records {
+		row := []string{bind(record.key), bind(record.hash[:]), bind(fingerprint), "'ready'", "1", "NULL", bind(now)}
+		for _, value := range record.identity {
+			row = append(row, bind(value))
+		}
+		tuples = append(tuples, "("+strings.Join(row, ",")+")")
+	}
+	return "INSERT INTO " + manager.hidden(index, "_state") + " (" + strings.Join(columns, ",") + ") VALUES " + strings.Join(tuples, ",") +
+		" ON CONFLICT(record_key) DO NOTHING RETURNING record_key", arguments
+}
+
+func collectStoredKeys(ctx context.Context, transaction *sqlx.Tx, accepted map[string]struct{}, statement string, arguments []any) error {
+	observeexec.RecordStatement(ctx)
+	rows, err := transaction.QueryxContext(ctx, statement, arguments...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return err
+		}
+		accepted[key] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return rows.Close()
 }
 
 func (manager *Manager) deleteRecords(ctx context.Context, index Index, records []observedRecord) error {
