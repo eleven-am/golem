@@ -152,6 +152,45 @@ func TestKernelModeRunsNoGQLGenAndEmitsNoGraphQLArtifacts(t *testing.T) {
 	}
 }
 
+func TestKernelModeBuildsWithOnlyExplicitMCPExposure(t *testing.T) {
+	fixture := newKernelModeFixture(t)
+	source := strings.Replace(kernelModeSchema, "DECLARATION", "golem.WithoutGraphQL(schema)", 1)
+	source = strings.Replace(source, "golem.GraphQL[Note](golem.GraphQLHookOwned(Notes.Owner))",
+		"golem.Expose[Note](golem.MCP(golem.MCPOperations(golem.MCPFindOne, golem.MCPCreate)))", 1)
+	source, _, _ = strings.Cut(source, "func DefineGraphQL")
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
+
+	cache := &graphqlcodegen.ExecutableCache{}
+	request := fixture.request(cache)
+	analysis, err := Analyze(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.compiled.MCPModels) != 1 || len(analysis.compiled.MCPModels[0].Operations) != 2 {
+		t.Fatalf("normalized MCP model operations = %#v", analysis.compiled.MCPModels)
+	}
+	result, err := analysis.Build(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.GraphQLSchema != nil || cache.Generations() != 0 ||
+		len(result.Compilation.Contract.Models) != 1 || result.Compilation.Contract.Models[0].Exposed {
+		t.Fatalf("all-MCP build published a public GraphQL surface: %#v", result.Compilation.Contract.Models)
+	}
+	registryGenerated := false
+	for _, artifact := range result.Prospective.Artifacts {
+		switch artifact.Kind {
+		case manifest.ArtifactGraphQLGo, manifest.ArtifactGraphQLSDL, manifest.ArtifactClientTS:
+			t.Fatalf("all-MCP kernel emitted GraphQL artifact %s", artifact.Path)
+		case manifest.ArtifactRegistryGo:
+			registryGenerated = true
+		}
+	}
+	if !registryGenerated {
+		t.Fatal("all-MCP kernel did not generate the Go registry")
+	}
+}
+
 func TestKernelArtifactsAreByteIdenticalAcrossModesWithAFixedDigest(t *testing.T) {
 	fixture := newKernelModeFixture(t)
 	ctx := context.Background()

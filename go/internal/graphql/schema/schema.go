@@ -637,8 +637,8 @@ func renderRoots(views []modelView, compilation ir.CompilationIR) (string, strin
 			enabled[operation] = true
 		}
 		name, roots, limit := view.contract.GraphQLName, view.contract.Roots, view.contract.Limits.DefaultTake()
-		hasCreate, hasUpdate, hasUpdateMany := modelInputCapabilities(view.model, view.contract, view.relations)
-		if (enabled[ir.OperationCreate] || enabled[ir.OperationUpsert]) && !hasCreate {
+		unavailable := unavailableMutationOperations(view.model, view.contract, view.relations)
+		if (enabled[ir.OperationCreate] || enabled[ir.OperationUpsert]) && unavailable[ir.OperationCreate] != "" {
 			return "", "", "", fmt.Errorf("P8_GRAPHQL_HOOK_OWNED_EMPTY_CREATE: model %s enables create or upsert but its GraphQL create input has no client-owned fields", name)
 		}
 		if enabled[ir.OperationFindOne] {
@@ -661,12 +661,12 @@ func renderRoots(views []modelView, compilation ir.CompilationIR) (string, strin
 			fmt.Fprintf(&query, "  %s(by: [%sRelationGroupField!]!, where: %sWhereInput, having: %sRelationGroupHavingInput, orderBy: [%sRelationGroupOrderByInput!], skip: Int, take: Int): [%sRelationGroup!]!\n", roots.RelationGroupBy, name, name, name, name, name)
 			queryCount++
 		}
-		if enabled[ir.OperationCreate] && hasCreate {
+		if enabled[ir.OperationCreate] && unavailable[ir.OperationCreate] == "" {
 			fmt.Fprintf(&mutation, "  %s(data: %sCreateInput!): %s!\n", roots.Create, name, name)
 			mutationCount++
 		}
 		versioned := view.model.OptimisticConcurrency != nil
-		if enabled[ir.OperationUpdate] && hasUpdate {
+		if enabled[ir.OperationUpdate] && unavailable[ir.OperationUpdate] == "" {
 			if versioned {
 				fmt.Fprintf(&mutation, "  %s(where: %sWhereUniqueInput!, expectedVersion: BigInt!, data: %sUpdateInput!): %s!\n", roots.Update, name, name, name)
 			} else {
@@ -674,7 +674,7 @@ func renderRoots(views []modelView, compilation ir.CompilationIR) (string, strin
 			}
 			mutationCount++
 		}
-		if enabled[ir.OperationUpsert] && hasCreate && hasUpdate {
+		if enabled[ir.OperationUpsert] && unavailable[ir.OperationUpsert] == "" {
 			if versioned {
 				fmt.Fprintf(&mutation, "  %s(where: %sWhereUniqueInput!, expectation: %sConcurrencyExpectationInput!, create: %sCreateInput!, update: %sUpdateInput!): %s!\n", roots.Upsert, name, name, name, name, name)
 			} else {
@@ -690,11 +690,11 @@ func renderRoots(views []modelView, compilation ir.CompilationIR) (string, strin
 			}
 			mutationCount++
 		}
-		if !versioned && enabled[ir.OperationUpdateMany] && hasUpdateMany {
+		if enabled[ir.OperationUpdateMany] && unavailable[ir.OperationUpdateMany] == "" {
 			fmt.Fprintf(&mutation, "  %s(where: %sWhereInput!, data: %sUpdateManyInput!): BatchPayload!\n", roots.UpdateMany, name, name)
 			mutationCount++
 		}
-		if !versioned && enabled[ir.OperationDeleteMany] {
+		if enabled[ir.OperationDeleteMany] && unavailable[ir.OperationDeleteMany] == "" {
 			fmt.Fprintf(&mutation, "  %s(where: %sWhereInput!): BatchPayload!\n", roots.DeleteMany, name)
 			mutationCount++
 		}

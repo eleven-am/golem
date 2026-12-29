@@ -53,11 +53,12 @@ type RelationOptionDeclaration struct {
 	Span          ir.SourceSpan
 }
 
-// ModelMCPExposure holds the normalized model selection for a future MCP
-// catalog. It stays outside the persisted model and the public contract.
+// ModelMCPExposure records an MCP selection before model and GraphQL input
+// capabilities have been resolved.
 type ModelMCPExposure struct {
 	ModelID    ir.ModelID
 	Operations []ir.Operation
+	Explicit   bool
 	Span       ir.SourceSpan
 }
 

@@ -81,7 +81,7 @@ func (in *interpreter) evalExpose(call *ast.CallExpr) {
 		}
 	}
 	slices.Sort(operations)
-	in.mcpExposure = &ModelMCPExposure{ModelID: in.model.ID, Operations: operations, Span: in.span(mcp)}
+	in.mcpExposure = &ModelMCPExposure{ModelID: in.model.ID, Operations: operations, Explicit: explicit, Span: in.span(mcp)}
 }
 
 func (in *interpreter) evalMCPOperations(mcp *ast.CallExpr) ([]ir.Operation, bool) {

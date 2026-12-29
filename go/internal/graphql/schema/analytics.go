@@ -29,27 +29,14 @@ func renderAnalyticsModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, 
 	if !enabled[ir.OperationAggregate] && !enabled[ir.OperationGroupBy] && !enabled[ir.OperationRelationGroupBy] {
 		return nil, nil
 	}
-	if view.contract.Aggregation == nil || !view.contract.Aggregation.Enabled {
-		return nil, fmt.Errorf("model %s enables GraphQL analytics without an analytics contract", view.contract.GraphQLName)
-	}
-
-	dimensions, err := localAnalyticsFields(view, view.contract.Aggregation.Dimensions, view.contract.Aggregation.DimensionsExplicit)
+	dimensions, measures, relationDimensions, err := analyticsInputFields(view, models, contracts, false)
 	if err != nil {
 		return nil, err
 	}
-	measures, err := localAnalyticsFields(view, view.contract.Aggregation.Measures, view.contract.Aggregation.MeasuresExplicit)
-	if err != nil {
-		return nil, err
-	}
-	relationDimensions, err := relationAnalyticsFields(view, models, contracts)
-	if err != nil {
-		return nil, err
-	}
-	if enabled[ir.OperationGroupBy] && len(dimensions) == 0 {
-		return nil, fmt.Errorf("model %s groupBy has no configured dimensions", view.contract.GraphQLName)
-	}
-	if enabled[ir.OperationRelationGroupBy] && len(relationDimensions) == 0 {
-		return nil, fmt.Errorf("model %s relationGroupBy has no configured relation dimensions", view.contract.GraphQLName)
+	for _, operation := range []ir.Operation{ir.OperationGroupBy, ir.OperationRelationGroupBy} {
+		if reason := unavailableAnalyticsOperation(operation, dimensions, relationDimensions); enabled[operation] && reason != "" {
+			return nil, fmt.Errorf("model %s %s %s", view.contract.GraphQLName, operation, reason)
+		}
 	}
 
 	name := view.contract.GraphQLName
@@ -98,6 +85,34 @@ func renderAnalyticsModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, 
 	return sections, nil
 }
 
+func analyticsInputFields(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, allowPrivate bool) (dimensions, measures, relationDimensions []analyticsField, err error) {
+	aggregation := view.contract.Aggregation
+	if aggregation == nil || !aggregation.Enabled {
+		return nil, nil, nil, fmt.Errorf("model %s enables GraphQL analytics without an analytics contract", view.contract.GraphQLName)
+	}
+	dimensions, err = localAnalyticsFields(view, aggregation.Dimensions, aggregation.DimensionsExplicit)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	measures, err = localAnalyticsFields(view, aggregation.Measures, aggregation.MeasuresExplicit)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	relationDimensions, err = relationAnalyticsFields(view, models, contracts, allowPrivate)
+	return dimensions, measures, relationDimensions, err
+}
+
+func unavailableAnalyticsOperation(operation ir.Operation, dimensions, relationDimensions []analyticsField) string {
+	switch {
+	case operation == ir.OperationGroupBy && len(dimensions) == 0:
+		return "has no configured dimensions"
+	case operation == ir.OperationRelationGroupBy && len(relationDimensions) == 0:
+		return "has no configured relation dimensions"
+	default:
+		return ""
+	}
+}
+
 func localAnalyticsFields(view modelView, allow []ir.FieldID, explicit bool) ([]analyticsField, error) {
 	allowed := map[ir.FieldID]bool{}
 	for _, id := range allow {
@@ -122,7 +137,7 @@ func localAnalyticsFields(view modelView, allow []ir.FieldID, explicit bool) ([]
 	return result, nil
 }
 
-func relationAnalyticsFields(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR) ([]analyticsField, error) {
+func relationAnalyticsFields(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, allowPrivate bool) ([]analyticsField, error) {
 	var result []analyticsField
 	reserved := map[string]bool{}
 	for _, contract := range view.fields {
@@ -149,7 +164,7 @@ func relationAnalyticsFields(view modelView, models map[ir.ModelID]ir.ModelDeclI
 		}
 		model, modelOK := models[current]
 		contract, contractOK := contracts[current]
-		if !modelOK || !contractOK || !contract.Exposed {
+		if !modelOK || !contractOK || (!allowPrivate && !contract.Exposed) {
 			return nil, fmt.Errorf("model %s relation dimension %s has no terminal model", view.contract.GraphQLName, configured.Name)
 		}
 		field := fieldByID(model, configured.TerminalField)

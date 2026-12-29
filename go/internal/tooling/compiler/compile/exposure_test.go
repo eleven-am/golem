@@ -109,6 +109,72 @@ func (Related) GolemModel() golem.ModelSpec[Related] {
 	t.Fatal("Note MCP exposure was lost")
 }
 
+func TestMCPInheritsOnlyAvailablePublicOperations(t *testing.T) {
+	config := modelExposureFixture(t, `
+func (Note) GolemModel() golem.ModelSpec[Note] {
+	return golem.DefineModel(golem.Expose[Note](
+		golem.GraphQLOperations(golem.GraphQLFindOne, golem.GraphQLCreate, golem.GraphQLUpdate, golem.GraphQLUpsert, golem.GraphQLUpdateMany),
+		golem.MCP(),
+	))
+}
+
+func (Versioned) GolemModel() golem.ModelSpec[Versioned] {
+	return golem.DefineModel(golem.OptimisticConcurrency(Versioneds.Token), golem.Expose[Versioned](
+		golem.GraphQLOperations(golem.GraphQLFindMany, golem.GraphQLUpdateMany, golem.GraphQLDeleteMany),
+		golem.MCP(),
+	))
+}
+`, "Versioned")
+	replaceExposureFixtureSource(t, config.Dir, "ID int64 `db:\"id\" golem:\"pk\"`", "ID int64 `db:\"id\" golem:\"pk;immutable\"`")
+	replaceExposureFixtureSource(t, config.Dir, "model;table=versioneds\"`\n\tID int64 `db:\"id\" golem:\"pk\"`", "model;table=versioneds\"`\n\tID int64 `db:\"id\" golem:\"pk\"`\n\tToken int64 `db:\"token\"`")
+	result := requireExposureCompilation(t, config)
+	mcp := make(map[ir.ModelID][]ir.Operation)
+	for _, model := range result.MCPModels {
+		mcp[model.ModelID] = model.Operations
+	}
+	expected := map[string][]ir.Operation{
+		"Note":      {ir.OperationCreate, ir.OperationFindOne},
+		"Versioned": {ir.OperationFindMany},
+	}
+	for _, contract := range result.Compilation.Contract.Models {
+		if got, want := mcp[contract.ModelID], expected[contract.GraphQLName]; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s inherited %v, want %v", contract.GraphQLName, got, want)
+		}
+	}
+	schema, err := graphqlschema.Build(*result.Compilation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"updateNote(", "upsertNote(", "updateManyNotes(", "updateManyVersioneds(", "deleteManyVersioneds("} {
+		if strings.Contains(schema.SDL, name) {
+			t.Errorf("public SDL exposes unavailable operation %s", name)
+		}
+	}
+}
+
+func TestMCPExplicitOperationsRejectUnavailableShapes(t *testing.T) {
+	config := modelExposureFixture(t, `
+func (Note) GolemModel() golem.ModelSpec[Note] {
+	return golem.DefineModel(golem.Expose[Note](golem.MCP(golem.MCPOperations(
+		golem.MCPAggregate, golem.MCPUpdate,
+	))))
+}
+`)
+	replaceExposureFixtureSource(t, config.Dir, "ID int64 `db:\"id\" golem:\"pk\"`", "ID int64 `db:\"id\" golem:\"pk;immutable\"`")
+	result := Compile(context.Background(), config)
+	messages := make([]string, 0, len(result.Diagnostics))
+	for _, diagnostic := range result.Diagnostics {
+		if diagnostic.Code != "P14_MCP_OPERATION_UNAVAILABLE" || diagnostic.Primary.StartLine == 0 {
+			t.Fatalf("unexpected or unlocated diagnostic: %#v", diagnostic)
+		}
+		messages = append(messages, diagnostic.Message)
+	}
+	want := []string{"model Note operation aggregate requires Analytics", "model Note operation update has no client-writable update fields"}
+	if result.Compilation != nil || len(result.MCPModels) != 0 || !reflect.DeepEqual(messages, want) {
+		t.Fatalf("unavailable operation diagnostics = %#v", result.Diagnostics)
+	}
+}
+
 func TestModelExposureRejectsConflictingDeclarations(t *testing.T) {
 	config := modelExposureFixture(t, `
 func (Note) GolemModel() golem.ModelSpec[Note] {
