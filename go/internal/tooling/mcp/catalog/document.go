@@ -87,12 +87,13 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	}
 	encoder := schemaEncoder{
 		schema: schema, listBounds: listBounds, listDimensions: listDimensions, requireBounds: requireBounds,
-		definitions:          make(map[string]JSONSchema),
-		variableDescriptions: make(map[string]string),
+		requireSingleMutationRoot: requireBounds && operation.Operation == ast.Mutation,
+		definitions:               make(map[string]JSONSchema),
+		variableDescriptions:      make(map[string]string),
 	}
 	output, err := encoder.selection(root.Name, "data", []selectionBranch{{selections: operation.SelectionSet}}, 0)
 	if err != nil {
-		return DocumentTool{}, err
+		return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: %w", operation.Name, document.SourceName, err)
 	}
 	input, err := encoder.variables(operation.VariableDefinitions)
 	if err != nil {

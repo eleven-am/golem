@@ -9,13 +9,14 @@ import (
 )
 
 type schemaEncoder struct {
-	schema               *ast.Schema
-	listBounds           map[string]int
-	listDimensions       map[string][]int
-	requireBounds        bool
-	definitions          map[string]JSONSchema
-	variableDescriptions map[string]string
-	selections           int
+	schema                    *ast.Schema
+	listBounds                map[string]int
+	listDimensions            map[string][]int
+	requireBounds             bool
+	requireSingleMutationRoot bool
+	definitions               map[string]JSONSchema
+	variableDescriptions      map[string]string
+	selections                int
 }
 
 func object(properties map[string]JSONSchema, required []string) JSONSchema {

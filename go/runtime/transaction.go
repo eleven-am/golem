@@ -55,6 +55,9 @@ func CallerTransaction[P, A any](ctx context.Context, caller *Caller[P, A], call
 	if caller == nil || caller.app == nil || caller.policies == nil || caller.execution == 0 {
 		return fmt.Errorf("P4_RUNTIME_TRANSACTION: caller execution is unavailable")
 	}
+	if caller.executor != nil && caller.executor.holdResolverGrants {
+		return fmt.Errorf("P4_RUNTIME_TRANSACTION: adapter caller cannot open an independent transaction")
+	}
 	if ctx == nil || callback == nil {
 		return fmt.Errorf("P4_RUNTIME_TRANSACTION: context and callback are required")
 	}
@@ -65,7 +68,35 @@ func CallerTransaction[P, A any](ctx context.Context, caller *Caller[P, A], call
 	return retryConflicts(ctx, attempts, jitteredRetryBackoff, func() error { return callerTransactionAttempt(ctx, caller, callback, isolation) })
 }
 
-func callerTransactionAttempt[P, A any](ctx context.Context, caller *Caller[P, A], callback func(*CallerTx[P, A]) error, isolation golem.IsolationLevel) (err error) {
+// WithCallerMutationTransaction runs one generated mutation adapter attempt.
+// The supplied transaction, caller, and context are valid only in callback.
+func WithCallerMutationTransaction[P, A any](ctx context.Context, caller *Caller[P, A], callback func(context.Context, *CallerTx[P, A], *Caller[P, A]) error) error {
+	if caller == nil || caller.app == nil || caller.policies == nil || caller.execution == 0 ||
+		caller.executor == nil || caller.executor.scoped {
+		return fmt.Errorf("P4_RUNTIME_TRANSACTION: standalone caller execution is unavailable")
+	}
+	if ctx == nil || callback == nil {
+		return fmt.Errorf("P4_RUNTIME_TRANSACTION: context and callback are required")
+	}
+	isolation := mutationTransactionDefaultIsolation(caller.app.provider, caller.app.registry)
+	return callerTransactionAttemptWithContext(ctx, caller, func(ctx context.Context, tx *CallerTx[P, A]) error {
+		tx.caller.executor.holdResolverGrants = true
+		ctx, finish, err := tx.caller.executor.beginCall(ctx)
+		if err != nil {
+			return err
+		}
+		defer finish()
+		return callback(CallerOperationContext(ctx, tx.caller), tx, tx.caller)
+	}, isolation)
+}
+
+func callerTransactionAttempt[P, A any](ctx context.Context, caller *Caller[P, A], callback func(*CallerTx[P, A]) error, isolation golem.IsolationLevel) error {
+	return callerTransactionAttemptWithContext(ctx, caller, func(_ context.Context, tx *CallerTx[P, A]) error {
+		return callback(tx)
+	}, isolation)
+}
+
+func callerTransactionAttemptWithContext[P, A any](ctx context.Context, caller *Caller[P, A], callback func(context.Context, *CallerTx[P, A]) error, isolation golem.IsolationLevel) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -95,9 +126,10 @@ func callerTransactionAttempt[P, A any](ctx context.Context, caller *Caller[P, A
 		execution: caller.execution,
 		executor:  binding,
 		auditID:   caller.auditID,
+		principal: caller.principal,
 	}
 	capability := &CallerTx[P, A]{caller: transactionCaller}
-	return finishTransaction(ctx, transaction, binding, func() error { return callback(capability) })
+	return finishTransaction(ctx, transaction, binding, func() error { return callback(ctx, capability) })
 }
 
 // SystemTransaction owns the outer transaction around one generated system

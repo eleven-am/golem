@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/eleven-am/golem/go/golem"
+	policyruntime "github.com/eleven-am/golem/go/internal/policy/runtime"
 	"github.com/eleven-am/golem/go/observe"
 )
 
@@ -66,19 +67,31 @@ func runCallerOperation[P, A, R any](ctx context.Context, caller *Caller[P, A], 
 	}
 	ctx = CallerOperationContext(ctx, caller)
 	ctx, observation := beginExecutionObservation(ctx, caller.app, caller.executor, golem.ModelID{}, observe.KindMutation, observe.OperationMutationCustom)
-	policies, release := caller.policies.Within(operation)
+	var policies *policyruntime.Set
+	var finishPolicy func()
+	if caller.executor != nil && caller.executor.holdResolverGrants {
+		if err := caller.executor.requireAdmitted(ctx); err != nil {
+			finishObservation(observation, err)
+			return zero, err
+		}
+		held, hide, release := caller.policies.WithinTransaction(operation)
+		policies, finishPolicy = held, hide
+		caller.executor.releaseAfterTransaction(release)
+	} else {
+		policies, finishPolicy = caller.policies.Within(operation)
+	}
 	scoped := *caller
 	scoped.policies = policies
 	finished := false
 	defer func() {
 		if !finished {
-			release()
+			finishPolicy()
 			finishObservation(observation, errCustomOperationPanicked)
 		}
 	}()
 	result, err := run(ctx, &scoped)
 	finished = true
-	release()
+	finishPolicy()
 	finishObservation(observation, err)
 	return result, err
 }

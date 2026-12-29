@@ -156,6 +156,18 @@ func (executor *generatedExecutor[P]) Execute(ctx context.Context, principal P, 
 	if err != nil || caller == nil {
 		return Response{Errors: []Error{PresentError(ctx, errOr(err, "caller execution is unavailable"), nil, executor.report)}}
 	}
+	if write, ok := ctx.Value(mcpWriteContextKey{}).(*mcpWriteDispatch); ok && write != nil && operation.Definition.Operation == "mutation" {
+		if len(compiled.Order) != 1 {
+			return Response{Errors: []Error{publicError("BAD_USER_INPUT", "MCP write requires one mutation root")}}
+		}
+		return write.execute(ctx, caller, operation, func(ctx context.Context, scoped CallerExecution) Response {
+			return executor.executeCaller(ctx, scoped, operation, compiled)
+		})
+	}
+	return executor.executeCaller(ctx, caller, operation, compiled)
+}
+
+func (executor *generatedExecutor[P]) executeCaller(ctx context.Context, caller CallerExecution, operation Operation, compiled graphqloperation.Result) Response {
 	computed, err := newComputedExecution(executor.compilation, executor.computed, executor.maxComputedBatch)
 	if err != nil {
 		return Response{Errors: []Error{PresentError(ctx, err, nil, executor.report)}}

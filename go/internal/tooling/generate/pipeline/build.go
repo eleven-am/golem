@@ -174,7 +174,7 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 		return Result{}, fmt.Errorf("compile MCP catalog: %w", err)
 	}
 	emit := func(digest string) ([]manifest.Artifact, error) {
-		artifacts, err := emitArtifacts(compiled, request, compilation, analysis.entries, providers, migrationDocuments, modelFingerprint, contractFingerprint, digest, generatorVersion, templateABI, analysis.graphqlSchema)
+		artifacts, err := emitArtifacts(compiled, request, compilation, analysis.entries, providers, migrationDocuments, modelFingerprint, contractFingerprint, digest, generatorVersion, templateABI, analysis.graphqlSchema, len(mcpArtifacts) != 0)
 		if err != nil {
 			return nil, err
 		}
@@ -412,7 +412,7 @@ func normalizedProviderManifest(provider physical.ProviderManifest, namespace ph
 	return schema.Provider, nil
 }
 
-func emitArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, entries []bindings.Entry, providers []ProviderResult, migrationDocuments map[ir.Provider]reviewedMigrationDocument, modelFingerprint, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string, graphqlSchema *graphqlschema.Document) ([]manifest.Artifact, error) {
+func emitArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, entries []bindings.Entry, providers []ProviderResult, migrationDocuments map[ir.Provider]reviewedMigrationDocument, modelFingerprint, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string, graphqlSchema *graphqlschema.Document, mcp bool) ([]manifest.Artifact, error) {
 	stamp := &modelcodegen.FinalStamp{GenerationDigest: digest, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI}
 	models, err := modelcodegen.Emit(modelcodegen.Request{Compilation: compilation, Packages: compiled.Packages, GolemImportPath: request.GolemImportPath, FinalStamp: stamp})
 	if err != nil {
@@ -431,9 +431,15 @@ func emitArtifacts(compiled compile.Result, request Request, compilation ir.Comp
 	for index, provider := range providers {
 		providerInputs[index] = registry.ProviderInput{Schema: provider.Schema, Fingerprint: provider.Fingerprint, SystemFingerprint: provider.SystemFingerprint, MigrationManifest: migrationDocuments[provider.Provider.Provider].manifest, MigrationModel: migrationDocuments[provider.Provider.Provider].modelSnapshot}
 	}
+	var mcpMutations []ir.CustomOperationContractIR
+	for _, tool := range compiled.MCPCustom {
+		if tool.Operation.Operation == ir.CustomOperationMutation {
+			mcpMutations = append(mcpMutations, tool.Operation)
+		}
+	}
 	application, err := registry.Emit(registry.Request{
 		AppPackage: request.AppPackage, ModelPackages: modelPackages, Actor: compilation.Model.Schema.Actor,
-		GolemImportPath: request.GolemImportPath, GenerationDigest: digest, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI,
+		GolemImportPath: request.GolemImportPath, GenerationDigest: digest, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI, MCP: mcp, MCPMutations: mcpMutations,
 		Schema: registry.SchemaInput{Model: compilation.Model, Contract: compilation.Contract, ModelFingerprint: modelFingerprint, ContractFingerprint: contractFingerprint, Providers: providerInputs},
 	})
 	if err != nil {

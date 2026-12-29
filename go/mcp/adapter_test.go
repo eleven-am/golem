@@ -141,7 +141,7 @@ func TestReadToolRejectsInvalidResultsAndRedactsErrors(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			backend := &testBackend{run: test.run}
-			tools, err := readCatalog(backend.MCPCatalog())
+			tools, err := readCatalog(backend.MCPCatalog(), nil)
 			if err != nil {
 				t.Fatal(err)
 			}

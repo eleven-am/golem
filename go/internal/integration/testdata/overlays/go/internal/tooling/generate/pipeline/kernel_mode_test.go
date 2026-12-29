@@ -272,7 +272,7 @@ func TestKernelArtifactsAreByteIdenticalAcrossModesWithAFixedDigest(t *testing.T
 	digest := strings.Repeat("ab", 32)
 	emit := func(analysis *Analysis) []manifest.Artifact {
 		t.Helper()
-		artifacts, err := emitArtifacts(analysis.compiled, analysis.request, analysis.compilation, analysis.entries, analysis.providers, graphqlDocuments, analysis.modelFingerprint, analysis.contractFingerprint, digest, analysis.generatorVersion, analysis.templateABI, analysis.graphqlSchema)
+		artifacts, err := emitArtifacts(analysis.compiled, analysis.request, analysis.compilation, analysis.entries, analysis.providers, graphqlDocuments, analysis.modelFingerprint, analysis.contractFingerprint, digest, analysis.generatorVersion, analysis.templateABI, analysis.graphqlSchema, false)
 		if err != nil {
 			t.Fatal(err)
 		}

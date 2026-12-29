@@ -2041,6 +2041,37 @@ the time of that request. Changes to rows used for ordering can cause rows
 to move between pages. Use a stable order for a traversal. A deleted or
 hidden cursor row follows the same behavior as an ordinary GraphQL list.
 
+<a id="application-mcp-write-tools"></a>
+
+#### MCP write tools
+
+The application enables write tools with transaction-scoped consent and
+receipt hooks and a registered source for each tool's idempotency key. Choose
+a field in the validated arguments or request metadata. A call that supplies
+different values in both locations is refused before consent is checked. Tool annotations describe the effect.
+The application decides whether the effect may run.
+
+Claim the key atomically within the caller's transaction. Bind the claim
+to the resolved caller, the operation and catalog digests, the target and
+the normalized arguments. The claim that owns a new write consumes consent
+inside that transaction. Concurrent requests for an existing key must read
+its receipt and check its scope before returning a status. Reusing the key
+for a different scope is a conflict.
+
+The receipt hook runs in the same transaction before commit, so a rollback
+also rolls back the claim and restores its consent. Store a receipt reference
+or affected keys instead of response data. A status tool can check the
+receipt under the caller's current permissions. The MCP response provides
+the known state, `denied`, `pending`, `committed` or `unknown`, with the
+receipt when available. If the result is unavailable after commit, look up
+the receipt. After an unknown outcome, use status lookup and keep the same
+key. An absent receipt alone does not establish that it is safe to repeat
+the write.
+
+An application action that saves a file or calls an external service can
+record a durable intent in the transaction and perform the external work
+after commit. The application owns that work, its idempotency and its status.
+
 <a id="application-nested-writes-from-graphql-clients"></a>
 
 #### Nested writes from GraphQL clients

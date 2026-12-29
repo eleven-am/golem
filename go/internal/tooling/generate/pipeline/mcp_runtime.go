@@ -3,11 +3,8 @@ package pipeline
 import (
 	"fmt"
 	"path/filepath"
-	"slices"
 
-	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/tooling/codegen/manifest"
-	"github.com/eleven-am/golem/go/internal/tooling/compiler/methods"
 	graphqlcodegen "github.com/eleven-am/golem/go/internal/tooling/graphql/codegen"
 )
 
@@ -25,13 +22,14 @@ func (analysis *Analysis) emitMCPArtifacts() ([]manifest.Artifact, error) {
 		GolemImportPath: analysis.request.GolemImportPath, Actor: analysis.compilation.Model.Schema.Actor, Catalog: built, PublicGraphQL: analysis.graphqlSchema != nil,
 	}
 	for _, tool := range built.Executables {
-		if tool.Operation != "query" {
-			continue
-		}
 		if tool.Private && req.Private == nil {
-			req.Private, err = analysis.privateMCPReads()
-			if err != nil {
-				return nil, err
+			exposure := analysis.mcpExposure
+			if exposure == nil {
+				return nil, fmt.Errorf("private MCP schema has no executable roots")
+			}
+			req.Private = &graphqlcodegen.MCPExecutionView{
+				SDL: exposure.schema.SDL, Compilation: exposure.compilation,
+				MutationModels: graphqlMutationModels(exposure.compilation),
 			}
 		} else if !tool.Private && req.Public == nil {
 			req.Public = &graphqlcodegen.MCPExecutionView{
@@ -50,30 +48,4 @@ func (analysis *Analysis) emitMCPArtifacts() ([]manifest.Artifact, error) {
 		return nil, err
 	}
 	return []manifest.Artifact{catalogArtifact, bridge}, nil
-}
-
-func (analysis *Analysis) privateMCPReads() (*graphqlcodegen.MCPExecutionView, error) {
-	source := analysis.compiled
-	source.MCPCustom = slices.DeleteFunc(slices.Clone(source.MCPCustom), func(tool methods.MCPCustomOperation) bool {
-		return tool.Operation.Operation != ir.CustomOperationQuery
-	})
-	source.MCPModels = slices.Clone(source.MCPModels)
-	for index := range source.MCPModels {
-		source.MCPModels[index].Operations = slices.DeleteFunc(slices.Clone(source.MCPModels[index].Operations), func(operation ir.Operation) bool {
-			switch operation {
-			case ir.OperationFindOne, ir.OperationFindMany, ir.OperationAggregate, ir.OperationGroupBy, ir.OperationRelationGroupBy:
-				return false
-			default:
-				return true
-			}
-		})
-	}
-	exposure, _, err := compileMCPExposure(source, analysis.compilation)
-	if err != nil {
-		return nil, err
-	}
-	if exposure == nil {
-		return nil, fmt.Errorf("private MCP read schema has no executable roots")
-	}
-	return &graphqlcodegen.MCPExecutionView{SDL: exposure.schema.SDL, Compilation: exposure.compilation}, nil
 }

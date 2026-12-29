@@ -41,6 +41,7 @@ type executionBinding struct {
 	commitMu            sync.Mutex
 	commitActions       []func()
 	operationWrites     *operationWriteLog
+	holdResolverGrants  bool
 	serving             atomic.Bool
 	calls               usageGate
 	locks               *rowlock.Ledger

@@ -23,22 +23,32 @@ type MCPFixedTool struct {
 	Page          *MCPPage
 }
 
-type mcpRead[P any] struct {
+type mcpOperation[P any] struct {
 	server  *Server[P]
 	request Request
 	page    *MCPPage
+	digest  string
 }
 
 // MCPRuntime dispatches fixed application operations for an MCP adapter.
 type MCPRuntime[P any] struct {
-	catalog []byte
-	reads   map[string]mcpRead[P]
+	catalog       []byte
+	catalogDigest string
+	reads         map[string]mcpOperation[P]
+	writes        map[string]mcpOperation[P]
+	writeBoundary MCPWriteBoundary[P]
 }
 
 // NewMCPRuntime binds an immutable catalog to the application's existing
-// public and private execution paths. Writes are reserved for a later adapter.
-func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private *Server[P]) (*MCPRuntime[P], error) {
-	runtime := &MCPRuntime[P]{catalog: bytes.Clone(catalog), reads: make(map[string]mcpRead[P])}
+// public and private execution paths. Writes require an app-owned boundary.
+func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private *Server[P], writes ...MCPWriteBoundary[P]) (*MCPRuntime[P], error) {
+	if len(writes) > 1 {
+		return nil, fmt.Errorf("MCP runtime accepts one write boundary")
+	}
+	runtime := &MCPRuntime[P]{catalog: bytes.Clone(catalog), catalogDigest: fixedMCPDigest(catalog), reads: make(map[string]mcpOperation[P]), writes: make(map[string]mcpOperation[P])}
+	if len(writes) == 1 {
+		runtime.writeBoundary = writes[0]
+	}
 	names := make(map[string]bool)
 	for _, tool := range tools {
 		if tool.Name == "" || tool.OperationName == "" || names[tool.Name] {
@@ -52,10 +62,11 @@ func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 		if len(document.Operations) != 1 || document.Operations[0].Name != tool.OperationName {
 			return nil, fmt.Errorf("MCP tool %q requires exactly one fixed operation", tool.Name)
 		}
-		if document.Operations[0].Operation == ast.Mutation {
+		kind := document.Operations[0].Operation
+		if kind == ast.Mutation && runtime.writeBoundary == nil {
 			continue
 		}
-		if document.Operations[0].Operation != ast.Query {
+		if kind != ast.Query && kind != ast.Mutation {
 			return nil, fmt.Errorf("MCP tool %q must be a query or mutation", tool.Name)
 		}
 		server := public
@@ -69,7 +80,20 @@ func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 		if err != nil {
 			return nil, fmt.Errorf("MCP tool %q: %w", tool.Name, err)
 		}
-		runtime.reads[tool.Name] = mcpRead[P]{server: server, request: Request{Query: tool.Document, OperationName: tool.OperationName}, page: page}
+		entry := mcpOperation[P]{server: server, request: Request{Query: tool.Document, OperationName: tool.OperationName}, page: page, digest: fixedMCPDigest([]byte(tool.Document))}
+		if kind == ast.Mutation {
+			if page != nil {
+				return nil, fmt.Errorf("MCP mutation %q cannot page results", tool.Name)
+			}
+			switch server.executor.(type) {
+			case *generatedExecutor[P], mcpPrivateExecutor[P]:
+			default:
+				return nil, fmt.Errorf("MCP mutation %q requires the generated write executor", tool.Name)
+			}
+			runtime.writes[tool.Name] = entry
+		} else {
+			runtime.reads[tool.Name] = entry
+		}
 	}
 	return runtime, nil
 }
@@ -99,6 +123,8 @@ func (runtime *MCPRuntime[P]) ExecuteMCPTool(ctx context.Context, principal P, n
 	request.Variables = variables
 	return entry.server.Execute(ctx, principal, request)
 }
+
+type mcpPrivateExecutor[P any] struct{ Executor[P] }
 
 // NewGeneratedMCPServer builds the private execution view for generated code.
 // Its contract sidecar has the same physical ModelIR as the verified public
@@ -136,5 +162,5 @@ func NewGeneratedMCPServer[P any](sdl string, privateContract []byte, config Con
 	}
 	// The MCP in-process endpoint uses the actual App identity above but has
 	// no browser capability handshake or public contract exposure.
-	return NewServer(sdl, config, struct{ Executor[P] }{executor})
+	return NewServer(sdl, config, mcpPrivateExecutor[P]{executor})
 }

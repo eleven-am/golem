@@ -31,6 +31,18 @@ func (encoder *schemaEncoder) selection(parent, path string, branches []selectio
 			return nil, err
 		}
 	}
+	if depth == 0 && encoder.requireSingleMutationRoot {
+		if len(groups) != 1 {
+			return nil, fmt.Errorf("mutation tool requires exactly one possible response root; found %d", len(groups))
+		}
+		for _, fields := range groups {
+			if !slices.ContainsFunc(fields, func(selected fieldSelection) bool {
+				return !selected.conditional && selected.field.Name != "__typename"
+			}) {
+				return nil, fmt.Errorf("mutation tool requires an unconditional executable response root")
+			}
+		}
+	}
 	var required []string
 	properties := make(map[string]JSONSchema, len(groups))
 	for _, alias := range slices.Sorted(maps.Keys(groups)) {
