@@ -4,9 +4,55 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/vektah/gqlparser/v2/ast"
 )
+
+var (
+	bigIntPattern  = integerPattern()
+	decimalPattern = portableDecimalPattern()
+)
+
+func integerPattern() string {
+	// Match the magnitude of a 19-digit signed integer by admitting each
+	// prefix strictly below its sign's boundary, plus the boundary itself.
+	withinLimit := func(limit string) string {
+		alternatives := []string{limit}
+		for index, digit := range limit {
+			lower := '0'
+			if index == 0 {
+				lower = '1'
+			}
+			if digit <= lower {
+				continue
+			}
+			digits := string(lower)
+			if digit-1 > lower {
+				digits = fmt.Sprintf("[%c-%c]", lower, digit-1)
+			}
+			suffix := ""
+			if remaining := len(limit) - index - 1; remaining > 0 {
+				suffix = fmt.Sprintf("[0-9]{%d}", remaining)
+			}
+			alternatives = append(alternatives, limit[:index]+digits+suffix)
+		}
+		return "(?:" + strings.Join(alternatives, "|") + ")"
+	}
+	return `^(?:0|-?[1-9][0-9]{0,17}|` + withinLimit("9223372036854775807") + "|-" + withinLimit("9223372036854775808") + ")$"
+}
+
+func portableDecimalPattern() string {
+	const precision = 18
+	// A zero integer part does not contribute to precision. Nonzero
+	// integers and fractions share the same 18-digit coefficient budget.
+	alternatives := []string{`[1-9][0-9]{0,17}`, `0\.[0-9]{0,17}[1-9]`}
+	for integerDigits := 1; integerDigits < precision; integerDigits++ {
+		alternatives = append(alternatives, fmt.Sprintf(`[1-9][0-9]{%d}\.[0-9]{0,%d}[1-9]`,
+			integerDigits-1, precision-integerDigits-1))
+	}
+	return "^(?:0|-?(?:" + strings.Join(alternatives, "|") + "))$"
+}
 
 type schemaEncoder struct {
 	schema                    *ast.Schema
@@ -201,9 +247,9 @@ func scalar(definition *ast.Definition, path string, allowNull bool) (JSONSchema
 	case "Float":
 		shape = JSONSchema{"type": "number"}
 	case "BigInt":
-		shape = JSONSchema{"type": "string", "pattern": `^(0|-?[1-9][0-9]{0,18})$`}
+		shape = JSONSchema{"type": "string", "pattern": bigIntPattern}
 	case "Decimal":
-		shape = JSONSchema{"type": "string", "pattern": `^(0|-?[1-9][0-9]{0,17}|-?(0|[1-9][0-9]{0,16})\.[0-9]{0,17}[1-9])$`}
+		shape = JSONSchema{"type": "string", "pattern": decimalPattern}
 	case "UUID":
 		shape = JSONSchema{"type": "string", "format": "uuid"}
 	case "Date":

@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -126,11 +127,18 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 			}
 			ceiling = model.Aggregation.GraphQLMaxGroups
 		}
+		ceiling = min(ceiling, math.MaxInt32)
 		if maximum == 0 {
 			maximum = ceiling
 		}
-		if maximum == 0 || maximum > ceiling || maximum > 2147483647 || rootField.Arguments.ForName("take") == nil {
+		if maximum == 0 || maximum > ceiling || rootField.Arguments.ForName("take") == nil {
 			return catalog.ToolSource{}, fmt.Errorf("invalid take limit")
+		}
+		if op == ir.OperationFindMany {
+			if ceiling < 2 {
+				return catalog.ToolSource{}, fmt.Errorf("generated pagination requires a take limit of at least two for lookahead; use PageQuery or a registered document")
+			}
+			maximum = min(maximum+1, ceiling)
 		}
 		bounds[rootType+"."+root] = int(maximum)
 	}
@@ -154,11 +162,13 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 				return catalog.ToolSource{}, fmt.Errorf("take must be Int")
 			}
 			argType = ast.NonNullNamedType("Int", nil)
-			take := model.Limits.DefaultTake()
-			if take == 0 {
+			take := min(model.Limits.DefaultTake(), maximum)
+			if page != nil {
+				take = page.Default
+			} else if take == 0 {
 				take = maximum
 			}
-			defaultValue = &ast.Value{Kind: ast.IntValue, Raw: strconv.FormatUint(uint64(min(take, maximum)), 10)}
+			defaultValue = &ast.Value{Kind: ast.IntValue, Raw: strconv.FormatUint(uint64(take), 10)}
 		}
 		if arg.Name == "where" && strings.HasSuffix(arg.Type.Name(), "WhereInput") {
 			input := schema.Definitions.ForName(arg.Type.Name())
@@ -190,9 +200,6 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 }
 
 func modelPage(logical ir.ModelDeclIR, model ir.ModelContractIR, schema *ast.SchemaDocument, root *ast.FieldDefinition, selection ast.SelectionSet, maximum uint32) (*catalog.Page, error) {
-	if maximum < 2 {
-		return nil, fmt.Errorf("generated pagination requires a take limit of at least two for lookahead; use PageQuery or a registered document")
-	}
 	cursor := root.Arguments.ForName("cursor")
 	result := schema.Definitions.ForName(root.Type.Name())
 	if cursor == nil || root.Arguments.ForName("skip") == nil || result == nil {

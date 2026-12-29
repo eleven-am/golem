@@ -2036,6 +2036,10 @@ all the fields of a non-null unique key. For other shapes, declare a
 `PageQuery` or register a document with its own continuation. Nested lists
 follow their declared limits inside each row.
 
+For a generated list tool, `MaxItems` caps the number of returned rows.
+The page can use at most one fewer row than the model's list limit so the
+executor can fetch one extra row to determine whether there is a continuation.
+
 Each page uses the caller's current permissions and the database state at
 the time of that request. Changes to rows used for ordering can cause rows
 to move between pages. Use a stable order for a traversal. A deleted or

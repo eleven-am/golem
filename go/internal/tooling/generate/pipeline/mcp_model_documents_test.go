@@ -44,10 +44,10 @@ type Mutation { "Update one todo." updateTodo(where: TodoWhereUniqueInput!, data
 		t.Fatalf("tools = %#v", tools)
 	}
 	list, update := tools[0], tools[1]
-	if list.Document.OperationName != "list_todos" || list.MaxItems != 10 || list.ListBounds["Query.todos"] != 10 || !strings.Contains(list.Document.Source, "Int! = 10") {
+	if list.Document.OperationName != "list_todos" || list.MaxItems != 11 || list.ListBounds["Query.todos"] != 11 || !strings.Contains(list.Document.Source, "Int! = 10") {
 		t.Fatalf("list = %#v", list)
 	}
-	if list.Page == nil || list.Page.Root != "todos" || list.Page.Default != 9 || list.Page.Maximum != 9 ||
+	if list.Page == nil || list.Page.Root != "todos" || list.Page.Default != 10 || list.Page.Maximum != 10 ||
 		len(list.Page.Fields) != 1 || list.Page.Fields[0] != (catalog.PageField{Output: "title", Input: "byTitle"}) ||
 		!strings.Contains(list.Document.Source, "skip: $skip") {
 		t.Fatalf("list page = %#v, source = %s", list.Page, list.Document.Source)
@@ -59,6 +59,27 @@ type Mutation { "Update one todo." updateTodo(where: TodoWhereUniqueInput!, data
 		if _, err := catalog.CompileDocument(tool.SDL, tool.Document, tool.ListBounds); err != nil {
 			t.Fatal(err)
 		}
+	}
+	for _, test := range []struct {
+		name        string
+		configured  uint32
+		pageMaximum uint32
+	}{
+		{name: "one item", configured: 1, pageMaximum: 1},
+		{name: "default", pageMaximum: 49},
+		{name: "model ceiling", configured: 50, pageMaximum: 49},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			decl := source.MCPModels[0]
+			decl.Configurations = []methods.MCPOperationConfiguration{{Operation: ir.OperationFindMany, MaxItems: test.configured}}
+			tool, err := modelToolDocument(exposure, model, contract, decl, ir.OperationFindMany)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tool.Page == nil || tool.Page.Maximum != test.pageMaximum || tool.MaxItems != test.pageMaximum+1 || tool.ListBounds["Query.todos"] != int(tool.MaxItems) {
+				t.Fatalf("generated page = %+v, execution bound = %d, want %d items with one lookahead", tool.Page, tool.MaxItems, test.pageMaximum)
+			}
+		})
 	}
 }
 
