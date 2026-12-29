@@ -7151,6 +7151,11 @@ order for up to five seconds and can cancel sooner. Reads can continue on availa
 connections. Operations inside a Golem transaction use its admitted writer
 and keep that admission until the outer transaction finishes.
 
+A queued write returns `Unavailable` after five seconds, even if its caller
+allows more time. A large batch or a slow inline hook can hold admission long
+enough to affect other writes. Keep write transactions short. If a call
+returns this admission error, retry the same write in a separate attempt.
+
 Inline hooks and MCP write callbacks must write through their transaction-bound
 handles. With the supplied context, a standalone write to the same pool is
 refused while that transaction owns admission. Use the supplied context
@@ -8381,6 +8386,15 @@ library versions when regenerating Go, GraphQL and TypeScript artifacts.
 go get github.com/eleven-am/golem/go@v0.14.0 github.com/eleven-am/golem/go/provider/sqlite@v0.14.0
 go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
 ```
+
+#### SQLite writer wait limit
+
+SQLite writers in the same process now wait at most five seconds for
+admission on an open handle, matching SQLite's busy timeout. An earlier
+caller deadline still takes precedence. A writer queued behind a large
+batch or slow inline hook can receive `Unavailable` even with a later
+deadline. Shorten write transactions or retry after an admission
+`Unavailable` error.
 
 #### Mandatory schema descriptions
 
