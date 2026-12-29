@@ -54,15 +54,17 @@ func resolveMutationTransactionPlan(provider policyir.Provider, isolation golem.
 	return plan, nil
 }
 
+type mutationWriterAdmission interface {
+	AcquireMutationWriter(context.Context) (func(), error)
+}
+
 // beginAdmittedMutationTransaction uses the verified SQLite session's writer
 // admission when available. Calls using an existing transaction bypass begin.
 func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, plan mutationTransactionPlan, backend providerfault.Classifier) (*executionBinding, error) {
 	if ctx == nil || database == nil || !plan.valid {
 		return nil, fmt.Errorf("P4_RUNTIME_TRANSACTION: context, database, and resolved transaction plan are required")
 	}
-	admission, ok := backend.(interface {
-		AcquireMutationWriter(context.Context) (func(), error)
-	})
+	admission, ok := backend.(mutationWriterAdmission)
 	if !ok {
 		return beginMutationTransaction(ctx, database, plan)
 	}

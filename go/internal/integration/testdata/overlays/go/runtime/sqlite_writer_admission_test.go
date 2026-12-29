@@ -91,9 +91,34 @@ func TestSQLiteRuntimeWriterAdmissionBeforePoolCheckout(t *testing.T) {
 			}
 		}
 	}
+	recorder, recorderErr := fixture.app.cdcOutboxRecorder()
+	if recorderErr != nil {
+		t.Error(recorderErr)
+	} else {
+		waitCount := database.Stats().WaitCount
+		pending, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+		called := false
+		err := recorder.within(pending, func(cdcOutboxExecer) error {
+			called = true
+			return nil
+		})
+		cancel()
+		if called || !errors.Is(err, context.DeadlineExceeded) || database.Stats().WaitCount != waitCount {
+			t.Errorf("CDC recorder did not stop at admission before pool checkout: callback=%t error=%v", called, err)
+		}
+	}
 	close(release)
 	if holderErr := <-done; holderErr != nil {
 		t.Fatalf("holder commit: %v", holderErr)
+	}
+	if recorder != nil {
+		rollback := errors.New("test CDC rollback")
+		if err := recorder.within(ctx, func(cdcOutboxExecer) error { return rollback }); !errors.Is(err, rollback) {
+			t.Fatalf("CDC recorder rollback: %v", err)
+		}
+		if err := recorder.within(ctx, func(cdcOutboxExecer) error { return nil }); err != nil {
+			t.Fatalf("CDC recorder did not release admission after rollback: %v", err)
+		}
 	}
 	if coordinator != nil {
 		if _, err := coordinator.Claim(ctx, eventprovider.ClaimOptions{Groups: 1, LeaseDuration: time.Minute}); err != nil {

@@ -223,6 +223,13 @@ func (recorder *cdcOutboxRecorder) within(ctx context.Context, run func(cdcOutbo
 		}
 		return transaction.Commit()
 	}
+	if admission, ok := recorder.faults.(mutationWriterAdmission); ok {
+		release, err := admission.AcquireMutationWriter(ctx)
+		if err != nil {
+			return fmt.Errorf("P7_CDC_RECORD: admit writer: %w", err)
+		}
+		defer release()
+	}
 	connection, err := recorder.database.Connx(ctx)
 	if err != nil {
 		return fmt.Errorf("P7_CDC_RECORD: reserve connection: %w", err)
