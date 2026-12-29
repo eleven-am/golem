@@ -12,6 +12,7 @@ import (
 	graphqloperation "github.com/eleven-am/golem/go/internal/graphql/operation"
 	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/tooling/codegen/clientmanifest"
+	"github.com/eleven-am/golem/go/internal/tooling/mcp/projection"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/parser"
 )
@@ -172,6 +173,76 @@ func (Note) GolemModel() golem.ModelSpec[Note] {
 	want := []string{"model Note operation aggregate requires Analytics", "model Note operation update has no client-writable update fields"}
 	if result.Compilation != nil || len(result.MCPModels) != 0 || !reflect.DeepEqual(messages, want) {
 		t.Fatalf("unavailable operation diagnostics = %#v", result.Diagnostics)
+	}
+}
+
+func TestMCPProjectionExtractsTypedDefaultsAndOverrides(t *testing.T) {
+	config := modelExposureFixture(t, `
+func (Note) GolemModel() golem.ModelSpec[Note] {
+	return golem.DefineModel(golem.Expose[Note](golem.MCP(
+		golem.MCPOperations(golem.MCPFindOne, golem.MCPFindMany),
+		golem.MCPSelect(Notes.All().Except(Notes.Secret), Notes.Project.Select(Projects.All())),
+		golem.MCPConfigure(golem.MCPFindMany, golem.MaxItems(2), golem.MCPSelect(Notes.ID)),
+	)))
+}
+`, "Project")
+	fields := "Secret string `db:\"secret\"`\n	ProjectID int64 `db:\"project_id\"`\n	Project *Project `db:\"-\" golem:\"relation=belongs_to;fields=project_id;references=id\"`"
+	replaceExposureFixtureSource(t, config.Dir, "ID int64 `db:\"id\" golem:\"pk\"`", "ID int64 `db:\"id\" golem:\"pk\"`\n	"+fields)
+	before := requireExposureCompilation(t, config)
+	if len(before.MCPModels) != 1 {
+		t.Fatalf("model exposure = %#v", before.MCPModels)
+	}
+	exposure := before.MCPModels[0]
+	if len(exposure.DefaultSelection) != 2 || !exposure.DefaultSelection[0].All || len(exposure.DefaultSelection[0].Except) != 1 ||
+		len(exposure.DefaultSelection[1].Children) != 1 || !exposure.DefaultSelection[1].Children[0].All {
+		t.Fatalf("model selection = %#v", exposure.DefaultSelection)
+	}
+	fieldsSelected, err := projection.CompileModelProjection(*before.Compilation, exposure.ModelID, exposure.DefaultSelection, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	author := fieldsSelected[len(fieldsSelected)-1].(*ast.Field)
+	if author.Name != "project" || len(author.SelectionSet) != 1 || author.SelectionSet[0].(*ast.Field).Name != "id" {
+		t.Fatalf("project selection = %#v", author)
+	}
+	if len(exposure.Configurations) != 1 || exposure.Configurations[0].Operation != ir.OperationFindMany ||
+		exposure.Configurations[0].MaxItems != 2 || len(exposure.Configurations[0].Selection) != 1 {
+		t.Fatalf("operation configuration = %#v", exposure.Configurations)
+	}
+
+	replaceExposureFixtureSource(t, config.Dir, "golem.MaxItems(2)", "golem.MaxItems(3)")
+	after := requireExposureCompilation(t, config)
+	if after.MCPModels[0].Configurations[0].MaxItems != 3 || before.ModelFingerprint != after.ModelFingerprint || before.ContractFingerprint != after.ContractFingerprint {
+		t.Fatalf("MCP projection change altered schema identity or did not update configuration: %#v", after.MCPModels)
+	}
+
+	replaceExposureFixtureSource(t, config.Dir, "golem.MCPSelect(Notes.ID)", "golem.MCPSelect(Notes.Secret)")
+	invalid := Compile(context.Background(), config)
+	if len(invalid.Diagnostics) != 1 || invalid.Diagnostics[0].Code != "P14_MCP_SELECT" ||
+		!strings.Contains(invalid.Diagnostics[0].Message, "excluded") || invalid.Diagnostics[0].Primary.StartLine == 0 {
+		t.Fatalf("override excluding the model ceiling: %#v", invalid.Diagnostics)
+	}
+}
+
+func TestMCPProjectionRejectsUnboundHandlesAndUnselectedOperation(t *testing.T) {
+	config := modelExposureFixture(t, `
+func selected() golem.AllColumns[Note] { return Notes.All() }
+
+func (Note) GolemModel() golem.ModelSpec[Note] {
+	return golem.DefineModel(golem.Expose[Note](golem.MCP(
+		golem.MCPOperations(golem.MCPFindOne),
+		golem.MCPSelect(selected()),
+	)))
+}
+`)
+	result := Compile(context.Background(), config)
+	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != "P14_MCP_SELECT_FIELD" {
+		t.Fatalf("helper selection diagnostics = %#v", result.Diagnostics)
+	}
+	replaceExposureFixtureSource(t, config.Dir, "golem.MCPSelect(selected())", "golem.MCPConfigure(golem.MCPFindMany, golem.MCPSelect(Notes.ID))")
+	result = Compile(context.Background(), config)
+	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != "P14_MCP_CONFIGURE_UNAVAILABLE" {
+		t.Fatalf("unselected operation diagnostics = %#v", result.Diagnostics)
 	}
 }
 

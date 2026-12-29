@@ -67,8 +67,9 @@ func (in *interpreter) evalExpose(call *ast.CallExpr) {
 		return
 	}
 
-	operations, explicit := in.evalMCPOperations(mcp)
-	if !explicit {
+	exposure := in.evalMCPModelOptions(mcp)
+	operations := exposure.Operations
+	if !exposure.Explicit {
 		switch {
 		case patch.Operations != nil:
 			operations = append(operations, (*patch.Operations)...)
@@ -81,39 +82,76 @@ func (in *interpreter) evalExpose(call *ast.CallExpr) {
 		}
 	}
 	slices.Sort(operations)
-	in.mcpExposure = &ModelMCPExposure{ModelID: in.model.ID, Operations: operations, Explicit: explicit, Span: in.span(mcp)}
+	exposure.Operations = operations
+	in.mcpExposure = &exposure
 }
 
-func (in *interpreter) evalMCPOperations(mcp *ast.CallExpr) ([]ir.Operation, bool) {
-	var operations []ir.Operation
-	explicit := false
+func (in *interpreter) evalMCPModelOptions(mcp *ast.CallExpr) ModelMCPExposure {
+	exposure := ModelMCPExposure{ModelID: in.model.ID, Span: in.span(mcp)}
+	seenConfigurations := map[ir.Operation]bool{}
 	for _, expression := range mcp.Args {
 		option, ok := unparen(expression).(*ast.CallExpr)
-		if !ok || in.callOperation(option) != "MCPOperations" {
-			in.errorAt("P14_MCP_OPTION", "MCP accepts a direct MCPOperations call", expression)
+		if !ok {
+			in.errorAt("P14_MCP_OPTION", "MCP options must be direct constructor calls", expression)
 			continue
 		}
-		if explicit {
-			in.errorAt("P14_MCP_OPERATIONS_DUPLICATE", "MCPOperations may be declared only once", option)
-			continue
-		}
-		explicit = true
-		operations = make([]ir.Operation, 0, len(option.Args))
-		seen := map[ir.Operation]bool{}
-		for _, argument := range option.Args {
-			mcpName, ok := strings.CutPrefix(in.constantName(argument), "MCP")
-			operation, supported := graphqlOperation("GraphQL" + mcpName)
-			if !ok || !supported {
-				in.errorAt("P14_MCP_OPERATION", "MCPOperations accepts only typed golem MCP operation constants", argument)
+		switch in.callOperation(option) {
+		case "MCPOperations":
+			if exposure.Explicit {
+				in.errorAt("P14_MCP_OPERATIONS_DUPLICATE", "MCPOperations may be declared only once", option)
 				continue
 			}
-			if seen[operation] {
-				in.errorAt("P14_MCP_OPERATION_DUPLICATE", "MCPOperations lists the operation more than once", argument)
+			exposure.Explicit = true
+			exposure.Operations = in.evalMCPOperationList(option)
+		case "MCPSelect":
+			if exposure.DefaultSelection != nil {
+				in.errorAt("P14_MCP_SELECT_DUPLICATE", "MCPSelect may be declared only once per model or operation", option)
 				continue
 			}
-			seen[operation] = true
-			operations = append(operations, operation)
+			exposure.DefaultSelection = in.evalMCPSelection(option)
+			exposure.SelectionSpan = in.span(option)
+		case "MCPConfigure":
+			configuration, valid := in.evalMCPConfiguration(option)
+			if !valid {
+				continue
+			}
+			if seenConfigurations[configuration.Operation] {
+				in.errorAt("P14_MCP_CONFIGURE_DUPLICATE", "MCPConfigure repeats an operation", option)
+				continue
+			}
+			seenConfigurations[configuration.Operation] = true
+			exposure.Configurations = append(exposure.Configurations, configuration)
+		default:
+			in.errorAt("P14_MCP_OPTION", "MCP accepts direct MCPOperations, MCPSelect or MCPConfigure calls", expression)
 		}
 	}
-	return operations, explicit
+	slices.SortFunc(exposure.Configurations, func(left, right MCPOperationConfiguration) int {
+		return strings.Compare(string(left.Operation), string(right.Operation))
+	})
+	return exposure
+}
+
+func (in *interpreter) evalMCPOperationList(option *ast.CallExpr) []ir.Operation {
+	operations := make([]ir.Operation, 0, len(option.Args))
+	seen := map[ir.Operation]bool{}
+	for _, argument := range option.Args {
+		operation, valid := in.mcpOperation(argument)
+		if !valid {
+			in.errorAt("P14_MCP_OPERATION", "MCPOperations accepts only typed golem MCP operation constants", argument)
+			continue
+		}
+		if seen[operation] {
+			in.errorAt("P14_MCP_OPERATION_DUPLICATE", "MCPOperations lists the operation more than once", argument)
+			continue
+		}
+		seen[operation] = true
+		operations = append(operations, operation)
+	}
+	return operations
+}
+
+func (in *interpreter) mcpOperation(argument ast.Expr) (ir.Operation, bool) {
+	name, prefixed := strings.CutPrefix(in.constantName(argument), "MCP")
+	operation, known := graphqlOperation("GraphQL" + name)
+	return operation, prefixed && known
 }

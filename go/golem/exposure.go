@@ -56,3 +56,12 @@ const (
 
 // MCPOperations sets the exact operation list, replacing GraphQL inheritance.
 func MCPOperations(_ ...MCPOperation) MCPOption { return mcpOption{} }
+
+// MCPSelect sets the model's default output fields inside MCP or replaces
+// them for one operation inside MCPConfigure. Related rows require an
+// explicit selection on the generated relation handle.
+func MCPSelect[M any](_ ...Selection[M]) MCPOption { return mcpOption{} }
+
+// MCPConfigure narrows an operation already selected for MCP. Its options
+// include MCPSelect and MaxItems. Golem checks these declarations statically.
+func MCPConfigure(_ MCPOperation, _ ...any) MCPOption { return mcpOption{} }

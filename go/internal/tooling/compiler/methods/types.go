@@ -17,6 +17,7 @@ import (
 	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
 	compilerconcurrency "github.com/eleven-am/golem/go/internal/tooling/compiler/concurrency"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/keyindex"
+	"github.com/eleven-am/golem/go/internal/tooling/mcp/projection"
 )
 
 // Config contains the resolved model graph and the package locations needed
@@ -56,10 +57,22 @@ type RelationOptionDeclaration struct {
 // ModelMCPExposure records an MCP selection before model and GraphQL input
 // capabilities have been resolved.
 type ModelMCPExposure struct {
-	ModelID    ir.ModelID
-	Operations []ir.Operation
-	Explicit   bool
-	Span       ir.SourceSpan
+	ModelID          ir.ModelID
+	Operations       []ir.Operation
+	Explicit         bool
+	DefaultSelection []projection.ModelSelection
+	SelectionSpan    ir.SourceSpan
+	Configurations   []MCPOperationConfiguration
+	Span             ir.SourceSpan
+}
+
+// MCPOperationConfiguration holds optional selection and result bounds for
+// one enabled operation. It is not part of the public GraphQL contract.
+type MCPOperationConfiguration struct {
+	Operation ir.Operation
+	Selection []projection.ModelSelection
+	MaxItems  uint32
+	Span      ir.SourceSpan
 }
 
 type Result struct {
