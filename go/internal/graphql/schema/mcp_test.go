@@ -101,11 +101,11 @@ func mcpTestOutput(name string, field ir.GraphQLTypeIR) ir.GraphQLTypeDefinition
 func mcpTestModel(name string, exposed bool) (ir.ModelDeclIR, ir.ModelContractIR) {
 	modelID, fieldID := ir.ModelID(name), ir.FieldID(name+"-id")
 	return ir.ModelDeclIR{ID: modelID, Fields: []ir.FieldIR{{
-		ID: fieldID, GoName: "ID", Kind: ir.FieldScalar, Scalar: &ir.ScalarFieldIR{Type: ir.LogicalTypeIR{Kind: ir.TypeInt64}},
-	}}}, ir.ModelContractIR{
-		ModelID: modelID, GraphQLName: name, Exposed: exposed,
-		Roots:     ir.GraphQLRootNamesIR{FindOne: "get" + name, FindMany: "list" + name},
-		Fields:    []ir.FieldContractIR{{FieldID: fieldID, GraphQLName: "id", Modes: []ir.FieldMode{ir.ModeVisible}}},
-		Selectors: []ir.SelectorContractIR{{KeyID: ir.KeyID(name + "-key"), Name: "id", Fields: []ir.FieldID{fieldID}}},
-	}
+			ID: fieldID, GoName: "ID", Kind: ir.FieldScalar, Scalar: &ir.ScalarFieldIR{Type: ir.LogicalTypeIR{Kind: ir.TypeInt64}},
+		}}}, ir.ModelContractIR{
+			ModelID: modelID, GraphQLName: name, Exposed: exposed,
+			Roots:     ir.GraphQLRootNamesIR{FindOne: "get" + name, FindMany: "list" + name},
+			Fields:    []ir.FieldContractIR{{FieldID: fieldID, GraphQLName: "id", Modes: []ir.FieldMode{ir.ModeVisible}}},
+			Selectors: []ir.SelectorContractIR{{KeyID: ir.KeyID(name + "-key"), Name: "id", Fields: []ir.FieldID{fieldID}}},
+		}
 }

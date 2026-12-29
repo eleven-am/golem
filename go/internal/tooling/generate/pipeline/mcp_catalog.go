@@ -63,17 +63,13 @@ func (analysis *Analysis) compileToolCatalog() (catalog.DocumentCatalogArtifact,
 	return catalog.BuildToolCatalog(sources)
 }
 
-func (analysis *Analysis) mcpCatalogArtifact() (*manifest.Artifact, error) {
-	built, err := analysis.compileToolCatalog()
-	if err != nil || len(built.Executables) == 0 {
-		return nil, err
-	}
+func (analysis *Analysis) mcpCatalogArtifact(built catalog.DocumentCatalogArtifact) (manifest.Artifact, error) {
 	path, err := moduleRelative(analysis.compiled.ModuleDir, filepath.Join(analysis.request.AppPackage.Directory, mcpCatalogFilename))
 	if err != nil {
-		return nil, err
+		return manifest.Artifact{}, err
 	}
 	contents := append([]byte(metadataHeader+"\n"), built.Published[2:]...)
-	return &manifest.Artifact{
+	return manifest.Artifact{
 		Path: path, Kind: manifest.ArtifactMetadata, Content: contents, GeneratedHeader: metadataHeader,
 	}, nil
 }

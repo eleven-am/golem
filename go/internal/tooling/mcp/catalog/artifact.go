@@ -31,6 +31,22 @@ type DocumentCatalogEntry struct {
 	InputSchema     JSONSchema    `json:"inputSchema"`
 	OutputSchema    JSONSchema    `json:"outputSchema"`
 	WritableFields  []string      `json:"writableFields"`
+	Page            *Page         `json:"page,omitempty"`
+}
+
+// Page describes how a generated list translates its opaque continuation to
+// the underlying GraphQL selector. The limits exclude the lookahead row.
+type Page struct {
+	Root    string      `json:"root"`
+	Key     string      `json:"key,omitempty"`
+	Fields  []PageField `json:"fields"`
+	Default uint32      `json:"default"`
+	Maximum uint32      `json:"maximum"`
+}
+
+type PageField struct {
+	Output string `json:"output"`
+	Input  string `json:"input"`
 }
 
 // ExecutableDocument stays in tooling so the published catalog does not carry
@@ -43,6 +59,7 @@ type ExecutableDocument struct {
 	Source        string
 	Private       bool
 	MaxItems      uint32
+	Page          *Page
 }
 
 type DocumentCatalogArtifact struct {
@@ -62,6 +79,7 @@ type ToolSource struct {
 	WritableFields []string
 	MaxItems       uint32
 	Private        bool
+	Page           *Page
 }
 
 // BuildDocumentCatalog compiles specifically registered documents in resolved
@@ -144,17 +162,50 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 			properties["take"]["maximum"] = source.MaxItems
 		}
 	}
+	if source.Page != nil {
+		if err := projectPageSchemas(tool, source.Page, source.MaxItems); err != nil {
+			return DocumentCatalogEntry{}, ExecutableDocument{}, err
+		}
+	}
 	digest := sha256.Sum256([]byte(frozen))
 	entry := DocumentCatalogEntry{
 		Name: name, Description: description, Operation: tool.Operation,
 		OperationDigest: "sha256:" + hex.EncodeToString(digest[:]),
-		InputSchema:     tool.InputSchema, OutputSchema: tool.OutputSchema, WritableFields: writable,
+		InputSchema:     tool.InputSchema, OutputSchema: tool.OutputSchema, WritableFields: writable, Page: source.Page,
 	}
 	executable := ExecutableDocument{
 		Name: name, Description: description, OperationName: tool.OperationName,
-		Operation: tool.Operation, Source: frozen, Private: source.Private, MaxItems: source.MaxItems,
+		Operation: tool.Operation, Source: frozen, Private: source.Private, MaxItems: source.MaxItems, Page: source.Page,
 	}
 	return entry, executable, nil
+}
+
+func projectPageSchemas(tool DocumentTool, page *Page, bound uint32) error {
+	if tool.Operation != ast.Query || page.Default == 0 || page.Default > page.Maximum || page.Maximum >= bound || len(page.Fields) == 0 ||
+		(page.Key == "") != (len(page.Fields) == 1) {
+		return fmt.Errorf("invalid generated pagination metadata")
+	}
+	input, _ := tool.InputSchema["properties"].(map[string]JSONSchema)
+	output, _ := tool.OutputSchema["properties"].(map[string]JSONSchema)
+	take, cursor, rows := input["take"], input["cursor"], output[page.Root]
+	if take == nil || cursor == nil || input["skip"] == nil || rows["type"] != "array" {
+		return fmt.Errorf("generated pagination requires take, cursor, skip and a list result")
+	}
+	take["maximum"], take["default"] = page.Maximum, page.Default
+	required, _ := tool.InputSchema["required"].([]string)
+	input["cursor"] = nullable(JSONSchema{"type": "string"}, !slices.Contains(required, "cursor"))
+	input["cursor"]["description"] = "Continues from the cursor returned by a previous page."
+	delete(input, "skip")
+	outputRequired, _ := tool.OutputSchema["required"].([]string)
+	if !slices.Contains(outputRequired, page.Root) {
+		return fmt.Errorf("generated pagination requires an unconditional list result")
+	}
+	rows["maxItems"] = page.Maximum
+	output[page.Root] = object(map[string]JSONSchema{
+		"rows": rows,
+		"next": nullable(JSONSchema{"type": "string"}, true),
+	}, []string{"rows", "next"})
+	return nil
 }
 
 // executableSource is called after CompileDocument validates the declaration.

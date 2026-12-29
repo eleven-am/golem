@@ -612,6 +612,9 @@ func (server *Server[P]) execute(ctx context.Context, principal P, request Reque
 		operation = observe.OperationGraphQLMutation
 	}
 	operationSpan.SetOperation(operation)
+	if ctx.Err() != nil {
+		return Response{Errors: []Error{publicError("INTERNAL_SERVER_ERROR", "request was cancelled")}}
+	}
 	select {
 	case server.concurrency <- struct{}{}:
 		defer func() { <-server.concurrency }()

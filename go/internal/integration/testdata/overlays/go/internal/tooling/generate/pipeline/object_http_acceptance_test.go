@@ -56,6 +56,7 @@ type generatedDTOExecution struct {
 	coordinate         func(*testing.T, generatedDTOArtifacts)
 	writer4Only        bool
 	sqliteDirectory    string
+	appFixtureSource   string
 }
 
 func runGeneratedDTOConsumerWithProviders(t *testing.T, fixture string, rewrite func(string) string, consumer string, providers ...compilerir.Provider) {
@@ -179,6 +180,9 @@ replace github.com/eleven-am/golem/go => %s
 		t.Fatal(err)
 	}
 	writeP5ScalarGeneratedArtifacts(t, root, bound.Prospective.Artifacts)
+	if execution.appFixtureSource != "" {
+		writePipelineAcceptanceFile(t, root, "acceptance_fixture.go", execution.appFixtureSource)
+	}
 	writePipelineAcceptanceFile(t, root, "acceptance/dto_test.go", consumer)
 	// Consumer-only pins are applied after the schema-only tidy, which otherwise
 	// removes dependencies used solely by acceptance/dto_test.go.

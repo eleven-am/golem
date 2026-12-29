@@ -14,6 +14,24 @@ type ListBound struct {
 }
 
 func (c *Compiler) ListBounds() (map[string]ListBound, error) {
+	reachable, err := graphqlschema.ReachableTypes(c.compilation)
+	if err != nil {
+		return nil, err
+	}
+	return c.listBounds(reachable), nil
+}
+
+// ListBoundsForSDL calculates bounds for a private execution schema that has
+// already been rendered. A mutation-only schema can contain a structural Query root.
+func (c *Compiler) ListBoundsForSDL(sdl string) (map[string]ListBound, error) {
+	reachable, err := graphqlschema.ReachableSDLTypes(sdl)
+	if err != nil {
+		return nil, err
+	}
+	return c.listBounds(reachable), nil
+}
+
+func (c *Compiler) listBounds(reachable map[string]bool) map[string]ListBound {
 	bounds := map[string]ListBound{}
 	if c.analytics != nil {
 		for root, maximum := range c.analytics.GroupRootMaxima() {
@@ -27,10 +45,6 @@ func (c *Compiler) ListBounds() (map[string]ListBound, error) {
 		if capacity, _ := operation.Result.CompositeListCapacity(); operation.Result.Kind == compilerir.GraphQLTypeList {
 			bounds[rootTypeName(operation.Operation)+"."+operation.Name] = ListBound{Maximum: capacity}
 		}
-	}
-	reachable, err := graphqlschema.ReachableTypes(c.compilation)
-	if err != nil {
-		return nil, err
 	}
 	for _, definition := range c.compilation.Contract.GraphQLTypes {
 		if definition.Kind != compilerir.GraphQLTypeObject || !reachable[definition.Name] {
@@ -52,7 +66,7 @@ func (c *Compiler) ListBounds() (map[string]ListBound, error) {
 			}
 		}
 	}
-	return bounds, nil
+	return bounds
 }
 
 func rootTypeName(kind compilerir.CustomOperationKind) string {

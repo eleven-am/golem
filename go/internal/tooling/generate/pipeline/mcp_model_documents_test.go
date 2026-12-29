@@ -16,18 +16,19 @@ import (
 func TestModelToolDocumentsBoundListAndRestrictUpdate(t *testing.T) {
 	const modelID ir.ModelID = "todo"
 	scalar := &ir.ScalarFieldIR{Type: ir.LogicalTypeIR{Kind: ir.TypeString}}
-	model := ir.ModelDeclIR{ID: modelID, Fields: []ir.FieldIR{{ID: "title", Kind: ir.FieldScalar, Scalar: scalar}, {ID: "body", Kind: ir.FieldScalar, Scalar: scalar}}}
+	model := ir.ModelDeclIR{ID: modelID, PrimaryKey: &ir.KeyIR{ID: "title-key", Fields: []ir.FieldID{"title"}}, Fields: []ir.FieldIR{{ID: "title", Kind: ir.FieldScalar, Scalar: scalar}, {ID: "body", Kind: ir.FieldScalar, Scalar: scalar}}}
 	contract := ir.ModelContractIR{ModelID: modelID, GraphQLName: "Todo", GraphQLPlural: "Todos",
-		Roots:  ir.GraphQLRootNamesIR{FindMany: "todos", Update: "updateTodo"},
-		Limits: ir.LimitContractIR{DefaultPageSize: 25, MaxPageSize: 50},
-		Fields: []ir.FieldContractIR{{FieldID: "title", GraphQLName: "title"}, {FieldID: "body", GraphQLName: "body"}},
+		Roots:     ir.GraphQLRootNamesIR{FindMany: "todos", Update: "updateTodo"},
+		Limits:    ir.LimitContractIR{DefaultPageSize: 25, MaxPageSize: 50},
+		Selectors: []ir.SelectorContractIR{{KeyID: "title-key", Name: "byTitle", Fields: []ir.FieldID{"title"}}},
+		Fields:    []ir.FieldContractIR{{FieldID: "title", GraphQLName: "title"}, {FieldID: "body", GraphQLName: "body"}},
 	}
-	const sdl = `type Todo { title: String, body: String }
+	const sdl = `type Todo { title: String!, body: String }
 input TodoWhereInput { title: String, AND: [TodoWhereInput!], owner: OwnerRelationFilter }
 input OwnerRelationFilter { name: String }
-input TodoWhereUniqueInput { id: ID! }
+input TodoWhereUniqueInput { byTitle: String }
 input TodoUpdateInput { title: String, body: String, owner: OwnerRelationFilter }
-type Query { "List visible todos." todos(where: TodoWhereInput, take: Int = 25): [Todo!]! }
+type Query { "List visible todos." todos(where: TodoWhereInput, cursor: TodoWhereUniqueInput, skip: Int, take: Int = 25): [Todo!]! }
 type Mutation { "Update one todo." updateTodo(where: TodoWhereUniqueInput!, data: TodoUpdateInput!): Todo! }`
 	exposure := &mcpExposure{compilation: ir.CompilationIR{Model: ir.ModelIR{Models: []ir.ModelDeclIR{model}}, Contract: ir.ContractIR{Models: []ir.ModelContractIR{contract}}}, schema: graphqlschema.Document{SDL: sdl}}
 	source := compile.Result{MCPModels: []compile.ModelMCPExposure{{ModelID: modelID,
@@ -45,6 +46,11 @@ type Mutation { "Update one todo." updateTodo(where: TodoWhereUniqueInput!, data
 	list, update := tools[0], tools[1]
 	if list.Document.OperationName != "list_todos" || list.MaxItems != 10 || list.ListBounds["Query.todos"] != 10 || !strings.Contains(list.Document.Source, "Int! = 10") {
 		t.Fatalf("list = %#v", list)
+	}
+	if list.Page == nil || list.Page.Root != "todos" || list.Page.Default != 9 || list.Page.Maximum != 9 ||
+		len(list.Page.Fields) != 1 || list.Page.Fields[0] != (catalog.PageField{Output: "title", Input: "byTitle"}) ||
+		!strings.Contains(list.Document.Source, "skip: $skip") {
+		t.Fatalf("list page = %#v, source = %s", list.Page, list.Document.Source)
 	}
 	if update.Document.OperationName != "update_todo" || len(update.WritableFields) != 1 || update.WritableFields[0] != "data.title" {
 		t.Fatalf("update = %#v", update)

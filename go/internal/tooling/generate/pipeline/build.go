@@ -169,7 +169,7 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 	if err != nil {
 		return Result{}, err
 	}
-	mcpCatalog, err := analysis.mcpCatalogArtifact()
+	mcpArtifacts, err := analysis.emitMCPArtifacts()
 	if err != nil {
 		return Result{}, fmt.Errorf("compile MCP catalog: %w", err)
 	}
@@ -178,10 +178,7 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 		if err != nil {
 			return nil, err
 		}
-		if mcpCatalog != nil {
-			artifacts = append(artifacts, *mcpCatalog)
-		}
-		return artifacts, nil
+		return append(artifacts, mcpArtifacts...), nil
 	}
 	provisionalArtifacts, err := emit(strings.Repeat("0", 64))
 	if err != nil {
@@ -841,7 +838,7 @@ func compileProspective(ctx context.Context, compiled compile.Result, request Re
 }
 
 func isGoArtifact(kind manifest.ArtifactKind) bool {
-	return kind == manifest.ArtifactModelGo || kind == manifest.ArtifactEventGo || kind == manifest.ArtifactBindingsGo || kind == manifest.ArtifactRegistryGo || kind == manifest.ArtifactGraphQLGo
+	return kind == manifest.ArtifactModelGo || kind == manifest.ArtifactEventGo || kind == manifest.ArtifactBindingsGo || kind == manifest.ArtifactRegistryGo || kind == manifest.ArtifactGraphQLGo || kind == manifest.ArtifactMCPGo
 }
 
 func firstLine(content []byte) string {

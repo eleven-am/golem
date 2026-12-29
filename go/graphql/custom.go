@@ -200,6 +200,10 @@ func NewCustomRegistry(bundle golem.SchemaBundle, supplied ...CustomBinding) (*C
 	if err != nil {
 		return nil, err
 	}
+	return newCustomRegistry(compilation, supplied...)
+}
+
+func newCustomRegistry(compilation compilerir.CompilationIR, supplied ...CustomBinding) (*CustomRegistry, error) {
 	contract, err := graphqlcustom.New(compilation)
 	if err != nil {
 		return nil, err

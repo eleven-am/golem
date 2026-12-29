@@ -134,12 +134,19 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 		}
 		bounds[rootType+"."+root] = int(maximum)
 	}
+	var page *catalog.Page
+	if op == ir.OperationFindMany {
+		page, err = modelPage(logical, model, schema, rootField, selection, maximum)
+		if err != nil {
+			return catalog.ToolSource{}, err
+		}
+	}
 	field := &ast.Field{Name: root, SelectionSet: selection}
 	fixed := &ast.OperationDefinition{Operation: kind, Name: name, SelectionSet: ast.SelectionSet{field}}
 	var writable []string
 	for _, arg := range rootField.Arguments {
 		argType, defaultValue := arg.Type, arg.DefaultValue
-		if arg.Name == "skip" || arg.Name == "distinct" {
+		if (arg.Name == "skip" && page == nil) || arg.Name == "distinct" {
 			continue
 		}
 		if arg.Name == "take" && list {
@@ -179,7 +186,83 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 	var source, sdl strings.Builder
 	formatter.NewFormatter(&source).FormatQueryDocument(&ast.QueryDocument{Operations: ast.OperationList{fixed}})
 	formatter.NewFormatter(&sdl).FormatSchemaDocument(schema)
-	return catalog.ToolSource{Document: catalog.Document{SourceName: "generated MCP tool " + name, Source: source.String(), OperationName: name}, Description: rootField.Description, SDL: sdl.String(), ListBounds: bounds, WritableFields: slices.Compact(writable), MaxItems: maximum, Private: true}, nil
+	return catalog.ToolSource{Document: catalog.Document{SourceName: "generated MCP tool " + name, Source: source.String(), OperationName: name}, Description: rootField.Description, SDL: sdl.String(), ListBounds: bounds, WritableFields: slices.Compact(writable), MaxItems: maximum, Private: true, Page: page}, nil
+}
+
+func modelPage(logical ir.ModelDeclIR, model ir.ModelContractIR, schema *ast.SchemaDocument, root *ast.FieldDefinition, selection ast.SelectionSet, maximum uint32) (*catalog.Page, error) {
+	if maximum < 2 {
+		return nil, fmt.Errorf("generated pagination requires a take limit of at least two for lookahead; use PageQuery or a registered document")
+	}
+	cursor := root.Arguments.ForName("cursor")
+	result := schema.Definitions.ForName(root.Type.Name())
+	if cursor == nil || root.Arguments.ForName("skip") == nil || result == nil {
+		return nil, fmt.Errorf("generated pagination requires existing cursor and skip bindings and a row type")
+	}
+	input := schema.Definitions.ForName(cursor.Type.Name())
+	if input == nil {
+		return nil, fmt.Errorf("generated pagination requires an existing cursor input")
+	}
+
+	selected := make(map[string]string, len(selection))
+	for _, item := range selection {
+		field := item.(*ast.Field)
+		definition := result.Fields.ForName(field.Name)
+		if definition != nil && definition.Type.Elem == nil && len(field.SelectionSet) == 0 {
+			output := field.Alias
+			if output == "" {
+				output = field.Name
+			}
+			selected[field.Name] = output
+		}
+	}
+	keys := logical.Uniques
+	if logical.PrimaryKey != nil {
+		keys = append([]ir.KeyIR{*logical.PrimaryKey}, keys...)
+	}
+	for _, key := range keys {
+		index := slices.IndexFunc(model.Selectors, func(selector ir.SelectorContractIR) bool {
+			return selector.KeyID == key.ID
+		})
+		if index < 0 {
+			continue
+		}
+		selector := model.Selectors[index]
+		if input.Fields.ForName(selector.Name) == nil {
+			continue
+		}
+		page := &catalog.Page{Root: root.Name, Maximum: maximum - 1}
+		page.Default = min(model.Limits.DefaultTake(), page.Maximum)
+		if page.Default == 0 {
+			page.Default = page.Maximum
+		}
+		if len(selector.Fields) > 1 {
+			page.Key = selector.Name
+		}
+		for _, id := range selector.Fields {
+			physicalField := slices.IndexFunc(logical.Fields, func(field ir.FieldIR) bool { return field.ID == id })
+			if physicalField < 0 || logical.Fields[physicalField].Scalar == nil || logical.Fields[physicalField].Scalar.Nullable {
+				break
+			}
+			field := slices.IndexFunc(model.Fields, func(field ir.FieldContractIR) bool { return field.FieldID == id })
+			if field < 0 {
+				break
+			}
+			wire := model.Fields[field].GraphQLName
+			output, exists := selected[wire]
+			if !exists {
+				break
+			}
+			inputName := selector.Name
+			if page.Key != "" {
+				inputName = wire
+			}
+			page.Fields = append(page.Fields, catalog.PageField{Output: output, Input: inputName})
+		}
+		if len(page.Fields) != 0 && len(page.Fields) == len(selector.Fields) {
+			return page, nil
+		}
+	}
+	return nil, fmt.Errorf("generated pagination requires a fully selected non-null unique key; use PageQuery or a registered document")
 }
 
 func projectModelWriteInput(logical ir.ModelIR, model ir.ModelDeclIR, contract ir.ModelContractIR, decl compile.ModelMCPExposure, op ir.Operation, schema *ast.SchemaDocument, arg *ast.ArgumentDefinition) ([]string, error) {

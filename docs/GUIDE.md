@@ -2019,6 +2019,28 @@ headers and protocol extensions can add overhead outside the offline artifact.
 Regenerate both artifacts after schema changes;
 an unsupported checker format is refused rather than interpreted using guessed rules.
 
+<a id="application-mcp-read-tools"></a>
+
+#### MCP read tools
+
+Each generated tool executes a fixed selection through the application's
+GraphQL executor. A tool call applies the same row and field rules as a
+GraphQL request. If a selected field is forbidden for a caller, the tool
+returns the executor's refusal. Use a narrower declared selection for a
+tool intended for callers with less field access.
+
+Generated list tools return `rows` and `next` under the operation's result
+field. Pass a non-null `next` value back as `cursor` with the same filter and
+order. A null value means there is no continuation. A selection must include
+all the fields of a non-null unique key. For other shapes, declare a
+`PageQuery` or register a document with its own continuation. Nested lists
+follow their declared limits inside each row.
+
+Each page uses the caller's current permissions and the database state at
+the time of that request. Changes to rows used for ordering can cause rows
+to move between pages. Use a stable order for a traversal. A deleted or
+hidden cursor row follows the same behavior as an ordinary GraphQL list.
+
 <a id="application-nested-writes-from-graphql-clients"></a>
 
 #### Nested writes from GraphQL clients
