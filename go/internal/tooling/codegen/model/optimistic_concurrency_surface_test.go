@@ -209,7 +209,23 @@ func TestNonVersionedModelEmissionBytesRemainFrozenAcrossConcurrencyBranch(t *te
 	if len(result.Files) != 1 {
 		t.Fatalf("files=%d; want 1", len(result.Files))
 	}
-	digest := fmt.Sprintf("%x", sha256.Sum256(result.Files[0].Source))
+	source := string(result.Files[0].Source)
+	for _, selection := range []struct {
+		model   string
+		columns string
+	}{
+		{model: "Post", columns: "fields.ID, fields.Title"},
+		{model: "User", columns: "fields.ID"},
+	} {
+		block := fmt.Sprintf("// All selects readable scalar and enum columns without following relations.\n"+
+			"func (fields golemGenerated%[1]sFields) All() golem.AllColumns[%[1]s] {\n"+
+			"\treturn golem.GeneratedAllColumns[%[1]s](%[2]s)\n}\n\n", selection.model, selection.columns)
+		if strings.Count(source, block) != 1 {
+			t.Fatalf("generated %s All helper differs from the expected addition", selection.model)
+		}
+		source = strings.Replace(source, block, "", 1)
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(source)))
 	const want = "b83d676a8eb61633f4eb99f314609664fe0257d7d655d3215264c3abefee0cc7"
 	if digest != want {
 		t.Fatalf("non-versioned model source digest=%s; want %s", digest, want)

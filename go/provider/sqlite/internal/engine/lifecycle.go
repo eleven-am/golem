@@ -22,6 +22,9 @@ import (
 const VerifiedPoolWidth = 4
 const NetworkFilesystemPoolWidth = 1
 
+// WriterBusyTimeout bounds the wait for a SQLite writer or writer admission.
+const WriterBusyTimeout = 5 * time.Second
+
 type DurabilityProfile uint8
 
 const (
@@ -421,7 +424,7 @@ func configureDataSourceNameForProfile(dataSourceName string, durability Durabil
 	if hasQuery && rawQuery != "" {
 		parameters = append(parameters, rawQuery)
 	}
-	parameters = append(parameters, "_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate")
+	parameters = append(parameters, fmt.Sprintf("_pragma=foreign_keys(1)&_pragma=busy_timeout(%d)&_txlock=immediate", WriterBusyTimeout.Milliseconds()))
 	return base + "?" + strings.Join(parameters, "&"), nil
 }
 
@@ -585,8 +588,8 @@ func probeConnection(ctx context.Context, connection *sqlx.Conn, label string) (
 	if err := connection.GetContext(ctx, &busyTimeout, "PRAGMA busy_timeout"); err != nil {
 		return CapabilityReport{}, fmt.Errorf("sqlite probe %s connection busy_timeout: %w", label, err)
 	}
-	if busyTimeout != 5000 {
-		return CapabilityReport{}, fmt.Errorf("sqlite probe %s pooled connection: PRAGMA busy_timeout=%d, want 5000", label, busyTimeout)
+	if wanted := int(WriterBusyTimeout.Milliseconds()); busyTimeout != wanted {
+		return CapabilityReport{}, fmt.Errorf("sqlite probe %s pooled connection: PRAGMA busy_timeout=%d, want %d", label, busyTimeout, wanted)
 	}
 	var jsonValid int
 	if err := connection.GetContext(ctx, &jsonValid, "SELECT json_valid('{\"golem\":1}')"); err != nil || jsonValid != 1 {

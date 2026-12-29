@@ -8,7 +8,38 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	eventprovider "github.com/eleven-am/golem/go/internal/event/provider"
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 )
+
+func TestSQLiteWriterAdmissionBoundsReentryWithBackgroundContext(t *testing.T) {
+	fixture := sqliteRestoreFixture(t)
+	system := fixture.app.System()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	refused := make(chan error, 1)
+	err := SystemTransaction(ctx, system, func(*SystemTx[policyFactRuntimePrincipal, policyFactRuntimeActor]) error {
+		go func() {
+			refused <- SystemTransaction(context.Background(), system, func(*SystemTx[policyFactRuntimePrincipal, policyFactRuntimeActor]) error {
+				return errors.New("standalone transaction unexpectedly entered")
+			})
+		}()
+		select {
+		case err := <-refused:
+			if fixture.app.backend.ClassifyProviderFault(err) != providerfault.Unavailable {
+				return errors.Join(errors.New("standalone transaction did not return unavailable"), err)
+			}
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	})
+	if err != nil {
+		t.Fatalf("owned writer held during bounded re-entry: %v", err)
+	}
+	if err := SystemTransaction(ctx, system, func(*SystemTx[policyFactRuntimePrincipal, policyFactRuntimeActor]) error { return nil }); err != nil {
+		t.Fatalf("next standalone transaction after outer COMMIT: %v", err)
+	}
+}
 
 func TestSQLiteRuntimeWriterAdmissionBeforePoolCheckout(t *testing.T) {
 	fixture := sqliteRestoreFixture(t)

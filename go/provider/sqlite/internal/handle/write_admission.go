@@ -3,8 +3,13 @@ package handle
 import (
 	"container/list"
 	"context"
+	"errors"
 	"sync"
+
+	internalsqlite "github.com/eleven-am/golem/go/provider/sqlite/internal/engine"
 )
+
+var errSQLiteWriterAdmissionTimeout = errors.New("sqlite writer admission timed out waiting for the active writer")
 
 // writeAdmission hands each waiter ownership in arrival order. Only admitted
 // writers proceed to a database/sql connection checkout.
@@ -25,26 +30,32 @@ func (admission *writeAdmission) acquire(ctx context.Context) (func(), error) {
 		admission.mu.Unlock()
 		return sync.OnceFunc(admission.release), nil
 	}
+	wait, cancel := context.WithTimeoutCause(ctx, internalsqlite.WriterBusyTimeout, errSQLiteWriterAdmissionTimeout)
+	defer cancel()
 	ready := make(chan struct{})
 	waiter := admission.waiters.PushBack(ready)
 	admission.mu.Unlock()
 
 	select {
 	case <-ready:
-	case <-ctx.Done():
+	case <-wait.Done():
 	}
 	admission.mu.Lock()
 	defer admission.mu.Unlock()
+	err := ctx.Err()
+	if err == nil {
+		err = context.Cause(wait)
+	}
 	select {
 	case <-ready:
-		if err := ctx.Err(); err != nil {
+		if err != nil {
 			admission.advance()
 			return nil, err
 		}
 		return sync.OnceFunc(admission.release), nil
 	default:
 		admission.waiters.Remove(waiter)
-		return nil, ctx.Err()
+		return nil, err
 	}
 }
 

@@ -637,10 +637,16 @@ func TestEmitDerivesPublicGraphQLImportFromConfiguredGolemModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	consumer := t.TempDir()
-	consumerModule := "module example.test/app\n\ngo 1.26.0\n\nrequire example.test/golem v0.0.0\nreplace example.test/golem => " + filepath.ToSlash(fork) + "\n"
-	if err := os.WriteFile(filepath.Join(consumer, "go.mod"), []byte(consumerModule), 0o600); err != nil {
+	const gqlgen = "github.com/99designs/gqlgen"
+	consumerModule := "module example.test/app\n\ngo 1.26.0\n\nrequire (\n" +
+		"\texample.test/golem v0.0.0\n\t" + gqlgen + " " + selectedVersion(t, gqlgen) +
+		"\n)\n\nreplace example.test/golem => " + filepath.ToSlash(fork) + "\n"
+	writeTreeFile(t, consumer, "go.mod", consumerModule)
+	frameworkSums, err := os.ReadFile(filepath.Join(frameworkModule(t), "go.sum"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	writeTreeFile(t, consumer, "go.sum", string(frameworkSums))
 	result, err := Emit(Request{
 		PackageName: "social", AppImportPath: "example.test/golem/app", Actor: ir.GoNamedTypeIR{PackagePath: "example.test/golem/app", Name: "Actor"}, SDL: "type Query { ok: Boolean }", ContractFingerprint: "digest",
 		ModuleDir: consumer, Env: []string{"GOWORK=off"}, GolemImportPath: "example.test/golem/golem", GenerationDigest: "generation", GeneratorVersion: "generator", TemplateABIVersion: "template",

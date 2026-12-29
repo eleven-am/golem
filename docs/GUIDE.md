@@ -7147,14 +7147,15 @@ databases and caller overrides of provider-owned pragmas remain rejected.
 
 SQLite allows one writer at a time. Golem orders supported writes on a shared
 SQLite handle before they borrow a pooled connection. Writers wait in arrival
-order and can cancel while waiting. Reads can continue on available
+order for up to five seconds and can cancel sooner. Reads can continue on available
 connections. Operations inside a Golem transaction use its admitted writer
 and keep that admission until the outer transaction finishes.
 
 Inline hooks and MCP write callbacks must write through their transaction-bound
 handles. With the supplied context, a standalone write to the same pool is
 refused while that transaction owns admission. Use the supplied context
-throughout the callback. After-commit hooks can start a new write.
+throughout the callback. A writer that replaces its context can still hit
+the five-second admission timeout. After-commit hooks can start a new write.
 
 The order applies to one open handle in one process. Raw `UnsafeSQLX` calls,
 separate handles and other processes still compete through SQLite locking,

@@ -4,7 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+	internalsqlite "github.com/eleven-am/golem/go/provider/sqlite/internal/engine"
 )
 
 func TestWriterAdmissionPreservesArrivalOrderAcrossCancellation(t *testing.T) {
@@ -108,4 +112,37 @@ func TestWriterAdmissionReleaseIsIdempotent(t *testing.T) {
 	if !held {
 		t.Fatal("duplicate release cleared the next writer's slot")
 	}
+}
+
+func TestWriterAdmissionBoundsBackgroundWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var session sqliteSession
+		ctx := context.Background()
+		release, err := session.AcquireMutationWriter(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release()
+
+		start := time.Now()
+		if next, err := session.AcquireMutationWriter(ctx); next != nil || !errors.Is(err, errSQLiteWriterAdmissionTimeout) ||
+			session.ClassifyProviderFault(err) != providerfault.Unavailable {
+			t.Fatalf("background contender should return unavailable: %v", err)
+		}
+		if elapsed := time.Since(start); elapsed != internalsqlite.WriterBusyTimeout {
+			t.Fatalf("background contender waited %v, want %v", elapsed, internalsqlite.WriterBusyTimeout)
+		}
+
+		caller, cancel := context.WithTimeout(ctx, time.Millisecond)
+		defer cancel()
+		if next, err := session.AcquireMutationWriter(caller); next != nil || !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("caller deadline should win: %v", err)
+		}
+		release()
+		next, err := session.AcquireMutationWriter(ctx)
+		if err != nil {
+			t.Fatalf("timed-out contenders blocked the next writer: %v", err)
+		}
+		next()
+	})
 }

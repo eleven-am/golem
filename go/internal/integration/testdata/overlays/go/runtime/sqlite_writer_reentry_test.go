@@ -25,7 +25,7 @@ func TestSQLiteWriterReentryInInlineHook(t *testing.T) {
 				err := SystemTransaction(bounded, fixture.app.System(), func(*SystemTx[mutationResultPrincipal, mutationResultActor]) error {
 					return errors.New("standalone system callback unexpectedly entered")
 				}, golem.RetryConflicts(3))
-				refused = errors.Is(err, providerhandle.ErrMutationWriterReentry) && errors.Is(err, golem.CodeBadUserInput)
+				refused = errors.Is(err, providerhandle.ErrMutationWriterReentry) && !errors.Is(err, golem.CodeBadUserInput)
 				if !refused {
 					return fmt.Errorf("inline hook standalone transaction: %w", err)
 				}
@@ -61,7 +61,7 @@ func TestSQLiteWriterReentryFromMCPTransactionContext(t *testing.T) {
 		ctx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
 		defer cancel()
 		_, err := CallerCreate(ctx, caller, fixture.postDescriptor, fixture.createPost(81, golem.UUID{15: 1}, "standalone"))
-		if !errors.Is(err, providerhandle.ErrMutationWriterReentry) || !errors.Is(err, golem.CodeBadUserInput) {
+		if !errors.Is(err, providerhandle.ErrMutationWriterReentry) {
 			return fmt.Errorf("captured standalone caller error: %w", err)
 		}
 		_, err = CallerTxCreate(ctx, tx, fixture.postDescriptor, fixture.createPost(82, golem.UUID{15: 1}, "bound"))

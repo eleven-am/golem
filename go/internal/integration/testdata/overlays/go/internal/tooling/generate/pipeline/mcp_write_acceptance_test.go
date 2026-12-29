@@ -117,6 +117,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	app "example.test/home"
 	"github.com/eleven-am/golem/go/events"
@@ -141,7 +142,9 @@ func TestGeneratedMCPWrites(t *testing.T) {
 	application, err := app.Open(ctx, app.Config[string]{
 		Database: db, EventTransport: transport,
 		ReportEventOperator: func(context.Context, events.OperatorAuditRecord) {},
-		ResolvePrincipal:    func(_ context.Context, principal string) (app.Actor, error) { return app.Actor{Principal: principal}, nil },
+		ResolvePrincipal: func(_ context.Context, principal string) (app.Actor, error) {
+			return app.Actor{Principal: principal}, nil
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -165,10 +168,33 @@ func TestGeneratedMCPWrites(t *testing.T) {
 	}
 	failRecord := true
 	var claims, records atomic.Int64
-	backend, err := application.MCP(gql.Config[string]{ReportInternalError: func(_ context.Context, err error) { t.Log(err) }},
+	reportedReentry := make(chan error, 4)
+	reentryCause := make(chan error, 2)
+	reenter := func(ctx context.Context) error {
+		pending, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
+		defer cancel()
+		err := application.System().Transaction(pending, func(*app.SystemTx[string]) error {
+			return errors.New("standalone system transaction unexpectedly entered")
+		})
+		reentryCause <- err
+		return err
+	}
+	backend, err := application.MCP(gql.Config[string]{ReportInternalError: func(_ context.Context, err error) {
+		t.Log(err)
+		if strings.Contains(err.Error(), "standalone write would wait on the current SQLite transaction") {
+			select {
+			case reportedReentry <- err:
+			default:
+				t.Error("excess writer re-entry reports")
+			}
+		}
+	}},
 		gql.MCPWriteHooks[string, *app.CallerTx[string]]{
 			Claim: func(ctx context.Context, principal string, tx *app.CallerTx[string], attempt gql.MCPWriteAttempt) (gql.MCPWriteClaim, error) {
 				claims.Add(1)
+				if attempt.IdempotencyKey == "claim-reentry" {
+					return gql.MCPWriteClaim{}, reenter(ctx)
+				}
 				denied := gql.MCPWriteClaim{State: gql.MCPWriteDenied}
 				row, err := readConsent(ctx, tx, attempt.IdempotencyKey)
 				if errors.Is(err, golem.CodeNotFound) {
@@ -222,6 +248,9 @@ func TestGeneratedMCPWrites(t *testing.T) {
 				}
 				_, err = app.SystemEscape(tx).Consents.Update(ctx, app.Consents.ByID.Value(attempt.IdempotencyKey),
 					app.Consents.Update(app.Consents.State.Set("recorded")))
+				if err == nil && attempt.IdempotencyKey == "record-reentry" {
+					return reenter(ctx)
+				}
 				if cancel, ok := ctx.Value(cancelBeforeCommit{}).(context.CancelFunc); ok && err == nil {
 					cancel()
 				}
@@ -365,6 +394,41 @@ func TestGeneratedMCPWrites(t *testing.T) {
 	}
 	if state != "approved" || rows != 0 {
 		t.Fatalf("cancellation between recording and commit retained state=%q rows=%d", state, rows)
+	}
+
+	seed("record-reentry", "create_note", "reentry")
+	for _, key := range []string{"claim-reentry", "record-reentry"} {
+		result := execute("alice", "create_note", key, map[string]any{"data": map[string]any{"id": "reentry"}})
+		check(result, gql.MCPWriteDenied, "")
+		if len(result.Response.Errors) != 1 || result.Response.Errors[0].Extensions["code"] != "MCP_WRITE_NOT_APPLIED" ||
+			result.Response.Errors[0].Message != "MCP write was not applied" || result.Response.Data != nil {
+			t.Fatalf("%s exposed the internal re-entry or returned an unstable result: %+v", key, result)
+		}
+		select {
+		case reported := <-reportedReentry:
+			select {
+			case cause := <-reentryCause:
+				if cause == nil || !errors.Is(reported, cause) {
+					t.Fatalf("%s report lost the original transaction error: report=%v cause=%v", key, reported, cause)
+				}
+			default:
+				t.Fatalf("%s reported a cause without attempting re-entry", key)
+			}
+		default:
+			t.Fatalf("%s did not report the writer re-entry cause", key)
+		}
+		if len(reportedReentry) != 0 {
+			t.Fatalf("%s reported the writer re-entry cause more than once", key)
+		}
+	}
+	if err := db.UnsafeSQLX().GetContext(ctx, &state, "SELECT state FROM write_consents WHERE id = 'record-reentry'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.UnsafeSQLX().GetContext(ctx, &rows, "SELECT count(*) FROM notes WHERE id = 'reentry'"); err != nil {
+		t.Fatal(err)
+	}
+	if state != "approved" || rows != 0 {
+		t.Fatalf("receipt re-entry retained state=%q rows=%d", state, rows)
 	}
 }
 `

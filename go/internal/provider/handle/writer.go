@@ -5,7 +5,6 @@ import (
 	"errors"
 	"sync/atomic"
 
-	"github.com/eleven-am/golem/go/golem"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -72,7 +71,7 @@ func RefuseMutationWriterReentry(ctx context.Context, database *sqlx.DB) error {
 	scope, _ := ctx.Value(writerLeaseKey{}).(*writerLeaseScope)
 	for ; scope != nil; scope = scope.parent {
 		if scope.lease.database == database && scope.lease.active.Load() {
-			return golem.RuntimeOperationError(golem.CodeBadUserInput, "transaction", golem.ModelID{}, golem.FieldID{}, ErrMutationWriterReentry.Error(), ErrMutationWriterReentry)
+			return ErrMutationWriterReentry
 		}
 	}
 	return nil

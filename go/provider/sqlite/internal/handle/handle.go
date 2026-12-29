@@ -14,6 +14,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/observeexec"
 	"github.com/eleven-am/golem/go/internal/physical"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	queueprovider "github.com/eleven-am/golem/go/internal/queue/provider"
 	"github.com/eleven-am/golem/go/observe"
@@ -59,6 +60,14 @@ func (state *sqliteSession) AcquireMutationWriter(ctx context.Context) (func(), 
 		return nil, err
 	}
 	return state.writerAdmission.acquire(ctx)
+}
+
+// ClassifyProviderFault classifies a SQLite session or admission failure.
+func (state *sqliteSession) ClassifyProviderFault(err error) providerfault.Kind {
+	if errors.Is(err, errSQLiteWriterAdmissionTimeout) {
+		return providerfault.Unavailable
+	}
+	return state.Provider.ClassifyProviderFault(err)
 }
 
 func (state *sqliteSession) QueueStoreAt(database *sqlx.DB, namespace physical.PhysicalName, unmanaged []physical.UnmanagedObject) (queueprovider.Store, error) {
