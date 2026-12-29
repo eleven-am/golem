@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/eleven-am/golem/go/golem"
+	eventprovider "github.com/eleven-am/golem/go/internal/event/provider"
 )
 
 func TestSQLiteRuntimeWriterAdmissionBeforePoolCheckout(t *testing.T) {
@@ -58,9 +59,46 @@ func TestSQLiteRuntimeWriterAdmissionBeforePoolCheckout(t *testing.T) {
 	})
 	stopWaiting()
 	after := database.Stats().WaitCount
+	coordinator, coordinatorErr := fixture.app.eventCoordinator()
+	if coordinatorErr != nil {
+		t.Error(coordinatorErr)
+	} else {
+		claimOptions := eventprovider.ClaimOptions{Groups: 1, LeaseDuration: time.Minute}
+		retention := eventprovider.RetentionPolicy{OlderThan: time.Now(), MaxRows: 1}
+		for _, contender := range []struct {
+			name string
+			run  func(context.Context) error
+		}{
+			{"claim", func(ctx context.Context) error {
+				_, err := coordinator.Claim(ctx, claimOptions)
+				return err
+			}},
+			{"acknowledge", func(ctx context.Context) error {
+				_, err := coordinator.Acknowledge(ctx, "missing", "token")
+				return err
+			}},
+			{"retention", func(ctx context.Context) error {
+				_, err := coordinator.RunRetention(ctx, retention)
+				return err
+			}},
+		} {
+			waitCount := database.Stats().WaitCount
+			pending, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+			err := contender.run(pending)
+			cancel()
+			if !errors.Is(err, context.DeadlineExceeded) || database.Stats().WaitCount != waitCount {
+				t.Errorf("outbox %s did not wait at writer admission before pool checkout: %v", contender.name, err)
+			}
+		}
+	}
 	close(release)
 	if holderErr := <-done; holderErr != nil {
 		t.Fatalf("holder commit: %v", holderErr)
+	}
+	if coordinator != nil {
+		if _, err := coordinator.Claim(ctx, eventprovider.ClaimOptions{Groups: 1, LeaseDuration: time.Minute}); err != nil {
+			t.Fatalf("outbox claim after commit: %v", err)
+		}
 	}
 	if called || !errors.Is(err, context.DeadlineExceeded) || before != after {
 		t.Fatalf("waiting writer: callback=%t error=%v pool wait count before=%d after=%d", called, err, before, after)

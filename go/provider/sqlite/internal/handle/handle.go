@@ -3,13 +3,16 @@ package handle
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/eleven-am/golem/go/golem"
+	eventprovider "github.com/eleven-am/golem/go/internal/event/provider"
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/observeexec"
+	"github.com/eleven-am/golem/go/internal/physical"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	"github.com/eleven-am/golem/go/observe"
@@ -50,6 +53,13 @@ func sqliteState(database *Database) *sqliteSession {
 // AcquireMutationWriter admits one supported outer runtime transaction.
 func (state *sqliteSession) AcquireMutationWriter(ctx context.Context) (func(), error) {
 	return state.writerAdmission.acquire(ctx)
+}
+
+func (state *sqliteSession) EventCoordinatorAtAdmitting(database *sqlx.DB, namespace physical.PhysicalName, unmanaged []physical.UnmanagedObject) (eventprovider.Coordinator, error) {
+	if namespace != "main" {
+		return nil, fmt.Errorf("SQLite event system namespace is not main")
+	}
+	return state.Provider.EventCoordinatorWithWriter(database, unmanaged, state.AcquireMutationWriter)
 }
 
 func (state *sqliteSession) AttachMaintenanceObserver(observer observe.Observer) {
