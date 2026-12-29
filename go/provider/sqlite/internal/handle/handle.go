@@ -87,7 +87,7 @@ func (state *sqliteSession) Close() error {
 		<-state.maintenanceDone
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), sqliteStatisticsTimeout)
-	err := sqliteStatisticsRefresh(ctx, state.database)
+	err := state.refreshStatistics(ctx)
 	cancel()
 	return errors.Join(err, state.database.Close())
 }
@@ -154,7 +154,7 @@ func (state *sqliteSession) maintainSQLiteStatistics(interval time.Duration) {
 			case <-ticker.C:
 				started := time.Now()
 				ctx, stop := context.WithTimeout(lifetime, sqliteStatisticsTimeout)
-				err := sqliteStatisticsRefresh(ctx, state.database)
+				err := state.refreshStatistics(ctx)
 				stop()
 				if err == nil {
 					failures = 0
@@ -212,6 +212,15 @@ func SnapshotSQLite(ctx context.Context, database *Database, expected golem.Sche
 		return providerhandle.Failure(providerhandle.CodeMaintenance, "sqlite snapshot failed before publication")
 	}
 	return nil
+}
+
+func (state *sqliteSession) refreshStatistics(ctx context.Context) error {
+	release, err := state.AcquireMutationWriter(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return sqliteStatisticsRefresh(ctx, state.database)
 }
 
 func refreshSQLitePlannerStatistics(ctx context.Context, database *sqlx.DB) error {
