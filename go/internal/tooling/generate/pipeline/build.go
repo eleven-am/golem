@@ -169,8 +169,19 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 	if err != nil {
 		return Result{}, err
 	}
+	mcpCatalog, err := analysis.mcpCatalogArtifact()
+	if err != nil {
+		return Result{}, fmt.Errorf("compile MCP catalog: %w", err)
+	}
 	emit := func(digest string) ([]manifest.Artifact, error) {
-		return emitArtifacts(compiled, request, compilation, analysis.entries, providers, migrationDocuments, modelFingerprint, contractFingerprint, digest, generatorVersion, templateABI, analysis.graphqlSchema)
+		artifacts, err := emitArtifacts(compiled, request, compilation, analysis.entries, providers, migrationDocuments, modelFingerprint, contractFingerprint, digest, generatorVersion, templateABI, analysis.graphqlSchema)
+		if err != nil {
+			return nil, err
+		}
+		if mcpCatalog != nil {
+			artifacts = append(artifacts, *mcpCatalog)
+		}
+		return artifacts, nil
 	}
 	provisionalArtifacts, err := emit(strings.Repeat("0", 64))
 	if err != nil {

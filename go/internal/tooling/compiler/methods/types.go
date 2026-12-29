@@ -95,6 +95,7 @@ type Result struct {
 	MCPCustom             []MCPCustomOperation
 	MCPTypes              []ir.GraphQLTypeDefinitionIR
 	MCPTypeDescriptions   []ir.Description
+	MCPDocuments          []MCPDocumentDeclaration
 	GraphQLComputed       []graphqlextension.ComputedDeclaration
 	GraphQLCustom         []graphqlextension.CustomOperationDeclaration
 	GraphQLTypes          []ir.GraphQLTypeDefinitionIR

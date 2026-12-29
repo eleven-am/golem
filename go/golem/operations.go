@@ -15,3 +15,7 @@ type operationsMarker struct{}
 // golem generate reads the call statically; calling it at run time has no
 // effect.
 func TxOperation[Operation any](_ *Operations, _ string, _ Operation) {}
+
+// MCPDocument declares a named operation in a checked-in, module-relative
+// GraphQL file as an MCP tool. Use it inside DefineOperations.
+func MCPDocument(_ *Operations, _ string, _ string) {}

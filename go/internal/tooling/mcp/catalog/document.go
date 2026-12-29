@@ -38,6 +38,14 @@ type JSONSchema map[string]any
 // listBounds uses GraphQL Type.field coordinates and must contain only bounds
 // the executor enforces. It is optional for shape-only callers.
 func CompileDocument(sdl string, document Document, listBounds map[string]int) (DocumentTool, error) {
+	return compileDocument(sdl, document, listBounds, nil, false)
+}
+
+func compileCatalogDocument(sdl string, document Document, listBounds map[string]int, listDimensions map[string][]int) (DocumentTool, error) {
+	return compileDocument(sdl, document, listBounds, listDimensions, true)
+}
+
+func compileDocument(sdl string, document Document, listBounds map[string]int, listDimensions map[string][]int, requireBounds bool) (DocumentTool, error) {
 	if strings.TrimSpace(document.OperationName) == "" {
 		return DocumentTool{}, fmt.Errorf("MCP document requires a named operation")
 	}
@@ -78,7 +86,8 @@ func CompileDocument(sdl string, document Document, listBounds map[string]int) (
 		return DocumentTool{}, fmt.Errorf("MCP document %q: introspection is unsupported", operation.Name)
 	}
 	encoder := schemaEncoder{
-		schema: schema, listBounds: listBounds, definitions: make(map[string]JSONSchema),
+		schema: schema, listBounds: listBounds, listDimensions: listDimensions, requireBounds: requireBounds,
+		definitions:          make(map[string]JSONSchema),
 		variableDescriptions: make(map[string]string),
 	}
 	output, err := encoder.selection(root.Name, "data", []selectionBranch{{selections: operation.SelectionSet}}, 0)
@@ -92,6 +101,11 @@ func CompileDocument(sdl string, document Document, listBounds map[string]int) (
 	description := strings.TrimSpace(document.Description)
 	if description == "" {
 		description = documentDescription(operation.Description, operation.Comment)
+	}
+	if properties, ok := output["properties"].(map[string]JSONSchema); description == "" && ok && len(properties) == 1 {
+		for _, field := range properties {
+			description, _ = field["description"].(string)
+		}
 	}
 	return DocumentTool{
 		OperationName: operation.Name, Operation: operation.Operation, Description: description,

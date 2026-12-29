@@ -47,8 +47,14 @@ func (encoder *schemaEncoder) selection(parent, path string, branches []selectio
 					conditional: selected.conditional && len(fields) > 1,
 				})
 			}
-			bound := encoder.listBounds[parent+"."+first.Name]
-			value, err := encoder.output(first.Definition.Type, fieldPath, children, depth, bound)
+			coordinate := parent + "." + first.Name
+			bounds, specified := encoder.listDimensions[coordinate]
+			if !specified {
+				if bound := encoder.listBounds[coordinate]; bound > 0 {
+					bounds = []int{bound}
+				}
+			}
+			value, err := encoder.output(first.Definition.Type, fieldPath, children, depth, bounds)
 			if err != nil {
 				return nil, err
 			}
@@ -67,9 +73,16 @@ func (encoder *schemaEncoder) selection(parent, path string, branches []selectio
 	return object(properties, required), nil
 }
 
-func (encoder *schemaEncoder) output(typ *ast.Type, path string, branches []selectionBranch, depth, bound int) (JSONSchema, error) {
+func (encoder *schemaEncoder) output(typ *ast.Type, path string, branches []selectionBranch, depth int, bounds []int) (JSONSchema, error) {
 	if typ.Elem != nil {
-		items, err := encoder.output(typ.Elem, path+"[]", branches, depth, 0)
+		var bound int
+		if len(bounds) != 0 {
+			bound, bounds = bounds[0], bounds[1:]
+		}
+		if bound <= 0 && encoder.requireBounds {
+			return nil, fmt.Errorf("MCP output %s: list requires an enforced item bound", path)
+		}
+		items, err := encoder.output(typ.Elem, path+"[]", branches, depth, bounds)
 		if err != nil {
 			return nil, err
 		}

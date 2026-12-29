@@ -11,6 +11,8 @@ import (
 type schemaEncoder struct {
 	schema               *ast.Schema
 	listBounds           map[string]int
+	listDimensions       map[string][]int
+	requireBounds        bool
 	definitions          map[string]JSONSchema
 	variableDescriptions map[string]string
 	selections           int

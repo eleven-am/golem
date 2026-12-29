@@ -22,6 +22,7 @@ type operationsResult struct {
 	mcp          []MCPCustomOperation
 	mcpTypes     []ir.GraphQLTypeDefinitionIR
 	mcpTypeDocs  []ir.Description
+	mcpDocuments []MCPDocumentDeclaration
 	descriptions []ir.Description
 	diagnostics  []ir.Diagnostic
 }
@@ -83,6 +84,7 @@ func interpretOperations(config Config, loaded loaded, documentation map[types.O
 	publicObjects := goObjectTypes(definitions)
 	names := map[string]bool{}
 	functions := map[*types.Func]bool{}
+	documents := map[[2]string]bool{}
 	for _, statement := range declaration.Body.List {
 		expressionStatement, ok := statement.(*ast.ExprStmt)
 		if !ok {
@@ -91,7 +93,7 @@ func interpretOperations(config Config, loaded loaded, documentation map[types.O
 		}
 		call, _ := unparen(expressionStatement.X).(*ast.CallExpr)
 		if call == nil {
-			entry.errorAt("P11_OPERATION_DEFINE_CALL", "schema DefineOperations accepts only direct golem.TxOperation, Query or Mutation calls", expressionStatement)
+			entry.errorAt("P11_OPERATION_DEFINE_CALL", "schema DefineOperations accepts only direct golem operation declarations", expressionStatement)
 			continue
 		}
 		switch entry.callOperation(call) {
@@ -104,8 +106,12 @@ func interpretOperations(config Config, loaded loaded, documentation map[types.O
 		case "Mutation":
 			entry.evalOperationTransports(call, parameter, ir.CustomOperationMutation, definitions, publicObjects, &result)
 		case "Input", "Output":
+		case "MCPDocument":
+			if document, valid := entry.evalMCPDocument(call, parameter, documents); valid {
+				result.mcpDocuments = append(result.mcpDocuments, document)
+			}
 		default:
-			entry.errorAt("P11_OPERATION_DEFINE_CALL", "schema DefineOperations accepts only direct golem.TxOperation, Query or Mutation calls", expressionStatement)
+			entry.errorAt("P11_OPERATION_DEFINE_CALL", "schema DefineOperations accepts only direct golem operation declarations", expressionStatement)
 		}
 	}
 	entry.validateCustomMCPNames(result.mcp)

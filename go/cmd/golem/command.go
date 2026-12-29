@@ -33,7 +33,7 @@ import (
 const usage = `usage:
   golem version [--json]
   golem doctor --provider <sqlite|postgresql> --dsn <explicit> [--sqlite-profile <local|network|network-wal>] [--schema <pattern>] [--root <name>] [--migrations <path>] [--json]
-  golem inspect  [--docs] [--schema <pattern>] [--root <name>] [--manifest <path>]
+  golem inspect  [--docs | --mcp | --mcp-tool <name>] [--schema <pattern>] [--root <name>] [--manifest <path>]
   golem generate --app-out <directory> [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]
   golem check    --app-out <directory> [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]
   golem check    --docs [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]

@@ -1,0 +1,205 @@
+package catalog
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/vektah/gqlparser/v2/formatter"
+	"github.com/vektah/gqlparser/v2/parser"
+)
+
+// DocumentCatalogFormatVersion is independent of the public GraphQL contract.
+const DocumentCatalogFormatVersion = 1
+
+// DocumentCatalog is the publishable catalog view of the registered documents.
+type DocumentCatalog struct {
+	FormatVersion int                    `json:"formatVersion"`
+	Tools         []DocumentCatalogEntry `json:"tools"`
+}
+
+type DocumentCatalogEntry struct {
+	Name            string        `json:"name"`
+	Description     string        `json:"description"`
+	Operation       ast.Operation `json:"operation"`
+	OperationDigest string        `json:"operationDigest"`
+	InputSchema     JSONSchema    `json:"inputSchema"`
+	OutputSchema    JSONSchema    `json:"outputSchema"`
+	WritableFields  []string      `json:"writableFields"`
+}
+
+// ExecutableDocument stays in tooling so the published catalog does not carry
+// executable GraphQL text or authorize execution.
+type ExecutableDocument struct {
+	Name          string
+	Description   string
+	OperationName string
+	Operation     ast.Operation
+	Source        string
+	Private       bool
+	MaxItems      uint32
+}
+
+type DocumentCatalogArtifact struct {
+	Published   []byte
+	Executables []ExecutableDocument
+}
+
+// ToolSource is a reviewed or generated operation and the schema projection
+// used to validate its input and result.
+type ToolSource struct {
+	Document       Document
+	NameOverride   string
+	Description    string
+	SDL            string
+	ListBounds     map[string]int
+	ListDimensions map[string][]int
+	WritableFields []string
+	MaxItems       uint32
+	Private        bool
+}
+
+// BuildDocumentCatalog compiles specifically registered documents in resolved
+// tool-name order. Reserved candidates also participate in collision checks.
+func BuildDocumentCatalog(sdl string, documents []Document, reserved []NameCandidate, listBounds map[string]int) (DocumentCatalogArtifact, error) {
+	sources := make([]ToolSource, 0, len(documents))
+	for _, document := range documents {
+		sources = append(sources, ToolSource{Document: document, SDL: sdl, ListBounds: listBounds})
+	}
+	return buildToolCatalog(sources, reserved)
+}
+
+// BuildToolCatalog names, validates and freezes all tools through the same
+// document compiler. Catalog bytes contain metadata, not operation sources.
+func BuildToolCatalog(sources []ToolSource) (DocumentCatalogArtifact, error) {
+	return buildToolCatalog(sources, nil)
+}
+
+func buildToolCatalog(sources []ToolSource, reserved []NameCandidate) (DocumentCatalogArtifact, error) {
+	candidates := make([]NameCandidate, 0, len(sources)+len(reserved))
+	candidates = append(candidates, reserved...)
+	byCandidate := make(map[NameCandidate]ToolSource, len(sources))
+	for _, source := range sources {
+		candidate := NameCandidate{Operation: source.Document.OperationName, Source: source.Document.SourceName, NameOverride: source.NameOverride}
+		candidates = append(candidates, candidate)
+		byCandidate[candidate] = source
+	}
+	registered, err := RegisterToolNames(candidates)
+	if err != nil {
+		return DocumentCatalogArtifact{}, err
+	}
+	published := DocumentCatalog{
+		FormatVersion: DocumentCatalogFormatVersion,
+		Tools:         make([]DocumentCatalogEntry, 0, len(sources)),
+	}
+	executables := make([]ExecutableDocument, 0, len(sources))
+	for _, named := range registered {
+		source, exists := byCandidate[named.NameCandidate]
+		if !exists {
+			continue
+		}
+		entry, executable, err := compileToolSource(named.Name, source)
+		if err != nil {
+			return DocumentCatalogArtifact{}, fmt.Errorf("MCP tool %q from %q: %w", named.Name, source.Document.SourceName, err)
+		}
+		published.Tools = append(published.Tools, entry)
+		executables = append(executables, executable)
+	}
+	encoded, err := json.MarshalIndent(published, "", "  ")
+	if err != nil {
+		return DocumentCatalogArtifact{}, fmt.Errorf("encode MCP tool catalog: %w", err)
+	}
+	return DocumentCatalogArtifact{Published: append(encoded, '\n'), Executables: executables}, nil
+}
+
+func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, ExecutableDocument, error) {
+	document := source.Document
+	tool, err := compileCatalogDocument(source.SDL, document, source.ListBounds, source.ListDimensions)
+	if err != nil {
+		return DocumentCatalogEntry{}, ExecutableDocument{}, err
+	}
+	description := strings.TrimSpace(source.Description)
+	if description == "" {
+		description = tool.Description
+	}
+	if description == "" {
+		return DocumentCatalogEntry{}, ExecutableDocument{}, fmt.Errorf("operation %q requires an authored description", tool.OperationName)
+	}
+	frozen, err := executableSource(document)
+	if err != nil {
+		return DocumentCatalogEntry{}, ExecutableDocument{}, fmt.Errorf("freeze operation: %w", err)
+	}
+	writable := slices.Compact(slices.Sorted(slices.Values(source.WritableFields)))
+	if writable == nil {
+		writable = []string{}
+	}
+	if source.MaxItems != 0 {
+		if properties, ok := tool.InputSchema["properties"].(map[string]JSONSchema); ok && properties["take"] != nil {
+			properties["take"]["minimum"] = 1
+			properties["take"]["maximum"] = source.MaxItems
+		}
+	}
+	digest := sha256.Sum256([]byte(frozen))
+	entry := DocumentCatalogEntry{
+		Name: name, Description: description, Operation: tool.Operation,
+		OperationDigest: "sha256:" + hex.EncodeToString(digest[:]),
+		InputSchema:     tool.InputSchema, OutputSchema: tool.OutputSchema, WritableFields: writable,
+	}
+	executable := ExecutableDocument{
+		Name: name, Description: description, OperationName: tool.OperationName,
+		Operation: tool.Operation, Source: frozen, Private: source.Private, MaxItems: source.MaxItems,
+	}
+	return entry, executable, nil
+}
+
+// executableSource is called after CompileDocument validates the declaration.
+// Formatting a selected operation avoids tying review to unrelated operations,
+// file moves, comments, or whitespace.
+func executableSource(document Document) (string, error) {
+	parsed, err := parser.ParseQuery(&ast.Source{Name: document.SourceName, Input: document.Source})
+	if err != nil {
+		return "", err
+	}
+	operation := parsed.Operations.ForName(document.OperationName)
+	if operation == nil {
+		return "", fmt.Errorf("missing GraphQL operation %q", document.OperationName)
+	}
+	reachable := make(map[string]bool)
+	markReachableFragments(operation.SelectionSet, parsed.Fragments, reachable)
+	fixed := &ast.QueryDocument{Operations: ast.OperationList{operation}}
+	for _, fragment := range parsed.Fragments {
+		if reachable[fragment.Name] {
+			fixed.Fragments = append(fixed.Fragments, fragment)
+		}
+	}
+	slices.SortFunc(fixed.Fragments, func(left, right *ast.FragmentDefinition) int {
+		return cmp.Compare(left.Name, right.Name)
+	})
+	var source strings.Builder
+	formatter.NewFormatter(&source, formatter.WithIndent("  "), formatter.WithoutDescription()).FormatQueryDocument(fixed)
+	return source.String(), nil
+}
+
+func markReachableFragments(selections ast.SelectionSet, fragments ast.FragmentDefinitionList, reachable map[string]bool) {
+	for _, selection := range selections {
+		switch selected := selection.(type) {
+		case *ast.Field:
+			markReachableFragments(selected.SelectionSet, fragments, reachable)
+		case *ast.InlineFragment:
+			markReachableFragments(selected.SelectionSet, fragments, reachable)
+		case *ast.FragmentSpread:
+			if reachable[selected.Name] {
+				continue
+			}
+			reachable[selected.Name] = true
+			if fragment := fragments.ForName(selected.Name); fragment != nil {
+				markReachableFragments(fragment.SelectionSet, fragments, reachable)
+			}
+		}
+	}
+}

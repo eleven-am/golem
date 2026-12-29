@@ -67,8 +67,24 @@ func runInspect(ctx context.Context, directory string, args []string, stdout, st
 	flags.StringVar(&options.root, "root", "DefineSchema", "schema root function name")
 	flags.StringVar(&options.manifestPath, "manifest", manifest.DefaultPath, "module-relative generated manifest path")
 	docs := flags.Bool("docs", false, "preview public GraphQL descriptions and report gaps")
+	mcp := flags.Bool("mcp", false, "show the normalized MCP tool catalog")
+	mcpTool := flags.String("mcp-tool", "", "show one MCP tool by its exact registered name")
 	if err := flags.Parse(args); err != nil || options.schemaPattern == "" || flags.NArg() != 0 {
 		writeError(stderr, errors.New(usage))
+		return 2
+	}
+	toolRequested := false
+	flags.Visit(func(option *flag.Flag) {
+		if option.Name == "mcp-tool" {
+			toolRequested = true
+		}
+	})
+	if toolRequested && *mcpTool == "" {
+		writeError(stderr, errors.New("--mcp-tool requires a registered tool name"))
+		return 2
+	}
+	if (*docs && (*mcp || toolRequested)) || (*mcp && toolRequested) {
+		writeError(stderr, errors.New("--docs, --mcp, and --mcp-tool are mutually exclusive"))
 		return 2
 	}
 	module, err := resolveModule(directory)
@@ -94,10 +110,21 @@ func runInspect(ctx context.Context, directory string, args []string, stdout, st
 		return 1
 	}
 	request.Compile.PreviousModel = head
-	if *docs {
+	if *docs || *mcp || toolRequested {
 		analysis, err := pipeline.Analyze(ctx, request)
 		if err != nil {
 			return writeBuildFailure(stdout, stderr, module.directory, err)
+		}
+		if *mcp || toolRequested {
+			catalog, err := analysis.MCPCatalog()
+			if err != nil {
+				return writeBuildFailure(stdout, stderr, module.directory, err)
+			}
+			if err := writeMCPInspection(stdout, catalog, *mcpTool); err != nil {
+				writeError(stderr, err)
+				return 1
+			}
+			return 0
 		}
 		sdl, diagnostics := analysis.PreviewDocumentation()
 		if err := encodeJSON(stdout, inspectDocumentationOutput{FormatVersion: 1, SDL: sdl, Diagnostics: diagnostics}); err != nil {
