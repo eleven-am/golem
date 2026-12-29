@@ -50,7 +50,9 @@ func interpretOperations(config Config, loaded loaded, documentation map[types.O
 		return result
 	}
 	vocab, diagnostics := buildVocabulary(pkg, config.GolemImportPath)
-	entry := &interpreter{config: config, pkg: pkg, vocab: vocab, documentation: documentation, scopeIndex: &scopeIndex{model: config.Compilation.Model, manifest: loaded.overlay.Manifest}}
+	handles, handleDiagnostics := buildHandles(pkg, loaded.overlay.Manifest, packagePath)
+	diagnostics = append(diagnostics, handleDiagnostics...)
+	entry := &interpreter{config: config, pkg: pkg, vocab: vocab, handles: handles, documentation: documentation, scopeIndex: &scopeIndex{model: config.Compilation.Model, manifest: loaded.overlay.Manifest}}
 	if len(declarations) != 1 {
 		for _, declaration := range declarations {
 			entry.errorAt("P11_OPERATION_DEFINE_DUPLICATE", "schema package has multiple DefineOperations declarations", declaration)

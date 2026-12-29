@@ -31,18 +31,22 @@ func (in *interpreter) evalMCPConfiguration(call *ast.CallExpr) (MCPOperationCon
 		}
 		name := in.callOperation(option)
 		switch name {
-		case "MCPSelect", "MaxItems":
+		case "MCPSelect", "MCPInput", "MaxItems":
 			if seen[name] {
 				in.errorAt("P14_MCP_CONFIGURE_DUPLICATE", name+" may be declared only once per operation", option)
 				continue
 			}
 			seen[name] = true
 		default:
-			in.errorAt("P14_MCP_CONFIGURE_OPTION", "MCPConfigure accepts direct MCPSelect or MaxItems calls", expression)
+			in.errorAt("P14_MCP_CONFIGURE_OPTION", "MCPConfigure accepts direct MCPSelect, MCPInput or MaxItems calls", expression)
 			continue
 		}
-		if name == "MCPSelect" {
+		switch name {
+		case "MCPSelect":
 			configuration.Selection = in.evalMCPSelection(option)
+			continue
+		case "MCPInput":
+			configuration.Input = in.evalMCPInput(option)
 			continue
 		}
 		if len(option.Args) != 1 || option.Ellipsis.IsValid() {

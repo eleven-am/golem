@@ -61,9 +61,17 @@ type ModelMCPExposure struct {
 	Operations       []ir.Operation
 	Explicit         bool
 	DefaultSelection []projection.ModelSelection
+	Input            *MCPInputSelection
 	SelectionSpan    ir.SourceSpan
 	Configurations   []MCPOperationConfiguration
 	Span             ir.SourceSpan
+}
+
+// MCPInputSelection is an authored allowlist and its declaration location.
+// A nonnil selection with no fields explicitly offers no data fields.
+type MCPInputSelection struct {
+	Fields []ir.FieldID
+	Span   ir.SourceSpan
 }
 
 // MCPOperationConfiguration holds optional selection and result bounds for
@@ -71,6 +79,7 @@ type ModelMCPExposure struct {
 type MCPOperationConfiguration struct {
 	Operation ir.Operation
 	Selection []projection.ModelSelection
+	Input     *MCPInputSelection
 	MaxItems  uint32
 	Span      ir.SourceSpan
 }

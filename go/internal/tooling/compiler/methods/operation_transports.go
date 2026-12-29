@@ -17,6 +17,7 @@ type MCPCustomOperation struct {
 	NameOverride string
 	Description  string
 	Descriptions []ir.Description
+	Selections   []MCPCustomSelection
 	Span         ir.SourceSpan
 }
 
@@ -27,6 +28,7 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 	}
 	options := make([]ast.Expr, 0, len(call.Args)-3)
 	var public, mcp *ast.CallExpr
+	var selections []*ast.CallExpr
 	for _, expression := range call.Args[3:] {
 		option, ok := unparen(expression).(*ast.CallExpr)
 		if !ok {
@@ -40,6 +42,8 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 				return
 			}
 			public = option
+		case "MCPSelect":
+			selections = append(selections, option)
 		case "MCP":
 			if mcp != nil {
 				in.errorAt("P14_CUSTOM_TRANSPORT_DUPLICATE", "custom operation declares MCP more than once", option)
@@ -52,6 +56,10 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 	}
 	if public == nil && mcp == nil {
 		in.errorAt("P14_CUSTOM_TRANSPORT_REQUIRED", "custom operation in DefineOperations requires ExposeGraphQL or MCP", call)
+		return
+	}
+	if mcp == nil && len(selections) != 0 {
+		in.errorAt("P14_CUSTOM_MCP_SELECT", "custom MCPSelect requires MCP", selections[0])
 		return
 	}
 	var name, description string
@@ -72,6 +80,10 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 				return
 			}
 		}
+	}
+	if public == nil {
+		in.privateResultModels = true
+		defer func() { in.privateResultModels = false }()
 	}
 	if public != nil {
 		privateObjects := in.objectTypes
@@ -98,7 +110,7 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 		}
 		result.mcp = append(result.mcp, MCPCustomOperation{
 			Operation: declaration.Operation, NameOverride: name, Description: description,
-			Descriptions: descriptions, Span: declaration.Span,
+			Descriptions: descriptions, Selections: in.evalCustomMCPSelections(selections), Span: declaration.Span,
 		})
 	}
 	if public == nil {

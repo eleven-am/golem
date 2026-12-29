@@ -17,6 +17,7 @@ type ModelMCPExposure struct {
 	Operations       []ir.Operation
 	DefaultSelection []projection.ModelSelection
 	Configurations   []methods.MCPOperationConfiguration
+	Inputs           []ModelMCPInput
 	Span             ir.SourceSpan
 }
 
@@ -53,9 +54,11 @@ func normalizeMCPModelExposure(compilation ir.CompilationIR, declarations []meth
 			continue
 		}
 		diagnostics = append(diagnostics, validateMCPModelSelections(compilation, contract, declaration, operations)...)
+		inputs, inputDiagnostics := normalizeMCPInputs(compilation.Model, model, contract, declaration, operations)
+		diagnostics = append(diagnostics, inputDiagnostics...)
 		result = append(result, ModelMCPExposure{
 			ModelID: declaration.ModelID, Operations: operations, DefaultSelection: declaration.DefaultSelection,
-			Configurations: declaration.Configurations, Span: declaration.Span,
+			Configurations: declaration.Configurations, Inputs: inputs, Span: declaration.Span,
 		})
 	}
 	return result, diagnostics

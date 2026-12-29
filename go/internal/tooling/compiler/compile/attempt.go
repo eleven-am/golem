@@ -145,6 +145,9 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, graphqlextension.AddFullTextSearchOperations(&resolved.Compilation)...)
 	}
+	if !hasErrors(diagnostics) {
+		diagnostics = append(diagnostics, validateMCPCustomSelections(resolved.Compilation, interpreted.MCPCustom, interpreted.MCPTypes)...)
+	}
 	if len(typeErrors) != 0 {
 		if hasErrors(diagnostics) {
 			return finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir), nil

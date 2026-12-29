@@ -661,7 +661,7 @@ func graphQLInputValueElement(value types.Type, golemPath string) (types.Type, b
 
 func (in *interpreter) graphQLModelContractName(modelID ir.ModelID) string {
 	for _, contract := range in.config.Compilation.Contract.Models {
-		if contract.ModelID == modelID && contract.Exposed {
+		if contract.ModelID == modelID && (contract.Exposed || in.privateResultModels) {
 			return contract.GraphQLName
 		}
 	}

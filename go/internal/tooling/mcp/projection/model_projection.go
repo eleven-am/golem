@@ -27,8 +27,9 @@ type ModelSelection struct {
 
 // CompileModelProjection builds an ordered, fixed GraphQL selection. An
 // operation-specific selection replaces the defaults, while preserving their
-// exclusions at matching relation paths. The returned selection can be used
-// with an internal execution schema when the model is private to MCP.
+// exclusions at matching relation paths. When neither selection is declared,
+// it expands eligible scalars and enums at the root. The returned selection
+// can be used with an internal execution schema when the model is private to MCP.
 func CompileModelProjection(compilation ir.CompilationIR, model ir.ModelID, defaults, operation []ModelSelection) (ast.SelectionSet, error) {
 	compiler := modelProjectionCompiler{
 		models:    make(map[ir.ModelID]ir.ModelDeclIR, len(compilation.Model.Models)),
@@ -48,6 +49,9 @@ func CompileModelProjection(compilation ir.CompilationIR, model ir.ModelID, defa
 	path := compiler.contracts[model].GraphQLName
 	if path == "" {
 		path = string(model)
+	}
+	if defaults == nil && operation == nil {
+		defaults = []ModelSelection{{All: true}}
 	}
 	var ceiling *projectionExclusions
 	if defaults != nil {

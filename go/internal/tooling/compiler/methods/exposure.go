@@ -110,6 +110,12 @@ func (in *interpreter) evalMCPModelOptions(mcp *ast.CallExpr) ModelMCPExposure {
 			}
 			exposure.DefaultSelection = in.evalMCPSelection(option)
 			exposure.SelectionSpan = in.span(option)
+		case "MCPInput":
+			if exposure.Input != nil {
+				in.errorAt("P14_MCP_INPUT_DUPLICATE", "MCPInput may be declared only once per model or operation", option)
+				continue
+			}
+			exposure.Input = in.evalMCPInput(option)
 		case "MCPConfigure":
 			configuration, valid := in.evalMCPConfiguration(option)
 			if !valid {
@@ -122,7 +128,7 @@ func (in *interpreter) evalMCPModelOptions(mcp *ast.CallExpr) ModelMCPExposure {
 			seenConfigurations[configuration.Operation] = true
 			exposure.Configurations = append(exposure.Configurations, configuration)
 		default:
-			in.errorAt("P14_MCP_OPTION", "MCP accepts direct MCPOperations, MCPSelect or MCPConfigure calls", expression)
+			in.errorAt("P14_MCP_OPTION", "MCP accepts direct MCPOperations, MCPSelect, MCPInput or MCPConfigure calls", expression)
 		}
 	}
 	slices.SortFunc(exposure.Configurations, func(left, right MCPOperationConfiguration) int {

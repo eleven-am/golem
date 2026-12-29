@@ -20,6 +20,8 @@ func graphQLRegistrationKey(named *types.Named, kind ir.GraphQLTypeKind) string 
 }
 
 func (in *interpreter) collectGraphQLTypes(declaration *ast.FuncDecl, parameter *types.Var, inherited []ir.GraphQLTypeDefinitionIR, private bool) []ir.GraphQLTypeDefinitionIR {
+	in.privateResultModels = private
+	defer func() { in.privateResultModels = false }()
 	in.objectTypes = goObjectTypes(inherited)
 	names := make(map[string]bool)
 	for _, definition := range inherited {

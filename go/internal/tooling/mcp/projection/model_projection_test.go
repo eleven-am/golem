@@ -31,6 +31,80 @@ func TestCompileModelProjectionKeepsAuthoredOrderAndExpandsAll(t *testing.T) {
 	}
 }
 
+func TestCompileModelProjectionSelectsEntireAuthorAndExplicitOrganization(t *testing.T) {
+	compilation := projectionFixture()
+	organization := ir.ModelDeclIR{ID: "organization", Fields: []ir.FieldIR{
+		{ID: "organization.name", GoName: "Name", Kind: ir.FieldScalar, Scalar: &ir.ScalarFieldIR{}},
+	}}
+	compilation.Model.Models = append(compilation.Model.Models, organization)
+	compilation.Contract.Models = append(compilation.Contract.Models, ir.ModelContractIR{
+		ModelID: organization.ID, GraphQLName: "Organization",
+		Fields: []ir.FieldContractIR{{FieldID: "organization.name", GraphQLName: "name"}},
+	})
+	compilation.Model.Models[1].Fields = append(compilation.Model.Models[1].Fields, ir.FieldIR{
+		ID: "person.organization", Kind: ir.FieldRelation,
+		Relation: &ir.RelationFieldIR{RelationID: "organization", Role: ir.RelationSource, Kind: ir.RelationBelongsTo},
+	})
+	compilation.Contract.Models[1].Fields = append(compilation.Contract.Models[1].Fields,
+		ir.FieldContractIR{FieldID: "person.organization", GraphQLName: "organization"})
+	compilation.Model.Relations = append(compilation.Model.Relations, ir.RelationIR{
+		ID: "organization", SourceModel: "person", SourceField: "person.organization", TargetModel: "organization",
+	})
+	selection, err := CompileModelProjection(compilation, "note", []ModelSelection{
+		{Field: "note.author", Children: []ModelSelection{
+			{All: true}, {Field: "person.organization", Children: []ModelSelection{{Field: "organization.name"}}},
+		}},
+	}, nil)
+	want := []string{"author", "author.id", "author.displayName", "author.email", "author.organization", "author.organization.name"}
+	if got := projectionPaths("", selection); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("nested author projection = %v, %v, want %v", got, err, want)
+	}
+}
+
+func TestCompileModelProjectionShowsGrowthOnlyForExpandedSelections(t *testing.T) {
+	compilation := projectionFixture()
+	explicit := []ModelSelection{{Field: "note.id"}, {Field: "note.title"}}
+	cases := []struct {
+		name      string
+		selection []ModelSelection
+		grows     bool
+	}{
+		{name: "default", grows: true},
+		{name: "all", selection: []ModelSelection{{All: true}}, grows: true},
+		{name: "fixed", selection: explicit},
+	}
+	before := make(map[string][]string, len(cases))
+	for _, test := range cases {
+		selection, err := CompileModelProjection(compilation, "note", nil, test.selection)
+		if err != nil {
+			t.Fatalf("%s before growth: %v", test.name, err)
+		}
+		before[test.name] = projectionPaths("", selection)
+	}
+	for i := range compilation.Model.Models {
+		if compilation.Model.Models[i].ID == "note" {
+			compilation.Model.Models[i].Fields = append(compilation.Model.Models[i].Fields,
+				ir.FieldIR{ID: "note.summary", GoName: "Summary", Kind: ir.FieldScalar, Scalar: &ir.ScalarFieldIR{}, DeclarationOrder: 100})
+		}
+	}
+	for i := range compilation.Contract.Models {
+		if compilation.Contract.Models[i].ModelID == "note" {
+			compilation.Contract.Models[i].Fields = append(compilation.Contract.Models[i].Fields,
+				ir.FieldContractIR{FieldID: "note.summary", GraphQLName: "summary"})
+		}
+	}
+	for _, test := range cases {
+		selection, err := CompileModelProjection(compilation, "note", nil, test.selection)
+		want := before[test.name]
+		if test.grows {
+			want = append(want, "summary")
+		}
+		if got := projectionPaths("", selection); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s after growth = %v, %v, want %v", test.name, got, err, want)
+		}
+	}
+}
+
 func TestCompileModelProjectionPreservesDefaultExclusionsOnOverride(t *testing.T) {
 	compilation := projectionFixture()
 	defaults := []ModelSelection{
@@ -91,7 +165,7 @@ func TestCompileModelProjectionRejectsInvalidSelections(t *testing.T) {
 		selection []ModelSelection
 		want      string
 	}{
-		{"empty", nil, "at least one readable"},
+		{"empty", []ModelSelection{}, "at least one readable"},
 		{"other model", []ModelSelection{{Field: "person.id"}}, "another or unknown model"},
 		{"private", []ModelSelection{{Field: "note.internal"}}, "not readable"},
 		{"write-only", []ModelSelection{{Field: "note.write"}}, "not readable"},

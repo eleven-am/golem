@@ -31,33 +31,34 @@ type vocabulary struct {
 }
 
 type interpreter struct {
-	documentation   map[types.Object]documentedSource
-	descriptions    []ir.Description
-	config          Config
-	pkg             *packages.Package
-	model           ir.ModelDeclIR
-	engine          *schemaexpr.Engine
-	vocab           vocabulary
-	handles         map[*types.Var]handleBinding
-	advanced        keyindex.AdvancedModelDeclarations
-	relations       []RelationOptionDeclaration
-	concurrency     *compilerconcurrency.Declaration
-	generated       []pendingGenerated
-	diagnostics     []ir.Diagnostic
-	graphql         *graphqlcontract.ModelPatch
-	graphqlDeclared bool
-	exposeDeclared  bool
-	mcpExposure     *ModelMCPExposure
-	analytics       *analyticscontract.ModelPatch
-	computed        []graphqlextension.ComputedDeclaration
-	extensions      []ir.ProviderExtensionIR
-	semanticIndexes map[string]bool
-	fullTextIndexes map[string]bool
-	semanticNodes   []*ast.CallExpr
-	objectTypes     map[string]ir.GraphQLTypeIR
-	scopeTemplates  []scopecontract.Declaration
-	factTemplates   []scopecontract.FactDeclaration
-	scopeIndex      *scopeIndex
+	documentation       map[types.Object]documentedSource
+	descriptions        []ir.Description
+	config              Config
+	pkg                 *packages.Package
+	model               ir.ModelDeclIR
+	engine              *schemaexpr.Engine
+	vocab               vocabulary
+	handles             map[*types.Var]handleBinding
+	advanced            keyindex.AdvancedModelDeclarations
+	relations           []RelationOptionDeclaration
+	concurrency         *compilerconcurrency.Declaration
+	generated           []pendingGenerated
+	diagnostics         []ir.Diagnostic
+	graphql             *graphqlcontract.ModelPatch
+	graphqlDeclared     bool
+	exposeDeclared      bool
+	mcpExposure         *ModelMCPExposure
+	analytics           *analyticscontract.ModelPatch
+	computed            []graphqlextension.ComputedDeclaration
+	extensions          []ir.ProviderExtensionIR
+	semanticIndexes     map[string]bool
+	fullTextIndexes     map[string]bool
+	semanticNodes       []*ast.CallExpr
+	objectTypes         map[string]ir.GraphQLTypeIR
+	privateResultModels bool
+	scopeTemplates      []scopecontract.Declaration
+	factTemplates       []scopecontract.FactDeclaration
+	scopeIndex          *scopeIndex
 }
 
 type handleBinding struct {
@@ -234,7 +235,7 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 	if function, ok := scope.Lookup("FactTemplate").(*types.Func); ok {
 		result.functions[function] = "FactTemplate"
 	}
-	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "Expose", "ExposeGraphQL", "MCP", "MCPOperations", "MCPSelect", "MCPConfigure", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "GraphQLNestedWrites", "Subscriptions", "DeleteSnapshot", "EventPayloadName", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
+	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "Expose", "ExposeGraphQL", "MCP", "MCPOperations", "MCPSelect", "MCPInput", "MCPConfigure", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "GraphQLNestedWrites", "Subscriptions", "DeleteSnapshot", "EventPayloadName", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
 		if fn, ok := scope.Lookup(name).(*types.Func); ok {
 			result.functions[fn] = name
 		}
