@@ -59,7 +59,7 @@
     {
       "path": "social/golemgqlgen/zz_golem_graphql_exec.gen.go",
       "kind": "graphql_go",
-      "contentSha256": "c8897abb6193c11ba0b02330b3af9c63b9863b19877b239e669fcee7b79429ed",
+      "contentSha256": "afdd4c3cff9acca8ce9307ae68a0086b4598d10cb318dd044190843e4b76a709",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
@@ -158,7 +158,7 @@
     {
       "path": "social/golemgqlgen/zz_golem_graphql_models.gen.go",
       "kind": "graphql_go",
-      "contentSha256": "f172bc80bf3898a1e0b3ce8ef95b857b350d46258325412150bccb822bf91b73",
+      "contentSha256": "835947fb4e7fc42c7f46247442f5e191ec5d016f509be42dc8fe30913ddf4d1d",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
@@ -185,7 +185,7 @@
     {
       "path": "social/zz_golem_client.gen.ts",
       "kind": "client_manifest_ts",
-      "contentSha256": "c5abe285a0f1aefe0b980a2adeb7039fbda3da9e7698c3e025da3b5905b14f37",
+      "contentSha256": "126b6298d1ade4d4ab73d30fd7e326cafccd32bcb235eb8e1579560bea2023c6",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
@@ -203,7 +203,7 @@
     {
       "path": "social/zz_golem_graphql.gen.go",
       "kind": "graphql_go",
-      "contentSha256": "3690635913a66e0682f618ec1b7e127639a78aaf0f34064f66023ab9c07507c5",
+      "contentSha256": "6d04b01e001a2427b6e3d7395d17ad6189f7c4d704e417f56c61aeaa00eafec9",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
@@ -212,7 +212,7 @@
     {
       "path": "social/zz_golem_graphql.schema.graphqls",
       "kind": "graphql_sdl",
-      "contentSha256": "35799577ecb51a30dd441cb270206960adcce1a1f3b2b02f089da0a80572d244",
+      "contentSha256": "22c2f8e8283fb4e661847f73c59023f70f0b47607e174a8cd8646efb53cd319e",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
@@ -221,7 +221,7 @@
     {
       "path": "social/zz_golem_models.gen.go",
       "kind": "model_go",
-      "contentSha256": "25b717c65e9b83ca07aecede94bc0058f6eaadcf053cbe75b3bdd3726bd441ac",
+      "contentSha256": "b3916bb75ed47774a54c188730c753024cf3c3b7a5993c5e8ba2d7f0ff35d570",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
@@ -230,7 +230,7 @@
     {
       "path": "social/zz_golem_registry.gen.go",
       "kind": "registry_go",
-      "contentSha256": "8ac5889ceb37f617029d93aaf998b01b47e1b5dab0e31756a43512156d850894",
+      "contentSha256": "2cc001707696d444b08af47b88f260d2b07a7949844252b9819cdebf2841f8df",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",

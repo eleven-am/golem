@@ -39,6 +39,7 @@ import (
 
 var mutationBoundaryDriverSequence atomic.Uint64
 var mutationOutboxNamespaceSequence atomic.Uint64
+var errMutationBoundaryCommit = errors.New("injected SQLite COMMIT failure")
 
 type synchronizedTestBuffer struct {
 	mu     sync.Mutex
@@ -58,9 +59,10 @@ func (buffer *synchronizedTestBuffer) String() string {
 }
 
 type mutationBoundaryCounts struct {
-	begins  atomic.Int64
-	queries atomic.Int64
-	execs   atomic.Int64
+	begins           atomic.Int64
+	queries          atomic.Int64
+	execs            atomic.Int64
+	failSQLiteCommit atomic.Bool
 }
 
 func (counts *mutationBoundaryCounts) reset() {
@@ -121,6 +123,9 @@ func (connection *mutationBoundaryConnection) ExecContext(ctx context.Context, q
 		connection.counts.begins.Add(1)
 	}
 	connection.counts.execs.Add(1)
+	if strings.TrimSpace(query) == "COMMIT" && connection.counts.failSQLiteCommit.Swap(false) {
+		return nil, errMutationBoundaryCommit
+	}
 	return executor.ExecContext(ctx, query, arguments)
 }
 

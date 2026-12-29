@@ -75,27 +75,32 @@ func TestUnboundedRemovalRefusesAndRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	transport, err := events.NewMemoryTransport(events.MemoryLimits{})
-	if err != nil {
-		t.Fatal(err)
+	openMaintenance := func(t *testing.T, database *provider.Database) (*app.App[app.Principal], *app.Maintenance) {
+		t.Helper()
+		transport, err := events.NewMemoryTransport(events.MemoryLimits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		registry := queue.NewRegistry()
+		maintenance, err := app.RegisterMaintenance(registry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		application, err := app.Open(ctx, app.Config[app.Principal]{
+			Database: database, EventTransport: transport,
+			Queue:               &golemruntime.QueueConfig{Registry: registry, Limits: queue.Limits{Concurrency: 1, ClaimBatch: 1, PollInterval: 10 * time.Millisecond, RetentionEvery: queue.RetentionDisabled}},
+			ReportEventOperator: func(context.Context, events.OperatorAuditRecord) {},
+			ResolvePrincipal: func(_ context.Context, principal app.Principal) (app.Actor, error) {
+				return app.Actor{OwnerID: principal.OwnerID}, nil
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		maintenance.Application = application
+		return application, maintenance
 	}
-	registry := queue.NewRegistry()
-	maintenance, err := app.RegisterMaintenance(registry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	application, err := app.Open(ctx, app.Config[app.Principal]{
-		Database: database, EventTransport: transport,
-		Queue:               &golemruntime.QueueConfig{Registry: registry, Limits: queue.Limits{Concurrency: 1, ClaimBatch: 1, PollInterval: 10 * time.Millisecond, RetentionEvery: queue.RetentionDisabled}},
-		ReportEventOperator: func(context.Context, events.OperatorAuditRecord) {},
-		ResolvePrincipal: func(_ context.Context, principal app.Principal) (app.Actor, error) {
-			return app.Actor{OwnerID: principal.OwnerID}, nil
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	maintenance.Application = application
+	application, maintenance := openMaintenance(t, database)
 	system := application.System()
 	showID, ownerID := maintenanceID(1, 1), maintenanceID(2, 1)
 	if _, err := system.Shows.Create(ctx, app.Shows.Create(app.Shows.ID.Create(showID), app.Shows.OwnerID.Create(ownerID), app.Shows.Removed.Create(false), app.Shows.Fence.Create(0))); err != nil {
@@ -649,6 +654,21 @@ func TestUnboundedRemovalRefusesAndRollsBack(t *testing.T) {
 	})
 
 	t.Run("real transaction commit ordering", func(t *testing.T) {
+		contenderDB, contenderApp, contenderMaintenance, contenderCaller := database, application, maintenance, caller
+		if database.Provider() == golem.SQLite {
+			// Use a separate verified pool so the contender reaches BEGIN IMMEDIATE
+			// instead of waiting for the winner's pool admission before checkout.
+			contenderDB, err = providersqlite.Open(ctx, providersqlite.Config{DataSourceName: os.Getenv("GOLEM_OBJECT_DB")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = contenderDB.Close() })
+			contenderApp, contenderMaintenance = openMaintenance(t, contenderDB)
+			contenderCaller, err = contenderApp.ForPrincipal(ctx, app.Principal{OwnerID: ownerID})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
 		rollbackWinner := errors.New("roll back held command")
 		// The held callback is the REAL outer transaction. Business commands
 		// have already acquired their root CAS/write lock before ready closes.
@@ -703,11 +723,7 @@ func TestUnboundedRemovalRefusesAndRollsBack(t *testing.T) {
 					if waiting != 0 {
 						break
 					}
-				} else if database.UnsafeSQLX().Stats().InUse >= 2 {
-					// Verified SQLite opens every transaction BEGIN IMMEDIATE.
-					// Winner holds its write transaction; a second leased provider
-					// connection cannot enter its callback before that writer ends.
-					// This asserts that profile boundary, not a fictitious lock view.
+				} else if contenderDB.UnsafeSQLX().Stats().InUse > 0 {
 					break
 				}
 				if time.Now().After(deadline) {
@@ -796,9 +812,9 @@ func TestUnboundedRemovalRefusesAndRollsBack(t *testing.T) {
 					}
 					ingest := func(ctx context.Context) error {
 						if mode == "caller" {
-							return app.IngestCaller(ctx, caller, input)
+							return app.IngestCaller(ctx, contenderCaller, input)
 						}
-						return app.IngestSystem(ctx, application, input)
+						return app.IngestSystem(ctx, contenderApp, input)
 					}
 					ingestHeld := func(ctx context.Context, hold func() error) error {
 						if mode == "caller" {
@@ -817,7 +833,7 @@ func TestUnboundedRemovalRefusesAndRollsBack(t *testing.T) {
 						})
 					}
 					remove := func(ctx context.Context) error {
-						return maintenance.RequestRemoval(ctx, caller, root, task, generation)
+						return contenderMaintenance.RequestRemoval(ctx, contenderCaller, root, task, generation)
 					}
 					removeHeld := func(ctx context.Context, hold func() error) error {
 						return caller.Transaction(ctx, func(tx *app.CallerTx[app.Principal]) error {
@@ -912,7 +928,7 @@ func TestUnboundedRemovalRefusesAndRollsBack(t *testing.T) {
 					}
 					return hold()
 				})
-			}, func(ctx context.Context) error { return maintenance.ProcessPage(ctx, page) }, false)
+			}, func(ctx context.Context) error { return contenderMaintenance.ProcessPage(ctx, page) }, false)
 			if first != nil {
 				t.Fatal(first)
 			}

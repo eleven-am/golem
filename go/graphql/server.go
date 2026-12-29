@@ -25,6 +25,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/dataincarnation"
 	"github.com/eleven-am/golem/go/internal/observeexec"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
+	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	"github.com/eleven-am/golem/go/observe"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/gqlerror"
@@ -612,6 +613,9 @@ func (server *Server[P]) execute(ctx context.Context, principal P, request Reque
 		operation = observe.OperationGraphQLMutation
 	}
 	operationSpan.SetOperation(operation)
+	if ctx.Err() != nil {
+		return Response{Errors: []Error{publicError("INTERNAL_SERVER_ERROR", "request was cancelled")}}
+	}
 	select {
 	case server.concurrency <- struct{}{}:
 		defer func() { <-server.concurrency }()
@@ -734,6 +738,11 @@ func PresentError(ctx context.Context, err error, path []any, report func(contex
 	if response, rooted := compileerr.RootOf(err); rooted && path == nil {
 		path = []any{response}
 	}
+	// Re-entry is an application integration error even when a mutation
+	// boundary wraps the cause in a generic client-input error.
+	if errors.Is(err, providerhandle.ErrMutationWriterReentry) {
+		return presentInternalError(ctx, err, path, report)
+	}
 	var compileFailure *compileerr.Error
 	if errors.As(err, &compileFailure) && !compileFailure.Internal() {
 		return presentCompileError(compileFailure, path)
@@ -764,6 +773,10 @@ func PresentError(ctx context.Context, err error, path []any, report func(contex
 		}
 		return presented
 	}
+	return presentInternalError(ctx, err, path, report)
+}
+
+func presentInternalError(ctx context.Context, err error, path []any, report func(context.Context, error)) Error {
 	if report != nil && err != nil {
 		report(ctx, err)
 	}

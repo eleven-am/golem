@@ -27,6 +27,7 @@ func (User) GolemModel() g.ModelSpec[User] {
 			g.AnalyticsLimits[User](75, 5_000),
 		),
 		g.ScopedReads[User](),
+		g.Subscriptions[User](g.DeleteSnapshot(Users.Name), g.EventPayloadName[User]("Account"+"Change")),
 		g.GraphQL[User](
 			g.GraphQLOperations(g.GraphQLFindOne, g.GraphQLFindMany, g.GraphQLCreate, g.GraphQLAggregate, g.GraphQLGroupBy),
 			g.GraphQLWithoutIndexSearch(),
@@ -35,7 +36,6 @@ func (User) GolemModel() g.ModelSpec[User] {
 			g.GraphQLRoots(g.GraphQLRootNames{FindOne: "account", FindMany: "accounts", Events: "accountEvents"}),
 			g.GraphQLPageSizes(25, 250),
 		),
-		g.Subscriptions[User](g.DeleteSnapshot(Users.Name)),
 		g.PrimaryKey("pk_users", Users.ID),
 		g.Unique("uq_users_name", Users.Name),
 		g.SemanticIndex("profile", "content", Users.Name),

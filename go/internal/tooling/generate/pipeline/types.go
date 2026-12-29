@@ -134,3 +134,19 @@ func (analysis *Analysis) MigrationModelFingerprint() (ir.Fingerprint, error) {
 func (analysis *Analysis) Providers() []ProviderResult {
 	return append([]ProviderResult(nil), analysis.providers...)
 }
+
+// CheckDocumentation validates the source descriptions of the generated schema.
+func (analysis *Analysis) CheckDocumentation() error {
+	if len(analysis.documentationDiagnostics) != 0 {
+		return diagnosticsError(analysis.documentationDiagnostics)
+	}
+	return nil
+}
+
+// PreviewDocumentation returns the public SDL and the source description gaps.
+func (analysis *Analysis) PreviewDocumentation() (string, []ir.Diagnostic) {
+	if analysis.graphqlSchema == nil {
+		return "", []ir.Diagnostic{}
+	}
+	return analysis.graphqlSchema.SDL, append([]ir.Diagnostic{}, analysis.documentationDiagnostics...)
+}

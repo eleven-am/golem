@@ -17,6 +17,7 @@ import (
 	modelcodegen "github.com/eleven-am/golem/go/internal/tooling/codegen/model"
 	compilerconcurrency "github.com/eleven-am/golem/go/internal/tooling/compiler/concurrency"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/keyindex"
+	"github.com/eleven-am/golem/go/internal/tooling/mcp/projection"
 )
 
 // Config contains the resolved model graph and the package locations needed
@@ -53,12 +54,48 @@ type RelationOptionDeclaration struct {
 	Span          ir.SourceSpan
 }
 
+// ModelMCPExposure records an MCP selection before model and GraphQL input
+// capabilities have been resolved.
+type ModelMCPExposure struct {
+	ModelID          ir.ModelID
+	Operations       []ir.Operation
+	Explicit         bool
+	DefaultSelection []projection.ModelSelection
+	Input            *MCPInputSelection
+	SelectionSpan    ir.SourceSpan
+	Configurations   []MCPOperationConfiguration
+	Span             ir.SourceSpan
+}
+
+// MCPInputSelection is an authored allowlist and its declaration location.
+// A nonnil selection with no fields explicitly offers no data fields.
+type MCPInputSelection struct {
+	Fields []ir.FieldID
+	Span   ir.SourceSpan
+}
+
+// MCPOperationConfiguration holds optional selection and result bounds for
+// one enabled operation. It is not part of the public GraphQL contract.
+type MCPOperationConfiguration struct {
+	Operation ir.Operation
+	Selection []projection.ModelSelection
+	Input     *MCPInputSelection
+	MaxItems  uint32
+	Span      ir.SourceSpan
+}
+
 type Result struct {
+	Descriptions          []ir.Description
 	ExtensionReceivers    []ir.GoNamedTypeIR
 	Advanced              []keyindex.AdvancedModelDeclarations
 	RelationOptions       []RelationOptionDeclaration
 	OptimisticConcurrency []compilerconcurrency.Declaration
 	GraphQLModels         []graphqlcontract.ModelPatch
+	MCPModels             []ModelMCPExposure
+	MCPCustom             []MCPCustomOperation
+	MCPTypes              []ir.GraphQLTypeDefinitionIR
+	MCPTypeDescriptions   []ir.Description
+	MCPDocuments          []MCPDocumentDeclaration
 	GraphQLComputed       []graphqlextension.ComputedDeclaration
 	GraphQLCustom         []graphqlextension.CustomOperationDeclaration
 	GraphQLTypes          []ir.GraphQLTypeDefinitionIR

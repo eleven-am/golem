@@ -152,6 +152,78 @@ func TestKernelModeRunsNoGQLGenAndEmitsNoGraphQLArtifacts(t *testing.T) {
 	}
 }
 
+func TestKernelModeBuildsWithOnlyExplicitMCPExposure(t *testing.T) {
+	t.Run("explicit kernel", func(t *testing.T) {
+		assertOnlyMCPAppBuilds(t, "golem.WithoutGraphQL(schema)")
+	})
+	t.Run("inferred kernel", func(t *testing.T) {
+		assertOnlyMCPAppBuilds(t, "")
+	})
+}
+
+func assertOnlyMCPAppBuilds(t *testing.T, schemaOption string) {
+	t.Helper()
+	fixture := newKernelModeFixture(t)
+	source := strings.Replace(kernelModeSchema, "DECLARATION", schemaOption, 1)
+	source = strings.Replace(source, "golem.GraphQL[Note](golem.GraphQLHookOwned(Notes.Owner))",
+		"golem.Expose[Note](golem.MCP(golem.MCPOperations(golem.MCPFindOne, golem.MCPCreate)))", 1)
+	source, _, _ = strings.Cut(source, "func DefineGraphQL")
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
+
+	cache := &graphqlcodegen.ExecutableCache{}
+	request := fixture.request(cache)
+	analysis, err := Analyze(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.compiled.MCPModels) != 1 || len(analysis.compiled.MCPModels[0].Operations) != 2 {
+		t.Fatalf("normalized MCP model operations = %#v", analysis.compiled.MCPModels)
+	}
+	private := analysis.mcpExposure
+	if private == nil || !strings.Contains(private.schema.SDL, "note(") ||
+		!strings.Contains(private.schema.SDL, "createNote(") || strings.Contains(private.schema.SDL, "type Subscription") {
+		t.Fatalf("private execution schema does not contain only the selected operations: %#v", private)
+	}
+	result, err := analysis.Build(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.GraphQLSchema != nil || cache.Generations() != 0 ||
+		len(result.Compilation.Contract.Models) != 1 || result.Compilation.Contract.Models[0].Exposed {
+		t.Fatalf("all-MCP build published a public GraphQL surface: %#v", result.Compilation.Contract.Models)
+	}
+	registryGenerated := false
+	for _, artifact := range result.Prospective.Artifacts {
+		switch artifact.Kind {
+		case manifest.ArtifactGraphQLGo, manifest.ArtifactGraphQLSDL, manifest.ArtifactClientTS:
+			t.Fatalf("all-MCP kernel emitted GraphQL artifact %s", artifact.Path)
+		case manifest.ArtifactRegistryGo:
+			registryGenerated = true
+		}
+	}
+	if !registryGenerated {
+		t.Fatal("all-MCP kernel did not generate the Go registry")
+	}
+}
+
+func TestExplicitEmptyMCPExposureBuildsNoPrivateSchema(t *testing.T) {
+	fixture := newKernelModeFixture(t)
+	source := strings.Replace(kernelModeSchema, "DECLARATION", "", 1)
+	source = strings.Replace(source, "golem.GraphQL[Note](golem.GraphQLHookOwned(Notes.Owner))",
+		"golem.Expose[Note](golem.MCP(golem.MCPOperations()))", 1)
+	source, _, _ = strings.Cut(source, "func DefineGraphQL")
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
+
+	analysis, err := Analyze(context.Background(), fixture.request(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if analysis.mcpExposure != nil || analysis.graphqlSchema != nil ||
+		len(analysis.compiled.MCPModels) != 1 || len(analysis.compiled.MCPModels[0].Operations) != 0 {
+		t.Fatalf("explicit empty tool set yielded a private or public schema, or lost its selection")
+	}
+}
+
 func TestKernelArtifactsAreByteIdenticalAcrossModesWithAFixedDigest(t *testing.T) {
 	fixture := newKernelModeFixture(t)
 	ctx := context.Background()
@@ -200,7 +272,7 @@ func TestKernelArtifactsAreByteIdenticalAcrossModesWithAFixedDigest(t *testing.T
 	digest := strings.Repeat("ab", 32)
 	emit := func(analysis *Analysis) []manifest.Artifact {
 		t.Helper()
-		artifacts, err := emitArtifacts(analysis.compiled, analysis.request, analysis.compilation, analysis.entries, analysis.providers, graphqlDocuments, analysis.modelFingerprint, analysis.contractFingerprint, digest, analysis.generatorVersion, analysis.templateABI, analysis.graphqlSchema)
+		artifacts, err := emitArtifacts(analysis.compiled, analysis.request, analysis.compilation, analysis.entries, analysis.providers, graphqlDocuments, analysis.modelFingerprint, analysis.contractFingerprint, digest, analysis.generatorVersion, analysis.templateABI, analysis.graphqlSchema, false)
 		if err != nil {
 			t.Fatal(err)
 		}

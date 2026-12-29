@@ -14,6 +14,11 @@ func (store *queueStore) Promote(ctx context.Context, executor queueprovider.Exe
 	if err := queueprovider.ValidatePriority(priority); err != nil {
 		return false, err
 	}
+	release, err := store.admitWriter(ctx, executor)
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	if executor == nil {
 		executor = store.database
 	}

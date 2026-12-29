@@ -434,11 +434,27 @@ func (app *App[P]) RunEventPublisher(ctx context.Context) error {
 	}
 	return app.runtime.RunEventPublisher(ctx)
 }
+
+// WaitForEventDelivery waits for the outbox deliveries recorded before the call.
+func (app *App[P]) WaitForEventDelivery(ctx context.Context) error {
+	if app == nil || app.runtime == nil {
+		return events.Failure(events.CodeEventConfig)
+	}
+	return app.runtime.WaitForEventDelivery(ctx)
+}
 func (app *App[P]) RefreshSemanticIndexes(ctx context.Context) error {
 	if app == nil {
 		return fmt.Errorf("P9_SEMANTIC_RUNTIME: application is required")
 	}
 	return app.runtime.RefreshSemanticIndexes(ctx)
+}
+
+// SemanticIndexProgress reports tracked aggregate state for one semantic index.
+func (app *App[P]) SemanticIndexProgress(ctx context.Context, model golem.ModelID, name string) (golem.SemanticIndexProgress, error) {
+	if app == nil {
+		return golem.SemanticIndexProgress{}, fmt.Errorf("P9_SEMANTIC_RUNTIME: application is required")
+	}
+	return app.runtime.SemanticIndexProgress(ctx, model, name)
 }
 func (app *App[P]) RunQueueWorker(ctx context.Context) error {
 	if app == nil {

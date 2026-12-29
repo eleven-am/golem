@@ -37,16 +37,18 @@ import (
 
 // Analysis holds the outcome of every Build stage before artifact emission.
 type Analysis struct {
-	request             Request
-	compiled            compile.Result
-	compilation         ir.CompilationIR
-	entries             []bindings.Entry
-	providers           []ProviderResult
-	modelFingerprint    ir.Fingerprint
-	contractFingerprint ir.Fingerprint
-	generatorVersion    string
-	templateABI         string
-	graphqlSchema       *graphqlschema.Document
+	documentationDiagnostics []ir.Diagnostic
+	request                  Request
+	compiled                 compile.Result
+	compilation              ir.CompilationIR
+	entries                  []bindings.Entry
+	providers                []ProviderResult
+	modelFingerprint         ir.Fingerprint
+	contractFingerprint      ir.Fingerprint
+	generatorVersion         string
+	templateABI              string
+	graphqlSchema            *graphqlschema.Document
+	mcpExposure              *mcpExposure
 }
 
 func build(ctx context.Context, request Request) (Result, error) {
@@ -127,11 +129,24 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 		templateABI = manifest.TemplateABIVersion
 	}
 	var graphqlSchema *graphqlschema.Document
+	privateExposure, privateDiagnostics, err := compileMCPExposure(compiled, compilation)
+	if err != nil {
+		return nil, err
+	}
+	documentationDiagnostics := mergeDocumentationDiagnostics(
+		graphqlschema.ValidateDescriptions(compile.MCPDescriptions(compiled, compilation)),
+		privateDiagnostics,
+	)
 	if compiled.GraphQL {
 		document, err := graphqlschema.Build(compilation)
 		if err != nil {
 			return nil, fmt.Errorf("emit GraphQL schema: %w", err)
 		}
+		document, publicDiagnostics, err := graphqlschema.Describe(document, compile.GraphQLDescriptions(compiled, compilation))
+		if err != nil {
+			return nil, fmt.Errorf("render GraphQL descriptions: %w", err)
+		}
+		documentationDiagnostics = mergeDocumentationDiagnostics(publicDiagnostics, documentationDiagnostics)
 		graphqlSchema = &document
 		if request.GraphQLExecutables == nil {
 			request.GraphQLExecutables = &graphqlcodegen.ExecutableCache{}
@@ -139,10 +154,10 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 	}
 	request.ReviewedMigrations = nil
 	return &Analysis{
-		request: request, compiled: compiled, compilation: compilation,
+		request: request, compiled: compiled, compilation: compilation, documentationDiagnostics: documentationDiagnostics,
 		entries: append([]bindings.Entry(nil), discovered.Entries...), providers: providers,
 		modelFingerprint: modelFingerprint, contractFingerprint: contractFingerprint,
-		generatorVersion: generatorVersion, templateABI: templateABI, graphqlSchema: graphqlSchema,
+		generatorVersion: generatorVersion, templateABI: templateABI, graphqlSchema: graphqlSchema, mcpExposure: privateExposure,
 	}, nil
 }
 
@@ -154,8 +169,16 @@ func (analysis *Analysis) build(ctx context.Context, reviewed []ReviewedMigratio
 	if err != nil {
 		return Result{}, err
 	}
+	mcpArtifacts, err := analysis.emitMCPArtifacts()
+	if err != nil {
+		return Result{}, fmt.Errorf("compile MCP catalog: %w", err)
+	}
 	emit := func(digest string) ([]manifest.Artifact, error) {
-		return emitArtifacts(compiled, request, compilation, analysis.entries, providers, migrationDocuments, modelFingerprint, contractFingerprint, digest, generatorVersion, templateABI, analysis.graphqlSchema)
+		artifacts, err := emitArtifacts(compiled, request, compilation, analysis.entries, providers, migrationDocuments, modelFingerprint, contractFingerprint, digest, generatorVersion, templateABI, analysis.graphqlSchema, len(mcpArtifacts) != 0)
+		if err != nil {
+			return nil, err
+		}
+		return append(artifacts, mcpArtifacts...), nil
 	}
 	provisionalArtifacts, err := emit(strings.Repeat("0", 64))
 	if err != nil {
@@ -389,7 +412,7 @@ func normalizedProviderManifest(provider physical.ProviderManifest, namespace ph
 	return schema.Provider, nil
 }
 
-func emitArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, entries []bindings.Entry, providers []ProviderResult, migrationDocuments map[ir.Provider]reviewedMigrationDocument, modelFingerprint, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string, graphqlSchema *graphqlschema.Document) ([]manifest.Artifact, error) {
+func emitArtifacts(compiled compile.Result, request Request, compilation ir.CompilationIR, entries []bindings.Entry, providers []ProviderResult, migrationDocuments map[ir.Provider]reviewedMigrationDocument, modelFingerprint, contractFingerprint ir.Fingerprint, digest, generatorVersion, templateABI string, graphqlSchema *graphqlschema.Document, mcp bool) ([]manifest.Artifact, error) {
 	stamp := &modelcodegen.FinalStamp{GenerationDigest: digest, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI}
 	models, err := modelcodegen.Emit(modelcodegen.Request{Compilation: compilation, Packages: compiled.Packages, GolemImportPath: request.GolemImportPath, FinalStamp: stamp})
 	if err != nil {
@@ -408,9 +431,15 @@ func emitArtifacts(compiled compile.Result, request Request, compilation ir.Comp
 	for index, provider := range providers {
 		providerInputs[index] = registry.ProviderInput{Schema: provider.Schema, Fingerprint: provider.Fingerprint, SystemFingerprint: provider.SystemFingerprint, MigrationManifest: migrationDocuments[provider.Provider.Provider].manifest, MigrationModel: migrationDocuments[provider.Provider.Provider].modelSnapshot}
 	}
+	var mcpMutations []ir.CustomOperationContractIR
+	for _, tool := range compiled.MCPCustom {
+		if tool.Operation.Operation == ir.CustomOperationMutation {
+			mcpMutations = append(mcpMutations, tool.Operation)
+		}
+	}
 	application, err := registry.Emit(registry.Request{
 		AppPackage: request.AppPackage, ModelPackages: modelPackages, Actor: compilation.Model.Schema.Actor,
-		GolemImportPath: request.GolemImportPath, GenerationDigest: digest, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI,
+		GolemImportPath: request.GolemImportPath, GenerationDigest: digest, GeneratorVersion: generatorVersion, TemplateABIVersion: templateABI, MCP: mcp, MCPMutations: mcpMutations,
 		Schema: registry.SchemaInput{Model: compilation.Model, Contract: compilation.Contract, ModelFingerprint: modelFingerprint, ContractFingerprint: contractFingerprint, Providers: providerInputs},
 	})
 	if err != nil {
@@ -815,7 +844,7 @@ func compileProspective(ctx context.Context, compiled compile.Result, request Re
 }
 
 func isGoArtifact(kind manifest.ArtifactKind) bool {
-	return kind == manifest.ArtifactModelGo || kind == manifest.ArtifactEventGo || kind == manifest.ArtifactBindingsGo || kind == manifest.ArtifactRegistryGo || kind == manifest.ArtifactGraphQLGo
+	return kind == manifest.ArtifactModelGo || kind == manifest.ArtifactEventGo || kind == manifest.ArtifactBindingsGo || kind == manifest.ArtifactRegistryGo || kind == manifest.ArtifactGraphQLGo || kind == manifest.ArtifactMCPGo
 }
 
 func firstLine(content []byte) string {

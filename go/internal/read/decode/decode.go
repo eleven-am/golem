@@ -158,12 +158,6 @@ func (destination *bytesDestination) Scan(source any) error {
 		destination.bytes = nil
 	case []byte:
 		destination.bytes = append([]byte{}, typed...)
-	case string:
-		decoded, err := hex.DecodeString(typed)
-		if err != nil {
-			return fmt.Errorf("hex-projected bytes are not hexadecimal: %w", err)
-		}
-		destination.bytes = decoded
 	default:
 		return fmt.Errorf("bytes column returned %T", source)
 	}

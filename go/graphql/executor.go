@@ -75,6 +75,13 @@ func NewGeneratedExecutor[P any](config GeneratedExecutorConfig[P]) (Executor[P]
 	if err != nil {
 		return nil, err
 	}
+	return newGeneratedExecutor(config, compilation, "")
+}
+
+func newGeneratedExecutor[P any](config GeneratedExecutorConfig[P], compilation compilerir.CompilationIR, privateSDL string) (Executor[P], error) {
+	if config.BeginCaller == nil || config.ReportInternalError == nil {
+		return nil, fmt.Errorf("GraphQL generated executor requires caller factory and trusted error reporter")
+	}
 	var incarnation golem.DataIncarnation
 	if config.DataIncarnationSource != nil {
 		incarnation = config.DataIncarnationSource.DataIncarnation()
@@ -95,12 +102,16 @@ func NewGeneratedExecutor[P any](config GeneratedExecutorConfig[P]) (Executor[P]
 		return nil, err
 	}
 	computed.close()
-	custom, err := NewCustomRegistry(config.Bundle, config.CustomBindings...)
+	custom, err := newCustomRegistry(compilation, config.CustomBindings...)
 	if err != nil {
 		return nil, err
 	}
 	bindings := append([]ComputedBinding(nil), config.ComputedBindings...)
-	bounds, err := compiler.ListBounds()
+	listBounds := compiler.ListBounds
+	if privateSDL != "" {
+		listBounds = func() (map[string]graphqloperation.ListBound, error) { return compiler.ListBoundsForSDL(privateSDL) }
+	}
+	bounds, err := listBounds()
 	if err != nil {
 		return nil, fmt.Errorf("GraphQL list bounds: %w", err)
 	}
@@ -145,6 +156,18 @@ func (executor *generatedExecutor[P]) Execute(ctx context.Context, principal P, 
 	if err != nil || caller == nil {
 		return Response{Errors: []Error{PresentError(ctx, errOr(err, "caller execution is unavailable"), nil, executor.report)}}
 	}
+	if write, ok := ctx.Value(mcpWriteContextKey{}).(*mcpWriteDispatch); ok && write != nil && operation.Definition.Operation == "mutation" {
+		if len(compiled.Order) != 1 {
+			return Response{Errors: []Error{publicError("BAD_USER_INPUT", "MCP write requires one mutation root")}}
+		}
+		return write.execute(ctx, caller, operation, func(ctx context.Context, scoped CallerExecution) Response {
+			return executor.executeCaller(ctx, scoped, operation, compiled)
+		})
+	}
+	return executor.executeCaller(ctx, caller, operation, compiled)
+}
+
+func (executor *generatedExecutor[P]) executeCaller(ctx context.Context, caller CallerExecution, operation Operation, compiled graphqloperation.Result) Response {
 	computed, err := newComputedExecution(executor.compilation, executor.computed, executor.maxComputedBatch)
 	if err != nil {
 		return Response{Errors: []Error{PresentError(ctx, err, nil, executor.report)}}

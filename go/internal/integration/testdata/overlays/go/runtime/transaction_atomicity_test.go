@@ -6,7 +6,9 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/eleven-am/golem/go/internal/commitreport"
 	"github.com/eleven-am/golem/go/internal/integration/testproviders"
 )
 
@@ -52,6 +54,50 @@ func TestSQLiteCommitFailureRemainsAnErrorAndDoesNotRunCommittedWork(t *testing.
 	}
 	if connection.commits != 1 || connection.closes != 0 || committed != 0 {
 		t.Fatalf("unexpected failed-finalization counts: commits=%d closes=%d callbacks=%d", connection.commits, connection.closes, committed)
+	}
+}
+
+func TestSQLiteImmediateCommitFailureReleasesWriterAndReportsUnknown(t *testing.T) {
+	database, faults := openMutationBoundarySQLite(t)
+	t.Cleanup(func() { _ = database.Close() })
+	database.SetMaxOpenConns(1)
+	ctx, report := commitreport.Install(t.Context())
+	if _, err := database.ExecContext(ctx, "CREATE TABLE commit_probe (id INTEGER PRIMARY KEY)"); err != nil {
+		t.Fatal(err)
+	}
+	gate := &sqliteImmediateAdmissionFixture{writer: make(chan struct{}, 1)}
+	first, err := beginAdmittedSQLiteImmediate(ctx, database, gate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.rollback(ctx)
+	if _, err := first.connection.ExecContext(ctx, "INSERT INTO commit_probe (id) VALUES (1)"); err != nil {
+		t.Fatal(err)
+	}
+	faults.failSQLiteCommit.Store(true)
+	if err := first.commit(ctx, testproviders.SQLite()); !errors.Is(err, errMutationBoundaryCommit) {
+		t.Fatalf("COMMIT = %v, want the injected failure", err)
+	}
+	if state, ok := report.State(); !ok || state != "UNKNOWN" {
+		t.Fatalf("commit report = %q, present=%t", state, ok)
+	}
+
+	nextContext, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
+	defer cancel()
+	next, err := beginAdmittedSQLiteImmediate(nextContext, database, gate)
+	if err != nil {
+		t.Fatalf("next writer could not acquire admission and the only connection: %v", err)
+	}
+	defer next.rollback(ctx)
+	var count int
+	if err := next.connection.GetContext(nextContext, &count, "SELECT COUNT(*) FROM commit_probe"); err != nil || count != 0 {
+		t.Fatalf("row from discarded connection persisted: count=%d, error=%v", count, err)
+	}
+	if _, err := next.connection.ExecContext(nextContext, "INSERT INTO commit_probe (id) VALUES (2)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := next.commit(nextContext, testproviders.SQLite()); err != nil {
+		t.Fatalf("next writer COMMIT = %v", err)
 	}
 }
 

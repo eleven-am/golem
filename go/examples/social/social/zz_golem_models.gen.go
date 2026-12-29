@@ -410,6 +410,11 @@ func (golemGeneratedCommentFields) Cursor(selector golem.UniqueSelectorValue[Com
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedCommentFields) All() golem.AllColumns[Comment] {
+	return golem.GeneratedAllColumns[Comment](fields.ID, fields.PostID, fields.AuthorID, fields.ParentID, fields.Body, fields.CreatedAt, fields.GolemVersion)
+}
+
 func (golemGeneratedCommentFields) Select(fields ...golem.Selection[Comment]) golem.Projection[Comment] {
 	return golem.Select(fields...)
 }
@@ -659,6 +664,11 @@ func (golemGeneratedTagFields) Distinct(fields ...golem.Column[Tag]) golem.ReadO
 
 func (golemGeneratedTagFields) Cursor(selector golem.UniqueSelectorValue[Tag]) golem.ReadOption[Tag] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedTagFields) All() golem.AllColumns[Tag] {
+	return golem.GeneratedAllColumns[Tag](fields.ID, fields.Name)
 }
 
 func (golemGeneratedTagFields) Select(fields ...golem.Selection[Tag]) golem.Projection[Tag] {
@@ -981,6 +991,11 @@ func (golemGeneratedSessionFields) Distinct(fields ...golem.Column[Session]) gol
 
 func (golemGeneratedSessionFields) Cursor(selector golem.UniqueSelectorValue[Session]) golem.ReadOption[Session] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedSessionFields) All() golem.AllColumns[Session] {
+	return golem.GeneratedAllColumns[Session](fields.ID, fields.UserID, fields.TokenHash, fields.ExpiresAt, fields.CreatedAt, fields.GolemVersion)
 }
 
 func (golemGeneratedSessionFields) Select(fields ...golem.Selection[Session]) golem.Projection[Session] {
@@ -1886,6 +1901,11 @@ func (golemGeneratedPostFields) Cursor(selector golem.UniqueSelectorValue[Post])
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedPostFields) All() golem.AllColumns[Post] {
+	return golem.GeneratedAllColumns[Post](fields.ID, fields.AuthorID, fields.Title, fields.Body, fields.Published, fields.Reactions, fields.Priority, fields.Views, fields.Momentum, fields.Rating, fields.Budget, fields.LiveDate, fields.LiveTime, fields.Metadata, fields.Visibility, fields.CreatedAt, fields.UpdatedAt, fields.GolemVersion)
+}
+
 func (golemGeneratedPostFields) Select(fields ...golem.Selection[Post]) golem.Projection[Post] {
 	return golem.Select(fields...)
 }
@@ -2212,6 +2232,11 @@ func (golemGeneratedPostTagFields) Cursor(selector golem.UniqueSelectorValue[Pos
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedPostTagFields) All() golem.AllColumns[PostTag] {
+	return golem.GeneratedAllColumns[PostTag](fields.PostID, fields.TagName, fields.GolemVersion)
+}
+
 func (golemGeneratedPostTagFields) Select(fields ...golem.Selection[PostTag]) golem.Projection[PostTag] {
 	return golem.Select(fields...)
 }
@@ -2426,6 +2451,11 @@ func (golemGeneratedVersionedNoteFields) Distinct(fields ...golem.Column[Version
 
 func (golemGeneratedVersionedNoteFields) Cursor(selector golem.UniqueSelectorValue[VersionedNote]) golem.ReadOption[VersionedNote] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedVersionedNoteFields) All() golem.AllColumns[VersionedNote] {
+	return golem.GeneratedAllColumns[VersionedNote](fields.ID, fields.Body, fields.Version)
 }
 
 func (golemGeneratedVersionedNoteFields) Select(fields ...golem.Selection[VersionedNote]) golem.Projection[VersionedNote] {
@@ -2781,6 +2811,11 @@ func (golemGeneratedUserFields) Distinct(fields ...golem.Column[User]) golem.Rea
 
 func (golemGeneratedUserFields) Cursor(selector golem.UniqueSelectorValue[User]) golem.ReadOption[User] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedUserFields) All() golem.AllColumns[User] {
+	return golem.GeneratedAllColumns[User](fields.ID, fields.Handle, fields.Email, fields.CreatedAt)
 }
 
 func (golemGeneratedUserFields) Select(fields ...golem.Selection[User]) golem.Projection[User] {

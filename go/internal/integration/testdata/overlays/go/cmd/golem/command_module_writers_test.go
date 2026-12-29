@@ -25,8 +25,10 @@ import "github.com/eleven-am/golem/go/golem"
 
 type Actor struct{ ID int64 }
 
+// User is an account in the social application.
 type User struct {
 	_ struct{} ` + "`golem:\"model;id=social.User;table=users\"`" + `
+	// ID identifies the account.
 	ID int64 ` + "`db:\"id\" golem:\"id=social.User.ID;pk\"`" + `
 }
 

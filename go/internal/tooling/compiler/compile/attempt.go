@@ -102,10 +102,23 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, graphqlcontract.Normalize(&resolved.Compilation, interpreted.GraphQLModels)...)
 	}
+	if len(interpreted.MCPModels) != 0 && !hasErrors(diagnostics) && !raw.Root.WithoutGraphQL {
+		mcpModels := make(map[ir.ModelID]bool, len(interpreted.MCPModels))
+		for _, model := range interpreted.MCPModels {
+			mcpModels[model.ModelID] = true
+		}
+		diagnostics = append(diagnostics, resolve.ValidateMCPOnlyRelations(raw, resolved.Compilation, mcpModels)...)
+	}
 	if !hasErrors(diagnostics) {
 		var nestedDiagnostics []ir.Diagnostic
 		nestedWriteSources, nestedDiagnostics = resolve.NestedWrites(raw, &resolved.Compilation, modelNestedWriteLevels(interpreted.GraphQLModels))
 		diagnostics = append(diagnostics, nestedDiagnostics...)
+	}
+	var mcpModels []ModelMCPExposure
+	if len(interpreted.MCPModels) != 0 && !hasErrors(diagnostics) {
+		var mcpDiagnostics []ir.Diagnostic
+		mcpModels, mcpDiagnostics = normalizeMCPModelExposure(resolved.Compilation, interpreted.MCPModels, !raw.Root.WithoutGraphQL)
+		diagnostics = append(diagnostics, mcpDiagnostics...)
 	}
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, scopecontract.Normalize(&resolved.Compilation, interpreted.ScopeTemplates)...)
@@ -132,6 +145,9 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, graphqlextension.AddFullTextSearchOperations(&resolved.Compilation)...)
 	}
+	if !hasErrors(diagnostics) {
+		diagnostics = append(diagnostics, validateMCPCustomSelections(resolved.Compilation, interpreted.MCPCustom, interpreted.MCPTypes)...)
+	}
 	if len(typeErrors) != 0 {
 		if hasErrors(diagnostics) {
 			return finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir), nil
@@ -142,7 +158,17 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 		}
 		return finishWithMetadata(raw, resolved.Compilation, append(beforeInterpretation, typeErrors...), nestedWriteSources, specs, modulePath, moduleDir), finished.Compilation
 	}
-	return finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir), nil
+	result := finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir)
+	if result.Compilation != nil {
+		result.Descriptions = interpreted.Descriptions
+		result.MCPModels = mcpModels
+		result.MCPCustom = interpreted.MCPCustom
+		result.MCPTypes = interpreted.MCPTypes
+		result.MCPTypeDescriptions = interpreted.MCPTypeDescriptions
+		result.GraphQL = result.GraphQL && (len(mcpModels)+len(interpreted.MCPCustom) == 0 || hasPublicGraphQL(result.Compilation.Contract))
+		result.MCPDocuments = interpreted.MCPDocuments
+	}
+	return result, nil
 }
 
 func methodBootstrap(raw ir.RawDeclIR, compilation ir.CompilationIR, specs []modelcodegen.PackageSpec, surfaceFrom *ir.CompilationIR) (modelcodegen.Result, []ir.Diagnostic) {

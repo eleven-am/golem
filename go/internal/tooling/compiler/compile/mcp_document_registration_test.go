@@ -1,0 +1,52 @@
+package compile
+
+import (
+	"context"
+	"testing"
+)
+
+func TestMCPDocumentRegistrationKeepsPublicFingerprint(t *testing.T) {
+	const public = `func DefineGraphQL(schema *golem.GraphQLSchema) {
+	golem.Query(schema, "operatorHealth", OperatorHealth)
+}`
+	const registered = public + `
+func DefineOperations(operations *golem.Operations) {
+	golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth")
+}`
+	config := Config{Dir: writeSurfaceRetryFixture(t, customOperationTransportResolvers+public), Pattern: "."}
+	baseline := requireExposureCompilation(t, config)
+	replaceExposureFixtureSource(t, config.Dir, public, registered)
+	compiled := requireExposureCompilation(t, config)
+	if compiled.ModelFingerprint != baseline.ModelFingerprint || compiled.ContractFingerprint != baseline.ContractFingerprint {
+		t.Fatal("document registration changed the public schema identity")
+	}
+	if len(compiled.MCPDocuments) != 1 {
+		t.Fatalf("document registrations = %#v", compiled.MCPDocuments)
+	}
+	document := compiled.MCPDocuments[0]
+	if document.Path != "tools/current.graphql" || document.OperationName != "OperatorHealth" || document.Span.StartLine == 0 {
+		t.Fatalf("document registration = %#v", document)
+	}
+}
+
+func TestMCPDocumentRegistrationRejectsInvalidDeclarations(t *testing.T) {
+	for _, test := range []struct{ name, source, code string }{
+		{"nonconstant path", `golem.MCPDocument(operations, operationPath, "OperatorHealth")`, "P14_MCP_DOCUMENT_REGISTRATION"},
+		{"swapped path and name", `golem.MCPDocument(operations, "OperatorHealth", "tools/current.graphql")`, "P14_MCP_DOCUMENT_REGISTRATION"},
+		{"duplicate", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth")
+golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth")`, "P14_MCP_DOCUMENT_DUPLICATE"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			source := "var operationPath = \"tools/current.graphql\"\n" +
+				"func DefineOperations(operations *golem.Operations) {\n" + test.source + "\n}\n"
+			config := Config{Dir: writeSurfaceRetryFixture(t, source), Pattern: "."}
+			result := Compile(context.Background(), config)
+			for _, diagnostic := range result.Diagnostics {
+				if result.Compilation == nil && diagnostic.Code == test.code && diagnostic.Primary.StartLine != 0 {
+					return
+				}
+			}
+			t.Fatalf("wanted source-located %s, got %#v", test.code, result.Diagnostics)
+		})
+	}
+}

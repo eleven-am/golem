@@ -55,6 +55,9 @@ func CallerTransaction[P, A any](ctx context.Context, caller *Caller[P, A], call
 	if caller == nil || caller.app == nil || caller.policies == nil || caller.execution == 0 {
 		return fmt.Errorf("P4_RUNTIME_TRANSACTION: caller execution is unavailable")
 	}
+	if caller.executor != nil && caller.executor.holdResolverGrants {
+		return fmt.Errorf("P4_RUNTIME_TRANSACTION: adapter caller cannot open an independent transaction")
+	}
 	if ctx == nil || callback == nil {
 		return fmt.Errorf("P4_RUNTIME_TRANSACTION: context and callback are required")
 	}
@@ -65,7 +68,35 @@ func CallerTransaction[P, A any](ctx context.Context, caller *Caller[P, A], call
 	return retryConflicts(ctx, attempts, jitteredRetryBackoff, func() error { return callerTransactionAttempt(ctx, caller, callback, isolation) })
 }
 
-func callerTransactionAttempt[P, A any](ctx context.Context, caller *Caller[P, A], callback func(*CallerTx[P, A]) error, isolation golem.IsolationLevel) (err error) {
+// WithCallerMutationTransaction runs one generated mutation adapter attempt.
+// The supplied transaction, caller, and context are valid only in callback.
+// Application code opens caller transactions through CallerTransaction.
+func WithCallerMutationTransaction[P, A any](ctx context.Context, caller *Caller[P, A], callback func(context.Context, *CallerTx[P, A], *Caller[P, A]) error) error {
+	if caller == nil || caller.app == nil || caller.policies == nil || caller.execution == 0 ||
+		caller.executor == nil || caller.executor.scoped {
+		return fmt.Errorf("P4_RUNTIME_TRANSACTION: standalone caller execution is unavailable")
+	}
+	if ctx == nil || callback == nil {
+		return fmt.Errorf("P4_RUNTIME_TRANSACTION: context and callback are required")
+	}
+	isolation := mutationTransactionDefaultIsolation(caller.app.provider, caller.app.registry)
+	return callerTransactionAttemptWithContext(ctx, caller, func(ctx context.Context, tx *CallerTx[P, A]) error {
+		ctx, finish, err := tx.caller.executor.beginCall(ctx)
+		if err != nil {
+			return err
+		}
+		defer finish()
+		return callback(CallerOperationContext(ctx, tx.caller), tx, tx.caller)
+	}, isolation, true)
+}
+
+func callerTransactionAttempt[P, A any](ctx context.Context, caller *Caller[P, A], callback func(*CallerTx[P, A]) error, isolation golem.IsolationLevel) error {
+	return callerTransactionAttemptWithContext(ctx, caller, func(_ context.Context, tx *CallerTx[P, A]) error {
+		return callback(tx)
+	}, isolation, false)
+}
+
+func callerTransactionAttemptWithContext[P, A any](ctx context.Context, caller *Caller[P, A], callback func(context.Context, *CallerTx[P, A]) error, isolation golem.IsolationLevel, holdResolverGrants bool) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -76,14 +107,16 @@ func callerTransactionAttempt[P, A any](ctx context.Context, caller *Caller[P, A
 	ctx, observation := beginObservation(ctx, caller.app, golem.ModelID{}, observe.KindTransaction, observe.OperationCallerTransaction)
 	deferredObserver := observeexec.NewDeferredObserver(caller.app.observer)
 	defer finishObservationOrPanic(observation, deferredObserver, &err)
-	binding, err := beginMutationTransaction(ctx, caller.app.database, plan)
+	binding, err := beginAdmittedMutationTransaction(ctx, caller.app.database, plan, caller.app.writerAdmission)
 	if err != nil {
 		return transactionBeginError("caller", err, caller.app.backend)
 	}
+	defer binding.releaseMutationWriter()
 	transaction := binding.transaction
 	binding.observation = observation
 	binding.observer = deferredObserver
 	binding.operationWrites = &operationWriteLog{}
+	binding.holdResolverGrants = holdResolverGrants
 	if err := binding.enableMutation(mutationConfig(caller.app, caller.executor)); err != nil {
 		binding.close()
 		return rollbackTransaction(transaction, err)
@@ -95,9 +128,11 @@ func callerTransactionAttempt[P, A any](ctx context.Context, caller *Caller[P, A
 		execution: caller.execution,
 		executor:  binding,
 		auditID:   caller.auditID,
+		principal: caller.principal,
 	}
 	capability := &CallerTx[P, A]{caller: transactionCaller}
-	return finishTransaction(ctx, transaction, binding, func() error { return callback(capability) })
+	ctx = binding.writerLease.Context(ctx)
+	return finishTransaction(ctx, transaction, binding, func() error { return callback(ctx, capability) })
 }
 
 // SystemTransaction owns the outer transaction around one generated system
@@ -127,10 +162,11 @@ func systemTransactionAttempt[P, A any](ctx context.Context, system System[P, A]
 	ctx, observation := beginObservation(ctx, system.app, golem.ModelID{}, observe.KindTransaction, observe.OperationSystemTransaction)
 	deferredObserver := observeexec.NewDeferredObserver(system.app.observer)
 	defer finishObservationOrPanic(observation, deferredObserver, &err)
-	binding, err := beginMutationTransaction(ctx, system.app.database, plan)
+	binding, err := beginAdmittedMutationTransaction(ctx, system.app.database, plan, system.app.writerAdmission)
 	if err != nil {
 		return transactionBeginError("system", err, system.app.backend)
 	}
+	defer binding.releaseMutationWriter()
 	transaction := binding.transaction
 	binding.observation = observation
 	binding.observer = deferredObserver

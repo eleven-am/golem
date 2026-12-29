@@ -1,8 +1,9 @@
 package golem
 
 // Operations is the parameter of a schema package's DefineOperations function,
-// which declares transaction operations with TxOperation. golem generate reads
-// those declarations statically; the value has no run-time behavior.
+// which declares transaction operations with TxOperation and custom operations
+// with Query or Mutation. golem generate reads these declarations statically.
+// The value has no run-time behavior.
 type Operations struct{ _ operationsMarker }
 type operationsMarker struct{}
 
@@ -14,3 +15,8 @@ type operationsMarker struct{}
 // golem generate reads the call statically; calling it at run time has no
 // effect.
 func TxOperation[Operation any](_ *Operations, _ string, _ Operation) {}
+
+// MCPDocument declares a named operation in a checked-in, module-relative
+// GraphQL file as an MCP tool. Use it inside DefineOperations. Pass the file
+// path first and the GraphQL operation name second.
+func MCPDocument(_ *Operations, path, operationName string) {}

@@ -10,161 +10,275 @@ import (
 	"strconv"
 )
 
+// Supplies client-owned values for a new record.
 type InviteCreateInput struct {
-	ID     any                            `json:"id"`
-	Owner  string                         `json:"owner"`
-	Email  string                         `json:"email"`
-	Status string                         `json:"status"`
-	Note   *string                        `json:"note,omitempty"`
-	Team   *InviteTeamCreateRelationInput `json:"team"`
+	// ID identifies the membership invitation.
+	ID any `json:"id"`
+	// Owner identifies the account that owns the invitation record.
+	Owner string `json:"owner"`
+	// Email is the recipient’s address, subject to the invitation’s visibility rules.
+	Email string `json:"email"`
+	// Status records the invitation’s current processing state, such as pending or accepted.
+	Status string `json:"status"`
+	// Note is optional text stored with the invitation.
+	Note *string `json:"note,omitempty"`
+	// Team is the group that the invitation is for.
+	Team *InviteTeamCreateRelationInput `json:"team"`
 }
 
+// Restricts records based on which related records match a predicate.
 type InviteListRelationFilter struct {
-	Some  *InviteWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *InviteWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *InviteWhereInput `json:"every,omitempty"`
-	None  *InviteWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *InviteWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type InviteOrderByInput struct {
-	ID     *SortOrder `json:"id,omitempty"`
+	// ID identifies the membership invitation.
+	ID *SortOrder `json:"id,omitempty"`
+	// TeamID identifies the team the recipient is invited to join.
 	TeamID *SortOrder `json:"teamID,omitempty"`
-	Owner  *SortOrder `json:"owner,omitempty"`
-	Email  *SortOrder `json:"email,omitempty"`
+	// Owner identifies the account that owns the invitation record.
+	Owner *SortOrder `json:"owner,omitempty"`
+	// Email is the recipient’s address, subject to the invitation’s visibility rules.
+	Email *SortOrder `json:"email,omitempty"`
+	// Status records the invitation’s current processing state, such as pending or accepted.
 	Status *SortOrder `json:"status,omitempty"`
-	Note   *SortOrder `json:"note,omitempty"`
+	// Note is optional text stored with the invitation.
+	Note *SortOrder `json:"note,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type InviteTeamCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *TeamWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type InviteTeamUpdateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *TeamWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type InviteUpdateInput struct {
-	ID     *UUIDUpdateOperationsInput           `json:"id,omitempty"`
-	Owner  *StringUpdateOperationsInput         `json:"owner,omitempty"`
-	Email  *StringUpdateOperationsInput         `json:"email,omitempty"`
-	Status *StringUpdateOperationsInput         `json:"status,omitempty"`
-	Note   *NullableStringUpdateOperationsInput `json:"note,omitempty"`
-	Team   *InviteTeamUpdateRelationInput       `json:"team,omitempty"`
+	// ID identifies the membership invitation.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Owner identifies the account that owns the invitation record.
+	Owner *StringUpdateOperationsInput `json:"owner,omitempty"`
+	// Email is the recipient’s address, subject to the invitation’s visibility rules.
+	Email *StringUpdateOperationsInput `json:"email,omitempty"`
+	// Status records the invitation’s current processing state, such as pending or accepted.
+	Status *StringUpdateOperationsInput `json:"status,omitempty"`
+	// Note is optional text stored with the invitation.
+	Note *NullableStringUpdateOperationsInput `json:"note,omitempty"`
+	// Team is the group that the invitation is for.
+	Team *InviteTeamUpdateRelationInput `json:"team,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type InviteUpdateManyInput struct {
-	ID     *UUIDUpdateOperationsInput           `json:"id,omitempty"`
-	TeamID *UUIDUpdateOperationsInput           `json:"teamID,omitempty"`
-	Owner  *StringUpdateOperationsInput         `json:"owner,omitempty"`
-	Email  *StringUpdateOperationsInput         `json:"email,omitempty"`
-	Status *StringUpdateOperationsInput         `json:"status,omitempty"`
-	Note   *NullableStringUpdateOperationsInput `json:"note,omitempty"`
+	// ID identifies the membership invitation.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// TeamID identifies the team the recipient is invited to join.
+	TeamID *UUIDUpdateOperationsInput `json:"teamID,omitempty"`
+	// Owner identifies the account that owns the invitation record.
+	Owner *StringUpdateOperationsInput `json:"owner,omitempty"`
+	// Email is the recipient’s address, subject to the invitation’s visibility rules.
+	Email *StringUpdateOperationsInput `json:"email,omitempty"`
+	// Status records the invitation’s current processing state, such as pending or accepted.
+	Status *StringUpdateOperationsInput `json:"status,omitempty"`
+	// Note is optional text stored with the invitation.
+	Note *NullableStringUpdateOperationsInput `json:"note,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type InviteWhereInput struct {
-	All    *bool                 `json:"all,omitempty"`
-	And    []*InviteWhereInput   `json:"AND,omitempty"`
-	Or     []*InviteWhereInput   `json:"OR,omitempty"`
-	Not    []*InviteWhereInput   `json:"NOT,omitempty"`
-	ID     *UUIDFilter           `json:"id,omitempty"`
-	TeamID *UUIDFilter           `json:"teamID,omitempty"`
-	Owner  *StringFilter         `json:"owner,omitempty"`
-	Email  *StringFilter         `json:"email,omitempty"`
-	Status *StringFilter         `json:"status,omitempty"`
-	Note   *NullableStringFilter `json:"note,omitempty"`
-	Team   *TeamRelationFilter   `json:"team,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*InviteWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*InviteWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*InviteWhereInput `json:"NOT,omitempty"`
+	// ID identifies the membership invitation.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// TeamID identifies the team the recipient is invited to join.
+	TeamID *UUIDFilter `json:"teamID,omitempty"`
+	// Owner identifies the account that owns the invitation record.
+	Owner *StringFilter `json:"owner,omitempty"`
+	// Email is the recipient’s address, subject to the invitation’s visibility rules.
+	Email *StringFilter `json:"email,omitempty"`
+	// Status records the invitation’s current processing state, such as pending or accepted.
+	Status *StringFilter `json:"status,omitempty"`
+	// Note is optional text stored with the invitation.
+	Note *NullableStringFilter `json:"note,omitempty"`
+	// Team is the group that the invitation is for.
+	Team *TeamRelationFilter `json:"team,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type InviteWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableStringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
-	IsNull     *bool      `json:"isNull,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type NullableStringUpdateOperationsInput struct {
-	Set     *string `json:"set,omitempty"`
-	SetNull *bool   `json:"setNull,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set *string `json:"set,omitempty"`
+	// Sets the current value to null.
+	SetNull *bool `json:"setNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type StringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type StringUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *string `json:"set,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type TeamCreateInput struct {
-	ID    any    `json:"id"`
+	// ID identifies the team that invitations belong to.
+	ID any `json:"id"`
+	// Owner identifies the account that owns and manages the team.
 	Owner string `json:"owner"`
 }
 
+// Specifies fields and directions for ordering results.
 type TeamOrderByInput struct {
-	ID    *SortOrder `json:"id,omitempty"`
+	// ID identifies the team that invitations belong to.
+	ID *SortOrder `json:"id,omitempty"`
+	// Owner identifies the account that owns and manages the team.
 	Owner *SortOrder `json:"owner,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type TeamRelationFilter struct {
-	Is    *TeamWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *TeamWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *TeamWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type TeamUpdateInput struct {
-	ID    *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the team that invitations belong to.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Owner identifies the account that owns and manages the team.
 	Owner *StringUpdateOperationsInput `json:"owner,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type TeamUpdateManyInput struct {
-	ID    *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the team that invitations belong to.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Owner identifies the account that owns and manages the team.
 	Owner *StringUpdateOperationsInput `json:"owner,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type TeamWhereInput struct {
-	All     *bool                     `json:"all,omitempty"`
-	And     []*TeamWhereInput         `json:"AND,omitempty"`
-	Or      []*TeamWhereInput         `json:"OR,omitempty"`
-	Not     []*TeamWhereInput         `json:"NOT,omitempty"`
-	ID      *UUIDFilter               `json:"id,omitempty"`
-	Owner   *StringFilter             `json:"owner,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*TeamWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*TeamWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*TeamWhereInput `json:"NOT,omitempty"`
+	// ID identifies the team that invitations belong to.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Owner identifies the account that owns and manages the team.
+	Owner *StringFilter `json:"owner,omitempty"`
+	// Invites lists the membership invitations attached to the team.
 	Invites *InviteListRelationFilter `json:"invites,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type TeamWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type UUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type UUIDUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
@@ -230,12 +344,18 @@ func (e GolemEventType) MarshalJSON() ([]byte, error) {
 type InviteScalarField string
 
 const (
-	InviteScalarFieldID     InviteScalarField = "id"
+	// ID identifies the membership invitation.
+	InviteScalarFieldID InviteScalarField = "id"
+	// TeamID identifies the team the recipient is invited to join.
 	InviteScalarFieldTeamID InviteScalarField = "teamID"
-	InviteScalarFieldOwner  InviteScalarField = "owner"
-	InviteScalarFieldEmail  InviteScalarField = "email"
+	// Owner identifies the account that owns the invitation record.
+	InviteScalarFieldOwner InviteScalarField = "owner"
+	// Email is the recipient’s address, subject to the invitation’s visibility rules.
+	InviteScalarFieldEmail InviteScalarField = "email"
+	// Status records the invitation’s current processing state, such as pending or accepted.
 	InviteScalarFieldStatus InviteScalarField = "status"
-	InviteScalarFieldNote   InviteScalarField = "note"
+	// Note is optional text stored with the invitation.
+	InviteScalarFieldNote InviteScalarField = "note"
 )
 
 var AllInviteScalarField = []InviteScalarField{
@@ -290,10 +410,13 @@ func (e InviteScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Controls whether text comparisons consider letter case.
 type QueryMode string
 
 const (
-	QueryModeSensitive   QueryMode = "sensitive"
+	// Compare text with case sensitivity.
+	QueryModeSensitive QueryMode = "sensitive"
+	// Compare text without case sensitivity.
 	QueryModeInsensitive QueryMode = "insensitive"
 )
 
@@ -345,10 +468,13 @@ func (e QueryMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// The direction in which a field is sorted.
 type SortOrder string
 
 const (
-	SortOrderAsc  SortOrder = "asc"
+	// Sort from the lowest value to the highest.
+	SortOrderAsc SortOrder = "asc"
+	// Sort from the highest value to the lowest.
 	SortOrderDesc SortOrder = "desc"
 )
 
@@ -403,7 +529,9 @@ func (e SortOrder) MarshalJSON() ([]byte, error) {
 type TeamScalarField string
 
 const (
-	TeamScalarFieldID    TeamScalarField = "id"
+	// ID identifies the team that invitations belong to.
+	TeamScalarFieldID TeamScalarField = "id"
+	// Owner identifies the account that owns and manages the team.
 	TeamScalarFieldOwner TeamScalarField = "owner"
 )
 

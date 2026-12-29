@@ -80,6 +80,7 @@ func (c *compiler) extractRegisteredModels(root ir.RawSchemaDecl) {
 
 func (c *compiler) extractModel(pkg *load.Package, name string) (*ir.RawModelDecl, *ast.TypeSpec) {
 	var found *ast.TypeSpec
+	var modelDoc *ast.CommentGroup
 	var foundFile *ast.File
 	for _, file := range pkg.Files {
 		for _, declaration := range file.AST.Decls {
@@ -97,6 +98,7 @@ func (c *compiler) extractModel(pkg *load.Package, name string) (*ir.RawModelDec
 					continue
 				}
 				found = typeSpec
+				modelDoc = declarationDoc(typeSpec.Doc, general.Doc, !general.Lparen.IsValid())
 				foundFile = file.AST
 			}
 		}
@@ -115,6 +117,7 @@ func (c *compiler) extractModel(pkg *load.Package, name string) (*ir.RawModelDec
 	}
 
 	model := &ir.RawModelDecl{PackagePath: pkg.ImportPath, GoName: name, Span: sourceSpan(pkg, found.Pos(), found.End())}
+	c.modelDocumentation = append(c.modelDocumentation, ModelDocumentation{PackagePath: pkg.ImportPath, Model: name, Description: strings.TrimSpace(modelDoc.Text()), Span: model.Span})
 	aliases := importAliases(foundFile)
 	markerCount := 0
 	columns := map[string]token.Pos{}
@@ -208,9 +211,11 @@ func (c *compiler) extractModel(pkg *load.Package, name string) (*ir.RawModelDec
 			c.error(pkg, "P1_GO_TYPE_SHAPE", fmt.Sprintf("field %s uses an unsupported Go type shape", fieldName), field.Type)
 			continue
 		}
+		span := sourceSpan(pkg, field.Pos(), field.End())
+		c.modelDocumentation = append(c.modelDocumentation, ModelDocumentation{PackagePath: pkg.ImportPath, Model: name, Field: fieldName, Description: strings.TrimSpace(field.Doc.Text()), Span: span})
 		model.Fields = append(model.Fields, ir.RawFieldDecl{
 			GoName: fieldName, TypeSyntax: nodeText(pkg, field.Type), GoType: goType, DBTag: &copyDB,
-			GolemAttrs: rawAttributes(pkg, field, parsed), IsBlank: false, Span: sourceSpan(pkg, field.Pos(), field.End()),
+			GolemAttrs: rawAttributes(pkg, field, parsed), IsBlank: false, Span: span,
 		})
 	}
 	if markerCount == 0 {

@@ -410,6 +410,8 @@ func ScopedReads[M any]() ModelOption[M] { return modelOption[M]{} }
 type GraphQLOption struct{ _ graphqlOptionMarker }
 type graphqlOptionMarker struct{}
 
+func (GraphQLOption) transportOption() {}
+
 // GraphQL customizes model M's generated GraphQL contract. Each option may
 // appear once, GraphQL may be declared once per model, and it cannot be inside
 // ForProvider. A model without it gets the default roots, root names and page
@@ -471,7 +473,7 @@ func GraphQLNestedWrites(_ NestedWriteLevel) GraphQLOption { return GraphQLOptio
 func Subscriptions[M any](_ ...SubscriptionOption[M]) ModelOption[M] { return modelOption[M]{} }
 
 // SubscriptionOption is one option of Subscriptions: DeleteSnapshot,
-// ScopeTemplate or FactTemplate.
+// EventPayloadName, ScopeTemplate or FactTemplate.
 type SubscriptionOption[M any] interface{ subscriptionOption(M) }
 type subscriptionOption[M any] struct{ _ func() M }
 
@@ -487,6 +489,12 @@ func (subscriptionOption[M]) subscriptionOption(M) {}
 // named once, and DeleteSnapshot may appear once in Subscriptions. The golem
 // compiler reads the call from source; calling it has no run-time effect.
 func DeleteSnapshot[M any](_ ...Column[M]) SubscriptionOption[M] { return subscriptionOption[M]{} }
+
+// EventPayloadName overrides the generated GraphQL and Go event payload type
+// name for M. Use an exported ASCII identifier such as "CalendarChange" when
+// the default name collides with another type. The subscription root, event
+// identity, and durable event schema remain unchanged.
+func EventPayloadName[M any](_ string) SubscriptionOption[M] { return subscriptionOption[M]{} }
 
 // ScopeTemplate declares a parameterized positive policy domain. The compiler
 // interprets the function's single predicate expression without executing it.

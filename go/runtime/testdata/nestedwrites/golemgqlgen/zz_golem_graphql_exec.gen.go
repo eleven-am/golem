@@ -432,203 +432,203 @@ func newExecutionContext(
 var sources = []*ast.Source{
 	{Name: "../zz_golem_graphql.schema.graphqls", Input: `directive @oneOf on INPUT_OBJECT
 
-scalar UUID
+"A universally unique identifier." scalar UUID
 
-enum SortOrder { asc desc }
+"The direction in which a field is sorted." enum SortOrder { "Sort from the lowest value to the highest." asc "Sort from the highest value to the lowest." desc }
 
-enum QueryMode { sensitive insensitive }
+"Controls whether text comparisons consider letter case." enum QueryMode { "Compare text with case sensitivity." sensitive "Compare text without case sensitivity." insensitive }
 
-input BooleanFilter { equals: Boolean not: Boolean in: [Boolean!] notIn: [Boolean!] }
+"Restricts results by comparing a field value." input BooleanFilter { "Matches the supplied value exactly." equals: Boolean "Excludes the supplied value." not: Boolean "Matches a value present in the supplied list." in: [Boolean!] "Matches a value absent from the supplied list." notIn: [Boolean!] }
 
-input StringFilter { equals: String not: String in: [String!] notIn: [String!] lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode }
+"Restricts results by comparing a field value." input StringFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches a value present in the supplied list." in: [String!] "Matches a value absent from the supplied list." notIn: [String!] "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode }
 
-input StringUpdateOperationsInput @oneOf { set: String }
+"Selects one operation to apply to the existing field value." input StringUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: String }
 
-input UUIDFilter { equals: UUID not: UUID in: [UUID!] notIn: [UUID!] }
+"Restricts results by comparing a field value." input UUIDFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Matches a value present in the supplied list." in: [UUID!] "Matches a value absent from the supplied list." notIn: [UUID!] }
 
-input UUIDUpdateOperationsInput @oneOf { set: UUID }
+"Selects one operation to apply to the existing field value." input UUIDUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: UUID }
 
-type Attachment {
-  id: UUID
-  userID: UUID
-  name: String
-  verified: Boolean
-  user: User
+"Attachment is a named record owned by a user and available for nested writes." type Attachment {
+  "ID uniquely identifies the attachment in selectors." id: UUID
+  "UserID identifies the owning user checked by the attachment policy." userID: UUID
+  "Name stores the attachment label." name: String
+  "Verified records the attachment verification flag." verified: Boolean
+  "User is the owner linked by the attachment user identifier." user: User
 }
 
-input AttachmentWhereInput {
-  all: Boolean
-  AND: [AttachmentWhereInput!]
-  OR: [AttachmentWhereInput!]
-  NOT: [AttachmentWhereInput!]
-  id: UUIDFilter
-  userID: UUIDFilter
-  name: StringFilter
-  verified: BooleanFilter
-  user: UserRelationFilter
+"Restricts records using field predicates and logical combinations." input AttachmentWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [AttachmentWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [AttachmentWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [AttachmentWhereInput!]
+  "ID uniquely identifies the attachment in selectors." id: UUIDFilter
+  "UserID identifies the owning user checked by the attachment policy." userID: UUIDFilter
+  "Name stores the attachment label." name: StringFilter
+  "Verified records the attachment verification flag." verified: BooleanFilter
+  "User is the owner linked by the attachment user identifier." user: UserRelationFilter
 }
 
-input AttachmentOrderByInput {
-  id: SortOrder
-  userID: SortOrder
-  name: SortOrder
-  verified: SortOrder
+"Specifies fields and directions for ordering results." input AttachmentOrderByInput {
+  "ID uniquely identifies the attachment in selectors." id: SortOrder
+  "UserID identifies the owning user checked by the attachment policy." userID: SortOrder
+  "Name stores the attachment label." name: SortOrder
+  "Verified records the attachment verification flag." verified: SortOrder
 }
 
 enum AttachmentScalarField {
-  id
-  userID
-  name
-  verified
+  "ID uniquely identifies the attachment in selectors." id
+  "UserID identifies the owning user checked by the attachment policy." userID
+  "Name stores the attachment label." name
+  "Verified records the attachment verification flag." verified
 }
 
-input AttachmentWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input AttachmentWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-type Folder {
-  id: UUID
-  userID: UUID
-  name: String
-  user: User
+"Folder is a named record linked to a user." type Folder {
+  "ID uniquely identifies the folder." id: UUID
+  "UserID identifies the user to whom the folder belongs." userID: UUID
+  "Name stores the folder label." name: String
+  "User is the record referenced by the folder user identifier." user: User
 }
 
-input FolderWhereInput {
-  all: Boolean
-  AND: [FolderWhereInput!]
-  OR: [FolderWhereInput!]
-  NOT: [FolderWhereInput!]
-  id: UUIDFilter
-  userID: UUIDFilter
-  name: StringFilter
-  user: UserRelationFilter
+"Restricts records using field predicates and logical combinations." input FolderWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [FolderWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [FolderWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [FolderWhereInput!]
+  "ID uniquely identifies the folder." id: UUIDFilter
+  "UserID identifies the user to whom the folder belongs." userID: UUIDFilter
+  "Name stores the folder label." name: StringFilter
+  "User is the record referenced by the folder user identifier." user: UserRelationFilter
 }
 
-input FolderOrderByInput {
-  id: SortOrder
-  userID: SortOrder
-  name: SortOrder
+"Specifies fields and directions for ordering results." input FolderOrderByInput {
+  "ID uniquely identifies the folder." id: SortOrder
+  "UserID identifies the user to whom the folder belongs." userID: SortOrder
+  "Name stores the folder label." name: SortOrder
 }
 
 enum FolderScalarField {
-  id
-  userID
-  name
+  "ID uniquely identifies the folder." id
+  "UserID identifies the user to whom the folder belongs." userID
+  "Name stores the folder label." name
 }
 
-input FolderWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input FolderWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-type Note {
-  id: UUID
-  userID: UUID
-  body: String
-  user: User
+"Note stores text owned by a user and can be linked through the nested notes relation." type Note {
+  "ID uniquely identifies this note in connection selectors." id: UUID
+  "UserID identifies the owning user checked by the note policy." userID: UUID
+  "Body stores the text of the note." body: String
+  "User is the owning record referenced by the note." user: User
 }
 
-input NoteWhereInput {
-  all: Boolean
-  AND: [NoteWhereInput!]
-  OR: [NoteWhereInput!]
-  NOT: [NoteWhereInput!]
-  id: UUIDFilter
-  userID: UUIDFilter
-  body: StringFilter
-  user: UserRelationFilter
+"Restricts records using field predicates and logical combinations." input NoteWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [NoteWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [NoteWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [NoteWhereInput!]
+  "ID uniquely identifies this note in connection selectors." id: UUIDFilter
+  "UserID identifies the owning user checked by the note policy." userID: UUIDFilter
+  "Body stores the text of the note." body: StringFilter
+  "User is the owning record referenced by the note." user: UserRelationFilter
 }
 
-input NoteOrderByInput {
-  id: SortOrder
-  userID: SortOrder
-  body: SortOrder
+"Specifies fields and directions for ordering results." input NoteOrderByInput {
+  "ID uniquely identifies this note in connection selectors." id: SortOrder
+  "UserID identifies the owning user checked by the note policy." userID: SortOrder
+  "Body stores the text of the note." body: SortOrder
 }
 
 enum NoteScalarField {
-  id
-  userID
-  body
+  "ID uniquely identifies this note in connection selectors." id
+  "UserID identifies the owning user checked by the note policy." userID
+  "Body stores the text of the note." body
 }
 
-input NoteWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input NoteWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-type User {
-  id: UUID
-  name: String
-  attachments(where: AttachmentWhereInput, orderBy: [AttachmentOrderByInput!], cursor: AttachmentWhereUniqueInput, distinct: [AttachmentScalarField!], skip: Int, take: Int = 50): [Attachment!]
-  notes(where: NoteWhereInput, orderBy: [NoteOrderByInput!], cursor: NoteWhereUniqueInput, distinct: [NoteScalarField!], skip: Int, take: Int = 50): [Note!]
-  folders(where: FolderWhereInput, orderBy: [FolderOrderByInput!], cursor: FolderWhereUniqueInput, distinct: [FolderScalarField!], skip: Int, take: Int = 50): [Folder!]
-  _count: UserCountOutput
+"User owns the records targeted by nested mutations." type User {
+  "ID identifies the user and is matched against the caller for self-service updates." id: UUID
+  "Name is the display label stored on the user record." name: String
+  "Attachments are the records linked to the user for nested attachment writes." attachments("Restricts the records considered by the operation." where: AttachmentWhereInput, "Specifies the ordering of matching records." orderBy: [AttachmentOrderByInput!], "Starts from the supplied unique record selector." cursor: AttachmentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [AttachmentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Attachment!]
+  "Notes are linked to the user through the connect-only nested relation." notes("Restricts the records considered by the operation." where: NoteWhereInput, "Specifies the ordering of matching records." orderBy: [NoteOrderByInput!], "Starts from the supplied unique record selector." cursor: NoteWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [NoteScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Note!]
+  "Folders are the records currently linked to this user." folders("Restricts the records considered by the operation." where: FolderWhereInput, "Specifies the ordering of matching records." orderBy: [FolderOrderByInput!], "Starts from the supplied unique record selector." cursor: FolderWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [FolderScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Folder!]
+  "Counts the visible records in each selected relation." _count: UserCountOutput
 }
 
-type UserCountOutput {
-  attachments(where: AttachmentWhereInput): Int
-  notes(where: NoteWhereInput): Int
-  folders(where: FolderWhereInput): Int
+"Counts of related records visible to the caller." type UserCountOutput {
+  "Counts related records visible to the caller." attachments("Restricts the records considered by the operation." where: AttachmentWhereInput): Int
+  "Counts related records visible to the caller." notes("Restricts the records considered by the operation." where: NoteWhereInput): Int
+  "Counts related records visible to the caller." folders("Restricts the records considered by the operation." where: FolderWhereInput): Int
 }
 
-input UserWhereInput {
-  all: Boolean
-  AND: [UserWhereInput!]
-  OR: [UserWhereInput!]
-  NOT: [UserWhereInput!]
-  id: UUIDFilter
-  name: StringFilter
-  attachments: AttachmentListRelationFilter
-  notes: NoteListRelationFilter
-  folders: FolderListRelationFilter
+"Restricts records using field predicates and logical combinations." input UserWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [UserWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [UserWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [UserWhereInput!]
+  "ID identifies the user and is matched against the caller for self-service updates." id: UUIDFilter
+  "Name is the display label stored on the user record." name: StringFilter
+  "Attachments are the records linked to the user for nested attachment writes." attachments: AttachmentListRelationFilter
+  "Notes are linked to the user through the connect-only nested relation." notes: NoteListRelationFilter
+  "Folders are the records currently linked to this user." folders: FolderListRelationFilter
 }
 
-input UserWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input UserWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-input UserUpdateInput {
-  id: UUIDUpdateOperationsInput
-  name: StringUpdateOperationsInput
-  notes: UserNotesUpdateRelationInput
+"Specifies field and relation changes to a record." input UserUpdateInput {
+  "ID identifies the user and is matched against the caller for self-service updates." id: UUIDUpdateOperationsInput
+  "Name is the display label stored on the user record." name: StringUpdateOperationsInput
+  "Notes are linked to the user through the connect-only nested relation." notes: UserNotesUpdateRelationInput
 }
 
-input UserNotesUpdateRelationInput {
-  connect: [NoteWhereUniqueInput!]
-  disconnect: [NoteWhereUniqueInput!]
-  set: [NoteWhereUniqueInput!]
+"Specifies changes to related records and their links." input UserNotesUpdateRelationInput {
+  "Links existing related records selected by unique key." connect: [NoteWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [NoteWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [NoteWhereUniqueInput!]
 }
 
-input AttachmentListRelationFilter {
-  some: AttachmentWhereInput
-  every: AttachmentWhereInput
-  none: AttachmentWhereInput
+"Restricts records based on which related records match a predicate." input AttachmentListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: AttachmentWhereInput
+  "Matches records whose related records all satisfy the predicate." every: AttachmentWhereInput
+  "Matches records with no related record satisfying the predicate." none: AttachmentWhereInput
 }
 
-input FolderListRelationFilter {
-  some: FolderWhereInput
-  every: FolderWhereInput
-  none: FolderWhereInput
+"Restricts records based on which related records match a predicate." input FolderListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: FolderWhereInput
+  "Matches records whose related records all satisfy the predicate." every: FolderWhereInput
+  "Matches records with no related record satisfying the predicate." none: FolderWhereInput
 }
 
-input NoteListRelationFilter {
-  some: NoteWhereInput
-  every: NoteWhereInput
-  none: NoteWhereInput
+"Restricts records based on which related records match a predicate." input NoteListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: NoteWhereInput
+  "Matches records whose related records all satisfy the predicate." every: NoteWhereInput
+  "Matches records with no related record satisfying the predicate." none: NoteWhereInput
 }
 
-input UserRelationFilter {
-  is: UserWhereInput
-  isNot: UserWhereInput
+"Restricts records based on whether a single related record matches a predicate." input UserRelationFilter {
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: UserWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: UserWhereInput
 }
 
-type Query {
-  attachment(where: AttachmentWhereUniqueInput!): Attachment
-  folder(where: FolderWhereUniqueInput!): Folder
-  note(where: NoteWhereUniqueInput!): Note
-  user(where: UserWhereUniqueInput!): User
+"Read records and run application queries." type Query {
+  "Find a Attachment by a unique selector." attachment("Restricts the records considered by the operation." where: AttachmentWhereUniqueInput!): Attachment
+  "Find a Folder by a unique selector." folder("Restricts the records considered by the operation." where: FolderWhereUniqueInput!): Folder
+  "Find a Note by a unique selector." note("Restricts the records considered by the operation." where: NoteWhereUniqueInput!): Note
+  "Find a User by a unique selector." user("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User
 }
 
-type Mutation {
-  updateUser(where: UserWhereUniqueInput!, data: UserUpdateInput!): User!
+"Write records and run application mutations." type Mutation {
+  "Update a User record selected by a unique key." updateUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, "Supplies the values to write." data: UserUpdateInput!): User!
 }
 `, BuiltIn: false},
 }

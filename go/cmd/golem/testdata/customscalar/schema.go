@@ -8,14 +8,20 @@ import (
 
 type Actor struct{}
 
+// Record demonstrates the scalar types supported by the fixture.
 type Record struct {
 	_ struct{} `golem:"model;id=customscalar.Record;table=scalar_records"`
 
-	ID        golem.UUID      `db:"id" golem:"pk"`
-	Payload   golem.JSON[any] `db:"payload" golem:"type=json"`
-	Count     int64           `db:"count"`
-	CreatedAt time.Time       `db:"created_at"`
-	DeletedAt *time.Time      `db:"deleted_at"`
+	// ID identifies the record.
+	ID golem.UUID `db:"id" golem:"pk"`
+	// Payload holds arbitrary JSON associated with the record.
+	Payload golem.JSON[any] `db:"payload" golem:"type=json"`
+	// Count stores the recorded count.
+	Count int64 `db:"count"`
+	// CreatedAt records when the record was created.
+	CreatedAt time.Time `db:"created_at"`
+	// DeletedAt records optional deletion time.
+	DeletedAt *time.Time `db:"deleted_at"`
 }
 
 func (Record) DefinePolicy(rules *golem.Rules[Record], _ Actor) {

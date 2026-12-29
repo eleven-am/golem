@@ -203,6 +203,11 @@ func (golemGeneratedTeamFields) Cursor(selector golem.UniqueSelectorValue[Team])
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedTeamFields) All() golem.AllColumns[Team] {
+	return golem.GeneratedAllColumns[Team](fields.ID, fields.Owner, fields.GolemVersion)
+}
+
 func (golemGeneratedTeamFields) Select(fields ...golem.Selection[Team]) golem.Projection[Team] {
 	return golem.Select(fields...)
 }
@@ -559,6 +564,11 @@ func (golemGeneratedInviteFields) Distinct(fields ...golem.Column[Invite]) golem
 
 func (golemGeneratedInviteFields) Cursor(selector golem.UniqueSelectorValue[Invite]) golem.ReadOption[Invite] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedInviteFields) All() golem.AllColumns[Invite] {
+	return golem.GeneratedAllColumns[Invite](fields.ID, fields.TeamID, fields.Owner, fields.Email, fields.Status, fields.Note, fields.GolemVersion)
 }
 
 func (golemGeneratedInviteFields) Select(fields ...golem.Selection[Invite]) golem.Projection[Invite] {

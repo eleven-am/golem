@@ -23,6 +23,7 @@ const sqliteOutboxDeliveryClaimDefinition = `CREATE INDEX "golem_outbox_delivery
 
 type eventCoordinator struct {
 	database            *sqlx.DB
+	acquireWriter       func(context.Context) (func(), error)
 	legacyProbeComplete atomic.Bool
 	claimIndexAdmitted  bool
 	claimIndexMutex     sync.Mutex
@@ -43,11 +44,27 @@ func (*Provider) EventCoordinator(database *sqlx.DB) (eventprovider.Coordinator,
 	return &eventCoordinator{database: database}, nil
 }
 
-func (*Provider) EventCoordinatorAdmitting(database *sqlx.DB, unmanaged []physical.UnmanagedObject) (eventprovider.Coordinator, error) {
+func (provider *Provider) EventCoordinatorAdmitting(database *sqlx.DB, unmanaged []physical.UnmanagedObject) (eventprovider.Coordinator, error) {
+	return provider.EventCoordinatorWithWriter(database, unmanaged, nil)
+}
+
+// EventCoordinatorWithWriter admits outbox writes through the live handle gate.
+func (*Provider) EventCoordinatorWithWriter(database *sqlx.DB, unmanaged []physical.UnmanagedObject, acquire func(context.Context) (func(), error)) (eventprovider.Coordinator, error) {
 	if database == nil {
 		return nil, fmt.Errorf("P7_SQLITE_DELIVERY: database is nil")
 	}
-	return &eventCoordinator{database: database, claimIndexAdmitted: physical.OutboxDeliveryClaimAdmitted(unmanaged)}, nil
+	return &eventCoordinator{database: database, acquireWriter: acquire, claimIndexAdmitted: physical.OutboxDeliveryClaimAdmitted(unmanaged)}, nil
+}
+
+func (coordinator *eventCoordinator) admitWriter(ctx context.Context) (func(), error) {
+	if coordinator.acquireWriter == nil {
+		return func() {}, nil
+	}
+	release, err := coordinator.acquireWriter(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("P7_SQLITE_DELIVERY: admit writer: %w", err)
+	}
+	return release, nil
 }
 
 func (coordinator *eventCoordinator) ensureClaimIndex(ctx context.Context) error {
@@ -143,6 +160,11 @@ func (coordinator *eventCoordinator) claim(ctx context.Context, options eventpro
 	if err := eventprovider.ValidateClaim(options); err != nil {
 		return eventprovider.ClaimSnapshot{}, err
 	}
+	release, err := coordinator.admitWriter(ctx)
+	if err != nil {
+		return eventprovider.ClaimSnapshot{}, err
+	}
+	defer release()
 	if _, err := coordinator.verifyClaimIndex(ctx, coordinator.database); err != nil {
 		return eventprovider.ClaimSnapshot{}, err
 	}
@@ -329,6 +351,11 @@ func (coordinator *eventCoordinator) Release(ctx context.Context, causation, tok
 }
 
 func (coordinator *eventCoordinator) fenced(ctx context.Context, statement string, arguments ...any) (bool, error) {
+	release, err := coordinator.admitWriter(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	result, err := coordinator.database.ExecContext(ctx, statement, arguments...)
 	if err != nil {
 		return false, fmt.Errorf("P7_SQLITE_DELIVERY: fenced transition: %w", err)
@@ -374,6 +401,11 @@ func (coordinator *eventCoordinator) RunRetention(ctx context.Context, policy ev
 	if err := eventprovider.ValidateRetention(policy); err != nil {
 		return eventprovider.RetentionResult{}, err
 	}
+	release, err := coordinator.admitWriter(ctx)
+	if err != nil {
+		return eventprovider.RetentionResult{}, err
+	}
+	defer release()
 	connection, err := coordinator.database.Connx(ctx)
 	if err != nil {
 		return eventprovider.RetentionResult{}, fmt.Errorf("P7_SQLITE_RETENTION: reserve connection: %w", err)

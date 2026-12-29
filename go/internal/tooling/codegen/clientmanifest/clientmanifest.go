@@ -92,7 +92,7 @@ type generatedRoot struct {
 }
 
 func Emit(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) ([]byte, error) {
-	value, err := Build(compilation, contract, sdl)
+	value, schema, err := build(compilation, contract, sdl)
 	if err != nil {
 		return nil, err
 	}
@@ -101,18 +101,23 @@ func Emit(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) ([]
 		return nil, fmt.Errorf("encode client manifest: %w", err)
 	}
 	out := []byte(Header + "\nexport const golemClientManifest = ")
-	out = append(out, encoded...)
+	out = append(out, annotateTypeScript(encoded, schema)...)
 	out = append(out, " as const;\n\nexport type GolemClientManifest = typeof golemClientManifest;\n"...)
 	return out, nil
 }
 
 func Build(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) (Manifest, error) {
+	manifest, _, err := build(compilation, contract, sdl)
+	return manifest, err
+}
+
+func build(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) (Manifest, *ast.Schema, error) {
 	if err := ir.ValidateGraphQLInvalidations(compilation.Contract); err != nil {
-		return Manifest{}, fmt.Errorf("client manifest: %w", err)
+		return Manifest{}, nil, fmt.Errorf("client manifest: %w", err)
 	}
 	if len(compilation.Contract.GraphQLTypes) != 0 {
 		if err := ir.ValidateGraphQLTypeDefinitions(compilation.Contract); err != nil {
-			return Manifest{}, fmt.Errorf("client manifest: %w", err)
+			return Manifest{}, nil, fmt.Errorf("client manifest: %w", err)
 		}
 	}
 	models := make(map[ir.ModelID]ir.ModelDeclIR, len(compilation.Model.Models))
@@ -129,7 +134,7 @@ func Build(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) (M
 	}
 	schema, err := gqlparser.LoadSchema(&ast.Source{Name: "client-manifest.graphql", Input: sdl})
 	if err != nil {
-		return Manifest{}, fmt.Errorf("client manifest: parse generated schema: %w", err)
+		return Manifest{}, nil, fmt.Errorf("client manifest: parse generated schema: %w", err)
 	}
 	result := Manifest{Contract: string(contract), Models: map[string]Model{}, Roots: map[string]Root{}}
 	result.RequiredCapabilities = compilation.Contract.RequiredClientCapabilities()
@@ -154,11 +159,11 @@ func Build(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) (M
 		}
 		model, ok := models[modelContract.ModelID]
 		if !ok {
-			return Manifest{}, fmt.Errorf("client manifest: contract references unknown model %s", modelContract.ModelID)
+			return Manifest{}, nil, fmt.Errorf("client manifest: contract references unknown model %s", modelContract.ModelID)
 		}
 		entry, err := buildModel(model, modelContract, models, contracts, relations, schema, compilation.Contract.GraphQLTypes)
 		if err != nil {
-			return Manifest{}, err
+			return Manifest{}, nil, err
 		}
 		result.Models[modelContract.GraphQLName] = entry
 		for name, shape := range generatedRootShapes(modelContract.Roots) {
@@ -203,9 +208,9 @@ func Build(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) (M
 			result.Roots[name] = root
 			continue
 		}
-		return Manifest{}, fmt.Errorf("client manifest: schema root %q is neither generated nor custom", name)
+		return Manifest{}, nil, fmt.Errorf("client manifest: schema root %q is neither generated nor custom", name)
 	}
-	return result, nil
+	return result, schema, nil
 }
 
 func buildModel(model ir.ModelDeclIR, contract ir.ModelContractIR, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, relations map[ir.RelationID]ir.RelationIR, schema *ast.Schema, definitions []ir.GraphQLTypeDefinitionIR) (Model, error) {

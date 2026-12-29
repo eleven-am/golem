@@ -1,0 +1,127 @@
+// Package catalog compiles fixed GraphQL documents into MCP tool shapes.
+package catalog
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/vektah/gqlparser/v2/parser"
+	"github.com/vektah/gqlparser/v2/validator"
+)
+
+const maxDocumentBytes = 1 << 20
+
+// Document is a reviewed GraphQL source file and the named operation to expose.
+// The caller owns registration and loading of the checked-in source.
+type Document struct {
+	SourceName    string
+	Source        string
+	OperationName string
+	Description   string
+}
+
+// DocumentTool describes one fixed operation. OutputSchema describes the
+// GraphQL data object on success, without the GraphQL response envelope.
+type DocumentTool struct {
+	OperationName string
+	Operation     ast.Operation
+	Description   string
+	InputSchema   JSONSchema
+	OutputSchema  JSONSchema
+}
+
+// JSONSchema is a tool's JSON Schema object.
+type JSONSchema map[string]any
+
+// CompileDocument validates the operation against the supplied effective SDL.
+// listBounds uses GraphQL Type.field coordinates and must contain only bounds
+// the executor enforces. It is optional for shape-only callers.
+func CompileDocument(sdl string, document Document, listBounds map[string]int) (DocumentTool, error) {
+	return compileDocument(sdl, document, listBounds, nil, false)
+}
+
+func compileCatalogDocument(sdl string, document Document, listBounds map[string]int, listDimensions map[string][]int) (DocumentTool, error) {
+	return compileDocument(sdl, document, listBounds, listDimensions, true)
+}
+
+func compileDocument(sdl string, document Document, listBounds map[string]int, listDimensions map[string][]int, requireBounds bool) (DocumentTool, error) {
+	if strings.TrimSpace(document.OperationName) == "" {
+		return DocumentTool{}, fmt.Errorf("MCP document requires a named operation")
+	}
+	if len(document.Source) == 0 || len(document.Source) > maxDocumentBytes {
+		return DocumentTool{}, fmt.Errorf("MCP document %q must be between 1 and %d bytes", document.SourceName, maxDocumentBytes)
+	}
+	schema, err := validator.LoadSchema(validator.Prelude, &ast.Source{Name: "golem.graphql", Input: sdl})
+	if err != nil {
+		return DocumentTool{}, fmt.Errorf("load MCP GraphQL schema: %w", err)
+	}
+	parsed, err := parser.ParseQuery(&ast.Source{Name: document.SourceName, Input: document.Source})
+	if err != nil {
+		return DocumentTool{}, fmt.Errorf("parse MCP document %q: %w", document.SourceName, err)
+	}
+	if failures := validator.Validate(schema, parsed); len(failures) != 0 {
+		return DocumentTool{}, fmt.Errorf("validate MCP document %q: %w", document.SourceName, failures)
+	}
+	operation := parsed.Operations.ForName(document.OperationName)
+	if operation == nil || operation.Name != document.OperationName {
+		return DocumentTool{}, fmt.Errorf("MCP document %q has no operation named %q", document.SourceName, document.OperationName)
+	}
+	var root *ast.Definition
+	switch operation.Operation {
+	case ast.Query:
+		root = schema.Query
+	case ast.Mutation:
+		root = schema.Mutation
+	default:
+		return DocumentTool{}, fmt.Errorf("MCP document %q: operation %s is unsupported", operation.Name, operation.Operation)
+	}
+	if root == nil {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: GraphQL schema has no %s root", operation.Name, operation.Operation)
+	}
+	if len(operation.Directives) != 0 {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: operation directives are unsupported", operation.Name)
+	}
+	if containsIntrospection(operation.SelectionSet, make(map[string]bool)) {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: introspection is unsupported", operation.Name)
+	}
+	encoder := schemaEncoder{
+		schema: schema, listBounds: listBounds, listDimensions: listDimensions, requireBounds: requireBounds,
+		requireSingleMutationRoot: requireBounds && operation.Operation == ast.Mutation,
+		definitions:               make(map[string]JSONSchema),
+		variableDescriptions:      make(map[string]string),
+	}
+	output, err := encoder.selection(root.Name, "data", []selectionBranch{{selections: operation.SelectionSet}}, 0)
+	if err != nil {
+		return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: %w", operation.Name, document.SourceName, err)
+	}
+	input, err := encoder.variables(operation.VariableDefinitions)
+	if err != nil {
+		return DocumentTool{}, err
+	}
+	description := strings.TrimSpace(document.Description)
+	if description == "" {
+		description = documentDescription(operation.Description, operation.Comment)
+	}
+	if properties, ok := output["properties"].(map[string]JSONSchema); description == "" && ok && len(properties) == 1 {
+		for _, field := range properties {
+			description, _ = field["description"].(string)
+		}
+	}
+	return DocumentTool{
+		OperationName: operation.Name, Operation: operation.Operation, Description: description,
+		InputSchema: input, OutputSchema: output,
+	}, nil
+}
+
+func documentDescription(text string, comments *ast.CommentGroup) string {
+	text = strings.TrimSpace(text)
+	if text != "" || comments == nil {
+		return text
+	}
+	lines := make([]string, len(comments.List))
+	for index, comment := range comments.List {
+		lines[index] = strings.TrimSpace(comment.Text())
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
+}

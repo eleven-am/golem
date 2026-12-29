@@ -2,6 +2,9 @@
 export const golemClientManifest = {
   "contract": "84d4404d108895d867a3645a11af0afe2b731fecbe9e72d7f88634fc5bd0fd76",
   "models": {
+    /**
+     * Comment is a reply to a post or another comment.
+     */
     "Comment": {
       "primaryKey": [
         "id"
@@ -37,6 +40,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Post is an entry in an author’s feed.
+     */
     "Post": {
       "primaryKey": [
         "id"
@@ -69,6 +75,9 @@ export const golemClientManifest = {
         "excerpt": []
       }
     },
+    /**
+     * PostTag associates a post with a tag.
+     */
     "PostTag": {
       "primaryKey": [
         "postID",
@@ -93,6 +102,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Tag labels posts with a topic.
+     */
     "Tag": {
       "primaryKey": [
         "id"
@@ -110,6 +122,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * User represents an account in the social feed.
+     */
     "User": {
       "primaryKey": [
         "id"
@@ -133,6 +148,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * VersionedNote is a note whose updates are guarded by a version.
+     */
     "VersionedNote": {
       "primaryKey": [
         "id"
@@ -145,6 +163,9 @@ export const golemClientManifest = {
     }
   },
   "roots": {
+    /**
+     * Summarize matching Post records.
+     */
     "aggregatePosts": {
       "kind": "generated",
       "models": [
@@ -153,6 +174,9 @@ export const golemClientManifest = {
       "shape": "aggregate",
       "nullable": false
     },
+    /**
+     * Find a Comment by a unique selector.
+     */
     "comment": {
       "kind": "generated",
       "models": [
@@ -161,6 +185,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching Comment records visible to the caller.
+     */
     "comments": {
       "kind": "generated",
       "models": [
@@ -169,6 +196,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Create a Comment record.
+     */
     "createComment": {
       "mutationScope": {
         "kind": "unscoped"
@@ -180,6 +210,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a Post record.
+     */
     "createPost": {
       "mutationScope": {
         "kind": "unscoped"
@@ -191,6 +224,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a PostTag record.
+     */
     "createPostTag": {
       "mutationScope": {
         "kind": "unscoped"
@@ -202,6 +238,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a Tag record.
+     */
     "createTag": {
       "mutationScope": {
         "kind": "unscoped"
@@ -213,6 +252,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a User record.
+     */
     "createUser": {
       "mutationScope": {
         "kind": "unscoped"
@@ -224,6 +266,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a VersionedNote record.
+     */
     "createVersionedNote": {
       "mutationScope": {
         "kind": "models",
@@ -238,6 +283,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Delete a Comment record selected by a unique key.
+     */
     "deleteComment": {
       "mutationScope": {
         "kind": "unscoped"
@@ -249,6 +297,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete matching Comment records.
+     */
     "deleteManyComments": {
       "mutationScope": {
         "kind": "unscoped"
@@ -260,6 +311,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching PostTag records.
+     */
     "deleteManyPostTags": {
       "mutationScope": {
         "kind": "unscoped"
@@ -271,6 +325,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching Post records.
+     */
     "deleteManyPosts": {
       "mutationScope": {
         "kind": "unscoped"
@@ -282,6 +339,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching Tag records.
+     */
     "deleteManyTags": {
       "mutationScope": {
         "kind": "unscoped"
@@ -293,6 +353,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching User records.
+     */
     "deleteManyUsers": {
       "mutationScope": {
         "kind": "unscoped"
@@ -304,6 +367,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete a Post record selected by a unique key.
+     */
     "deletePost": {
       "mutationScope": {
         "kind": "unscoped"
@@ -315,6 +381,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete a PostTag record selected by a unique key.
+     */
     "deletePostTag": {
       "mutationScope": {
         "kind": "unscoped"
@@ -326,6 +395,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete a Tag record selected by a unique key.
+     */
     "deleteTag": {
       "mutationScope": {
         "kind": "unscoped"
@@ -337,6 +409,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete a User record selected by a unique key.
+     */
     "deleteUser": {
       "mutationScope": {
         "kind": "unscoped"
@@ -348,6 +423,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete a VersionedNote record selected by a unique key.
+     */
     "deleteVersionedNote": {
       "mutationScope": {
         "kind": "models",
@@ -362,6 +440,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Summarize groups of matching Post records by local fields.
+     */
     "groupByPosts": {
       "kind": "generated",
       "models": [
@@ -370,6 +451,9 @@ export const golemClientManifest = {
       "shape": "groupBy",
       "nullable": false
     },
+    /**
+     * Find a Post by a unique selector.
+     */
     "post": {
       "kind": "generated",
       "models": [
@@ -378,6 +462,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * Find a PostTag by a unique selector.
+     */
     "postTag": {
       "kind": "generated",
       "models": [
@@ -386,6 +473,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching PostTag records visible to the caller.
+     */
     "postTags": {
       "kind": "generated",
       "models": [
@@ -394,6 +484,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * List matching Post records visible to the caller.
+     */
     "posts": {
       "kind": "generated",
       "models": [
@@ -402,6 +495,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * PublishPost marks a post as published and returns the number of updated rows.
+     */
     "publishPost": {
       "mutationScope": {
         "kind": "unscoped"
@@ -411,6 +507,9 @@ export const golemClientManifest = {
       "shape": "value",
       "nullable": false
     },
+    /**
+     * Summarize groups of matching Post records using relation fields.
+     */
     "relationGroupByPosts": {
       "kind": "generated",
       "models": [
@@ -420,6 +519,9 @@ export const golemClientManifest = {
       "shape": "groupBy",
       "nullable": false
     },
+    /**
+     * SearchPosts returns matching visible posts, newest first.
+     */
     "searchPosts": {
       "kind": "opaque",
       "models": [
@@ -428,6 +530,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Find a Tag by a unique selector.
+     */
     "tag": {
       "kind": "generated",
       "models": [
@@ -436,6 +541,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching Tag records visible to the caller.
+     */
     "tags": {
       "kind": "generated",
       "models": [
@@ -444,6 +552,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Update a Comment record selected by a unique key.
+     */
     "updateComment": {
       "mutationScope": {
         "kind": "unscoped"
@@ -455,6 +566,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update matching Comment records.
+     */
     "updateManyComments": {
       "mutationScope": {
         "kind": "unscoped"
@@ -466,6 +580,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching PostTag records.
+     */
     "updateManyPostTags": {
       "mutationScope": {
         "kind": "unscoped"
@@ -477,6 +594,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching Post records.
+     */
     "updateManyPosts": {
       "mutationScope": {
         "kind": "unscoped"
@@ -488,6 +608,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching Tag records.
+     */
     "updateManyTags": {
       "mutationScope": {
         "kind": "unscoped"
@@ -499,6 +622,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching User records.
+     */
     "updateManyUsers": {
       "mutationScope": {
         "kind": "unscoped"
@@ -510,6 +636,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update a Post record selected by a unique key.
+     */
     "updatePost": {
       "mutationScope": {
         "kind": "unscoped"
@@ -521,6 +650,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a PostTag record selected by a unique key.
+     */
     "updatePostTag": {
       "mutationScope": {
         "kind": "unscoped"
@@ -532,6 +664,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a Tag record selected by a unique key.
+     */
     "updateTag": {
       "mutationScope": {
         "kind": "unscoped"
@@ -543,6 +678,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a User record selected by a unique key.
+     */
     "updateUser": {
       "mutationScope": {
         "kind": "unscoped"
@@ -554,6 +692,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a VersionedNote record selected by a unique key.
+     */
     "updateVersionedNote": {
       "mutationScope": {
         "kind": "models",
@@ -568,6 +709,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected Comment record or create it if it is absent.
+     */
     "upsertComment": {
       "mutationScope": {
         "kind": "unscoped"
@@ -579,6 +723,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected Post record or create it if it is absent.
+     */
     "upsertPost": {
       "mutationScope": {
         "kind": "unscoped"
@@ -590,6 +737,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected PostTag record or create it if it is absent.
+     */
     "upsertPostTag": {
       "mutationScope": {
         "kind": "unscoped"
@@ -601,6 +751,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected Tag record or create it if it is absent.
+     */
     "upsertTag": {
       "mutationScope": {
         "kind": "unscoped"
@@ -612,6 +765,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected User record or create it if it is absent.
+     */
     "upsertUser": {
       "mutationScope": {
         "kind": "unscoped"
@@ -623,6 +779,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected VersionedNote record or create it if it is absent.
+     */
     "upsertVersionedNote": {
       "mutationScope": {
         "kind": "models",
@@ -637,6 +796,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Find a User by a unique selector.
+     */
     "user": {
       "kind": "generated",
       "models": [
@@ -645,6 +807,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching User records visible to the caller.
+     */
     "users": {
       "kind": "generated",
       "models": [
@@ -653,6 +818,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Find a VersionedNote by a unique selector.
+     */
     "versionedNote": {
       "kind": "generated",
       "models": [
@@ -661,6 +829,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching VersionedNote records visible to the caller.
+     */
     "versionedNotes": {
       "kind": "generated",
       "models": [

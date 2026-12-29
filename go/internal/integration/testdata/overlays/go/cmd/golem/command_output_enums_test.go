@@ -18,7 +18,7 @@ func TestGenerateOutputOnlyEnumsPreservesReviewedHistory(t *testing.T) {
 	}
 	createInitialReviewedMigration(t, module)
 	history := treeSnapshot(t, filepath.Join(module, "migrations"))
-	content = bytes.Replace(content, []byte("type Detail struct { Label string }"), []byte("type Detail struct { Label DisplayState }"), 1)
+	content = bytes.Replace(content, []byte("Label string"), []byte("Label DisplayState"), 1)
 	content = append(content, []byte(outputEnumDeclarations)...)
 	for _, state := range []string{"ready", "done"} {
 		content = bytes.ReplaceAll(content, []byte(`= "ready"`), []byte(`= "`+state+`"`))
@@ -80,7 +80,7 @@ func TestOpenWithOutputOnlyEnum(t *testing.T) {
 	if code := runGolem(t, module, []string{"migration", "new", "--name", "output_only"}, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "contract-only") {
 		t.Fatalf("output-only enum created storage migration code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
-	content = bytes.Replace(content, []byte("ID int64 `db:\"id\" golem:\"id=social.User.ID;pk\"`"), []byte("ID int64 `db:\"id\" golem:\"id=social.User.ID;pk\"`\n\tState DisplayState `db:\"state\"`"), 1)
+	content = bytes.Replace(content, []byte("ID int64 `db:\"id\" golem:\"id=social.User.ID;pk\"`"), []byte("ID int64 `db:\"id\" golem:\"id=social.User.ID;pk\"`\n\t// State is the display status persisted with the account.\n\tState DisplayState `db:\"state\"`"), 1)
 	if err := os.WriteFile(schemaPath, content, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,9 @@ func TestOpenWithOutputOnlyEnum(t *testing.T) {
 }
 
 const outputEnumDeclarations = `
+// DisplayState is the status shown alongside a detail.
 type DisplayState string
+// DisplayStateReady marks a detail available for display.
 const DisplayStateReady DisplayState = "ready"
 func (DisplayState) GolemEnum() golem.EnumSpec[DisplayState] {
  return golem.DefineEnum(golem.EnumValue(DisplayStateReady))
@@ -111,7 +113,11 @@ func writeOutputEnumModule(t *testing.T, enumField bool) string {
 func (User) GolemModel() golem.ModelSpec[User] {
  return golem.DefineModel(golem.GraphQL[User]())
 }
-type Detail struct { Label string }
+// Detail is the account detail provided to a display.
+type Detail struct {
+ // Label is the account’s display label.
+ Label string
+}
 func DefineGraphQL(graphql *golem.GraphQLSchema) {
  golem.Output[Detail](graphql, "Detail")
 }

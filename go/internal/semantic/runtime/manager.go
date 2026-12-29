@@ -33,15 +33,17 @@ import (
 // Manager owns refresh and nearest-neighbour storage operations. Refreshes of
 // one index serialize, while unrelated indexes may advance concurrently.
 type Manager struct {
-	database       *sqlx.DB
-	provider       ir.Provider
-	schema         physical.PhysicalSchema
-	indexes        []Index
-	observer       observe.Observer
-	mu             sync.Mutex
-	refreshLocks   map[string]*sync.Mutex
-	livenessSpent  map[string]map[string]bool
-	livenessCursor map[string]string
+	database           *sqlx.DB
+	provider           ir.Provider
+	schema             physical.PhysicalSchema
+	indexes            []Index
+	observer           observe.Observer
+	mu                 sync.Mutex
+	refreshLocks       map[string]*sync.Mutex
+	livenessSpent      map[string]map[string]bool
+	livenessCursor     map[string]string
+	acquireWriter      func(context.Context) (func(), error)
+	reviewedGeneration string
 }
 
 const MaximumResults = 1000
@@ -93,6 +95,19 @@ type Rank struct {
 }
 
 func NewManager(database *sqlx.DB, provider ir.Provider, schema physical.PhysicalSchema, inventory Inventory, observers ...observe.Observer) (*Manager, error) {
+	return newManager(database, provider, schema, inventory, "", nil, observers...)
+}
+
+// NewReviewedSQLiteManager creates a manager with the immutable generation
+// admitted by reviewed runtime startup.
+func NewReviewedSQLiteManager(database *sqlx.DB, schema physical.PhysicalSchema, inventory Inventory, head string, acquireWriter func(context.Context) (func(), error), observers ...observe.Observer) (*Manager, error) {
+	if head == "" {
+		return nil, fmt.Errorf("P9_SEMANTIC_GENERATION: reviewed chain head is required")
+	}
+	return newManager(database, ir.SQLite, schema, inventory, head, acquireWriter, observers...)
+}
+
+func newManager(database *sqlx.DB, provider ir.Provider, schema physical.PhysicalSchema, inventory Inventory, head string, acquireWriter func(context.Context) (func(), error), observers ...observe.Observer) (*Manager, error) {
 	if database == nil || provider != ir.SQLite && provider != ir.PostgreSQL {
 		return nil, fmt.Errorf("P9_SEMANTIC_RUNTIME: database and provider are required")
 	}
@@ -110,7 +125,15 @@ func NewManager(database *sqlx.DB, provider ir.Provider, schema physical.Physica
 			}
 		}
 	}
-	return &Manager{database: database, provider: provider, schema: schema, indexes: inventory.Indexes(), observer: observer, refreshLocks: make(map[string]*sync.Mutex)}, nil
+	indexes := inventory.Indexes()
+	if head != "" {
+		for position := range indexes {
+			index := &indexes[position]
+			digest := sha256.Sum256([]byte("golem-semantic-job-generation:v1\x00" + index.projection + "\x00" + head))
+			index.projection = hex.EncodeToString(digest[:])
+		}
+	}
+	return &Manager{database: database, provider: provider, schema: schema, indexes: indexes, observer: observer, refreshLocks: make(map[string]*sync.Mutex), reviewedGeneration: head, acquireWriter: acquireWriter}, nil
 }
 
 // DrainJobType and ReconcileJobType name the durable job types Golem registers
@@ -126,8 +149,9 @@ const (
 // scheduling work against an index without exposing the embedding provider or
 // the physical storage behind it.
 type IndexRef struct {
-	Model ir.ModelID
-	Name  string
+	Model      ir.ModelID
+	Name       string
+	Projection string
 }
 
 func (manager *Manager) IndexFields(model ir.ModelID, name string) ([]ir.FieldID, bool) {
@@ -147,43 +171,65 @@ func (manager *Manager) IndexRefs() []IndexRef {
 	}
 	result := make([]IndexRef, 0, len(manager.indexes))
 	for _, index := range manager.indexes {
-		result = append(result, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name})
+		result = append(result, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name, Projection: index.projection})
 	}
 	return result
 }
 
-// MarkSpaceChanges invalidates stored vectors whose embedding contract no
-// longer matches the configured space and returns the indexes that need work.
-func (manager *Manager) MarkSpaceChanges(ctx context.Context) ([]IndexRef, error) {
+// RecoverPending invalidates stored vectors from an obsolete embedding space
+// and returns the indexes with durable work to drain. A restart can pick up
+// pending records even when their original drain no longer exists.
+func (manager *Manager) RecoverPending(ctx context.Context) ([]IndexRef, error) {
 	if manager == nil || ctx == nil {
 		return nil, fmt.Errorf("P9_SEMANTIC_RUNTIME: context and manager are required")
 	}
-	changed := make([]IndexRef, 0, len(manager.indexes))
-	for _, index := range manager.indexes {
-		fingerprint := hex.EncodeToString(index.SpaceFingerprint[:])
-		var exists bool
-		query := "SELECT EXISTS(SELECT 1 FROM " + manager.hidden(index, "_state") + " WHERE " + manager.quote("space_fingerprint") + "<>" + manager.placeholder(1) + ")"
-		if err := manager.database.GetContext(ctx, &exists, query, fingerprint); err != nil {
-			return nil, fmt.Errorf("P9_SEMANTIC_REFRESH: space invalidation check failed")
+	if len(manager.indexes) != 0 {
+		if err := manager.checkGeneration(ctx, manager.database); err != nil {
+			return nil, err
 		}
-		if !exists {
-			continue
-		}
-		assignments := manager.quote("status") + "='pending'," +
-			manager.quote("attempt_count") + "=0," +
-			manager.quote("error_code") + "=NULL," +
-			manager.quote("updated_at") + "=" + manager.quote("updated_at") + "+1"
-		if manager.tracksStrikes(index) {
-			assignments += "," + manager.quote("ambiguous_strikes") + "=0"
-		}
-		statement := "UPDATE " + manager.hidden(index, "_state") + " SET " + assignments +
-			" WHERE " + manager.quote("space_fingerprint") + "<>" + manager.placeholder(1)
-		if _, err := manager.database.ExecContext(ctx, statement, fingerprint); err != nil {
-			return nil, fmt.Errorf("P9_SEMANTIC_REFRESH: space invalidation failed")
-		}
-		changed = append(changed, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name})
 	}
-	return changed, nil
+	pending := make([]IndexRef, 0, len(manager.indexes))
+	for _, index := range manager.indexes {
+		if err := manager.markSpaceChange(ctx, index); err != nil {
+			return nil, err
+		}
+		var exists bool
+		status := manager.quote("status")
+		query := "SELECT EXISTS(SELECT 1 FROM " + manager.hidden(index, "_state") +
+			" WHERE " + status + "<>'ready' AND " + status + "<>'failed')"
+		if err := manager.database.GetContext(ctx, &exists, query); err != nil {
+			return nil, fmt.Errorf("P9_SEMANTIC_REFRESH: pending work check failed")
+		}
+		if exists {
+			pending = append(pending, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name, Projection: index.projection})
+		}
+	}
+	return pending, nil
+}
+
+func (manager *Manager) markSpaceChange(ctx context.Context, index Index) error {
+	fingerprint := hex.EncodeToString(index.SpaceFingerprint[:])
+	var exists bool
+	query := "SELECT EXISTS(SELECT 1 FROM " + manager.hidden(index, "_state") + " WHERE " + manager.quote("space_fingerprint") + "<>" + manager.placeholder(1) + ")"
+	if err := manager.database.GetContext(ctx, &exists, query, fingerprint); err != nil {
+		return fmt.Errorf("P9_SEMANTIC_REFRESH: space invalidation check failed")
+	}
+	if !exists {
+		return nil
+	}
+	assignments := manager.quote("status") + "='pending'," +
+		manager.quote("attempt_count") + "=0," +
+		manager.quote("error_code") + "=NULL," +
+		manager.quote("updated_at") + "=" + manager.quote("updated_at") + "+1"
+	if manager.tracksStrikes(index) {
+		assignments += "," + manager.quote("ambiguous_strikes") + "=0"
+	}
+	statement := "UPDATE " + manager.hidden(index, "_state") + " SET " + assignments +
+		" WHERE " + manager.quote("space_fingerprint") + "<>" + manager.placeholder(1)
+	if err := manager.execStateWrite(ctx, statement, fingerprint); err != nil {
+		return semanticWriteError(err, "P9_SEMANTIC_REFRESH: space invalidation failed")
+	}
+	return nil
 }
 
 func (manager *Manager) RefreshAll(ctx context.Context) error {
@@ -501,6 +547,28 @@ func (manager *Manager) sourceVectorOn(ctx context.Context, queryer sqlx.Queryer
 	arguments = append(arguments, sourceKey, fingerprint)
 	arguments = append(arguments, source.Args...)
 	recordQueryerStatement(ctx, queryer)
+	if manager.reviewedGeneration != "" {
+		arguments = append(arguments, manager.reviewedGeneration)
+		guard := manager.generationMatchesSQL(len(arguments))
+		var result struct {
+			Current bool   `db:"current_generation"`
+			Vector  []byte `db:"vector"`
+		}
+		query := "SELECT " + guard + " AS current_generation, CASE WHEN " + guard + " THEN (" + statement + ") END AS vector"
+		if err := sqlx.GetContext(ctx, queryer, &result, query, arguments...); err != nil {
+			if generationErr := manager.checkGeneration(ctx, queryer); errors.Is(generationErr, ErrStaleGeneration) {
+				return nil, generationErr
+			}
+			return classifySourceVector(result.Vector, err)
+		}
+		if !result.Current {
+			return nil, ErrStaleGeneration
+		}
+		if result.Vector == nil {
+			return classifySourceVector(result.Vector, sql.ErrNoRows)
+		}
+		return classifySourceVector(result.Vector, nil)
+	}
 	if manager.provider == ir.SQLite {
 		var encoded []byte
 		err := sqlx.GetContext(ctx, queryer, &encoded, statement, arguments...)
@@ -555,13 +623,26 @@ func (manager *Manager) rankExactOn(ctx context.Context, queryer sqlx.QueryerCon
 }
 
 func (manager *Manager) queryRanksOn(ctx context.Context, queryer sqlx.QueryerContext, statement string, arguments []any, take int, candidates Candidates) ([]Rank, error) {
+	guarded := manager.reviewedGeneration != ""
+	if guarded {
+		arguments = append(arguments, manager.reviewedGeneration)
+		guard := manager.generationMatchesSQL(len(arguments))
+		statement = "WITH generation AS (SELECT " + guard + " AS active), ranked AS (" + statement +
+			") SELECT ranked.* FROM generation CROSS JOIN ranked WHERE generation.active UNION ALL SELECT NULL" +
+			strings.Repeat(",NULL", len(candidates.Columns)+1) + " FROM generation WHERE NOT generation.active"
+	}
 	recordQueryerStatement(ctx, queryer)
 	rows, err := queryer.QueryxContext(ctx, statement, arguments...)
 	if err != nil {
+		if guarded {
+			if generationErr := manager.checkGeneration(ctx, queryer); errors.Is(generationErr, ErrStaleGeneration) {
+				return nil, generationErr
+			}
+		}
 		return nil, fmt.Errorf("P9_SEMANTIC_QUERY: ranking failed")
 	}
 	defer rows.Close()
-	return decodeRanks(rows, take, candidates)
+	return decodeRanksGuarded(rows, take, candidates, guarded)
 }
 
 func (manager *Manager) exactPostgreSQLRankStatement(index Index, candidates Candidates, exclude bool) string {
@@ -592,7 +673,7 @@ func (manager *Manager) exactSQLiteRankStatement(index Index, candidates Candida
 	identity := make([]string, len(index.Descriptor.Identity))
 	joins := make([]string, len(index.Descriptor.Identity))
 	for position, column := range index.Descriptor.Identity {
-		identity[position] = policysql.ProjectStorageColumn(column.Storage.Kind, "golem_ss."+manager.quote(column.Name))
+		identity[position] = "golem_ss." + manager.quote(column.Name)
 		joins[position] = "golem_sq." + manager.quote(column.Name) + "=golem_ss." + manager.quote(column.Name)
 	}
 	distance := "vec1_cos_distance(golem_sv.embedding," + manager.placeholder(1) + ")"
@@ -632,8 +713,29 @@ func roundedCosineDistance(distance float64) (float64, bool) {
 }
 
 func decodeRanks(rows *sqlx.Rows, capacity int, candidates Candidates) ([]Rank, error) {
+	return decodeRanksGuarded(rows, capacity, candidates, false)
+}
+
+func decodeRanksGuarded(rows *sqlx.Rows, capacity int, candidates Candidates, guarded bool) ([]Rank, error) {
 	result := make([]Rank, 0, capacity)
+	var key sql.NullString
+	var probe []any
+	if guarded {
+		probe = make([]any, len(candidates.Columns)+2)
+		probe[0] = &key
+		for i := 1; i < len(probe); i++ {
+			probe[i] = discardedRankColumn{}
+		}
+	}
 	for rows.Next() {
+		if guarded {
+			if err := rows.Scan(probe...); err != nil {
+				return nil, fmt.Errorf("P9_SEMANTIC_QUERY: ranking generation decode failed")
+			}
+			if !key.Valid {
+				return nil, ErrStaleGeneration
+			}
+		}
 		var rank Rank
 		scan := candidates.NewScan()
 		destinations := make([]any, 0, len(candidates.Columns)+2)
@@ -664,6 +766,10 @@ func decodeRanks(rows *sqlx.Rows, capacity int, candidates Candidates) ([]Rank, 
 	})
 	return result, nil
 }
+
+type discardedRankColumn struct{}
+
+func (discardedRankColumn) Scan(any) error { return nil }
 
 type sourceRecord struct {
 	key       string
@@ -746,6 +852,9 @@ func (manager *Manager) MarkStale(ctx context.Context, executor sqlx.ExecerConte
 	}
 	if len(selected) == 0 {
 		return nil
+	}
+	if err := manager.requireGeneration(ctx, executor); err != nil {
+		return err
 	}
 	for _, index := range selected {
 		rows, err := manager.markRows(index, records)
@@ -963,6 +1072,9 @@ func semanticMarkChunkSize(maximumParameters, width int) int {
 // names the records, and their owner rows are reached through the identity
 // columns the shadow state table mirrors.
 func (manager *Manager) refresh(ctx context.Context, index Index, span *observeexec.Span) (bool, error) {
+	if err := manager.checkGeneration(ctx, manager.database); err != nil {
+		return false, err
+	}
 	table, ok := semanticOwnerTable(manager.schema, index.Descriptor.ModelID)
 	if !ok || table.PrimaryKey == nil || len(table.PrimaryKey.Columns) == 0 {
 		return false, fmt.Errorf("P9_SEMANTIC_SCHEMA: semantic model has no physical primary identity")
@@ -1155,10 +1267,10 @@ func (manager *Manager) applyStale(ctx context.Context, index Index, table physi
 		return err
 	}
 	if err := manager.markReady(ctx, index, unchanged); err != nil {
-		return fmt.Errorf("P9_SEMANTIC_REFRESH: unchanged record flip failed")
+		return semanticWriteError(err, "P9_SEMANTIC_REFRESH: unchanged record flip failed")
 	}
 	if err := manager.deleteRecords(ctx, index, absent); err != nil {
-		return fmt.Errorf("P9_SEMANTIC_REFRESH: stale vector cleanup failed")
+		return semanticWriteError(err, "P9_SEMANTIC_REFRESH: stale vector cleanup failed")
 	}
 	if err := manager.isolateRefusedBatches(ctx, index, fingerprint, pass); err != nil {
 		return err
@@ -1170,6 +1282,9 @@ func (manager *Manager) applyStale(ctx context.Context, index Index, table physi
 }
 
 func (manager *Manager) reconcile(ctx context.Context, index Index, span *observeexec.Span) error {
+	if err := manager.checkGeneration(ctx, manager.database); err != nil {
+		return err
+	}
 	table, ok := semanticOwnerTable(manager.schema, index.Descriptor.ModelID)
 	if !ok || table.PrimaryKey == nil || len(table.PrimaryKey.Columns) == 0 {
 		return fmt.Errorf("P9_SEMANTIC_SCHEMA: semantic model has no physical primary identity")
@@ -1221,7 +1336,7 @@ func (manager *Manager) reconcile(ctx context.Context, index Index, span *observ
 			dirtyPending = dirtyPending[:len(dirtyPending)-flush]
 		}
 		if err := manager.markReady(ctx, index, unchanged); err != nil {
-			return fmt.Errorf("P9_SEMANTIC_REFRESH: unchanged record flip failed")
+			return semanticWriteError(err, "P9_SEMANTIC_REFRESH: unchanged record flip failed")
 		}
 		sourceCursor = append(sourceCursor[:0], records[len(records)-1].identity...)
 		if len(records) < semanticReconcilePage {
@@ -1261,7 +1376,7 @@ func (manager *Manager) reconcile(ctx context.Context, index Index, span *observ
 			absent = append(absent, observedRecord{key: state.key, updatedAt: state.updatedAt})
 		}
 		if err := manager.deleteRecords(ctx, index, absent); err != nil {
-			return fmt.Errorf("P9_SEMANTIC_REFRESH: stale vector cleanup failed")
+			return semanticWriteError(err, "P9_SEMANTIC_REFRESH: stale vector cleanup failed")
 		}
 		stateCursor = states[len(states)-1].key
 		if len(states) < semanticReconcilePage {
@@ -1546,7 +1661,7 @@ func (manager *Manager) embedDirty(ctx context.Context, index Index, fingerprint
 			continue
 		}
 		if err := manager.storeBatch(ctx, index, fingerprint, stored, storedVectors); err != nil {
-			return fmt.Errorf("P9_SEMANTIC_REFRESH: vector storage failed")
+			return semanticWriteError(err, "P9_SEMANTIC_REFRESH: vector storage failed")
 		}
 	}
 	return nil
@@ -1649,8 +1764,8 @@ func (manager *Manager) recordAmbiguousRefusal(ctx context.Context, index Index,
 			" VALUES (" + manager.placeholder(1) + "," + manager.placeholder(2) + "," + manager.placeholder(3) + ",'pending',0,NULL," + manager.placeholder(4) + values + ",1)" +
 			" ON CONFLICT(" + manager.quote("record_key") + ") DO NOTHING"
 		observeexec.RecordStatement(ctx)
-		if _, err := manager.database.ExecContext(ctx, statement, arguments...); err != nil {
-			return fmt.Errorf("P9_SEMANTIC_REFRESH: strike accounting failed")
+		if err := manager.execStateWrite(ctx, statement, arguments...); err != nil {
+			return semanticWriteError(err, "P9_SEMANTIC_REFRESH: strike accounting failed")
 		}
 		return nil
 	}
@@ -1663,8 +1778,8 @@ func (manager *Manager) recordAmbiguousRefusal(ctx context.Context, index Index,
 		" WHERE " + manager.quote("record_key") + "=" + manager.placeholder(3) +
 		" AND " + manager.quote("updated_at") + "=" + manager.placeholder(4)
 	observeexec.RecordStatement(ctx)
-	if _, err := manager.database.ExecContext(ctx, statement, semanticUnclassifiedRefusalCode, now, record.key, record.updatedAt); err != nil {
-		return fmt.Errorf("P9_SEMANTIC_REFRESH: strike accounting failed")
+	if err := manager.execStateWrite(ctx, statement, semanticUnclassifiedRefusalCode, now, record.key, record.updatedAt); err != nil {
+		return semanticWriteError(err, "P9_SEMANTIC_REFRESH: strike accounting failed")
 	}
 	return nil
 }
@@ -1707,8 +1822,8 @@ func (manager *Manager) quarantine(ctx context.Context, index Index, record sour
 			" VALUES (" + manager.placeholder(1) + "," + manager.placeholder(2) + "," + manager.placeholder(3) + ",'failed',1," + manager.placeholder(4) + "," + manager.placeholder(5) + values + ")" +
 			" ON CONFLICT(" + manager.quote("record_key") + ") DO NOTHING"
 		observeexec.RecordStatement(ctx)
-		if _, err := manager.database.ExecContext(ctx, statement, arguments...); err != nil {
-			return fmt.Errorf("P9_SEMANTIC_REFRESH: quarantine failed")
+		if err := manager.execStateWrite(ctx, statement, arguments...); err != nil {
+			return semanticWriteError(err, "P9_SEMANTIC_REFRESH: quarantine failed")
 		}
 		return nil
 	}
@@ -1719,8 +1834,8 @@ func (manager *Manager) quarantine(ctx context.Context, index Index, record sour
 		" WHERE " + manager.quote("record_key") + "=" + manager.placeholder(3) +
 		" AND " + manager.quote("updated_at") + "=" + manager.placeholder(4)
 	observeexec.RecordStatement(ctx)
-	if _, err := manager.database.ExecContext(ctx, statement, code, time.Now().UTC().UnixMicro(), record.key, record.updatedAt); err != nil {
-		return fmt.Errorf("P9_SEMANTIC_REFRESH: quarantine failed")
+	if err := manager.execStateWrite(ctx, statement, code, time.Now().UTC().UnixMicro(), record.key, record.updatedAt); err != nil {
+		return semanticWriteError(err, "P9_SEMANTIC_REFRESH: quarantine failed")
 	}
 	return nil
 }
@@ -1746,7 +1861,7 @@ func (manager *Manager) markReady(ctx context.Context, index Index, records []ob
 			" SET " + manager.quote("status") + "='ready'," + manager.quote("error_code") + "=NULL," + manager.quote("updated_at") + "=" + manager.placeholder(1) +
 			" WHERE " + strings.Join(marks, " OR ")
 		observeexec.RecordStatement(ctx)
-		if _, err := manager.database.ExecContext(ctx, statement, arguments...); err != nil {
+		if err := manager.execStateWrite(ctx, statement, arguments...); err != nil {
 			return err
 		}
 	}
@@ -1798,7 +1913,7 @@ func (manager *Manager) projectionList(projection sourceProjection, prefix strin
 	names := make([]string, len(projection.selected))
 	for position, field := range projection.selected {
 		column := projection.columns[field]
-		names[position] = policysql.ProjectStorageColumn(column.Storage.Kind, prefix+manager.quote(column.Name))
+		names[position] = prefix + manager.quote(column.Name)
 	}
 	return strings.Join(names, ",")
 }
@@ -1930,15 +2045,6 @@ func (manager *Manager) decodeSources(ctx context.Context, table physical.Physic
 		if err := rows.Scan(destinations...); err != nil {
 			return nil, err
 		}
-		for position, field := range projection.selected {
-			if text, projected := values[position].(string); projected && projection.columns[field].Storage.Kind == physical.StorageSQLiteBlob {
-				decoded, err := hex.DecodeString(text)
-				if err != nil {
-					return nil, fmt.Errorf("hex-projected source column is not hexadecimal: %w", err)
-				}
-				values[position] = decoded
-			}
-		}
 		keys := make([]any, len(table.PrimaryKey.Columns))
 		for position, field := range table.PrimaryKey.Columns {
 			keys[position] = values[projection.positions[field]]
@@ -2042,11 +2148,14 @@ func (manager *Manager) storeBatch(ctx context.Context, index Index, fingerprint
 	if len(records) != len(vectors) {
 		return fmt.Errorf("semantic record and vector counts differ")
 	}
-	transaction, err := manager.database.BeginTxx(ctx, &sql.TxOptions{})
+	transaction, release, err := manager.beginStateWrite(ctx)
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
+	defer release()
+	if err := manager.requireGeneration(ctx, transaction); err != nil {
+		return err
+	}
 	width := len(index.Descriptor.Identity)
 	chunk := semanticMarkBinds / (width + 6)
 	if chunk < 1 {
@@ -2065,81 +2174,31 @@ func (manager *Manager) storeBatch(ctx context.Context, index Index, fingerprint
 }
 
 func (manager *Manager) storeChunk(ctx context.Context, transaction *sqlx.Tx, index Index, fingerprint string, records []sourceRecord, vectors []embedding.Vector) error {
-	columns := []string{"record_key", "source_hash", "space_fingerprint", "status", "attempt_count", "error_code", "updated_at"}
-	assignments := []string{"source_hash=excluded.source_hash", "space_fingerprint=excluded.space_fingerprint", "status='ready'", "error_code=NULL", "updated_at=excluded.updated_at"}
-	if manager.tracksStrikes(index) {
-		assignments = append(assignments, "ambiguous_strikes=0")
-	}
-	for _, column := range index.Descriptor.Identity {
-		name := manager.quote(column.Name)
-		columns = append(columns, name)
-		assignments = append(assignments, name+"=excluded."+name)
-	}
-	state := manager.hidden(index, "_state")
-	attempt := manager.quote("attempt_count") + "+1"
-	guardTarget := manager.quote("updated_at")
-	if manager.provider == ir.PostgreSQL {
-		attempt = state + "." + manager.quote("attempt_count") + "+1"
-		guardTarget = state + "." + manager.quote("updated_at")
-	}
-	assignments = append(assignments, "attempt_count="+attempt)
-	arguments := make([]any, 0, len(records)*(len(index.Descriptor.Identity)+6))
-	tuples := make([]string, 0, len(records))
-	now := time.Now().UTC().UnixMicro()
+	observed := make([]sourceRecord, 0, len(records))
+	unobserved := make([]sourceRecord, 0, len(records))
 	for _, record := range records {
 		if len(record.identity) != len(index.Descriptor.Identity) {
 			return fmt.Errorf("P9_SEMANTIC_REFRESH: identity width does not match the shadow contract")
 		}
-		row := make([]string, 0, len(index.Descriptor.Identity)+7)
-		for _, value := range []any{record.key, record.hash[:], fingerprint} {
-			arguments = append(arguments, value)
-			row = append(row, manager.placeholder(len(arguments)))
+		if record.updatedAt == semanticUnobserved {
+			unobserved = append(unobserved, record)
+		} else {
+			observed = append(observed, record)
 		}
-		row = append(row, "'ready'", "1", "NULL")
-		arguments = append(arguments, now)
-		row = append(row, manager.placeholder(len(arguments)))
-		for _, value := range record.identity {
-			arguments = append(arguments, value)
-			row = append(row, manager.placeholder(len(arguments)))
-		}
-		tuples = append(tuples, "("+strings.Join(row, ",")+")")
-	}
-	guard := make([]string, 0, len(records)*2+1)
-	guard = append(guard, "CASE excluded."+manager.quote("record_key"))
-	for _, record := range records {
-		arguments = append(arguments, record.key)
-		key := manager.placeholder(len(arguments))
-		arguments = append(arguments, record.updatedAt)
-		observed := manager.placeholder(len(arguments))
-		if manager.provider == ir.PostgreSQL {
-			observed += "::bigint"
-		}
-		guard = append(guard, "WHEN "+key+" THEN "+observed)
-	}
-	guard = append(guard, "END")
-	statement := "INSERT INTO " + state + " (" + strings.Join(columns, ",") + ") VALUES " + strings.Join(tuples, ",") +
-		" ON CONFLICT(" + manager.quote("record_key") + ") DO UPDATE SET " + strings.Join(assignments, ",") +
-		" WHERE " + guardTarget + "=" + strings.Join(guard, " ") + " RETURNING " + manager.quote("record_key")
-	observeexec.RecordStatement(ctx)
-	rows, err := transaction.QueryxContext(ctx, statement, arguments...)
-	if err != nil {
-		return err
 	}
 	accepted := make(map[string]struct{}, len(records))
-	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
-			_ = rows.Close()
+	now := time.Now().UTC().UnixMicro()
+	if len(observed) != 0 {
+		statement, arguments := manager.updateObservedState(index, fingerprint, now, observed)
+		if err := collectStoredKeys(ctx, transaction, accepted, statement, arguments); err != nil {
 			return err
 		}
-		accepted[key] = struct{}{}
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	if err := rows.Close(); err != nil {
-		return err
+	if len(unobserved) != 0 {
+		statement, arguments := manager.insertUnobservedState(index, fingerprint, now, unobserved)
+		if err := collectStoredKeys(ctx, transaction, accepted, statement, arguments); err != nil {
+			return err
+		}
 	}
 	keys := make([]string, 0, len(accepted))
 	values := make([]any, 0, len(accepted)*2)
@@ -2166,19 +2225,91 @@ func (manager *Manager) storeChunk(ctx context.Context, transaction *sqlx.Tx, in
 	}
 	vectorTable := manager.hidden(index, "_vec")
 	observeexec.RecordStatement(ctx)
-	_, err = transaction.ExecContext(ctx, "INSERT INTO "+vectorTable+" (record_key,embedding) VALUES "+strings.Join(vectorTuples, ",")+" ON CONFLICT(record_key) DO UPDATE SET embedding=excluded.embedding", values...)
+	_, err := transaction.ExecContext(ctx, "INSERT INTO "+vectorTable+" (record_key,embedding) VALUES "+strings.Join(vectorTuples, ",")+" ON CONFLICT(record_key) DO UPDATE SET embedding=excluded.embedding", values...)
 	return err
+}
+
+// Previously observed state can only be updated. An upsert could recreate it
+// after retirement, deletion or a physical rebuild removed the original row.
+func (manager *Manager) updateObservedState(index Index, fingerprint string, now int64, records []sourceRecord) (string, []any) {
+	state := manager.hidden(index, "_state")
+	arguments := make([]any, 0, len(records)*3+2)
+	tuples := make([]string, 0, len(records))
+	for _, record := range records {
+		first := len(arguments) + 1
+		arguments = append(arguments, record.key, record.hash[:], record.updatedAt)
+		key, hash, observed := manager.placeholder(first), manager.placeholder(first+1), manager.placeholder(first+2)
+		if manager.provider == ir.PostgreSQL {
+			key += "::text"
+			hash += "::bytea"
+			observed += "::bigint"
+		}
+		tuples = append(tuples, "("+key+","+hash+","+observed+")")
+	}
+	arguments = append(arguments, fingerprint, now)
+	statement := "WITH incoming(matched_key,new_hash,observed_at) AS (VALUES " + strings.Join(tuples, ",") + ") UPDATE " + state +
+		" AS stored SET source_hash=incoming.new_hash,space_fingerprint=" + manager.placeholder(len(arguments)-1) +
+		",status='ready',attempt_count=stored.attempt_count+1,error_code=NULL,updated_at=" + manager.placeholder(len(arguments))
+	if manager.tracksStrikes(index) {
+		statement += ",ambiguous_strikes=0"
+	}
+	return statement + " FROM incoming WHERE stored.record_key=incoming.matched_key AND stored.updated_at=incoming.observed_at RETURNING record_key", arguments
+}
+
+func (manager *Manager) insertUnobservedState(index Index, fingerprint string, now int64, records []sourceRecord) (string, []any) {
+	columns := []string{"record_key", "source_hash", "space_fingerprint", "status", "attempt_count", "error_code", "updated_at"}
+	for _, column := range index.Descriptor.Identity {
+		columns = append(columns, manager.quote(column.Name))
+	}
+	var arguments []any
+	bind := func(value any) string {
+		arguments = append(arguments, value)
+		return manager.placeholder(len(arguments))
+	}
+	tuples := make([]string, 0, len(records))
+	for _, record := range records {
+		row := []string{bind(record.key), bind(record.hash[:]), bind(fingerprint), "'ready'", "1", "NULL", bind(now)}
+		for _, value := range record.identity {
+			row = append(row, bind(value))
+		}
+		tuples = append(tuples, "("+strings.Join(row, ",")+")")
+	}
+	return "INSERT INTO " + manager.hidden(index, "_state") + " (" + strings.Join(columns, ",") + ") VALUES " + strings.Join(tuples, ",") +
+		" ON CONFLICT(record_key) DO NOTHING RETURNING record_key", arguments
+}
+
+func collectStoredKeys(ctx context.Context, transaction *sqlx.Tx, accepted map[string]struct{}, statement string, arguments []any) error {
+	observeexec.RecordStatement(ctx)
+	rows, err := transaction.QueryxContext(ctx, statement, arguments...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return err
+		}
+		accepted[key] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return rows.Close()
 }
 
 func (manager *Manager) deleteRecords(ctx context.Context, index Index, records []observedRecord) error {
 	if len(records) == 0 {
 		return nil
 	}
-	transaction, err := manager.database.BeginTxx(ctx, &sql.TxOptions{})
+	transaction, release, err := manager.beginStateWrite(ctx)
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
+	defer release()
+	if err := manager.requireGeneration(ctx, transaction); err != nil {
+		return err
+	}
 	for offset := 0; offset < len(records); offset += semanticKeyChunk {
 		end := offset + semanticKeyChunk
 		if end > len(records) {
@@ -2377,7 +2508,9 @@ func finishSemanticObservation(span *observeexec.Span, err error) {
 	outcome, reason := observe.OutcomeSuccess, observe.ReasonNone
 	if err != nil {
 		outcome, reason = observe.OutcomeFailure, observe.ReasonProvider
-		if errors.Is(err, context.Canceled) {
+		if errors.Is(err, ErrStaleGeneration) {
+			outcome, reason = observe.OutcomeRefused, observe.ReasonMigrationHistory
+		} else if errors.Is(err, context.Canceled) {
 			outcome, reason = observe.OutcomeCancelled, observe.ReasonNone
 		} else if errors.Is(err, context.DeadlineExceeded) {
 			outcome, reason = observe.OutcomeCancelled, observe.ReasonTimeout

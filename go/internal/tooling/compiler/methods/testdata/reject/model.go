@@ -9,6 +9,7 @@ type User struct {
 }
 
 var fakeCast g.SchemaCast[int16, int64]
+var dynamicEventName = "UserChange"
 
 func hiddenHelper() g.ModelOption[User] {
 	return g.PrimaryKey("pk_users", Users.ID)
@@ -16,6 +17,10 @@ func hiddenHelper() g.ModelOption[User] {
 
 func (User) GolemModel() g.ModelSpec[User] {
 	return g.DefineModel(
+		g.Subscriptions[User](
+			g.EventPayloadName[User](dynamicEventName),
+			g.EventPayloadName[User]("Duplicate"),
+		),
 		g.OptimisticConcurrency(g.GeneratedOrderedField[User, int64](g.FieldID{})),
 		g.OptimisticConcurrency(Users.ID),
 		g.OptimisticConcurrency(Users.ID),

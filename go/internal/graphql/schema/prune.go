@@ -24,11 +24,17 @@ type reachabilityWalk struct {
 }
 
 func ReachableTypes(compilation ir.CompilationIR) (map[string]bool, error) {
-	assembled, err := assemble(compilation)
+	assembled, err := assemble(compilation, false)
 	if err != nil {
 		return nil, err
 	}
-	_, walk, err := walkReachable(assembled.sdl())
+	return ReachableSDLTypes(assembled.sdl())
+}
+
+// ReachableSDLTypes uses the effective schema, including the private placeholder
+// Query root for a mutation-only MCP schema.
+func ReachableSDLTypes(sdl string) (map[string]bool, error) {
+	_, walk, err := walkReachable(sdl)
 	if err != nil {
 		return nil, err
 	}

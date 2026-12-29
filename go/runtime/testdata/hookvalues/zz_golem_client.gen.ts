@@ -2,6 +2,9 @@
 export const golemClientManifest = {
   "contract": "419797eb3d1913115d57d2d3dbcb86c04eb4d6f05d16120375cc79a3fcacfded",
   "models": {
+    /**
+     * Entry carries the typed values observed by the create and update hooks.
+     */
     "Entry": {
       "primaryKey": [
         "id"
@@ -19,6 +22,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Owner groups entries that may be written through a nested mutation.
+     */
     "Owner": {
       "primaryKey": [
         "id"
@@ -38,6 +44,9 @@ export const golemClientManifest = {
     }
   },
   "roots": {
+    /**
+     * Create a Entry record.
+     */
     "createEntry": {
       "mutationScope": {
         "kind": "unscoped"
@@ -49,6 +58,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a Owner record.
+     */
     "createOwner": {
       "mutationScope": {
         "kind": "unscoped"
@@ -60,6 +72,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Find a Entry by a unique selector.
+     */
     "entry": {
       "kind": "generated",
       "models": [
@@ -68,6 +83,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * Find a Owner by a unique selector.
+     */
     "owner": {
       "kind": "generated",
       "models": [
@@ -76,6 +94,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * Update a Entry record selected by a unique key.
+     */
     "updateEntry": {
       "mutationScope": {
         "kind": "unscoped"
@@ -87,6 +108,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a Owner record selected by a unique key.
+     */
     "updateOwner": {
       "mutationScope": {
         "kind": "unscoped"

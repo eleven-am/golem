@@ -1,10 +1,11 @@
-package schema
+package schema_test
 
 import (
 	"context"
 	"testing"
 
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 	compilerrowversion "github.com/eleven-am/golem/go/internal/tooling/compiler/rowversion"
 	gqlparser "github.com/vektah/gqlparser/v2"
@@ -47,7 +48,7 @@ func TestRowVersionIsAStringOnSubscribedOutputTypesOnly(t *testing.T) {
 	if diagnostics := compilerrowversion.Apply(compiled.Compilation); len(diagnostics) != 0 {
 		t.Fatalf("row version diagnostics = %#v", diagnostics)
 	}
-	document, err := Build(*compiled.Compilation)
+	document, err := graphqlschema.Build(*compiled.Compilation)
 	if err != nil {
 		t.Fatal(err)
 	}

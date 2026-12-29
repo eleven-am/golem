@@ -32,6 +32,8 @@ type Request struct {
 	GenerationDigest   string
 	GeneratorVersion   string
 	TemplateABIVersion string
+	MCP                bool
+	MCPMutations       []ir.CustomOperationContractIR
 	Schema             SchemaInput
 }
 
@@ -191,7 +193,7 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 		queryplanPath := strings.TrimSuffix(request.GolemImportPath, "/golem") + "/queryplan"
 		queryplanAlias = imports.qualify(queryplanPath, "queryplan")
 	}
-	mutations := customMutations(request.Schema.Contract)
+	mutations := customMutations(request.Schema.Contract, request.MCPMutations)
 	extensions, err := collectExtensionInvocations(request.Schema.Contract, imports.qualify)
 	if err != nil {
 		return File{}, fmt.Errorf("registry codegen: %w", err)
@@ -246,7 +248,7 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 	subscribedPackages := subscriptionPackages(request.Schema.Model, request.Schema.Contract)
 	if bundle == nil {
 		emitSurfaceStubs(&source, golem, golemRuntime, actorType, len(subscribedPackages) != 0)
-		emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil)
+		emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil, request.MCP)
 		return formatRegistry(request, source)
 	}
 	fmt.Fprintf(&source, "func golemGeneratedGenerationDigest() %s.SchemaDigest {\n", golem)
@@ -383,7 +385,7 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 		}
 		source.WriteString("\t)\n}\n")
 	}
-	emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil)
+	emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil, request.MCP)
 	return formatRegistry(request, source)
 }
 
@@ -413,11 +415,15 @@ func invalidationQueries(contract ir.ContractIR) []ir.CustomOperationContractIR 
 	return result
 }
 
-func customMutations(contract ir.ContractIR) []ir.CustomOperationContractIR {
+func customMutations(contract ir.ContractIR, mcpOperations []ir.CustomOperationContractIR) []ir.CustomOperationContractIR {
 	var result []ir.CustomOperationContractIR
-	for _, operation := range contract.CustomOperations {
-		if operation.Operation == ir.CustomOperationMutation {
-			result = append(result, operation)
+	seen := map[ir.ExtensionID]bool{}
+	for _, operations := range [][]ir.CustomOperationContractIR{contract.CustomOperations, mcpOperations} {
+		for _, operation := range operations {
+			if operation.Operation == ir.CustomOperationMutation && !seen[operation.ExtensionID] {
+				result = append(result, operation)
+				seen[operation.ExtensionID] = true
+			}
 		}
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].ExtensionID < result[j].ExtensionID })
@@ -463,7 +469,7 @@ func emitSurfaceStubs(source *bytes.Buffer, golemAlias, runtimeAlias, actorType 
 	}
 }
 
-func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golemAlias, runtimeAlias, queryplanAlias, eventsAlias, observeAlias string, models []ir.ModelDeclIR, aliases map[string]string, contracts map[ir.ModelID]ir.ModelContractIR, semantic map[ir.ModelID][]semanticcontract.Index, fulltext map[ir.ModelID][]fulltextcontract.Index, extensions extensionReceivers, mutations, queries, transactionOperations, pages, dataIncarnation bool) {
+func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golemAlias, runtimeAlias, queryplanAlias, eventsAlias, observeAlias string, models []ir.ModelDeclIR, aliases map[string]string, contracts map[ir.ModelID]ir.ModelContractIR, semantic map[ir.ModelID][]semanticcontract.Index, fulltext map[ir.ModelID][]fulltextcontract.Index, extensions extensionReceivers, mutations, queries, transactionOperations, pages, dataIncarnation, mcp bool) {
 	subscriptions := hasSubscriptions(contracts)
 	emitReadScopeSurface(source, actorType, contextAlias, golemAlias, runtimeAlias, embeddingAlias, models, aliases, contracts, semantic, fulltext)
 	extensions.emitType(source)
@@ -541,7 +547,7 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 		emitSemanticClientMethods(source, "Caller", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, embeddingAlias, descriptor, semantic[model.ID])
 		emitFullTextClientMethods(source, "Caller", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, fulltext[model.ID])
 		if contract.Subscriptions {
-			eventType := model.Go.Name + "Event"
+			eventType := contract.GoEventPayloadName(model.Go.Name)
 			if alias := aliases[model.Go.PackagePath]; alias != "" {
 				eventType = alias + "." + eventType
 			}
@@ -609,7 +615,13 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 		fmt.Fprintf(source, "\nfunc (app *App[P]) DataIncarnation() %s.DataIncarnation { if app == nil || app.runtime == nil { return %s.DataIncarnation{} }; return app.runtime.DataIncarnation() }\n", golemAlias, golemAlias)
 	}
 	fmt.Fprintf(source, "\nfunc (app *App[P]) RunEventPublisher(ctx %s.Context) error { if app == nil { return %s.Failure(%s.CodeEventConfig) }; return app.runtime.RunEventPublisher(ctx) }\n", contextAlias, eventsAlias, eventsAlias)
+	source.WriteString("// WaitForEventDelivery waits for the outbox deliveries recorded before the call.\n")
+	fmt.Fprintf(source, "func (app *App[P]) WaitForEventDelivery(ctx %s.Context) error { if app == nil || app.runtime == nil { return %s.Failure(%s.CodeEventConfig) }; return app.runtime.WaitForEventDelivery(ctx) }\n", contextAlias, eventsAlias, eventsAlias)
 	fmt.Fprintf(source, "func (app *App[P]) RefreshSemanticIndexes(ctx %s.Context) error { if app == nil { return %s.Errorf(\"P9_SEMANTIC_RUNTIME: application is required\") }; return app.runtime.RefreshSemanticIndexes(ctx) }\n", contextAlias, fmtAlias)
+	if len(semantic) != 0 {
+		source.WriteString("// SemanticIndexProgress reports tracked aggregate state for one semantic index.\n")
+		fmt.Fprintf(source, "func (app *App[P]) SemanticIndexProgress(ctx %s.Context, model %s.ModelID, name string) (%s.SemanticIndexProgress, error) { if app == nil { return %s.SemanticIndexProgress{}, %s.Errorf(\"P9_SEMANTIC_RUNTIME: application is required\") }; return app.runtime.SemanticIndexProgress(ctx, model, name) }\n", contextAlias, golemAlias, golemAlias, golemAlias, fmtAlias)
+	}
 	fmt.Fprintf(source, "func (app *App[P]) RunQueueWorker(ctx %s.Context) error { if app == nil { return %s.Fail(%s.CodeConfigInvalid, \"application is required\") }; return app.runtime.RunQueueWorker(ctx) }\n", contextAlias, queueAlias, queueAlias)
 	fmt.Fprintf(source, "func (app *App[P]) ReconfigureQueue(ctx %s.Context, plan %s.Plan) (%s.PlanStatus, error) { if app == nil { return %s.PlanStatus{}, %s.Fail(%s.CodeConfigInvalid, \"application is required\") }; return app.runtime.ReconfigureQueue(ctx, plan) }\n", contextAlias, queueAlias, queueAlias, queueAlias, queueAlias, queueAlias)
 	fmt.Fprintf(source, "func (app *App[P]) QueuePlan() (%s.PlanStatus, error) { if app == nil { return %s.PlanStatus{}, %s.Fail(%s.CodeConfigInvalid, \"application is required\") }; return app.runtime.QueuePlan() }\n", queueAlias, queueAlias, queueAlias, queueAlias)
@@ -640,12 +652,14 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 		fmt.Fprintf(source, "\tvar zero R\n\tif caller == nil || resolver == nil { return zero, %s.Errorf(\"P5_CUSTOM_OPERATION: caller and resolver are required\") }\n", fmtAlias)
 		fmt.Fprintf(source, "\tinvoke, err := %s.ResolveCallerExtension(caller.runtime, resolver)\n\tif err != nil { return zero, err }\n\treturn invoke(%s.CallerOperationContext(ctx, caller.runtime), caller, arguments)\n}\n", runtimeAlias, runtimeAlias)
 	}
-	if transactionOperations {
+	if transactionOperations || mcp {
 		fmt.Fprintf(source, "\nfunc golemGeneratedOperationTx[P any](inner *%s.CallerTx[P, %s]) *CallerTx[P] {\n\tresult := &CallerTx[P]{runtime: inner}\n", runtimeAlias, actorType)
 		for _, model := range models {
 			fmt.Fprintf(source, "\tresult.%s = CallerTx%sClient[P]{runtime: inner}\n", pluralName(model.LogicalName), model.Go.Name)
 		}
 		source.WriteString("\treturn result\n}\n")
+	}
+	if transactionOperations {
 		fmt.Fprintf(source, "\nfunc Run[P, Args, R any](ctx %s.Context, tx *CallerTx[P], operation func(%s.Context, *CallerTx[P], Args) (R, error), arguments Args) (R, error) {\n", contextAlias, contextAlias)
 		fmt.Fprintf(source, "\tvar inner *%s.CallerTx[P, %s]\n\tif tx != nil { inner = tx.runtime }\n", runtimeAlias, actorType)
 		fmt.Fprintf(source, "\treturn %s.RunCallerTxOperation(ctx, inner, operation, golemGeneratedOperationTx[P], arguments)\n}\n", runtimeAlias)

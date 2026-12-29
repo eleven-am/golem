@@ -1,0 +1,42 @@
+# Golem MCP adapter
+
+This optional module serves a generated application's embedded tool catalog
+over Streamable HTTP. Mount the handler returned by `mcp.New` on an
+application endpoint and provide a principal resolver and eligibility rule.
+The adapter authenticates each HTTP request and applies eligibility to both
+listing and invoking a tool. A fixed mutation is available when the backend
+has an application write boundary and the application registers a source in
+`Config.WriteKeys`. Choose a field from validated arguments or call metadata
+for each tool. The adapter rejects conflicting values from both locations.
+
+Tool calls accept only catalog-conforming JSON arguments. Successful responses
+provide the same JSON as structured content and text. Malformed results and
+backend errors are returned without application details. Mutation results
+include the known state and receipt in `_meta.golem`. Pending, unknown and
+committed writes without a fresh response return state and receipt without
+mutation data. An application can expose status through a reviewed read tool.
+
+The module pins the official MCP Go SDK v1.9.1 and JSON Schema Go v0.4.3.
+Their cached release metadata records December 7 and April 17, 2026,
+respectively. The adapter tests exercise the SDK's Streamable HTTP transport
+for MCP protocol revisions 2025-03-26, 2025-06-18, 2025-11-25 and 2026-07-28.
+Adapter v0.1.0 requires Golem core v0.14.0. See `THIRD_PARTY_NOTICES` for direct dependency
+licenses.
+
+A `denied` result always has an empty receipt. These are the possible codes
+for that state. “Safe” means sending the same request with the same key
+cannot repeat a committed effect. It does not imply the request will succeed.
+
+| Code | Retry the same request with the same key |
+| --- | --- |
+| `FORBIDDEN`, `UNAUTHENTICATED`, `NOT_FOUND` | No |
+| `BAD_REQUEST`, `BAD_USER_INPUT`, `GRAPHQL_PARSE_FAILED`, `GRAPHQL_VALIDATION_FAILED` | No |
+| `INPUT_LIMIT_EXCEEDED`, `LIMIT_EXCEEDED`, `QUERY_LIMIT_EXCEEDED` | No |
+| `CONFLICT` | No. Check the key, request scope or expected state |
+| `DEADLINE_EXCEEDED`, `MCP_WRITE_NOT_APPLIED` | Yes. No commit occurred |
+
+A provider or hook failure with a confirmed rollback, including a serialization
+conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the
+receipt and does not replay previous data. A fresh commit whose result could
+not be returned uses `COMMITTED_RESULT_UNAVAILABLE`. Use the application's
+status tool for `pending` or `unknown`.

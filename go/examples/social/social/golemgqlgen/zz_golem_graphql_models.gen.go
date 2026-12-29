@@ -10,55 +10,91 @@ import (
 	"strconv"
 )
 
+// Restricts results by comparison with an aggregate value.
 type BigIntAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type BigIntFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type BigIntUpdateOperationsInput struct {
-	Set       any `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
 	Increment any `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
 	Decrement any `json:"decrement,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type BooleanAnalyticsFilter struct {
+	// Matches the supplied value exactly.
 	Equals *bool `json:"equals,omitempty"`
-	Not    *bool `json:"not,omitempty"`
+	// Excludes the supplied value.
+	Not *bool `json:"not,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type BooleanFilter struct {
-	Equals *bool  `json:"equals,omitempty"`
-	Not    *bool  `json:"not,omitempty"`
-	In     []bool `json:"in,omitempty"`
-	NotIn  []bool `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *bool `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *bool `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []bool `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []bool `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type BooleanUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *bool `json:"set,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentAuthorCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentAuthorUpdateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
 }
 
@@ -67,11 +103,17 @@ type CommentConnectOrCreateWithoutPostInput struct {
 	Create *CommentCreateWithoutPostInput `json:"create"`
 }
 
+// Supplies client-owned values for a new record.
 type CommentCreateInput struct {
-	ID     any                               `json:"id,omitempty"`
-	Body   string                            `json:"body"`
-	Post   *CommentPostCreateRelationInput   `json:"post"`
+	// ID identifies the comment.
+	ID any `json:"id,omitempty"`
+	// Body contains the text of the comment.
+	Body string `json:"body"`
+	// Post is the post under discussion.
+	Post *CommentPostCreateRelationInput `json:"post"`
+	// Author is the user who wrote the comment.
 	Author *CommentAuthorCreateRelationInput `json:"author"`
+	// Parent is the comment this reply addresses.
 	Parent *CommentParentCreateRelationInput `json:"parent,omitempty"`
 }
 
@@ -82,57 +124,92 @@ type CommentCreateWithoutPostInput struct {
 	Parent *CommentParentCreateRelationInput `json:"parent,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type CommentListRelationFilter struct {
-	Some  *CommentWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *CommentWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *CommentWhereInput `json:"every,omitempty"`
-	None  *CommentWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *CommentWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type CommentOrderByInput struct {
-	ID        *SortOrder `json:"id,omitempty"`
-	PostID    *SortOrder `json:"postID,omitempty"`
-	AuthorID  *SortOrder `json:"authorID,omitempty"`
-	ParentID  *SortOrder `json:"parentID,omitempty"`
-	Body      *SortOrder `json:"body,omitempty"`
+	// ID identifies the comment.
+	ID *SortOrder `json:"id,omitempty"`
+	// PostID identifies the post under discussion.
+	PostID *SortOrder `json:"postID,omitempty"`
+	// AuthorID identifies the author of the comment.
+	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// ParentID identifies the parent comment when this is a reply.
+	ParentID *SortOrder `json:"parentID,omitempty"`
+	// Body contains the text of the comment.
+	Body *SortOrder `json:"body,omitempty"`
+	// CreatedAt records when the comment was written.
 	CreatedAt *SortOrder `json:"createdAt,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentParentCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *CommentWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentParentUpdateRelationInput struct {
-	Connect    *CommentWhereUniqueInput `json:"connect,omitempty"`
-	Disconnect *bool                    `json:"disconnect,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect *bool `json:"disconnect,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentPostCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentPostUpdateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type CommentRelationFilter struct {
-	Is    *CommentWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *CommentWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *CommentWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type CommentUpdateInput struct {
-	ID     *UUIDUpdateOperationsInput        `json:"id,omitempty"`
-	Body   *StringUpdateOperationsInput      `json:"body,omitempty"`
-	Post   *CommentPostUpdateRelationInput   `json:"post,omitempty"`
+	// ID identifies the comment.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
+	// Post is the post under discussion.
+	Post *CommentPostUpdateRelationInput `json:"post,omitempty"`
+	// Author is the user who wrote the comment.
 	Author *CommentAuthorUpdateRelationInput `json:"author,omitempty"`
+	// Parent is the comment this reply addresses.
 	Parent *CommentParentUpdateRelationInput `json:"parent,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type CommentUpdateManyInput struct {
-	ID       *UUIDUpdateOperationsInput         `json:"id,omitempty"`
-	PostID   *UUIDUpdateOperationsInput         `json:"postID,omitempty"`
-	AuthorID *UUIDUpdateOperationsInput         `json:"authorID,omitempty"`
+	// ID identifies the comment.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// PostID identifies the post under discussion.
+	PostID *UUIDUpdateOperationsInput `json:"postID,omitempty"`
+	// AuthorID identifies the author of the comment.
+	AuthorID *UUIDUpdateOperationsInput `json:"authorID,omitempty"`
+	// ParentID identifies the parent comment when this is a reply.
 	ParentID *NullableUUIDUpdateOperationsInput `json:"parentID,omitempty"`
-	Body     *StringUpdateOperationsInput       `json:"body,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
 }
 
 type CommentUpdateManyWithWhereWithoutPostInput struct {
@@ -158,155 +235,273 @@ type CommentUpsertWithWhereWithoutPostInput struct {
 	Update *CommentUpdateWithoutPostInput `json:"update"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type CommentWhereInput struct {
-	All       *bool                      `json:"all,omitempty"`
-	And       []*CommentWhereInput       `json:"AND,omitempty"`
-	Or        []*CommentWhereInput       `json:"OR,omitempty"`
-	Not       []*CommentWhereInput       `json:"NOT,omitempty"`
-	ID        *UUIDFilter                `json:"id,omitempty"`
-	PostID    *UUIDFilter                `json:"postID,omitempty"`
-	AuthorID  *UUIDFilter                `json:"authorID,omitempty"`
-	ParentID  *NullableUUIDFilter        `json:"parentID,omitempty"`
-	Body      *StringFilter              `json:"body,omitempty"`
-	CreatedAt *DateTimeFilter            `json:"createdAt,omitempty"`
-	Post      *PostRelationFilter        `json:"post,omitempty"`
-	Author    *UserRelationFilter        `json:"author,omitempty"`
-	Parent    *CommentRelationFilter     `json:"parent,omitempty"`
-	Replies   *CommentListRelationFilter `json:"replies,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*CommentWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*CommentWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*CommentWhereInput `json:"NOT,omitempty"`
+	// ID identifies the comment.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// PostID identifies the post under discussion.
+	PostID *UUIDFilter `json:"postID,omitempty"`
+	// AuthorID identifies the author of the comment.
+	AuthorID *UUIDFilter `json:"authorID,omitempty"`
+	// ParentID identifies the parent comment when this is a reply.
+	ParentID *NullableUUIDFilter `json:"parentID,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringFilter `json:"body,omitempty"`
+	// CreatedAt records when the comment was written.
+	CreatedAt *DateTimeFilter `json:"createdAt,omitempty"`
+	// Post is the post under discussion.
+	Post *PostRelationFilter `json:"post,omitempty"`
+	// Author is the user who wrote the comment.
+	Author *UserRelationFilter `json:"author,omitempty"`
+	// Parent is the comment this reply addresses.
+	Parent *CommentRelationFilter `json:"parent,omitempty"`
+	// Replies are the direct replies to this comment.
+	Replies *CommentListRelationFilter `json:"replies,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type CommentWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DateFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DateTimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type DateUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type DecimalAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DecimalFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type DecimalUpdateOperationsInput struct {
-	Set       any `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
 	Increment any `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
 	Decrement any `json:"decrement,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type FloatAnalyticsFilter struct {
+	// Matches the supplied value exactly.
 	Equals *float64 `json:"equals,omitempty"`
-	Not    *float64 `json:"not,omitempty"`
-	Lt     *float64 `json:"lt,omitempty"`
-	Lte    *float64 `json:"lte,omitempty"`
-	Gt     *float64 `json:"gt,omitempty"`
-	Gte    *float64 `json:"gte,omitempty"`
-	IsNull *bool    `json:"isNull,omitempty"`
-}
-
-type FloatFilter struct {
-	Equals *float64  `json:"equals,omitempty"`
-	Not    *float64  `json:"not,omitempty"`
-	In     []float64 `json:"in,omitempty"`
-	NotIn  []float64 `json:"notIn,omitempty"`
-	Lt     *float64  `json:"lt,omitempty"`
-	Lte    *float64  `json:"lte,omitempty"`
-	Gt     *float64  `json:"gt,omitempty"`
-	Gte    *float64  `json:"gte,omitempty"`
-}
-
-type FloatUpdateOperationsInput struct {
-	Set       *float64 `json:"set,omitempty"`
-	Increment *float64 `json:"increment,omitempty"`
-	Decrement *float64 `json:"decrement,omitempty"`
-}
-
-type IntFilter struct {
-	Equals *int  `json:"equals,omitempty"`
-	Not    *int  `json:"not,omitempty"`
-	In     []int `json:"in,omitempty"`
-	NotIn  []int `json:"notIn,omitempty"`
-	Lt     *int  `json:"lt,omitempty"`
-	Lte    *int  `json:"lte,omitempty"`
-	Gt     *int  `json:"gt,omitempty"`
-	Gte    *int  `json:"gte,omitempty"`
-}
-
-type IntUpdateOperationsInput struct {
-	Set       *int `json:"set,omitempty"`
-	Increment *int `json:"increment,omitempty"`
-	Decrement *int `json:"decrement,omitempty"`
-}
-
-type JSONFilter struct {
-	Equals           any        `json:"equals,omitempty"`
-	Not              any        `json:"not,omitempty"`
-	Lt               any        `json:"lt,omitempty"`
-	Lte              any        `json:"lte,omitempty"`
-	Gt               any        `json:"gt,omitempty"`
-	Gte              any        `json:"gte,omitempty"`
-	StringContains   *string    `json:"stringContains,omitempty"`
-	StringStartsWith *string    `json:"stringStartsWith,omitempty"`
-	StringEndsWith   *string    `json:"stringEndsWith,omitempty"`
-	ArrayContains    any        `json:"arrayContains,omitempty"`
-	ArrayStartsWith  any        `json:"arrayStartsWith,omitempty"`
-	ArrayEndsWith    any        `json:"arrayEndsWith,omitempty"`
-	Path             []string   `json:"path,omitempty"`
-	Mode             *QueryMode `json:"mode,omitempty"`
-}
-
-type JSONUpdateOperationsInput struct {
-	Set any `json:"set,omitempty"`
-}
-
-type NullableUUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Excludes the supplied value.
+	Not *float64 `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *float64 `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *float64 `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *float64 `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *float64 `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
+type FloatFilter struct {
+	// Matches the supplied value exactly.
+	Equals *float64 `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *float64 `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []float64 `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []float64 `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *float64 `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *float64 `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *float64 `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *float64 `json:"gte,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type FloatUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set *float64 `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
+	Increment *float64 `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
+	Decrement *float64 `json:"decrement,omitempty"`
+}
+
+// Restricts results by comparing a field value.
+type IntFilter struct {
+	// Matches the supplied value exactly.
+	Equals *int `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *int `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []int `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []int `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *int `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *int `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *int `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *int `json:"gte,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type IntUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set *int `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
+	Increment *int `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
+	Decrement *int `json:"decrement,omitempty"`
+}
+
+// Restricts results by comparing a field value.
+type JSONFilter struct {
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Matches a JSON string containing the supplied substring.
+	StringContains *string `json:"stringContains,omitempty"`
+	// Matches a JSON string beginning with the supplied prefix.
+	StringStartsWith *string `json:"stringStartsWith,omitempty"`
+	// Matches a JSON string ending with the supplied suffix.
+	StringEndsWith *string `json:"stringEndsWith,omitempty"`
+	// Matches a JSON array containing the supplied value.
+	ArrayContains any `json:"arrayContains,omitempty"`
+	// Matches a JSON array beginning with the supplied value.
+	ArrayStartsWith any `json:"arrayStartsWith,omitempty"`
+	// Matches a JSON array ending with the supplied value.
+	ArrayEndsWith any `json:"arrayEndsWith,omitempty"`
+	// Selects a nested JSON value before comparison.
+	Path []string `json:"path,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type JSONUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+}
+
+// Restricts results by comparing a field value.
+type NullableUUIDFilter struct {
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
 type NullableUUIDUpdateOperationsInput struct {
-	Set     any   `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Sets the current value to null.
 	SetNull *bool `json:"setNull,omitempty"`
 }
 
@@ -316,31 +511,52 @@ type PostAvgAggregateHavingInput struct {
 	Views  *FloatAnalyticsFilter   `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostAvgAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostCommentsCreateRelationInput struct {
-	Create          []*CommentCreateWithoutPostInput          `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutPostInput          `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutPostInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutPostInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*CommentConnectOrCreateWithoutPostInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type PostCommentsUpdateRelationInput struct {
-	Create          []*CommentCreateWithoutPostInput              `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutPostInput              `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                    `json:"connect,omitempty"`
-	Disconnect      []*CommentWhereUniqueInput                    `json:"disconnect,omitempty"`
-	Set             []*CommentWhereUniqueInput                    `json:"set,omitempty"`
-	Delete          []*CommentWhereUniqueInput                    `json:"delete,omitempty"`
-	DeleteMany      []*CommentWhereInput                          `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*CommentConnectOrCreateWithoutPostInput     `json:"connectOrCreate,omitempty"`
-	Update          []*CommentUpdateWithWhereWithoutPostInput     `json:"update,omitempty"`
-	UpdateMany      []*CommentUpdateManyWithWhereWithoutPostInput `json:"updateMany,omitempty"`
-	Upsert          []*CommentUpsertWithWhereWithoutPostInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutPostInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutPostInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*CommentWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*CommentWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*CommentWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*CommentWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*CommentConnectOrCreateWithoutPostInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*CommentUpdateWithWhereWithoutPostInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*CommentUpdateManyWithWhereWithoutPostInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*CommentUpsertWithWhereWithoutPostInput `json:"upsert,omitempty"`
 }
 
 type PostCountAggregateHavingInput struct {
@@ -350,30 +566,52 @@ type PostCountAggregateHavingInput struct {
 	Views  *BigIntAnalyticsFilter `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostCountAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
-	ID     *SortOrder `json:"id,omitempty"`
+	// Sets the ordering direction for this field.
+	ID *SortOrder `json:"id,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type PostCreateInput struct {
-	ID         any                              `json:"id,omitempty"`
-	Title      string                           `json:"title"`
-	Body       string                           `json:"body"`
-	Published  *bool                            `json:"published,omitempty"`
-	Reactions  *int                             `json:"reactions,omitempty"`
-	Priority   *int                             `json:"priority,omitempty"`
-	Views      any                              `json:"views,omitempty"`
-	Momentum   *float64                         `json:"momentum,omitempty"`
-	Rating     *float64                         `json:"rating,omitempty"`
-	Budget     any                              `json:"budget,omitempty"`
-	LiveDate   any                              `json:"liveDate"`
-	LiveTime   any                              `json:"liveTime"`
-	Metadata   any                              `json:"metadata"`
-	Visibility *Visibility                      `json:"visibility,omitempty"`
-	Topics     []string                         `json:"topics"`
-	Comments   *PostCommentsCreateRelationInput `json:"comments,omitempty"`
+	// ID identifies the post.
+	ID any `json:"id,omitempty"`
+	// Title is the headline shown in the feed.
+	Title string `json:"title"`
+	// Body contains the full post text.
+	Body string `json:"body"`
+	// Published reports whether the post has been published.
+	Published *bool `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *int `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *int `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views any `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *float64 `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *float64 `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget any `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate any `json:"liveDate"`
+	// LiveTime records the scheduled live time.
+	LiveTime any `json:"liveTime"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata any `json:"metadata"`
+	// Visibility records the intended audience of the post.
+	Visibility *Visibility `json:"visibility,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics []string `json:"topics"`
+	// Comments are the comments attached to the post.
+	Comments *PostCommentsCreateRelationInput `json:"comments,omitempty"`
 }
 
 type PostGroupHavingInput struct {
@@ -395,14 +633,20 @@ type PostGroupKeyHavingInput struct {
 	Visibility *VisibilityAnalyticsFilter `json:"visibility,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostGroupKeyOrderByInput struct {
-	AuthorID   *SortOrder `json:"authorID,omitempty"`
-	Published  *SortOrder `json:"published,omitempty"`
+	// Sets the ordering direction for this field.
+	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// Sets the ordering direction for this field.
+	Published *SortOrder `json:"published,omitempty"`
+	// Sets the ordering direction for this field.
 	Visibility *SortOrder `json:"visibility,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostGroupOrderByInput struct {
-	Key         *PostGroupKeyOrderByInput       `json:"key,omitempty"`
+	Key *PostGroupKeyOrderByInput `json:"key,omitempty"`
+	// Sets the ordering direction for this field.
 	Count       *SortOrder                      `json:"count,omitempty"`
 	CountFields *PostCountAggregateOrderByInput `json:"countFields,omitempty"`
 	Sum         *PostSumAggregateOrderByInput   `json:"sum,omitempty"`
@@ -411,10 +655,14 @@ type PostGroupOrderByInput struct {
 	Max         *PostMaxAggregateOrderByInput   `json:"max,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type PostListRelationFilter struct {
-	Some  *PostWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *PostWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *PostWhereInput `json:"every,omitempty"`
-	None  *PostWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *PostWhereInput `json:"none,omitempty"`
 }
 
 type PostMaxAggregateHavingInput struct {
@@ -423,10 +671,14 @@ type PostMaxAggregateHavingInput struct {
 	Views  *BigIntAnalyticsFilter  `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostMaxAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
 type PostMinAggregateHavingInput struct {
@@ -435,35 +687,61 @@ type PostMinAggregateHavingInput struct {
 	Views  *BigIntAnalyticsFilter  `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostMinAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostOrderByInput struct {
-	ID         *SortOrder `json:"id,omitempty"`
-	AuthorID   *SortOrder `json:"authorID,omitempty"`
-	Title      *SortOrder `json:"title,omitempty"`
-	Body       *SortOrder `json:"body,omitempty"`
-	Published  *SortOrder `json:"published,omitempty"`
-	Reactions  *SortOrder `json:"reactions,omitempty"`
-	Priority   *SortOrder `json:"priority,omitempty"`
-	Views      *SortOrder `json:"views,omitempty"`
-	Momentum   *SortOrder `json:"momentum,omitempty"`
-	Rating     *SortOrder `json:"rating,omitempty"`
-	Budget     *SortOrder `json:"budget,omitempty"`
-	LiveDate   *SortOrder `json:"liveDate,omitempty"`
-	LiveTime   *SortOrder `json:"liveTime,omitempty"`
-	Metadata   *SortOrder `json:"metadata,omitempty"`
+	// ID identifies the post.
+	ID *SortOrder `json:"id,omitempty"`
+	// AuthorID identifies the author.
+	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// Title is the headline shown in the feed.
+	Title *SortOrder `json:"title,omitempty"`
+	// Body contains the full post text.
+	Body *SortOrder `json:"body,omitempty"`
+	// Published reports whether the post has been published.
+	Published *SortOrder `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *SortOrder `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *SortOrder `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views *SortOrder `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *SortOrder `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *SortOrder `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget *SortOrder `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate *SortOrder `json:"liveDate,omitempty"`
+	// LiveTime records the scheduled live time.
+	LiveTime *SortOrder `json:"liveTime,omitempty"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata *SortOrder `json:"metadata,omitempty"`
+	// Visibility records the intended audience of the post.
 	Visibility *SortOrder `json:"visibility,omitempty"`
-	Topics     *SortOrder `json:"topics,omitempty"`
-	CreatedAt  *SortOrder `json:"createdAt,omitempty"`
-	UpdatedAt  *SortOrder `json:"updatedAt,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics *SortOrder `json:"topics,omitempty"`
+	// CreatedAt records when the post was created.
+	CreatedAt *SortOrder `json:"createdAt,omitempty"`
+	// UpdatedAt records the last update.
+	UpdatedAt *SortOrder `json:"updatedAt,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type PostRelationFilter struct {
-	Is    *PostWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *PostWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *PostWhereInput `json:"isNot,omitempty"`
 }
 
@@ -487,21 +765,28 @@ type PostRelationGroupKeyHavingInput struct {
 	Visibility   *VisibilityAnalyticsFilter `json:"visibility,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostRelationGroupKeyOrderByInput struct {
+	// Sets the ordering direction for this field.
 	AuthorHandle *SortOrder `json:"authorHandle,omitempty"`
-	AuthorID     *SortOrder `json:"authorID,omitempty"`
-	Published    *SortOrder `json:"published,omitempty"`
-	Visibility   *SortOrder `json:"visibility,omitempty"`
+	// Sets the ordering direction for this field.
+	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// Sets the ordering direction for this field.
+	Published *SortOrder `json:"published,omitempty"`
+	// Sets the ordering direction for this field.
+	Visibility *SortOrder `json:"visibility,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostRelationGroupOrderByInput struct {
-	Key         *PostRelationGroupKeyOrderByInput `json:"key,omitempty"`
-	Count       *SortOrder                        `json:"count,omitempty"`
-	CountFields *PostCountAggregateOrderByInput   `json:"countFields,omitempty"`
-	Sum         *PostSumAggregateOrderByInput     `json:"sum,omitempty"`
-	Avg         *PostAvgAggregateOrderByInput     `json:"avg,omitempty"`
-	Min         *PostMinAggregateOrderByInput     `json:"min,omitempty"`
-	Max         *PostMaxAggregateOrderByInput     `json:"max,omitempty"`
+	Key *PostRelationGroupKeyOrderByInput `json:"key,omitempty"`
+	// Sets the ordering direction for this field.
+	Count       *SortOrder                      `json:"count,omitempty"`
+	CountFields *PostCountAggregateOrderByInput `json:"countFields,omitempty"`
+	Sum         *PostSumAggregateOrderByInput   `json:"sum,omitempty"`
+	Avg         *PostAvgAggregateOrderByInput   `json:"avg,omitempty"`
+	Min         *PostMinAggregateOrderByInput   `json:"min,omitempty"`
+	Max         *PostMaxAggregateOrderByInput   `json:"max,omitempty"`
 }
 
 type PostSumAggregateHavingInput struct {
@@ -510,368 +795,626 @@ type PostSumAggregateHavingInput struct {
 	Views  *BigIntAnalyticsFilter  `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostSumAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type PostTagCreateInput struct {
+	// Post is the tagged post.
 	Post *PostTagPostCreateRelationInput `json:"post"`
-	Tag  *PostTagTagCreateRelationInput  `json:"tag"`
+	// Tag is the label assigned to the post.
+	Tag *PostTagTagCreateRelationInput `json:"tag"`
 }
 
+// Restricts records based on which related records match a predicate.
 type PostTagListRelationFilter struct {
-	Some  *PostTagWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *PostTagWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *PostTagWhereInput `json:"every,omitempty"`
-	None  *PostTagWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *PostTagWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostTagOrderByInput struct {
-	PostID  *SortOrder `json:"postID,omitempty"`
+	// PostID identifies the tagged post.
+	PostID *SortOrder `json:"postID,omitempty"`
+	// TagName is the name of the assigned tag.
 	TagName *SortOrder `json:"tagName,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostTagPostCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Identifies a record using all fields of a compound unique key.
 type PostTagPostIDTagNameCompoundUniqueInput struct {
-	PostID  any    `json:"postID"`
+	// Specifies this field's value in the compound key.
+	PostID any `json:"postID"`
+	// Specifies this field's value in the compound key.
 	TagName string `json:"tagName"`
 }
 
+// Specifies changes to related records and their links.
 type PostTagPostUpdateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostTagTagCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *TagWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type PostTagTagUpdateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *TagWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type PostTagUpdateInput struct {
+	// Post is the tagged post.
 	Post *PostTagPostUpdateRelationInput `json:"post,omitempty"`
-	Tag  *PostTagTagUpdateRelationInput  `json:"tag,omitempty"`
+	// Tag is the label assigned to the post.
+	Tag *PostTagTagUpdateRelationInput `json:"tag,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type PostTagUpdateManyInput struct {
-	PostID  *UUIDUpdateOperationsInput   `json:"postID,omitempty"`
+	// PostID identifies the tagged post.
+	PostID *UUIDUpdateOperationsInput `json:"postID,omitempty"`
+	// TagName is the name of the assigned tag.
 	TagName *StringUpdateOperationsInput `json:"tagName,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type PostTagWhereInput struct {
-	All     *bool                `json:"all,omitempty"`
-	And     []*PostTagWhereInput `json:"AND,omitempty"`
-	Or      []*PostTagWhereInput `json:"OR,omitempty"`
-	Not     []*PostTagWhereInput `json:"NOT,omitempty"`
-	PostID  *UUIDFilter          `json:"postID,omitempty"`
-	TagName *StringFilter        `json:"tagName,omitempty"`
-	Post    *PostRelationFilter  `json:"post,omitempty"`
-	Tag     *TagRelationFilter   `json:"tag,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*PostTagWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*PostTagWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*PostTagWhereInput `json:"NOT,omitempty"`
+	// PostID identifies the tagged post.
+	PostID *UUIDFilter `json:"postID,omitempty"`
+	// TagName is the name of the assigned tag.
+	TagName *StringFilter `json:"tagName,omitempty"`
+	// Post is the tagged post.
+	Post *PostRelationFilter `json:"post,omitempty"`
+	// Tag is the label assigned to the post.
+	Tag *TagRelationFilter `json:"tag,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type PostTagWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	PostIDTagName *PostTagPostIDTagNameCompoundUniqueInput `json:"PostID_TagName,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type PostUpdateInput struct {
-	ID         *UUIDUpdateOperationsInput       `json:"id,omitempty"`
-	Title      *StringUpdateOperationsInput     `json:"title,omitempty"`
-	Body       *StringUpdateOperationsInput     `json:"body,omitempty"`
-	Published  *BooleanUpdateOperationsInput    `json:"published,omitempty"`
-	Reactions  *IntUpdateOperationsInput        `json:"reactions,omitempty"`
-	Priority   *IntUpdateOperationsInput        `json:"priority,omitempty"`
-	Views      *BigIntUpdateOperationsInput     `json:"views,omitempty"`
-	Momentum   *FloatUpdateOperationsInput      `json:"momentum,omitempty"`
-	Rating     *FloatUpdateOperationsInput      `json:"rating,omitempty"`
-	Budget     *DecimalUpdateOperationsInput    `json:"budget,omitempty"`
-	LiveDate   *DateUpdateOperationsInput       `json:"liveDate,omitempty"`
-	LiveTime   *TimeUpdateOperationsInput       `json:"liveTime,omitempty"`
-	Metadata   *JSONUpdateOperationsInput       `json:"metadata,omitempty"`
+	// ID identifies the post.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Title is the headline shown in the feed.
+	Title *StringUpdateOperationsInput `json:"title,omitempty"`
+	// Body contains the full post text.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
+	// Published reports whether the post has been published.
+	Published *BooleanUpdateOperationsInput `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *IntUpdateOperationsInput `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *IntUpdateOperationsInput `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views *BigIntUpdateOperationsInput `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *FloatUpdateOperationsInput `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *FloatUpdateOperationsInput `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget *DecimalUpdateOperationsInput `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate *DateUpdateOperationsInput `json:"liveDate,omitempty"`
+	// LiveTime records the scheduled live time.
+	LiveTime *TimeUpdateOperationsInput `json:"liveTime,omitempty"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata *JSONUpdateOperationsInput `json:"metadata,omitempty"`
+	// Visibility records the intended audience of the post.
 	Visibility *VisibilityUpdateOperationsInput `json:"visibility,omitempty"`
-	Topics     *StringListUpdateOperationsInput `json:"topics,omitempty"`
-	Comments   *PostCommentsUpdateRelationInput `json:"comments,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics *StringListUpdateOperationsInput `json:"topics,omitempty"`
+	// Comments are the comments attached to the post.
+	Comments *PostCommentsUpdateRelationInput `json:"comments,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type PostUpdateManyInput struct {
-	ID         *UUIDUpdateOperationsInput       `json:"id,omitempty"`
-	Title      *StringUpdateOperationsInput     `json:"title,omitempty"`
-	Body       *StringUpdateOperationsInput     `json:"body,omitempty"`
-	Published  *BooleanUpdateOperationsInput    `json:"published,omitempty"`
-	Reactions  *IntUpdateOperationsInput        `json:"reactions,omitempty"`
-	Priority   *IntUpdateOperationsInput        `json:"priority,omitempty"`
-	Views      *BigIntUpdateOperationsInput     `json:"views,omitempty"`
-	Momentum   *FloatUpdateOperationsInput      `json:"momentum,omitempty"`
-	Rating     *FloatUpdateOperationsInput      `json:"rating,omitempty"`
-	Budget     *DecimalUpdateOperationsInput    `json:"budget,omitempty"`
-	LiveDate   *DateUpdateOperationsInput       `json:"liveDate,omitempty"`
-	LiveTime   *TimeUpdateOperationsInput       `json:"liveTime,omitempty"`
-	Metadata   *JSONUpdateOperationsInput       `json:"metadata,omitempty"`
+	// ID identifies the post.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Title is the headline shown in the feed.
+	Title *StringUpdateOperationsInput `json:"title,omitempty"`
+	// Body contains the full post text.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
+	// Published reports whether the post has been published.
+	Published *BooleanUpdateOperationsInput `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *IntUpdateOperationsInput `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *IntUpdateOperationsInput `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views *BigIntUpdateOperationsInput `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *FloatUpdateOperationsInput `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *FloatUpdateOperationsInput `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget *DecimalUpdateOperationsInput `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate *DateUpdateOperationsInput `json:"liveDate,omitempty"`
+	// LiveTime records the scheduled live time.
+	LiveTime *TimeUpdateOperationsInput `json:"liveTime,omitempty"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata *JSONUpdateOperationsInput `json:"metadata,omitempty"`
+	// Visibility records the intended audience of the post.
 	Visibility *VisibilityUpdateOperationsInput `json:"visibility,omitempty"`
-	Topics     *StringListUpdateOperationsInput `json:"topics,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics *StringListUpdateOperationsInput `json:"topics,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type PostWhereInput struct {
-	All        *bool                      `json:"all,omitempty"`
-	And        []*PostWhereInput          `json:"AND,omitempty"`
-	Or         []*PostWhereInput          `json:"OR,omitempty"`
-	Not        []*PostWhereInput          `json:"NOT,omitempty"`
-	ID         *UUIDFilter                `json:"id,omitempty"`
-	AuthorID   *UUIDFilter                `json:"authorID,omitempty"`
-	Title      *StringFilter              `json:"title,omitempty"`
-	Body       *StringFilter              `json:"body,omitempty"`
-	Published  *BooleanFilter             `json:"published,omitempty"`
-	Reactions  *IntFilter                 `json:"reactions,omitempty"`
-	Priority   *IntFilter                 `json:"priority,omitempty"`
-	Views      *BigIntFilter              `json:"views,omitempty"`
-	Momentum   *FloatFilter               `json:"momentum,omitempty"`
-	Rating     *FloatFilter               `json:"rating,omitempty"`
-	Budget     *DecimalFilter             `json:"budget,omitempty"`
-	LiveDate   *DateFilter                `json:"liveDate,omitempty"`
-	LiveTime   *TimeFilter                `json:"liveTime,omitempty"`
-	Metadata   *JSONFilter                `json:"metadata,omitempty"`
-	Visibility *VisibilityFilter          `json:"visibility,omitempty"`
-	Topics     *StringListFilter          `json:"topics,omitempty"`
-	CreatedAt  *DateTimeFilter            `json:"createdAt,omitempty"`
-	UpdatedAt  *DateTimeFilter            `json:"updatedAt,omitempty"`
-	Author     *UserRelationFilter        `json:"author,omitempty"`
-	Comments   *CommentListRelationFilter `json:"comments,omitempty"`
-	PostTags   *PostTagListRelationFilter `json:"postTags,omitempty"`
-}
-
-type PostWhereUniqueInput struct {
-	ID any `json:"ID,omitempty"`
-}
-
-type StringAnalyticsFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
-	IsNull     *bool      `json:"isNull,omitempty"`
-}
-
-type StringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
-}
-
-type StringListFilter struct {
-	Equals   []string `json:"equals,omitempty"`
-	Has      *string  `json:"has,omitempty"`
-	HasEvery []string `json:"hasEvery,omitempty"`
-	HasSome  []string `json:"hasSome,omitempty"`
-	IsEmpty  *bool    `json:"isEmpty,omitempty"`
-}
-
-type StringListUpdateOperationsInput struct {
-	Set []string `json:"set,omitempty"`
-}
-
-type StringUpdateOperationsInput struct {
-	Set *string `json:"set,omitempty"`
-}
-
-type TagCreateInput struct {
-	ID   any    `json:"id,omitempty"`
-	Name string `json:"name"`
-}
-
-type TagOrderByInput struct {
-	ID   *SortOrder `json:"id,omitempty"`
-	Name *SortOrder `json:"name,omitempty"`
-}
-
-type TagRelationFilter struct {
-	Is    *TagWhereInput `json:"is,omitempty"`
-	IsNot *TagWhereInput `json:"isNot,omitempty"`
-}
-
-type TagUpdateInput struct {
-	ID   *UUIDUpdateOperationsInput   `json:"id,omitempty"`
-	Name *StringUpdateOperationsInput `json:"name,omitempty"`
-}
-
-type TagUpdateManyInput struct {
-	ID   *UUIDUpdateOperationsInput   `json:"id,omitempty"`
-	Name *StringUpdateOperationsInput `json:"name,omitempty"`
-}
-
-type TagWhereInput struct {
-	All      *bool                      `json:"all,omitempty"`
-	And      []*TagWhereInput           `json:"AND,omitempty"`
-	Or       []*TagWhereInput           `json:"OR,omitempty"`
-	Not      []*TagWhereInput           `json:"NOT,omitempty"`
-	ID       *UUIDFilter                `json:"id,omitempty"`
-	Name     *StringFilter              `json:"name,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*PostWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*PostWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*PostWhereInput `json:"NOT,omitempty"`
+	// ID identifies the post.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// AuthorID identifies the author.
+	AuthorID *UUIDFilter `json:"authorID,omitempty"`
+	// Title is the headline shown in the feed.
+	Title *StringFilter `json:"title,omitempty"`
+	// Body contains the full post text.
+	Body *StringFilter `json:"body,omitempty"`
+	// Published reports whether the post has been published.
+	Published *BooleanFilter `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *IntFilter `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *IntFilter `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views *BigIntFilter `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *FloatFilter `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *FloatFilter `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget *DecimalFilter `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate *DateFilter `json:"liveDate,omitempty"`
+	// LiveTime records the scheduled live time.
+	LiveTime *TimeFilter `json:"liveTime,omitempty"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata *JSONFilter `json:"metadata,omitempty"`
+	// Visibility records the intended audience of the post.
+	Visibility *VisibilityFilter `json:"visibility,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics *StringListFilter `json:"topics,omitempty"`
+	// CreatedAt records when the post was created.
+	CreatedAt *DateTimeFilter `json:"createdAt,omitempty"`
+	// UpdatedAt records the last update.
+	UpdatedAt *DateTimeFilter `json:"updatedAt,omitempty"`
+	// Author is the user who wrote the post.
+	Author *UserRelationFilter `json:"author,omitempty"`
+	// Comments are the comments attached to the post.
+	Comments *CommentListRelationFilter `json:"comments,omitempty"`
+	// PostTags links this post to its tags.
 	PostTags *PostTagListRelationFilter `json:"postTags,omitempty"`
 }
 
-type TagWhereUniqueInput struct {
-	ID   any     `json:"ID,omitempty"`
-	Name *string `json:"Name,omitempty"`
+// Selects a single record by one unique key.
+type PostWhereUniqueInput struct {
+	// Selects a record using this unique key.
+	ID any `json:"ID,omitempty"`
 }
 
-type TimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
-}
-
-type TimeUpdateOperationsInput struct {
-	Set any `json:"set,omitempty"`
-}
-
-type UUIDAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
+// Restricts results by comparison with an aggregate value.
+type StringAnalyticsFilter struct {
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
-type UUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+// Restricts results by comparing a field value.
+type StringFilter struct {
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
 }
 
-type UUIDUpdateOperationsInput struct {
+// Restricts results by comparing a list or its elements.
+type StringListFilter struct {
+	// Matches the supplied value exactly.
+	Equals []string `json:"equals,omitempty"`
+	// Matches lists containing the supplied element.
+	Has *string `json:"has,omitempty"`
+	// Matches lists containing every supplied element.
+	HasEvery []string `json:"hasEvery,omitempty"`
+	// Matches lists containing at least one supplied element.
+	HasSome []string `json:"hasSome,omitempty"`
+	// Checks whether the list has no elements.
+	IsEmpty *bool `json:"isEmpty,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type StringListUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set []string `json:"set,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type StringUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set *string `json:"set,omitempty"`
+}
+
+// Supplies client-owned values for a new record.
+type TagCreateInput struct {
+	// ID identifies the tag.
+	ID any `json:"id,omitempty"`
+	// Name is the unique topic label.
+	Name string `json:"name"`
+}
+
+// Specifies fields and directions for ordering results.
+type TagOrderByInput struct {
+	// ID identifies the tag.
+	ID *SortOrder `json:"id,omitempty"`
+	// Name is the unique topic label.
+	Name *SortOrder `json:"name,omitempty"`
+}
+
+// Restricts records based on whether a single related record matches a predicate.
+type TagRelationFilter struct {
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *TagWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
+	IsNot *TagWhereInput `json:"isNot,omitempty"`
+}
+
+// Specifies field and relation changes to a record.
+type TagUpdateInput struct {
+	// ID identifies the tag.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the unique topic label.
+	Name *StringUpdateOperationsInput `json:"name,omitempty"`
+}
+
+// Specifies field changes to apply to all matching records.
+type TagUpdateManyInput struct {
+	// ID identifies the tag.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the unique topic label.
+	Name *StringUpdateOperationsInput `json:"name,omitempty"`
+}
+
+// Restricts records using field predicates and logical combinations.
+type TagWhereInput struct {
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*TagWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*TagWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*TagWhereInput `json:"NOT,omitempty"`
+	// ID identifies the tag.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Name is the unique topic label.
+	Name *StringFilter `json:"name,omitempty"`
+	// PostTags links this tag to the posts that use it.
+	PostTags *PostTagListRelationFilter `json:"postTags,omitempty"`
+}
+
+// Selects a single record by one unique key.
+type TagWhereUniqueInput struct {
+	// Selects a record using this unique key.
+	ID any `json:"ID,omitempty"`
+	// Selects a record using this unique key.
+	Name *string `json:"Name,omitempty"`
+}
+
+// Restricts results by comparing a field value.
+type TimeFilter struct {
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type TimeUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
-type UserCreateInput struct {
-	ID     any    `json:"id,omitempty"`
-	Handle string `json:"handle"`
-	Email  string `json:"email"`
+// Restricts results by comparison with an aggregate value.
+type UUIDAnalyticsFilter struct {
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
+type UUIDFilter struct {
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type UUIDUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+}
+
+// Supplies client-owned values for a new record.
+type UserCreateInput struct {
+	// ID identifies the user.
+	ID any `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
+	Handle string `json:"handle"`
+	// Email is the email address associated with the account.
+	Email string `json:"email"`
+}
+
+// Specifies fields and directions for ordering results.
 type UserOrderByInput struct {
-	ID        *SortOrder `json:"id,omitempty"`
-	Handle    *SortOrder `json:"handle,omitempty"`
-	Email     *SortOrder `json:"email,omitempty"`
+	// ID identifies the user.
+	ID *SortOrder `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
+	Handle *SortOrder `json:"handle,omitempty"`
+	// Email is the email address associated with the account.
+	Email *SortOrder `json:"email,omitempty"`
+	// CreatedAt records when the account was created.
 	CreatedAt *SortOrder `json:"createdAt,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type UserRelationFilter struct {
-	Is    *UserWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *UserWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *UserWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type UserUpdateInput struct {
-	ID     *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the user.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
 	Handle *StringUpdateOperationsInput `json:"handle,omitempty"`
-	Email  *StringUpdateOperationsInput `json:"email,omitempty"`
+	// Email is the email address associated with the account.
+	Email *StringUpdateOperationsInput `json:"email,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type UserUpdateManyInput struct {
-	ID     *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the user.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
 	Handle *StringUpdateOperationsInput `json:"handle,omitempty"`
-	Email  *StringUpdateOperationsInput `json:"email,omitempty"`
+	// Email is the email address associated with the account.
+	Email *StringUpdateOperationsInput `json:"email,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type UserWhereInput struct {
-	All       *bool                      `json:"all,omitempty"`
-	And       []*UserWhereInput          `json:"AND,omitempty"`
-	Or        []*UserWhereInput          `json:"OR,omitempty"`
-	Not       []*UserWhereInput          `json:"NOT,omitempty"`
-	ID        *UUIDFilter                `json:"id,omitempty"`
-	Handle    *StringFilter              `json:"handle,omitempty"`
-	Email     *StringFilter              `json:"email,omitempty"`
-	CreatedAt *DateTimeFilter            `json:"createdAt,omitempty"`
-	Posts     *PostListRelationFilter    `json:"posts,omitempty"`
-	Comments  *CommentListRelationFilter `json:"comments,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*UserWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*UserWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*UserWhereInput `json:"NOT,omitempty"`
+	// ID identifies the user.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
+	Handle *StringFilter `json:"handle,omitempty"`
+	// Email is the email address associated with the account.
+	Email *StringFilter `json:"email,omitempty"`
+	// CreatedAt records when the account was created.
+	CreatedAt *DateTimeFilter `json:"createdAt,omitempty"`
+	// Posts are the posts written by this user.
+	Posts *PostListRelationFilter `json:"posts,omitempty"`
+	// Comments are the comments written by this user.
+	Comments *CommentListRelationFilter `json:"comments,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type UserWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	Handle *string `json:"Handle,omitempty"`
-	ID     any     `json:"ID,omitempty"`
+	// Selects a record using this unique key.
+	ID any `json:"ID,omitempty"`
 }
 
+// Requires a known record version or an absent record before the write.
 type VersionedNoteConcurrencyExpectationInput struct {
 	Version any   `json:"version,omitempty"`
 	Absent  *bool `json:"absent,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type VersionedNoteCreateInput struct {
-	ID   any    `json:"id,omitempty"`
+	// ID identifies the note.
+	ID any `json:"id,omitempty"`
+	// Body contains the note’s text.
 	Body string `json:"body"`
 }
 
+// Specifies fields and directions for ordering results.
 type VersionedNoteOrderByInput struct {
-	ID      *SortOrder `json:"id,omitempty"`
-	Body    *SortOrder `json:"body,omitempty"`
+	// ID identifies the note.
+	ID *SortOrder `json:"id,omitempty"`
+	// Body contains the note’s text.
+	Body *SortOrder `json:"body,omitempty"`
+	// Version advances with edits and lets clients detect stale writes.
 	Version *SortOrder `json:"version,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type VersionedNoteUpdateInput struct {
-	ID   *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the note.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Body contains the note’s text.
 	Body *StringUpdateOperationsInput `json:"body,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type VersionedNoteWhereInput struct {
-	All     *bool                      `json:"all,omitempty"`
-	And     []*VersionedNoteWhereInput `json:"AND,omitempty"`
-	Or      []*VersionedNoteWhereInput `json:"OR,omitempty"`
-	Not     []*VersionedNoteWhereInput `json:"NOT,omitempty"`
-	ID      *UUIDFilter                `json:"id,omitempty"`
-	Body    *StringFilter              `json:"body,omitempty"`
-	Version *BigIntFilter              `json:"version,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*VersionedNoteWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*VersionedNoteWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*VersionedNoteWhereInput `json:"NOT,omitempty"`
+	// ID identifies the note.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Body contains the note’s text.
+	Body *StringFilter `json:"body,omitempty"`
+	// Version advances with edits and lets clients detect stale writes.
+	Version *BigIntFilter `json:"version,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type VersionedNoteWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type VisibilityAnalyticsFilter struct {
+	// Matches the supplied value exactly.
 	Equals *Visibility `json:"equals,omitempty"`
-	Not    *Visibility `json:"not,omitempty"`
-	IsNull *bool       `json:"isNull,omitempty"`
+	// Excludes the supplied value.
+	Not *Visibility `json:"not,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type VisibilityFilter struct {
-	Equals *Visibility  `json:"equals,omitempty"`
-	Not    *Visibility  `json:"not,omitempty"`
-	In     []Visibility `json:"in,omitempty"`
-	NotIn  []Visibility `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *Visibility `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *Visibility `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []Visibility `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []Visibility `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type VisibilityUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *Visibility `json:"set,omitempty"`
 }
 
 type CommentScalarField string
 
 const (
-	CommentScalarFieldID        CommentScalarField = "id"
-	CommentScalarFieldPostID    CommentScalarField = "postID"
-	CommentScalarFieldAuthorID  CommentScalarField = "authorID"
-	CommentScalarFieldParentID  CommentScalarField = "parentID"
-	CommentScalarFieldBody      CommentScalarField = "body"
+	// ID identifies the comment.
+	CommentScalarFieldID CommentScalarField = "id"
+	// PostID identifies the post under discussion.
+	CommentScalarFieldPostID CommentScalarField = "postID"
+	// AuthorID identifies the author of the comment.
+	CommentScalarFieldAuthorID CommentScalarField = "authorID"
+	// ParentID identifies the parent comment when this is a reply.
+	CommentScalarFieldParentID CommentScalarField = "parentID"
+	// Body contains the text of the comment.
+	CommentScalarFieldBody CommentScalarField = "body"
+	// CreatedAt records when the comment was written.
 	CommentScalarFieldCreatedAt CommentScalarField = "createdAt"
 )
 
@@ -1105,24 +1648,42 @@ func (e PostRelationGroupField) MarshalJSON() ([]byte, error) {
 type PostScalarField string
 
 const (
-	PostScalarFieldID         PostScalarField = "id"
-	PostScalarFieldAuthorID   PostScalarField = "authorID"
-	PostScalarFieldTitle      PostScalarField = "title"
-	PostScalarFieldBody       PostScalarField = "body"
-	PostScalarFieldPublished  PostScalarField = "published"
-	PostScalarFieldReactions  PostScalarField = "reactions"
-	PostScalarFieldPriority   PostScalarField = "priority"
-	PostScalarFieldViews      PostScalarField = "views"
-	PostScalarFieldMomentum   PostScalarField = "momentum"
-	PostScalarFieldRating     PostScalarField = "rating"
-	PostScalarFieldBudget     PostScalarField = "budget"
-	PostScalarFieldLiveDate   PostScalarField = "liveDate"
-	PostScalarFieldLiveTime   PostScalarField = "liveTime"
-	PostScalarFieldMetadata   PostScalarField = "metadata"
+	// ID identifies the post.
+	PostScalarFieldID PostScalarField = "id"
+	// AuthorID identifies the author.
+	PostScalarFieldAuthorID PostScalarField = "authorID"
+	// Title is the headline shown in the feed.
+	PostScalarFieldTitle PostScalarField = "title"
+	// Body contains the full post text.
+	PostScalarFieldBody PostScalarField = "body"
+	// Published reports whether the post has been published.
+	PostScalarFieldPublished PostScalarField = "published"
+	// Reactions counts reactions recorded for the post.
+	PostScalarFieldReactions PostScalarField = "reactions"
+	// Priority sets the post’s relative priority.
+	PostScalarFieldPriority PostScalarField = "priority"
+	// Views counts recorded views.
+	PostScalarFieldViews PostScalarField = "views"
+	// Momentum stores the post’s momentum score.
+	PostScalarFieldMomentum PostScalarField = "momentum"
+	// Rating stores the post’s rating score.
+	PostScalarFieldRating PostScalarField = "rating"
+	// Budget records the exact budget attached to the post.
+	PostScalarFieldBudget PostScalarField = "budget"
+	// LiveDate records the scheduled live date.
+	PostScalarFieldLiveDate PostScalarField = "liveDate"
+	// LiveTime records the scheduled live time.
+	PostScalarFieldLiveTime PostScalarField = "liveTime"
+	// Metadata contains additional post attributes, including language and pin state.
+	PostScalarFieldMetadata PostScalarField = "metadata"
+	// Visibility records the intended audience of the post.
 	PostScalarFieldVisibility PostScalarField = "visibility"
-	PostScalarFieldTopics     PostScalarField = "topics"
-	PostScalarFieldCreatedAt  PostScalarField = "createdAt"
-	PostScalarFieldUpdatedAt  PostScalarField = "updatedAt"
+	// Topics lists the topics assigned to the post.
+	PostScalarFieldTopics PostScalarField = "topics"
+	// CreatedAt records when the post was created.
+	PostScalarFieldCreatedAt PostScalarField = "createdAt"
+	// UpdatedAt records the last update.
+	PostScalarFieldUpdatedAt PostScalarField = "updatedAt"
 )
 
 var AllPostScalarField = []PostScalarField{
@@ -1192,7 +1753,9 @@ func (e PostScalarField) MarshalJSON() ([]byte, error) {
 type PostTagScalarField string
 
 const (
-	PostTagScalarFieldPostID  PostTagScalarField = "postID"
+	// PostID identifies the tagged post.
+	PostTagScalarFieldPostID PostTagScalarField = "postID"
+	// TagName is the name of the assigned tag.
 	PostTagScalarFieldTagName PostTagScalarField = "tagName"
 )
 
@@ -1244,10 +1807,13 @@ func (e PostTagScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Controls whether text comparisons consider letter case.
 type QueryMode string
 
 const (
-	QueryModeSensitive   QueryMode = "sensitive"
+	// Compare text with case sensitivity.
+	QueryModeSensitive QueryMode = "sensitive"
+	// Compare text without case sensitivity.
 	QueryModeInsensitive QueryMode = "insensitive"
 )
 
@@ -1299,10 +1865,13 @@ func (e QueryMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// The direction in which a field is sorted.
 type SortOrder string
 
 const (
-	SortOrderAsc  SortOrder = "asc"
+	// Sort from the lowest value to the highest.
+	SortOrderAsc SortOrder = "asc"
+	// Sort from the highest value to the lowest.
 	SortOrderDesc SortOrder = "desc"
 )
 
@@ -1357,7 +1926,9 @@ func (e SortOrder) MarshalJSON() ([]byte, error) {
 type TagScalarField string
 
 const (
-	TagScalarFieldID   TagScalarField = "id"
+	// ID identifies the tag.
+	TagScalarFieldID TagScalarField = "id"
+	// Name is the unique topic label.
 	TagScalarFieldName TagScalarField = "name"
 )
 
@@ -1412,9 +1983,13 @@ func (e TagScalarField) MarshalJSON() ([]byte, error) {
 type UserScalarField string
 
 const (
-	UserScalarFieldID        UserScalarField = "id"
-	UserScalarFieldHandle    UserScalarField = "handle"
-	UserScalarFieldEmail     UserScalarField = "email"
+	// ID identifies the user.
+	UserScalarFieldID UserScalarField = "id"
+	// Handle is the unique name shown in the feed.
+	UserScalarFieldHandle UserScalarField = "handle"
+	// Email is the email address associated with the account.
+	UserScalarFieldEmail UserScalarField = "email"
+	// CreatedAt records when the account was created.
 	UserScalarFieldCreatedAt UserScalarField = "createdAt"
 )
 
@@ -1471,8 +2046,11 @@ func (e UserScalarField) MarshalJSON() ([]byte, error) {
 type VersionedNoteScalarField string
 
 const (
-	VersionedNoteScalarFieldID      VersionedNoteScalarField = "id"
-	VersionedNoteScalarFieldBody    VersionedNoteScalarField = "body"
+	// ID identifies the note.
+	VersionedNoteScalarFieldID VersionedNoteScalarField = "id"
+	// Body contains the note’s text.
+	VersionedNoteScalarFieldBody VersionedNoteScalarField = "body"
+	// Version advances with edits and lets clients detect stale writes.
 	VersionedNoteScalarFieldVersion VersionedNoteScalarField = "version"
 )
 
@@ -1525,12 +2103,16 @@ func (e VersionedNoteScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Visibility classifies a post by its intended audience.
 type Visibility string
 
 const (
+	// VisibilityFollowers marks a post intended for the author’s followers.
 	VisibilityVisibilityFollowers Visibility = "VisibilityFollowers"
-	VisibilityVisibilityPrivate   Visibility = "VisibilityPrivate"
-	VisibilityVisibilityPublic    Visibility = "VisibilityPublic"
+	// VisibilityPrivate marks a post intended for personal use.
+	VisibilityVisibilityPrivate Visibility = "VisibilityPrivate"
+	// VisibilityPublic marks a post intended for a general audience.
+	VisibilityVisibilityPublic Visibility = "VisibilityPublic"
 )
 
 var AllVisibility = []Visibility{

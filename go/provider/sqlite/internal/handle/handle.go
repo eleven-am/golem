@@ -3,15 +3,20 @@ package handle
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/eleven-am/golem/go/golem"
+	eventprovider "github.com/eleven-am/golem/go/internal/event/provider"
 	"github.com/eleven-am/golem/go/internal/migration"
 	"github.com/eleven-am/golem/go/internal/observeexec"
+	"github.com/eleven-am/golem/go/internal/physical"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
+	queueprovider "github.com/eleven-am/golem/go/internal/queue/provider"
 	"github.com/eleven-am/golem/go/observe"
 	internalsqlite "github.com/eleven-am/golem/go/provider/sqlite/internal/engine"
 	"github.com/jmoiron/sqlx"
@@ -34,7 +39,10 @@ type sqliteSession struct {
 	maintenanceCancel    context.CancelFunc
 	maintenanceDone      chan struct{}
 	maintenanceObserver  atomic.Pointer[maintenanceObserver]
+	writerAdmission      writeAdmission
 }
+
+var _ providerhandle.MutationWriterAdmission = (*sqliteSession)(nil)
 
 type maintenanceObserver struct{ observer observe.Observer }
 
@@ -44,6 +52,36 @@ func sqliteState(database *Database) *sqliteSession {
 	}
 	state, _ := database.Backend().(*sqliteSession)
 	return state
+}
+
+// AcquireMutationWriter admits one supported outer runtime transaction.
+func (state *sqliteSession) AcquireMutationWriter(ctx context.Context) (func(), error) {
+	if err := providerhandle.RefuseMutationWriterReentry(ctx, state.database); err != nil {
+		return nil, err
+	}
+	return state.writerAdmission.acquire(ctx)
+}
+
+// ClassifyProviderFault classifies a SQLite session or admission failure.
+func (state *sqliteSession) ClassifyProviderFault(err error) providerfault.Kind {
+	if errors.Is(err, errSQLiteWriterAdmissionTimeout) {
+		return providerfault.Unavailable
+	}
+	return state.Provider.ClassifyProviderFault(err)
+}
+
+func (state *sqliteSession) QueueStoreAt(database *sqlx.DB, namespace physical.PhysicalName, unmanaged []physical.UnmanagedObject) (queueprovider.Store, error) {
+	if namespace != "main" {
+		return nil, fmt.Errorf("SQLite queue system namespace is not main")
+	}
+	return state.Provider.QueueStoreWithWriter(database, unmanaged, state.AcquireMutationWriter)
+}
+
+func (state *sqliteSession) EventCoordinatorAtAdmitting(database *sqlx.DB, namespace physical.PhysicalName, unmanaged []physical.UnmanagedObject) (eventprovider.Coordinator, error) {
+	if namespace != "main" {
+		return nil, fmt.Errorf("SQLite event system namespace is not main")
+	}
+	return state.Provider.EventCoordinatorWithWriter(database, unmanaged, state.AcquireMutationWriter)
 }
 
 func (state *sqliteSession) AttachMaintenanceObserver(observer observe.Observer) {
@@ -63,7 +101,7 @@ func (state *sqliteSession) Close() error {
 		<-state.maintenanceDone
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), sqliteStatisticsTimeout)
-	err := sqliteStatisticsRefresh(ctx, state.database)
+	err := state.refreshStatistics(ctx)
 	cancel()
 	return errors.Join(err, state.database.Close())
 }
@@ -130,7 +168,7 @@ func (state *sqliteSession) maintainSQLiteStatistics(interval time.Duration) {
 			case <-ticker.C:
 				started := time.Now()
 				ctx, stop := context.WithTimeout(lifetime, sqliteStatisticsTimeout)
-				err := sqliteStatisticsRefresh(ctx, state.database)
+				err := state.refreshStatistics(ctx)
 				stop()
 				if err == nil {
 					failures = 0
@@ -188,6 +226,15 @@ func SnapshotSQLite(ctx context.Context, database *Database, expected golem.Sche
 		return providerhandle.Failure(providerhandle.CodeMaintenance, "sqlite snapshot failed before publication")
 	}
 	return nil
+}
+
+func (state *sqliteSession) refreshStatistics(ctx context.Context) error {
+	release, err := state.AcquireMutationWriter(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return sqliteStatisticsRefresh(ctx, state.database)
 }
 
 func refreshSQLitePlannerStatistics(ctx context.Context, database *sqlx.DB) error {

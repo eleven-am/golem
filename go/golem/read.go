@@ -773,9 +773,11 @@ const (
 	readSelectionScalar readSelectionKind = iota + 1
 	readSelectionRelation
 	readSelectionRelationCount
+	readSelectionColumnGroup
 )
 
 type readSelectionNode struct {
+	columns    []FieldID
 	kind       readSelectionKind
 	field      FieldID
 	relation   RelationID
@@ -1175,12 +1177,21 @@ func omitOption[M any](fields []Column[M]) readOptionNode {
 }
 
 func projectionOption[M any](fields []Selection[M]) readOptionNode {
-	selection := make([]readSelectionNode, len(fields))
+	selection := make([]readSelectionNode, 0, len(fields))
 	var witness M
-	for index, field := range fields {
-		if field != nil {
-			selection[index] = field.readSelection(witness)
+	for _, field := range fields {
+		if field == nil {
+			selection = append(selection, readSelectionNode{})
+			continue
 		}
+		node := field.readSelection(witness)
+		if node.kind == readSelectionColumnGroup {
+			for _, column := range node.columns {
+				selection = append(selection, readSelectionNode{kind: readSelectionScalar, field: column})
+			}
+			continue
+		}
+		selection = append(selection, node)
 	}
 	return readOptionNode{kind: readOptionSelect, selection: selection}
 }

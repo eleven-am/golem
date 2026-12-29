@@ -83,44 +83,61 @@ func (in *interpreter) evalAnalytics(call *ast.CallExpr) {
 	}
 }
 
-func (in *interpreter) evalSubscriptionOptions(call *ast.CallExpr) *[]ir.FieldID {
-	var declared *[]ir.FieldID
+func (in *interpreter) evalSubscriptionOptions(call *ast.CallExpr) {
+	payloadNameDeclared := false
 	for _, expression := range call.Args {
 		option, ok := unparen(expression).(*ast.CallExpr)
-		if ok && in.callOperation(option) == "ScopeTemplate" {
+		if !ok {
+			in.errorAt("P7_SUBSCRIPTIONS_OPTION", "Subscriptions options must be direct constructor calls", expression)
+			continue
+		}
+		switch in.callOperation(option) {
+		case "ScopeTemplate":
 			in.evalScopeTemplate(option)
-			continue
-		}
-		if ok && in.callOperation(option) == "FactTemplate" {
+		case "FactTemplate":
 			in.evalFactTemplate(option)
-			continue
-		}
-		if !ok || in.callOperation(option) != "DeleteSnapshot" {
-			in.errorAt("P7_SUBSCRIPTIONS_OPTION", "Subscriptions accepts DeleteSnapshot, ScopeTemplate and FactTemplate options", expression)
-			continue
-		}
-		if declared != nil {
-			in.errorAt("P7_DELETE_SNAPSHOT_DUPLICATE", "DeleteSnapshot may be declared only once", option)
-			continue
-		}
-		values := make([]ir.FieldID, 0, len(option.Args))
-		seen := map[ir.FieldID]bool{}
-		for _, argument := range option.Args {
-			symbol, valid := in.resolveHandle(argument)
-			if !valid || symbol.Kind != "field" {
-				in.errorAt("P7_DELETE_SNAPSHOT_FIELD", "DeleteSnapshot accepts only scalar handles of this model", argument)
+		case "EventPayloadName":
+			if payloadNameDeclared {
+				in.errorAt("P7_EVENT_PAYLOAD_NAME_DUPLICATE", "EventPayloadName may be declared only once", option)
 				continue
 			}
-			if seen[symbol.FieldID] {
-				in.errorAt("P7_DELETE_SNAPSHOT_FIELD_DUPLICATE", "DeleteSnapshot repeats a field", argument)
+			payloadNameDeclared = true
+			if len(option.Args) != 1 {
+				in.errorAt("P7_EVENT_PAYLOAD_NAME", "EventPayloadName requires one constant string", option)
 				continue
 			}
-			seen[symbol.FieldID] = true
-			values = append(values, symbol.FieldID)
+			name, valid := in.constString(option.Args[0])
+			if !valid {
+				in.errorAt("P7_EVENT_PAYLOAD_NAME", "EventPayloadName requires a constant string", option.Args[0])
+				continue
+			}
+			in.graphql.EventPayloadName = &name
+			in.graphql.EventPayloadNameSpan = in.span(option.Args[0])
+		case "DeleteSnapshot":
+			if in.graphql.DeleteSnapshot != nil {
+				in.errorAt("P7_DELETE_SNAPSHOT_DUPLICATE", "DeleteSnapshot may be declared only once", option)
+				continue
+			}
+			values := make([]ir.FieldID, 0, len(option.Args))
+			seen := map[ir.FieldID]bool{}
+			for _, argument := range option.Args {
+				symbol, valid := in.resolveHandle(argument)
+				if !valid || symbol.Kind != "field" {
+					in.errorAt("P7_DELETE_SNAPSHOT_FIELD", "DeleteSnapshot accepts only scalar handles of this model", argument)
+					continue
+				}
+				if seen[symbol.FieldID] {
+					in.errorAt("P7_DELETE_SNAPSHOT_FIELD_DUPLICATE", "DeleteSnapshot repeats a field", argument)
+					continue
+				}
+				seen[symbol.FieldID] = true
+				values = append(values, symbol.FieldID)
+			}
+			in.graphql.DeleteSnapshot = &values
+		default:
+			in.errorAt("P7_SUBSCRIPTIONS_OPTION", "Subscriptions accepts DeleteSnapshot, EventPayloadName, ScopeTemplate and FactTemplate options", expression)
 		}
-		declared = &values
 	}
-	return declared
 }
 
 func (in *interpreter) relationDimension(expression ast.Expr) (ir.RelationDimensionContractIR, bool) {
@@ -213,6 +230,12 @@ func (in *interpreter) evalOption(expression ast.Expr, scope ir.ProviderScope) {
 			return
 		}
 		in.evalGraphQL(call)
+	case "Expose":
+		if scope != ir.ProviderScopePortable {
+			in.errorAt("P14_EXPOSE_PROVIDER_SCOPE", "Expose cannot be provider-scoped", call)
+			return
+		}
+		in.evalExpose(call)
 	case "Subscriptions":
 		if scope != ir.ProviderScopePortable {
 			in.errorAt("P7_SUBSCRIPTIONS_DECLARATION", "Subscriptions cannot be provider-scoped", call)
@@ -227,7 +250,7 @@ func (in *interpreter) evalOption(expression ast.Expr, scope ir.ProviderScope) {
 		}
 		enabled := true
 		in.graphql.Subscriptions = &enabled
-		in.graphql.DeleteSnapshot = in.evalSubscriptionOptions(call)
+		in.evalSubscriptionOptions(call)
 	case "Analytics":
 		if scope != ir.ProviderScopePortable {
 			in.errorAt("P6_ANALYTICS_PROVIDER_SCOPE", "Analytics cannot be provider-scoped", call)
@@ -549,18 +572,32 @@ func semanticField(model ir.ModelDeclIR, fieldID ir.FieldID) (ir.FieldIR, bool) 
 }
 
 func (in *interpreter) evalGraphQL(call *ast.CallExpr) {
+	if in.exposeDeclared {
+		in.errorAt("P14_EXPOSE_GRAPHQL_LEGACY", "GolemModel cannot combine Expose with GraphQL", call)
+		return
+	}
 	if in.graphqlDeclared {
 		in.errorAt("P5_GRAPHQL_MODEL_DUPLICATE", "GraphQL may be declared only once in GolemModel", call)
 		return
 	}
 	in.graphqlDeclared = true
+	patch := in.graphqlPatch(call)
+	in.evalGraphQLOptions(call.Args, patch)
+	in.graphql = patch
+}
+
+func (in *interpreter) graphqlPatch(call *ast.CallExpr) *graphqlcontract.ModelPatch {
 	patch := graphqlcontract.ModelPatch{ModelID: in.model.ID, Span: in.span(call)}
 	if in.graphql != nil {
-		patch.Subscriptions = in.graphql.Subscriptions
-		patch.DeleteSnapshot = in.graphql.DeleteSnapshot
+		patch = *in.graphql
+		patch.Span = in.span(call)
 	}
+	return &patch
+}
+
+func (in *interpreter) evalGraphQLOptions(options []ast.Expr, patch *graphqlcontract.ModelPatch) {
 	seen := map[string]bool{}
-	for _, expression := range call.Args {
+	for _, expression := range options {
 		option, ok := unparen(expression).(*ast.CallExpr)
 		if !ok {
 			in.errorAt("P5_GRAPHQL_OPTION", "GraphQL options must be direct constructor calls", expression)
@@ -662,7 +699,6 @@ func (in *interpreter) evalGraphQL(call *ast.CallExpr) {
 			in.errorAt("P5_GRAPHQL_OPTION", "call is not a recognized GraphQL option constructor", expression)
 		}
 	}
-	in.graphql = &patch
 }
 
 func graphqlOperation(name string) (ir.Operation, bool) {

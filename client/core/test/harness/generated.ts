@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { flattenDiagnosticMessageText, parseConfigFileTextToJson } from 'typescript'
 import { assertClientManifest, type ClientManifest } from '../../src/manifest.js'
 import type { Credentials } from '../../src/session.js'
 
@@ -10,16 +11,16 @@ export function generatedSocket(url: string, protocols: string | string[], crede
   return new Socket(url, { protocols, headers: { ...credentials.headers } })
 }
 
-// Read the actual owner-emitted JSON literal, never a copied client contract.
+// Read the owner-emitted manifest literal with its generated JSDoc.
 export function generatedManifest(): ClientManifest {
   const path = process.env.GOLEM_GENERATED_HTTP_MANIFEST
   if (path === undefined) throw new Error('generated client manifest path is required')
   const source = readFileSync(path, 'utf8')
-  const marker = 'export const golemClientManifest = '
-  const start = source.indexOf(marker)
-  const end = source.indexOf(' as const;', start)
-  if (start < 0 || end < 0) throw new Error('generated client manifest is missing')
-  const manifest = JSON.parse(source.slice(start + marker.length, end)) as ClientManifest
+  const literal = /^export const golemClientManifest = (\{[\s\S]*?^\}) as const;$/m.exec(source)?.[1]
+  if (literal === undefined) throw new Error('generated client manifest is missing')
+  const { config, error } = parseConfigFileTextToJson(path, literal)
+  if (error !== undefined) throw new Error(flattenDiagnosticMessageText(error.messageText, '\n'))
+  const manifest = config as ClientManifest
   assertClientManifest(manifest)
   return manifest
 }

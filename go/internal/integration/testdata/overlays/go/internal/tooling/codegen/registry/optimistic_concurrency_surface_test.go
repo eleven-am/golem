@@ -162,7 +162,20 @@ func TestNonVersionedRegistryEmissionBytesRemainFrozenAcrossConcurrencyBranch(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	digest := fmt.Sprintf("%x", sha256.Sum256(result.Source))
+	const waitForDelivery = `
+// WaitForEventDelivery waits for the outbox deliveries recorded before the call.
+func (app *App[P]) WaitForEventDelivery(ctx context.Context) error {
+	if app == nil || app.runtime == nil {
+		return events.Failure(events.CodeEventConfig)
+	}
+	return app.runtime.WaitForEventDelivery(ctx)
+}
+`
+	source := string(result.Source)
+	if strings.Count(source, waitForDelivery) != 1 {
+		t.Fatal("generated event delivery wait differs from the expected addition")
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Replace(source, waitForDelivery, "", 1))))
 	const want = "cdb59001ac0a1ba22e3b1a7116faafdb5fbd37274052ad026fdee7e4532736f2"
 	if digest != want {
 		t.Fatalf("non-versioned registry source digest=%s; want %s", digest, want)

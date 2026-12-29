@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlextension "github.com/eleven-am/golem/go/internal/graphql/extension"
 )
 
 type TxOperationDeclaration struct {
@@ -15,14 +16,27 @@ type TxOperationDeclaration struct {
 	Span      ir.SourceSpan
 }
 
-func interpretOperations(config Config, loaded loaded) ([]TxOperationDeclaration, []ir.Diagnostic) {
+type operationsResult struct {
+	tx           []TxOperationDeclaration
+	graphql      []graphqlextension.CustomOperationDeclaration
+	mcp          []MCPCustomOperation
+	mcpTypes     []ir.GraphQLTypeDefinitionIR
+	mcpTypeDocs  []ir.Description
+	mcpDocuments []MCPDocumentDeclaration
+	descriptions []ir.Description
+	diagnostics  []ir.Diagnostic
+}
+
+func interpretOperations(config Config, loaded loaded, documentation map[types.Object]documentedSource, definitions []ir.GraphQLTypeDefinitionIR) operationsResult {
+	var result operationsResult
 	packagePath := config.Compilation.Model.Schema.PackagePath
 	if packagePath == "" {
-		return nil, nil
+		return result
 	}
 	pkg := loaded.packages[packagePath]
 	if pkg == nil {
-		return nil, []ir.Diagnostic{ir.NewError("P11_OPERATION_PACKAGE", fmt.Sprintf("schema package %q was not loaded", packagePath), ir.SourceSpan{})}
+		result.diagnostics = []ir.Diagnostic{ir.NewError("P11_OPERATION_PACKAGE", fmt.Sprintf("schema package %q was not loaded", packagePath), ir.SourceSpan{})}
+		return result
 	}
 	var declarations []*ast.FuncDecl
 	for _, file := range pkg.Syntax {
@@ -34,15 +48,18 @@ func interpretOperations(config Config, loaded loaded) ([]TxOperationDeclaration
 		}
 	}
 	if len(declarations) == 0 {
-		return nil, nil
+		return result
 	}
 	vocab, diagnostics := buildVocabulary(pkg, config.GolemImportPath)
-	entry := &interpreter{config: config, pkg: pkg, vocab: vocab}
+	handles, handleDiagnostics := buildHandles(pkg, loaded.overlay.Manifest, packagePath)
+	diagnostics = append(diagnostics, handleDiagnostics...)
+	entry := &interpreter{config: config, pkg: pkg, vocab: vocab, handles: handles, documentation: documentation, scopeIndex: &scopeIndex{model: config.Compilation.Model, manifest: loaded.overlay.Manifest}}
 	if len(declarations) != 1 {
 		for _, declaration := range declarations {
 			entry.errorAt("P11_OPERATION_DEFINE_DUPLICATE", "schema package has multiple DefineOperations declarations", declaration)
 		}
-		return nil, append(diagnostics, entry.diagnostics...)
+		result.diagnostics = append(diagnostics, entry.diagnostics...)
+		return result
 	}
 	declaration := declarations[0]
 	function, _ := pkg.TypesInfo.Defs[declaration.Name].(*types.Func)
@@ -52,37 +69,60 @@ func interpretOperations(config Config, loaded loaded) ([]TxOperationDeclaration
 	}
 	if signature == nil || signature.Params().Len() != 1 || signature.Results().Len() != 0 || !isOperationsPointer(signature.Params().At(0).Type(), config.GolemImportPath) {
 		entry.errorAt("P11_OPERATION_DEFINE_SIGNATURE", "schema DefineOperations must have signature func(*golem.Operations)", declaration.Type)
-		return nil, append(diagnostics, entry.diagnostics...)
+		result.diagnostics = append(diagnostics, entry.diagnostics...)
+		return result
 	}
 	if declaration.Body == nil {
 		entry.errorAt("P11_OPERATION_DEFINE_BODY", "schema DefineOperations requires a direct declaration body", declaration)
-		return nil, append(diagnostics, entry.diagnostics...)
+		result.diagnostics = append(diagnostics, entry.diagnostics...)
+		return result
 	}
 	parameter := signature.Params().At(0)
+	result.mcpTypes = entry.collectGraphQLTypes(declaration, parameter, definitions, true)
+	result.mcpTypeDocs = entry.descriptions
+	entry.descriptions = nil
+	publicObjects := goObjectTypes(definitions)
 	names := map[string]bool{}
 	functions := map[*types.Func]bool{}
-	var result []TxOperationDeclaration
+	documents := map[[2]string]bool{}
 	for _, statement := range declaration.Body.List {
 		expressionStatement, ok := statement.(*ast.ExprStmt)
 		if !ok {
-			entry.errorAt("P11_OPERATION_DEFINE_STATEMENT", "schema DefineOperations permits only direct golem.TxOperation calls", statement)
+			entry.errorAt("P11_OPERATION_DEFINE_STATEMENT", "schema DefineOperations permits only direct golem operation declarations", statement)
 			continue
 		}
-		call, ok := unparen(expressionStatement.X).(*ast.CallExpr)
-		if !ok || entry.callOperation(call) != "TxOperation" {
-			entry.errorAt("P11_OPERATION_DEFINE_CALL", "schema DefineOperations accepts only direct golem.TxOperation calls", expressionStatement)
+		call, _ := unparen(expressionStatement.X).(*ast.CallExpr)
+		if call == nil {
+			entry.errorAt("P11_OPERATION_DEFINE_CALL", "schema DefineOperations accepts only direct golem operation declarations", expressionStatement)
 			continue
 		}
-		if operation, valid := entry.evalTxOperation(call, parameter, names, functions); valid {
-			result = append(result, operation)
+		switch entry.callOperation(call) {
+		case "TxOperation":
+			if operation, valid := entry.evalTxOperation(call, parameter, names, functions); valid {
+				result.tx = append(result.tx, operation)
+			}
+		case "Query":
+			entry.evalOperationTransports(call, parameter, ir.CustomOperationQuery, definitions, publicObjects, &result)
+		case "Mutation":
+			entry.evalOperationTransports(call, parameter, ir.CustomOperationMutation, definitions, publicObjects, &result)
+		case "Input", "Output":
+		case "MCPDocument":
+			if document, valid := entry.evalMCPDocument(call, parameter, documents); valid {
+				result.mcpDocuments = append(result.mcpDocuments, document)
+			}
+		default:
+			entry.errorAt("P11_OPERATION_DEFINE_CALL", "schema DefineOperations accepts only direct golem operation declarations", expressionStatement)
 		}
 	}
-	diagnostics = append(diagnostics, entry.diagnostics...)
+	entry.validateCustomMCPNames(result.mcp)
+	result.diagnostics = append(diagnostics, entry.diagnostics...)
 	if hasErrors(entry.diagnostics) {
-		return nil, diagnostics
+		return operationsResult{diagnostics: result.diagnostics}
 	}
-	sort.Slice(result, func(i, j int) bool { return result[i].Operation.Name < result[j].Operation.Name })
-	return result, diagnostics
+	sort.Slice(result.tx, func(i, j int) bool { return result.tx[i].Operation.Name < result.tx[j].Operation.Name })
+	sort.Slice(result.mcp, func(i, j int) bool { return result.mcp[i].Operation.ExtensionID < result.mcp[j].Operation.ExtensionID })
+	result.descriptions = entry.descriptions
+	return result
 }
 
 func (in *interpreter) evalTxOperation(call *ast.CallExpr, parameter *types.Var, names map[string]bool, functions map[*types.Func]bool) (TxOperationDeclaration, bool) {

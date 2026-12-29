@@ -10,187 +10,328 @@ import (
 	"strconv"
 )
 
+// Restricts results by comparison with an aggregate value.
 type BigIntAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type BigIntFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type BooleanAnalyticsFilter struct {
+	// Matches the supplied value exactly.
 	Equals *bool `json:"equals,omitempty"`
-	Not    *bool `json:"not,omitempty"`
+	// Excludes the supplied value.
+	Not *bool `json:"not,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type BooleanFilter struct {
-	Equals *bool  `json:"equals,omitempty"`
-	Not    *bool  `json:"not,omitempty"`
-	In     []bool `json:"in,omitempty"`
-	NotIn  []bool `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *bool `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *bool `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []bool `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []bool `json:"notIn,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type CategoryCreateInput struct {
-	ID     any                                `json:"id"`
-	Name   string                             `json:"name"`
+	// ID identifies the category.
+	ID any `json:"id"`
+	// Name is the label displayed for the category.
+	Name string `json:"name"`
+	// Parent is the enclosing category, if any.
 	Parent *CategoryParentCreateRelationInput `json:"parent,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type CategoryListRelationFilter struct {
-	Some  *CategoryWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *CategoryWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *CategoryWhereInput `json:"every,omitempty"`
-	None  *CategoryWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *CategoryWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type CategoryOrderByInput struct {
-	ID       *SortOrder `json:"id,omitempty"`
-	Name     *SortOrder `json:"name,omitempty"`
+	// ID identifies the category.
+	ID *SortOrder `json:"id,omitempty"`
+	// Name is the label displayed for the category.
+	Name *SortOrder `json:"name,omitempty"`
+	// ParentID identifies the enclosing category when present.
 	ParentID *SortOrder `json:"parentID,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CategoryParentCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *CategoryWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type CategoryRelationFilter struct {
-	Is    *CategoryWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *CategoryWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *CategoryWhereInput `json:"isNot,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type CategoryWhereInput struct {
-	All      *bool                       `json:"all,omitempty"`
-	And      []*CategoryWhereInput       `json:"AND,omitempty"`
-	Or       []*CategoryWhereInput       `json:"OR,omitempty"`
-	Not      []*CategoryWhereInput       `json:"NOT,omitempty"`
-	ID       *UUIDFilter                 `json:"id,omitempty"`
-	Name     *StringFilter               `json:"name,omitempty"`
-	ParentID *NullableUUIDFilter         `json:"parentID,omitempty"`
-	Parent   *CategoryRelationFilter     `json:"parent,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*CategoryWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*CategoryWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*CategoryWhereInput `json:"NOT,omitempty"`
+	// ID identifies the category.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Name is the label displayed for the category.
+	Name *StringFilter `json:"name,omitempty"`
+	// ParentID identifies the enclosing category when present.
+	ParentID *NullableUUIDFilter `json:"parentID,omitempty"`
+	// Parent is the enclosing category, if any.
+	Parent *CategoryRelationFilter `json:"parent,omitempty"`
+	// Children lists categories immediately below this category.
 	Children *CategoryListRelationFilter `json:"children,omitempty"`
-	Metrics  *MetricListRelationFilter   `json:"metrics,omitempty"`
+	// Metrics lists measurements filed directly in this category.
+	Metrics *MetricListRelationFilter `json:"metrics,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type CategoryWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type DateAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DateFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type DateTimeAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DateTimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type DecimalAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DecimalFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type FloatAnalyticsFilter struct {
+	// Matches the supplied value exactly.
 	Equals *float64 `json:"equals,omitempty"`
-	Not    *float64 `json:"not,omitempty"`
-	Lt     *float64 `json:"lt,omitempty"`
-	Lte    *float64 `json:"lte,omitempty"`
-	Gt     *float64 `json:"gt,omitempty"`
-	Gte    *float64 `json:"gte,omitempty"`
-	IsNull *bool    `json:"isNull,omitempty"`
-}
-
-type FloatFilter struct {
-	Equals *float64  `json:"equals,omitempty"`
-	Not    *float64  `json:"not,omitempty"`
-	In     []float64 `json:"in,omitempty"`
-	NotIn  []float64 `json:"notIn,omitempty"`
-	Lt     *float64  `json:"lt,omitempty"`
-	Lte    *float64  `json:"lte,omitempty"`
-	Gt     *float64  `json:"gt,omitempty"`
-	Gte    *float64  `json:"gte,omitempty"`
-}
-
-type IntAnalyticsFilter struct {
-	Equals *int  `json:"equals,omitempty"`
-	Not    *int  `json:"not,omitempty"`
-	Lt     *int  `json:"lt,omitempty"`
-	Lte    *int  `json:"lte,omitempty"`
-	Gt     *int  `json:"gt,omitempty"`
-	Gte    *int  `json:"gte,omitempty"`
+	// Excludes the supplied value.
+	Not *float64 `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *float64 `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *float64 `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *float64 `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *float64 `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
+type FloatFilter struct {
+	// Matches the supplied value exactly.
+	Equals *float64 `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *float64 `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []float64 `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []float64 `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *float64 `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *float64 `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *float64 `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *float64 `json:"gte,omitempty"`
+}
+
+// Restricts results by comparison with an aggregate value.
+type IntAnalyticsFilter struct {
+	// Matches the supplied value exactly.
+	Equals *int `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *int `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *int `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *int `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *int `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *int `json:"gte,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
+}
+
+// Restricts results by comparing a field value.
 type IntFilter struct {
-	Equals *int  `json:"equals,omitempty"`
-	Not    *int  `json:"not,omitempty"`
-	In     []int `json:"in,omitempty"`
-	NotIn  []int `json:"notIn,omitempty"`
-	Lt     *int  `json:"lt,omitempty"`
-	Lte    *int  `json:"lte,omitempty"`
-	Gt     *int  `json:"gt,omitempty"`
-	Gte    *int  `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *int `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *int `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []int `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []int `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *int `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *int `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *int `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *int `json:"gte,omitempty"`
 }
 
 type MetricAvgAggregateHavingInput struct {
@@ -204,18 +345,29 @@ type MetricAvgAggregateHavingInput struct {
 	Small          *FloatAnalyticsFilter   `json:"small,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type MetricAvgAggregateOrderByInput struct {
-	Amount         *SortOrder `json:"amount,omitempty"`
-	Big            *SortOrder `json:"big,omitempty"`
-	Double         *SortOrder `json:"double,omitempty"`
-	Float          *SortOrder `json:"float,omitempty"`
-	Integer        *SortOrder `json:"integer,omitempty"`
+	// Sets the ordering direction for this field.
+	Amount *SortOrder `json:"amount,omitempty"`
+	// Sets the ordering direction for this field.
+	Big *SortOrder `json:"big,omitempty"`
+	// Sets the ordering direction for this field.
+	Double *SortOrder `json:"double,omitempty"`
+	// Sets the ordering direction for this field.
+	Float *SortOrder `json:"float,omitempty"`
+	// Sets the ordering direction for this field.
+	Integer *SortOrder `json:"integer,omitempty"`
+	// Sets the ordering direction for this field.
 	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
-	OptionalBig    *SortOrder `json:"optionalBig,omitempty"`
-	Small          *SortOrder `json:"small,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
+	// Sets the ordering direction for this field.
+	Small *SortOrder `json:"small,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type MetricCategoryCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *CategoryWhereUniqueInput `json:"connect,omitempty"`
 }
 
@@ -243,52 +395,96 @@ type MetricCountAggregateHavingInput struct {
 	State           *BigIntAnalyticsFilter `json:"state,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type MetricCountAggregateOrderByInput struct {
-	Amount          *SortOrder `json:"amount,omitempty"`
-	Big             *SortOrder `json:"big,omitempty"`
-	CategoryID      *SortOrder `json:"categoryID,omitempty"`
-	Clock           *SortOrder `json:"clock,omitempty"`
-	Day             *SortOrder `json:"day,omitempty"`
-	Double          *SortOrder `json:"double,omitempty"`
-	Flag            *SortOrder `json:"flag,omitempty"`
-	Float           *SortOrder `json:"float,omitempty"`
-	ID              *SortOrder `json:"id,omitempty"`
-	Integer         *SortOrder `json:"integer,omitempty"`
-	Label           *SortOrder `json:"label,omitempty"`
-	OccurredAt      *SortOrder `json:"occurredAt,omitempty"`
-	OptionalAmount  *SortOrder `json:"optionalAmount,omitempty"`
-	OptionalBig     *SortOrder `json:"optionalBig,omitempty"`
-	OptionalClock   *SortOrder `json:"optionalClock,omitempty"`
-	OptionalDay     *SortOrder `json:"optionalDay,omitempty"`
+	// Sets the ordering direction for this field.
+	Amount *SortOrder `json:"amount,omitempty"`
+	// Sets the ordering direction for this field.
+	Big *SortOrder `json:"big,omitempty"`
+	// Sets the ordering direction for this field.
+	CategoryID *SortOrder `json:"categoryID,omitempty"`
+	// Sets the ordering direction for this field.
+	Clock *SortOrder `json:"clock,omitempty"`
+	// Sets the ordering direction for this field.
+	Day *SortOrder `json:"day,omitempty"`
+	// Sets the ordering direction for this field.
+	Double *SortOrder `json:"double,omitempty"`
+	// Sets the ordering direction for this field.
+	Flag *SortOrder `json:"flag,omitempty"`
+	// Sets the ordering direction for this field.
+	Float *SortOrder `json:"float,omitempty"`
+	// Sets the ordering direction for this field.
+	ID *SortOrder `json:"id,omitempty"`
+	// Sets the ordering direction for this field.
+	Integer *SortOrder `json:"integer,omitempty"`
+	// Sets the ordering direction for this field.
+	Label *SortOrder `json:"label,omitempty"`
+	// Sets the ordering direction for this field.
+	OccurredAt *SortOrder `json:"occurredAt,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalClock *SortOrder `json:"optionalClock,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalDay *SortOrder `json:"optionalDay,omitempty"`
+	// Sets the ordering direction for this field.
 	OptionalInstant *SortOrder `json:"optionalInstant,omitempty"`
-	OptionalLabel   *SortOrder `json:"optionalLabel,omitempty"`
-	Reference       *SortOrder `json:"reference,omitempty"`
-	Small           *SortOrder `json:"small,omitempty"`
-	State           *SortOrder `json:"state,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalLabel *SortOrder `json:"optionalLabel,omitempty"`
+	// Sets the ordering direction for this field.
+	Reference *SortOrder `json:"reference,omitempty"`
+	// Sets the ordering direction for this field.
+	Small *SortOrder `json:"small,omitempty"`
+	// Sets the ordering direction for this field.
+	State *SortOrder `json:"state,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type MetricCreateInput struct {
-	ID              any                                `json:"id"`
-	Flag            bool                               `json:"flag"`
-	Small           int                                `json:"small"`
-	Integer         int                                `json:"integer"`
-	Big             any                                `json:"big"`
-	Float           float64                            `json:"float"`
-	Double          float64                            `json:"double"`
-	Amount          any                                `json:"amount"`
-	Label           string                             `json:"label"`
-	Reference       any                                `json:"reference"`
-	Day             any                                `json:"day"`
-	Clock           any                                `json:"clock"`
-	OccurredAt      any                                `json:"occurredAt"`
-	State           Status                             `json:"state"`
-	OptionalBig     any                                `json:"optionalBig,omitempty"`
-	OptionalAmount  any                                `json:"optionalAmount,omitempty"`
-	OptionalLabel   *string                            `json:"optionalLabel,omitempty"`
-	OptionalDay     any                                `json:"optionalDay,omitempty"`
-	OptionalClock   any                                `json:"optionalClock,omitempty"`
-	OptionalInstant any                                `json:"optionalInstant,omitempty"`
-	Category        *MetricCategoryCreateRelationInput `json:"category,omitempty"`
+	// ID identifies the measurement record.
+	ID any `json:"id"`
+	// Flag records the Boolean classification of the measurement.
+	Flag bool `json:"flag"`
+	// Small is the signed sixteen-bit measurement value.
+	Small int `json:"small"`
+	// Integer is the signed thirty-two-bit measurement value.
+	Integer int `json:"integer"`
+	// Big is the signed sixty-four-bit measurement value.
+	Big any `json:"big"`
+	// Float is the single-precision measurement value.
+	Float float64 `json:"float"`
+	// Double is the double-precision measurement value.
+	Double float64 `json:"double"`
+	// Amount is an exact decimal measurement with four fractional places.
+	Amount any `json:"amount"`
+	// Label is the text used to identify a measurement group.
+	Label string `json:"label"`
+	// Reference is a UUID stored as a grouping dimension.
+	Reference any `json:"reference"`
+	// Day is the calendar date associated with the measurement.
+	Day any `json:"day"`
+	// Clock is the time of day associated with the measurement.
+	Clock any `json:"clock"`
+	// OccurredAt is the instant when the measurement was recorded.
+	OccurredAt any `json:"occurredAt"`
+	// State is the status used to classify the measurement.
+	State Status `json:"state"`
+	// OptionalBig is a nullable signed sixty-four-bit measurement.
+	OptionalBig any `json:"optionalBig,omitempty"`
+	// OptionalAmount is a nullable exact decimal measurement.
+	OptionalAmount any `json:"optionalAmount,omitempty"`
+	// OptionalLabel is an additional text label that may be absent.
+	OptionalLabel *string `json:"optionalLabel,omitempty"`
+	// OptionalDay is an additional calendar date that may be absent.
+	OptionalDay any `json:"optionalDay,omitempty"`
+	// OptionalClock is an additional time of day that may be absent.
+	OptionalClock any `json:"optionalClock,omitempty"`
+	// OptionalInstant is an additional timestamp that may be absent.
+	OptionalInstant any `json:"optionalInstant,omitempty"`
+	// Category is the optional category under which the measurement is filed.
+	Category *MetricCategoryCreateRelationInput `json:"category,omitempty"`
 }
 
 type MetricGroupHavingInput struct {
@@ -328,32 +524,56 @@ type MetricGroupKeyHavingInput struct {
 	State           *StatusAnalyticsFilter   `json:"state,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type MetricGroupKeyOrderByInput struct {
-	Amount          *SortOrder `json:"amount,omitempty"`
-	Big             *SortOrder `json:"big,omitempty"`
-	CategoryID      *SortOrder `json:"categoryID,omitempty"`
-	Clock           *SortOrder `json:"clock,omitempty"`
-	Day             *SortOrder `json:"day,omitempty"`
-	Double          *SortOrder `json:"double,omitempty"`
-	Flag            *SortOrder `json:"flag,omitempty"`
-	Float           *SortOrder `json:"float,omitempty"`
-	ID              *SortOrder `json:"id,omitempty"`
-	Integer         *SortOrder `json:"integer,omitempty"`
-	Label           *SortOrder `json:"label,omitempty"`
-	OccurredAt      *SortOrder `json:"occurredAt,omitempty"`
-	OptionalAmount  *SortOrder `json:"optionalAmount,omitempty"`
-	OptionalBig     *SortOrder `json:"optionalBig,omitempty"`
-	OptionalClock   *SortOrder `json:"optionalClock,omitempty"`
-	OptionalDay     *SortOrder `json:"optionalDay,omitempty"`
+	// Sets the ordering direction for this field.
+	Amount *SortOrder `json:"amount,omitempty"`
+	// Sets the ordering direction for this field.
+	Big *SortOrder `json:"big,omitempty"`
+	// Sets the ordering direction for this field.
+	CategoryID *SortOrder `json:"categoryID,omitempty"`
+	// Sets the ordering direction for this field.
+	Clock *SortOrder `json:"clock,omitempty"`
+	// Sets the ordering direction for this field.
+	Day *SortOrder `json:"day,omitempty"`
+	// Sets the ordering direction for this field.
+	Double *SortOrder `json:"double,omitempty"`
+	// Sets the ordering direction for this field.
+	Flag *SortOrder `json:"flag,omitempty"`
+	// Sets the ordering direction for this field.
+	Float *SortOrder `json:"float,omitempty"`
+	// Sets the ordering direction for this field.
+	ID *SortOrder `json:"id,omitempty"`
+	// Sets the ordering direction for this field.
+	Integer *SortOrder `json:"integer,omitempty"`
+	// Sets the ordering direction for this field.
+	Label *SortOrder `json:"label,omitempty"`
+	// Sets the ordering direction for this field.
+	OccurredAt *SortOrder `json:"occurredAt,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalClock *SortOrder `json:"optionalClock,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalDay *SortOrder `json:"optionalDay,omitempty"`
+	// Sets the ordering direction for this field.
 	OptionalInstant *SortOrder `json:"optionalInstant,omitempty"`
-	OptionalLabel   *SortOrder `json:"optionalLabel,omitempty"`
-	Reference       *SortOrder `json:"reference,omitempty"`
-	Small           *SortOrder `json:"small,omitempty"`
-	State           *SortOrder `json:"state,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalLabel *SortOrder `json:"optionalLabel,omitempty"`
+	// Sets the ordering direction for this field.
+	Reference *SortOrder `json:"reference,omitempty"`
+	// Sets the ordering direction for this field.
+	Small *SortOrder `json:"small,omitempty"`
+	// Sets the ordering direction for this field.
+	State *SortOrder `json:"state,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type MetricGroupOrderByInput struct {
-	Key         *MetricGroupKeyOrderByInput       `json:"key,omitempty"`
+	Key *MetricGroupKeyOrderByInput `json:"key,omitempty"`
+	// Sets the ordering direction for this field.
 	Count       *SortOrder                        `json:"count,omitempty"`
 	CountFields *MetricCountAggregateOrderByInput `json:"countFields,omitempty"`
 	Sum         *MetricSumAggregateOrderByInput   `json:"sum,omitempty"`
@@ -362,10 +582,14 @@ type MetricGroupOrderByInput struct {
 	Max         *MetricMaxAggregateOrderByInput   `json:"max,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type MetricListRelationFilter struct {
-	Some  *MetricWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *MetricWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *MetricWhereInput `json:"every,omitempty"`
-	None  *MetricWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *MetricWhereInput `json:"none,omitempty"`
 }
 
 type MetricMaxAggregateHavingInput struct {
@@ -387,23 +611,40 @@ type MetricMaxAggregateHavingInput struct {
 	Small           *IntAnalyticsFilter      `json:"small,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type MetricMaxAggregateOrderByInput struct {
-	Amount          *SortOrder `json:"amount,omitempty"`
-	Big             *SortOrder `json:"big,omitempty"`
-	Clock           *SortOrder `json:"clock,omitempty"`
-	Day             *SortOrder `json:"day,omitempty"`
-	Double          *SortOrder `json:"double,omitempty"`
-	Float           *SortOrder `json:"float,omitempty"`
-	Integer         *SortOrder `json:"integer,omitempty"`
-	Label           *SortOrder `json:"label,omitempty"`
-	OccurredAt      *SortOrder `json:"occurredAt,omitempty"`
-	OptionalAmount  *SortOrder `json:"optionalAmount,omitempty"`
-	OptionalBig     *SortOrder `json:"optionalBig,omitempty"`
-	OptionalClock   *SortOrder `json:"optionalClock,omitempty"`
-	OptionalDay     *SortOrder `json:"optionalDay,omitempty"`
+	// Sets the ordering direction for this field.
+	Amount *SortOrder `json:"amount,omitempty"`
+	// Sets the ordering direction for this field.
+	Big *SortOrder `json:"big,omitempty"`
+	// Sets the ordering direction for this field.
+	Clock *SortOrder `json:"clock,omitempty"`
+	// Sets the ordering direction for this field.
+	Day *SortOrder `json:"day,omitempty"`
+	// Sets the ordering direction for this field.
+	Double *SortOrder `json:"double,omitempty"`
+	// Sets the ordering direction for this field.
+	Float *SortOrder `json:"float,omitempty"`
+	// Sets the ordering direction for this field.
+	Integer *SortOrder `json:"integer,omitempty"`
+	// Sets the ordering direction for this field.
+	Label *SortOrder `json:"label,omitempty"`
+	// Sets the ordering direction for this field.
+	OccurredAt *SortOrder `json:"occurredAt,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalClock *SortOrder `json:"optionalClock,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalDay *SortOrder `json:"optionalDay,omitempty"`
+	// Sets the ordering direction for this field.
 	OptionalInstant *SortOrder `json:"optionalInstant,omitempty"`
-	OptionalLabel   *SortOrder `json:"optionalLabel,omitempty"`
-	Small           *SortOrder `json:"small,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalLabel *SortOrder `json:"optionalLabel,omitempty"`
+	// Sets the ordering direction for this field.
+	Small *SortOrder `json:"small,omitempty"`
 }
 
 type MetricMinAggregateHavingInput struct {
@@ -425,47 +666,86 @@ type MetricMinAggregateHavingInput struct {
 	Small           *IntAnalyticsFilter      `json:"small,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type MetricMinAggregateOrderByInput struct {
-	Amount          *SortOrder `json:"amount,omitempty"`
-	Big             *SortOrder `json:"big,omitempty"`
-	Clock           *SortOrder `json:"clock,omitempty"`
-	Day             *SortOrder `json:"day,omitempty"`
-	Double          *SortOrder `json:"double,omitempty"`
-	Float           *SortOrder `json:"float,omitempty"`
-	Integer         *SortOrder `json:"integer,omitempty"`
-	Label           *SortOrder `json:"label,omitempty"`
-	OccurredAt      *SortOrder `json:"occurredAt,omitempty"`
-	OptionalAmount  *SortOrder `json:"optionalAmount,omitempty"`
-	OptionalBig     *SortOrder `json:"optionalBig,omitempty"`
-	OptionalClock   *SortOrder `json:"optionalClock,omitempty"`
-	OptionalDay     *SortOrder `json:"optionalDay,omitempty"`
+	// Sets the ordering direction for this field.
+	Amount *SortOrder `json:"amount,omitempty"`
+	// Sets the ordering direction for this field.
+	Big *SortOrder `json:"big,omitempty"`
+	// Sets the ordering direction for this field.
+	Clock *SortOrder `json:"clock,omitempty"`
+	// Sets the ordering direction for this field.
+	Day *SortOrder `json:"day,omitempty"`
+	// Sets the ordering direction for this field.
+	Double *SortOrder `json:"double,omitempty"`
+	// Sets the ordering direction for this field.
+	Float *SortOrder `json:"float,omitempty"`
+	// Sets the ordering direction for this field.
+	Integer *SortOrder `json:"integer,omitempty"`
+	// Sets the ordering direction for this field.
+	Label *SortOrder `json:"label,omitempty"`
+	// Sets the ordering direction for this field.
+	OccurredAt *SortOrder `json:"occurredAt,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalClock *SortOrder `json:"optionalClock,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalDay *SortOrder `json:"optionalDay,omitempty"`
+	// Sets the ordering direction for this field.
 	OptionalInstant *SortOrder `json:"optionalInstant,omitempty"`
-	OptionalLabel   *SortOrder `json:"optionalLabel,omitempty"`
-	Small           *SortOrder `json:"small,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalLabel *SortOrder `json:"optionalLabel,omitempty"`
+	// Sets the ordering direction for this field.
+	Small *SortOrder `json:"small,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type MetricOrderByInput struct {
-	ID              *SortOrder `json:"id,omitempty"`
-	Flag            *SortOrder `json:"flag,omitempty"`
-	Small           *SortOrder `json:"small,omitempty"`
-	Integer         *SortOrder `json:"integer,omitempty"`
-	Big             *SortOrder `json:"big,omitempty"`
-	Float           *SortOrder `json:"float,omitempty"`
-	Double          *SortOrder `json:"double,omitempty"`
-	Amount          *SortOrder `json:"amount,omitempty"`
-	Label           *SortOrder `json:"label,omitempty"`
-	Reference       *SortOrder `json:"reference,omitempty"`
-	Day             *SortOrder `json:"day,omitempty"`
-	Clock           *SortOrder `json:"clock,omitempty"`
-	OccurredAt      *SortOrder `json:"occurredAt,omitempty"`
-	State           *SortOrder `json:"state,omitempty"`
-	OptionalBig     *SortOrder `json:"optionalBig,omitempty"`
-	OptionalAmount  *SortOrder `json:"optionalAmount,omitempty"`
-	OptionalLabel   *SortOrder `json:"optionalLabel,omitempty"`
-	OptionalDay     *SortOrder `json:"optionalDay,omitempty"`
-	OptionalClock   *SortOrder `json:"optionalClock,omitempty"`
+	// ID identifies the measurement record.
+	ID *SortOrder `json:"id,omitempty"`
+	// Flag records the Boolean classification of the measurement.
+	Flag *SortOrder `json:"flag,omitempty"`
+	// Small is the signed sixteen-bit measurement value.
+	Small *SortOrder `json:"small,omitempty"`
+	// Integer is the signed thirty-two-bit measurement value.
+	Integer *SortOrder `json:"integer,omitempty"`
+	// Big is the signed sixty-four-bit measurement value.
+	Big *SortOrder `json:"big,omitempty"`
+	// Float is the single-precision measurement value.
+	Float *SortOrder `json:"float,omitempty"`
+	// Double is the double-precision measurement value.
+	Double *SortOrder `json:"double,omitempty"`
+	// Amount is an exact decimal measurement with four fractional places.
+	Amount *SortOrder `json:"amount,omitempty"`
+	// Label is the text used to identify a measurement group.
+	Label *SortOrder `json:"label,omitempty"`
+	// Reference is a UUID stored as a grouping dimension.
+	Reference *SortOrder `json:"reference,omitempty"`
+	// Day is the calendar date associated with the measurement.
+	Day *SortOrder `json:"day,omitempty"`
+	// Clock is the time of day associated with the measurement.
+	Clock *SortOrder `json:"clock,omitempty"`
+	// OccurredAt is the instant when the measurement was recorded.
+	OccurredAt *SortOrder `json:"occurredAt,omitempty"`
+	// State is the status used to classify the measurement.
+	State *SortOrder `json:"state,omitempty"`
+	// OptionalBig is a nullable signed sixty-four-bit measurement.
+	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
+	// OptionalAmount is a nullable exact decimal measurement.
+	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
+	// OptionalLabel is an additional text label that may be absent.
+	OptionalLabel *SortOrder `json:"optionalLabel,omitempty"`
+	// OptionalDay is an additional calendar date that may be absent.
+	OptionalDay *SortOrder `json:"optionalDay,omitempty"`
+	// OptionalClock is an additional time of day that may be absent.
+	OptionalClock *SortOrder `json:"optionalClock,omitempty"`
+	// OptionalInstant is an additional timestamp that may be absent.
 	OptionalInstant *SortOrder `json:"optionalInstant,omitempty"`
-	CategoryID      *SortOrder `json:"categoryID,omitempty"`
+	// CategoryID identifies the filing category when one has been assigned.
+	CategoryID *SortOrder `json:"categoryID,omitempty"`
 }
 
 type MetricSumAggregateHavingInput struct {
@@ -479,215 +759,386 @@ type MetricSumAggregateHavingInput struct {
 	Small          *BigIntAnalyticsFilter  `json:"small,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type MetricSumAggregateOrderByInput struct {
-	Amount         *SortOrder `json:"amount,omitempty"`
-	Big            *SortOrder `json:"big,omitempty"`
-	Double         *SortOrder `json:"double,omitempty"`
-	Float          *SortOrder `json:"float,omitempty"`
-	Integer        *SortOrder `json:"integer,omitempty"`
+	// Sets the ordering direction for this field.
+	Amount *SortOrder `json:"amount,omitempty"`
+	// Sets the ordering direction for this field.
+	Big *SortOrder `json:"big,omitempty"`
+	// Sets the ordering direction for this field.
+	Double *SortOrder `json:"double,omitempty"`
+	// Sets the ordering direction for this field.
+	Float *SortOrder `json:"float,omitempty"`
+	// Sets the ordering direction for this field.
+	Integer *SortOrder `json:"integer,omitempty"`
+	// Sets the ordering direction for this field.
 	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
-	OptionalBig    *SortOrder `json:"optionalBig,omitempty"`
-	Small          *SortOrder `json:"small,omitempty"`
+	// Sets the ordering direction for this field.
+	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
+	// Sets the ordering direction for this field.
+	Small *SortOrder `json:"small,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type MetricWhereInput struct {
-	All             *bool                   `json:"all,omitempty"`
-	And             []*MetricWhereInput     `json:"AND,omitempty"`
-	Or              []*MetricWhereInput     `json:"OR,omitempty"`
-	Not             []*MetricWhereInput     `json:"NOT,omitempty"`
-	ID              *UUIDFilter             `json:"id,omitempty"`
-	Flag            *BooleanFilter          `json:"flag,omitempty"`
-	Small           *IntFilter              `json:"small,omitempty"`
-	Integer         *IntFilter              `json:"integer,omitempty"`
-	Big             *BigIntFilter           `json:"big,omitempty"`
-	Float           *FloatFilter            `json:"float,omitempty"`
-	Double          *FloatFilter            `json:"double,omitempty"`
-	Amount          *DecimalFilter          `json:"amount,omitempty"`
-	Label           *StringFilter           `json:"label,omitempty"`
-	Reference       *UUIDFilter             `json:"reference,omitempty"`
-	Day             *DateFilter             `json:"day,omitempty"`
-	Clock           *TimeFilter             `json:"clock,omitempty"`
-	OccurredAt      *DateTimeFilter         `json:"occurredAt,omitempty"`
-	State           *StatusFilter           `json:"state,omitempty"`
-	OptionalBig     *NullableBigIntFilter   `json:"optionalBig,omitempty"`
-	OptionalAmount  *NullableDecimalFilter  `json:"optionalAmount,omitempty"`
-	OptionalLabel   *NullableStringFilter   `json:"optionalLabel,omitempty"`
-	OptionalDay     *NullableDateFilter     `json:"optionalDay,omitempty"`
-	OptionalClock   *NullableTimeFilter     `json:"optionalClock,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*MetricWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*MetricWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*MetricWhereInput `json:"NOT,omitempty"`
+	// ID identifies the measurement record.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Flag records the Boolean classification of the measurement.
+	Flag *BooleanFilter `json:"flag,omitempty"`
+	// Small is the signed sixteen-bit measurement value.
+	Small *IntFilter `json:"small,omitempty"`
+	// Integer is the signed thirty-two-bit measurement value.
+	Integer *IntFilter `json:"integer,omitempty"`
+	// Big is the signed sixty-four-bit measurement value.
+	Big *BigIntFilter `json:"big,omitempty"`
+	// Float is the single-precision measurement value.
+	Float *FloatFilter `json:"float,omitempty"`
+	// Double is the double-precision measurement value.
+	Double *FloatFilter `json:"double,omitempty"`
+	// Amount is an exact decimal measurement with four fractional places.
+	Amount *DecimalFilter `json:"amount,omitempty"`
+	// Label is the text used to identify a measurement group.
+	Label *StringFilter `json:"label,omitempty"`
+	// Reference is a UUID stored as a grouping dimension.
+	Reference *UUIDFilter `json:"reference,omitempty"`
+	// Day is the calendar date associated with the measurement.
+	Day *DateFilter `json:"day,omitempty"`
+	// Clock is the time of day associated with the measurement.
+	Clock *TimeFilter `json:"clock,omitempty"`
+	// OccurredAt is the instant when the measurement was recorded.
+	OccurredAt *DateTimeFilter `json:"occurredAt,omitempty"`
+	// State is the status used to classify the measurement.
+	State *StatusFilter `json:"state,omitempty"`
+	// OptionalBig is a nullable signed sixty-four-bit measurement.
+	OptionalBig *NullableBigIntFilter `json:"optionalBig,omitempty"`
+	// OptionalAmount is a nullable exact decimal measurement.
+	OptionalAmount *NullableDecimalFilter `json:"optionalAmount,omitempty"`
+	// OptionalLabel is an additional text label that may be absent.
+	OptionalLabel *NullableStringFilter `json:"optionalLabel,omitempty"`
+	// OptionalDay is an additional calendar date that may be absent.
+	OptionalDay *NullableDateFilter `json:"optionalDay,omitempty"`
+	// OptionalClock is an additional time of day that may be absent.
+	OptionalClock *NullableTimeFilter `json:"optionalClock,omitempty"`
+	// OptionalInstant is an additional timestamp that may be absent.
 	OptionalInstant *NullableDateTimeFilter `json:"optionalInstant,omitempty"`
-	CategoryID      *NullableUUIDFilter     `json:"categoryID,omitempty"`
-	Category        *CategoryRelationFilter `json:"category,omitempty"`
+	// CategoryID identifies the filing category when one has been assigned.
+	CategoryID *NullableUUIDFilter `json:"categoryID,omitempty"`
+	// Category is the optional category under which the measurement is filed.
+	Category *CategoryRelationFilter `json:"category,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type MetricWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableBigIntFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableDateFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableDateTimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableDecimalFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableStringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
-	IsNull     *bool      `json:"isNull,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableTimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableUUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type StatusAnalyticsFilter struct {
+	// Matches the supplied value exactly.
 	Equals *Status `json:"equals,omitempty"`
-	Not    *Status `json:"not,omitempty"`
-	IsNull *bool   `json:"isNull,omitempty"`
+	// Excludes the supplied value.
+	Not *Status `json:"not,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type StatusFilter struct {
-	Equals *Status  `json:"equals,omitempty"`
-	Not    *Status  `json:"not,omitempty"`
-	In     []Status `json:"in,omitempty"`
-	NotIn  []Status `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *Status `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *Status `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []Status `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []Status `json:"notIn,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type StringAnalyticsFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
-	IsNull     *bool      `json:"isNull,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type StringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type TimeAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type TimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type UUIDAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type UUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
 }
 
 type CategoryScalarField string
 
 const (
-	CategoryScalarFieldID       CategoryScalarField = "id"
-	CategoryScalarFieldName     CategoryScalarField = "name"
+	// ID identifies the category.
+	CategoryScalarFieldID CategoryScalarField = "id"
+	// Name is the label displayed for the category.
+	CategoryScalarFieldName CategoryScalarField = "name"
+	// ParentID identifies the enclosing category when present.
 	CategoryScalarFieldParentID CategoryScalarField = "parentID"
 )
 
@@ -836,27 +1287,48 @@ func (e MetricGroupField) MarshalJSON() ([]byte, error) {
 type MetricScalarField string
 
 const (
-	MetricScalarFieldID              MetricScalarField = "id"
-	MetricScalarFieldFlag            MetricScalarField = "flag"
-	MetricScalarFieldSmall           MetricScalarField = "small"
-	MetricScalarFieldInteger         MetricScalarField = "integer"
-	MetricScalarFieldBig             MetricScalarField = "big"
-	MetricScalarFieldFloat           MetricScalarField = "float"
-	MetricScalarFieldDouble          MetricScalarField = "double"
-	MetricScalarFieldAmount          MetricScalarField = "amount"
-	MetricScalarFieldLabel           MetricScalarField = "label"
-	MetricScalarFieldReference       MetricScalarField = "reference"
-	MetricScalarFieldDay             MetricScalarField = "day"
-	MetricScalarFieldClock           MetricScalarField = "clock"
-	MetricScalarFieldOccurredAt      MetricScalarField = "occurredAt"
-	MetricScalarFieldState           MetricScalarField = "state"
-	MetricScalarFieldOptionalBig     MetricScalarField = "optionalBig"
-	MetricScalarFieldOptionalAmount  MetricScalarField = "optionalAmount"
-	MetricScalarFieldOptionalLabel   MetricScalarField = "optionalLabel"
-	MetricScalarFieldOptionalDay     MetricScalarField = "optionalDay"
-	MetricScalarFieldOptionalClock   MetricScalarField = "optionalClock"
+	// ID identifies the measurement record.
+	MetricScalarFieldID MetricScalarField = "id"
+	// Flag records the Boolean classification of the measurement.
+	MetricScalarFieldFlag MetricScalarField = "flag"
+	// Small is the signed sixteen-bit measurement value.
+	MetricScalarFieldSmall MetricScalarField = "small"
+	// Integer is the signed thirty-two-bit measurement value.
+	MetricScalarFieldInteger MetricScalarField = "integer"
+	// Big is the signed sixty-four-bit measurement value.
+	MetricScalarFieldBig MetricScalarField = "big"
+	// Float is the single-precision measurement value.
+	MetricScalarFieldFloat MetricScalarField = "float"
+	// Double is the double-precision measurement value.
+	MetricScalarFieldDouble MetricScalarField = "double"
+	// Amount is an exact decimal measurement with four fractional places.
+	MetricScalarFieldAmount MetricScalarField = "amount"
+	// Label is the text used to identify a measurement group.
+	MetricScalarFieldLabel MetricScalarField = "label"
+	// Reference is a UUID stored as a grouping dimension.
+	MetricScalarFieldReference MetricScalarField = "reference"
+	// Day is the calendar date associated with the measurement.
+	MetricScalarFieldDay MetricScalarField = "day"
+	// Clock is the time of day associated with the measurement.
+	MetricScalarFieldClock MetricScalarField = "clock"
+	// OccurredAt is the instant when the measurement was recorded.
+	MetricScalarFieldOccurredAt MetricScalarField = "occurredAt"
+	// State is the status used to classify the measurement.
+	MetricScalarFieldState MetricScalarField = "state"
+	// OptionalBig is a nullable signed sixty-four-bit measurement.
+	MetricScalarFieldOptionalBig MetricScalarField = "optionalBig"
+	// OptionalAmount is a nullable exact decimal measurement.
+	MetricScalarFieldOptionalAmount MetricScalarField = "optionalAmount"
+	// OptionalLabel is an additional text label that may be absent.
+	MetricScalarFieldOptionalLabel MetricScalarField = "optionalLabel"
+	// OptionalDay is an additional calendar date that may be absent.
+	MetricScalarFieldOptionalDay MetricScalarField = "optionalDay"
+	// OptionalClock is an additional time of day that may be absent.
+	MetricScalarFieldOptionalClock MetricScalarField = "optionalClock"
+	// OptionalInstant is an additional timestamp that may be absent.
 	MetricScalarFieldOptionalInstant MetricScalarField = "optionalInstant"
-	MetricScalarFieldCategoryID      MetricScalarField = "categoryID"
+	// CategoryID identifies the filing category when one has been assigned.
+	MetricScalarFieldCategoryID MetricScalarField = "categoryID"
 )
 
 var AllMetricScalarField = []MetricScalarField{
@@ -926,10 +1398,13 @@ func (e MetricScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Controls whether text comparisons consider letter case.
 type QueryMode string
 
 const (
-	QueryModeSensitive   QueryMode = "sensitive"
+	// Compare text with case sensitivity.
+	QueryModeSensitive QueryMode = "sensitive"
+	// Compare text without case sensitivity.
 	QueryModeInsensitive QueryMode = "insensitive"
 )
 
@@ -981,10 +1456,13 @@ func (e QueryMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// The direction in which a field is sorted.
 type SortOrder string
 
 const (
-	SortOrderAsc  SortOrder = "asc"
+	// Sort from the lowest value to the highest.
+	SortOrderAsc SortOrder = "asc"
+	// Sort from the highest value to the lowest.
 	SortOrderDesc SortOrder = "desc"
 )
 
@@ -1036,10 +1514,13 @@ func (e SortOrder) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Status is the two-valued classification used to filter and group measurements.
 type Status string
 
 const (
+	// StatusAlpha classifies a measurement in the alpha group.
 	StatusStatusAlpha Status = "StatusAlpha"
+	// StatusOmega classifies a measurement in the omega group.
 	StatusStatusOmega Status = "StatusOmega"
 )
 

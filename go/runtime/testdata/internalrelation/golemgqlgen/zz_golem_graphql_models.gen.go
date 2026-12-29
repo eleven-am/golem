@@ -10,94 +10,154 @@ import (
 	"strconv"
 )
 
+// Supplies client-owned values for a new record.
 type ChildCreateInput struct {
-	ID       any `json:"id"`
+	// ID uniquely identifies this child.
+	ID any `json:"id"`
+	// ParentID identifies the associated parent record.
 	ParentID any `json:"parentID"`
 }
 
+// Restricts records based on which related records match a predicate.
 type ChildListRelationFilter struct {
-	Some  *ChildWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *ChildWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *ChildWhereInput `json:"every,omitempty"`
-	None  *ChildWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *ChildWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type ChildOrderByInput struct {
-	ID       *SortOrder `json:"id,omitempty"`
+	// ID uniquely identifies this child.
+	ID *SortOrder `json:"id,omitempty"`
+	// ParentID identifies the associated parent record.
 	ParentID *SortOrder `json:"parentID,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type ChildUpdateInput struct {
-	ID       *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// ID uniquely identifies this child.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// ParentID identifies the associated parent record.
 	ParentID *UUIDUpdateOperationsInput `json:"parentID,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type ChildWhereInput struct {
-	All      *bool              `json:"all,omitempty"`
-	And      []*ChildWhereInput `json:"AND,omitempty"`
-	Or       []*ChildWhereInput `json:"OR,omitempty"`
-	Not      []*ChildWhereInput `json:"NOT,omitempty"`
-	ID       *UUIDFilter        `json:"id,omitempty"`
-	ParentID *UUIDFilter        `json:"parentID,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*ChildWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*ChildWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*ChildWhereInput `json:"NOT,omitempty"`
+	// ID uniquely identifies this child.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// ParentID identifies the associated parent record.
+	ParentID *UUIDFilter `json:"parentID,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type ChildWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type ParentCreateInput struct {
-	ID   any    `json:"id"`
+	// ID identifies the parent referenced by its children.
+	ID any `json:"id"`
+	// Name stores the parent label used to distinguish parent records.
 	Name string `json:"name"`
 }
 
+// Specifies fields and directions for ordering results.
 type ParentOrderByInput struct {
-	ID   *SortOrder `json:"id,omitempty"`
+	// ID identifies the parent referenced by its children.
+	ID *SortOrder `json:"id,omitempty"`
+	// Name stores the parent label used to distinguish parent records.
 	Name *SortOrder `json:"name,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type ParentWhereInput struct {
-	All      *bool                    `json:"all,omitempty"`
-	And      []*ParentWhereInput      `json:"AND,omitempty"`
-	Or       []*ParentWhereInput      `json:"OR,omitempty"`
-	Not      []*ParentWhereInput      `json:"NOT,omitempty"`
-	ID       *UUIDFilter              `json:"id,omitempty"`
-	Name     *StringFilter            `json:"name,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*ParentWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*ParentWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*ParentWhereInput `json:"NOT,omitempty"`
+	// ID identifies the parent referenced by its children.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Name stores the parent label used to distinguish parent records.
+	Name *StringFilter `json:"name,omitempty"`
+	// Children are the records whose parent identifier matches this parent.
 	Children *ChildListRelationFilter `json:"children,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type ParentWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type StringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type UUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type UUIDUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
 type ChildScalarField string
 
 const (
-	ChildScalarFieldID       ChildScalarField = "id"
+	// ID uniquely identifies this child.
+	ChildScalarFieldID ChildScalarField = "id"
+	// ParentID identifies the associated parent record.
 	ChildScalarFieldParentID ChildScalarField = "parentID"
 )
 
@@ -211,7 +271,9 @@ func (e GolemEventType) MarshalJSON() ([]byte, error) {
 type ParentScalarField string
 
 const (
-	ParentScalarFieldID   ParentScalarField = "id"
+	// ID identifies the parent referenced by its children.
+	ParentScalarFieldID ParentScalarField = "id"
+	// Name stores the parent label used to distinguish parent records.
 	ParentScalarFieldName ParentScalarField = "name"
 )
 
@@ -263,10 +325,13 @@ func (e ParentScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Controls whether text comparisons consider letter case.
 type QueryMode string
 
 const (
-	QueryModeSensitive   QueryMode = "sensitive"
+	// Compare text with case sensitivity.
+	QueryModeSensitive QueryMode = "sensitive"
+	// Compare text without case sensitivity.
 	QueryModeInsensitive QueryMode = "insensitive"
 )
 
@@ -318,10 +383,13 @@ func (e QueryMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// The direction in which a field is sorted.
 type SortOrder string
 
 const (
-	SortOrderAsc  SortOrder = "asc"
+	// Sort from the lowest value to the highest.
+	SortOrderAsc SortOrder = "asc"
+	// Sort from the highest value to the lowest.
 	SortOrderDesc SortOrder = "desc"
 )
 

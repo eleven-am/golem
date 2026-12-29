@@ -10,28 +10,46 @@ import (
 	"strconv"
 )
 
+// Restricts results by comparison with an aggregate value.
 type BigIntAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentAuthorCreateRelationInput struct {
-	Create          *UserCreateWithoutCommentsInput          `json:"create,omitempty"`
-	Connect         *UserWhereUniqueInput                    `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *UserCreateWithoutCommentsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *UserConnectOrCreateWithoutCommentsInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentAuthorUpdateRelationInput struct {
-	Create          *UserCreateWithoutCommentsInput          `json:"create,omitempty"`
-	Connect         *UserWhereUniqueInput                    `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *UserCreateWithoutCommentsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *UserConnectOrCreateWithoutCommentsInput `json:"connectOrCreate,omitempty"`
-	Update          *UserUpdateWithoutCommentsInput          `json:"update,omitempty"`
-	Upsert          *UserUpsertWithoutCommentsInput          `json:"upsert,omitempty"`
+	// Changes fields on selected related records.
+	Update *UserUpdateWithoutCommentsInput `json:"update,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert *UserUpsertWithoutCommentsInput `json:"upsert,omitempty"`
 }
 
 type CommentConnectOrCreateWithoutAuthorInput struct {
@@ -54,12 +72,19 @@ type CommentConnectOrCreateWithoutReplyToInput struct {
 	Create *CommentCreateWithoutReplyToInput `json:"create"`
 }
 
+// Supplies client-owned values for a new record.
 type CommentCreateInput struct {
-	ID      any                                `json:"id"`
-	Body    string                             `json:"body"`
-	Post    *CommentPostCreateRelationInput    `json:"post"`
-	Author  *CommentAuthorCreateRelationInput  `json:"author"`
+	// ID identifies the discussion message.
+	ID any `json:"id"`
+	// Body contains the text of the comment.
+	Body string `json:"body"`
+	// Post is the feed entry under discussion.
+	Post *CommentPostCreateRelationInput `json:"post"`
+	// Author is the profile that wrote the comment.
+	Author *CommentAuthorCreateRelationInput `json:"author"`
+	// ReplyTo links to the parent comment when this message is a reply.
 	ReplyTo *CommentReplyToCreateRelationInput `json:"replyTo,omitempty"`
+	// Replies lists messages that directly answer this comment.
 	Replies *CommentRepliesCreateRelationInput `json:"replies,omitempty"`
 }
 
@@ -95,91 +120,156 @@ type CommentCreateWithoutReplyToInput struct {
 	Replies *CommentRepliesCreateRelationInput `json:"replies,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type CommentListRelationFilter struct {
-	Some  *CommentWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *CommentWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *CommentWhereInput `json:"every,omitempty"`
-	None  *CommentWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *CommentWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type CommentOrderByInput struct {
-	ID       *SortOrder `json:"id,omitempty"`
-	PostID   *SortOrder `json:"postID,omitempty"`
+	// ID identifies the discussion message.
+	ID *SortOrder `json:"id,omitempty"`
+	// PostID identifies the post under discussion.
+	PostID *SortOrder `json:"postID,omitempty"`
+	// AuthorID identifies the user who wrote the comment.
 	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// ParentID identifies the comment being answered, if this is a reply.
 	ParentID *SortOrder `json:"parentID,omitempty"`
-	Body     *SortOrder `json:"body,omitempty"`
+	// Body contains the text of the comment.
+	Body *SortOrder `json:"body,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentPostCreateRelationInput struct {
-	Create          *PostCreateWithoutCommentsInput          `json:"create,omitempty"`
-	Connect         *PostWhereUniqueInput                    `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *PostCreateWithoutCommentsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *PostConnectOrCreateWithoutCommentsInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentPostUpdateRelationInput struct {
-	Create          *PostCreateWithoutCommentsInput          `json:"create,omitempty"`
-	Connect         *PostWhereUniqueInput                    `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *PostCreateWithoutCommentsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *PostConnectOrCreateWithoutCommentsInput `json:"connectOrCreate,omitempty"`
-	Update          *PostUpdateWithoutCommentsInput          `json:"update,omitempty"`
-	Upsert          *PostUpsertWithoutCommentsInput          `json:"upsert,omitempty"`
+	// Changes fields on selected related records.
+	Update *PostUpdateWithoutCommentsInput `json:"update,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert *PostUpsertWithoutCommentsInput `json:"upsert,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type CommentRelationFilter struct {
-	Is    *CommentWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *CommentWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *CommentWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentRepliesCreateRelationInput struct {
-	Create          []*CommentCreateWithoutReplyToInput          `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutReplyToInput          `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                   `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutReplyToInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutReplyToInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*CommentConnectOrCreateWithoutReplyToInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentRepliesUpdateRelationInput struct {
-	Create          []*CommentCreateWithoutReplyToInput              `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutReplyToInput              `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                       `json:"connect,omitempty"`
-	Disconnect      []*CommentWhereUniqueInput                       `json:"disconnect,omitempty"`
-	Set             []*CommentWhereUniqueInput                       `json:"set,omitempty"`
-	Delete          []*CommentWhereUniqueInput                       `json:"delete,omitempty"`
-	DeleteMany      []*CommentWhereInput                             `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*CommentConnectOrCreateWithoutReplyToInput     `json:"connectOrCreate,omitempty"`
-	Update          []*CommentUpdateWithWhereWithoutReplyToInput     `json:"update,omitempty"`
-	UpdateMany      []*CommentUpdateManyWithWhereWithoutReplyToInput `json:"updateMany,omitempty"`
-	Upsert          []*CommentUpsertWithWhereWithoutReplyToInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutReplyToInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutReplyToInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*CommentWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*CommentWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*CommentWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*CommentWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*CommentConnectOrCreateWithoutReplyToInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*CommentUpdateWithWhereWithoutReplyToInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*CommentUpdateManyWithWhereWithoutReplyToInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*CommentUpsertWithWhereWithoutReplyToInput `json:"upsert,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentReplyToCreateRelationInput struct {
-	Create          *CommentCreateWithoutRepliesInput          `json:"create,omitempty"`
-	Connect         *CommentWhereUniqueInput                   `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *CommentCreateWithoutRepliesInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *CommentConnectOrCreateWithoutRepliesInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentReplyToUpdateRelationInput struct {
-	Create          *CommentCreateWithoutRepliesInput          `json:"create,omitempty"`
-	Connect         *CommentWhereUniqueInput                   `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *CommentCreateWithoutRepliesInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *CommentConnectOrCreateWithoutRepliesInput `json:"connectOrCreate,omitempty"`
-	Update          *CommentUpdateWithoutRepliesInput          `json:"update,omitempty"`
-	Upsert          *CommentUpsertWithoutRepliesInput          `json:"upsert,omitempty"`
-	Disconnect      *bool                                      `json:"disconnect,omitempty"`
-	Delete          *bool                                      `json:"delete,omitempty"`
+	// Changes fields on selected related records.
+	Update *CommentUpdateWithoutRepliesInput `json:"update,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert *CommentUpsertWithoutRepliesInput `json:"upsert,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect *bool `json:"disconnect,omitempty"`
+	// Deletes selected related records.
+	Delete *bool `json:"delete,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type CommentUpdateInput struct {
-	ID      *UUIDUpdateOperationsInput         `json:"id,omitempty"`
-	Body    *StringUpdateOperationsInput       `json:"body,omitempty"`
-	Post    *CommentPostUpdateRelationInput    `json:"post,omitempty"`
-	Author  *CommentAuthorUpdateRelationInput  `json:"author,omitempty"`
+	// ID identifies the discussion message.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
+	// Post is the feed entry under discussion.
+	Post *CommentPostUpdateRelationInput `json:"post,omitempty"`
+	// Author is the profile that wrote the comment.
+	Author *CommentAuthorUpdateRelationInput `json:"author,omitempty"`
+	// ReplyTo links to the parent comment when this message is a reply.
 	ReplyTo *CommentReplyToUpdateRelationInput `json:"replyTo,omitempty"`
+	// Replies lists messages that directly answer this comment.
 	Replies *CommentRepliesUpdateRelationInput `json:"replies,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type CommentUpdateManyInput struct {
-	ID       *UUIDUpdateOperationsInput         `json:"id,omitempty"`
-	PostID   *UUIDUpdateOperationsInput         `json:"postID,omitempty"`
-	AuthorID *UUIDUpdateOperationsInput         `json:"authorID,omitempty"`
+	// ID identifies the discussion message.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// PostID identifies the post under discussion.
+	PostID *UUIDUpdateOperationsInput `json:"postID,omitempty"`
+	// AuthorID identifies the user who wrote the comment.
+	AuthorID *UUIDUpdateOperationsInput `json:"authorID,omitempty"`
+	// ParentID identifies the comment being answered, if this is a reply.
 	ParentID *NullableUUIDUpdateOperationsInput `json:"parentID,omitempty"`
-	Body     *StringUpdateOperationsInput       `json:"body,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
 }
 
 type CommentUpdateManyWithWhereWithoutAuthorInput struct {
@@ -267,23 +357,39 @@ type CommentUpsertWithoutRepliesInput struct {
 	Update *CommentUpdateWithoutRepliesInput `json:"update"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type CommentWhereInput struct {
-	All      *bool                      `json:"all,omitempty"`
-	And      []*CommentWhereInput       `json:"AND,omitempty"`
-	Or       []*CommentWhereInput       `json:"OR,omitempty"`
-	Not      []*CommentWhereInput       `json:"NOT,omitempty"`
-	ID       *UUIDFilter                `json:"id,omitempty"`
-	PostID   *UUIDFilter                `json:"postID,omitempty"`
-	AuthorID *UUIDFilter                `json:"authorID,omitempty"`
-	ParentID *NullableUUIDFilter        `json:"parentID,omitempty"`
-	Body     *StringFilter              `json:"body,omitempty"`
-	Post     *PostRelationFilter        `json:"post,omitempty"`
-	Author   *UserRelationFilter        `json:"author,omitempty"`
-	ReplyTo  *CommentRelationFilter     `json:"replyTo,omitempty"`
-	Replies  *CommentListRelationFilter `json:"replies,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*CommentWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*CommentWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*CommentWhereInput `json:"NOT,omitempty"`
+	// ID identifies the discussion message.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// PostID identifies the post under discussion.
+	PostID *UUIDFilter `json:"postID,omitempty"`
+	// AuthorID identifies the user who wrote the comment.
+	AuthorID *UUIDFilter `json:"authorID,omitempty"`
+	// ParentID identifies the comment being answered, if this is a reply.
+	ParentID *NullableUUIDFilter `json:"parentID,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringFilter `json:"body,omitempty"`
+	// Post is the feed entry under discussion.
+	Post *PostRelationFilter `json:"post,omitempty"`
+	// Author is the profile that wrote the comment.
+	Author *UserRelationFilter `json:"author,omitempty"`
+	// ReplyTo links to the parent comment when this message is a reply.
+	ReplyTo *CommentRelationFilter `json:"replyTo,omitempty"`
+	// Replies lists messages that directly answer this comment.
+	Replies *CommentListRelationFilter `json:"replies,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type CommentWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
@@ -297,8 +403,11 @@ type FriendshipConnectOrCreateWithoutUserInput struct {
 	Create *FriendshipCreateWithoutUserInput `json:"create"`
 }
 
+// Supplies client-owned values for a new record.
 type FriendshipCreateInput struct {
-	User   *FriendshipUserCreateRelationInput   `json:"user"`
+	// User is the profile at the origin of the friendship.
+	User *FriendshipUserCreateRelationInput `json:"user"`
+	// Friend is the profile at the destination of the friendship.
 	Friend *FriendshipFriendCreateRelationInput `json:"friend"`
 }
 
@@ -310,38 +419,61 @@ type FriendshipCreateWithoutUserInput struct {
 	Friend *FriendshipFriendCreateRelationInput `json:"friend"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type FriendshipFriendCreateRelationInput struct {
-	Create          *UserCreateWithoutFriendshipsToInput          `json:"create,omitempty"`
-	Connect         *UserWhereUniqueInput                         `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *UserCreateWithoutFriendshipsToInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *UserConnectOrCreateWithoutFriendshipsToInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type FriendshipFriendUpdateRelationInput struct {
-	Create          *UserCreateWithoutFriendshipsToInput          `json:"create,omitempty"`
-	Connect         *UserWhereUniqueInput                         `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *UserCreateWithoutFriendshipsToInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *UserConnectOrCreateWithoutFriendshipsToInput `json:"connectOrCreate,omitempty"`
-	Update          *UserUpdateWithoutFriendshipsToInput          `json:"update,omitempty"`
-	Upsert          *UserUpsertWithoutFriendshipsToInput          `json:"upsert,omitempty"`
+	// Changes fields on selected related records.
+	Update *UserUpdateWithoutFriendshipsToInput `json:"update,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert *UserUpsertWithoutFriendshipsToInput `json:"upsert,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type FriendshipListRelationFilter struct {
-	Some  *FriendshipWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *FriendshipWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *FriendshipWhereInput `json:"every,omitempty"`
-	None  *FriendshipWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *FriendshipWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type FriendshipOrderByInput struct {
-	UserID   *SortOrder `json:"userID,omitempty"`
+	// UserID identifies the profile at the origin of the connection.
+	UserID *SortOrder `json:"userID,omitempty"`
+	// FriendID identifies the profile at the destination of the connection.
 	FriendID *SortOrder `json:"friendID,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type FriendshipUpdateInput struct {
-	User   *FriendshipUserUpdateRelationInput   `json:"user,omitempty"`
+	// User is the profile at the origin of the friendship.
+	User *FriendshipUserUpdateRelationInput `json:"user,omitempty"`
+	// Friend is the profile at the destination of the friendship.
 	Friend *FriendshipFriendUpdateRelationInput `json:"friend,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type FriendshipUpdateManyInput struct {
-	UserID   *UUIDUpdateOperationsInput `json:"userID,omitempty"`
+	// UserID identifies the profile at the origin of the connection.
+	UserID *UUIDUpdateOperationsInput `json:"userID,omitempty"`
+	// FriendID identifies the profile at the destination of the connection.
 	FriendID *UUIDUpdateOperationsInput `json:"friendID,omitempty"`
 }
 
@@ -385,86 +517,146 @@ type FriendshipUpsertWithWhereWithoutUserInput struct {
 	Update *FriendshipUpdateWithoutUserInput `json:"update"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type FriendshipUserCreateRelationInput struct {
-	Create          *UserCreateWithoutFriendshipsFromInput          `json:"create,omitempty"`
-	Connect         *UserWhereUniqueInput                           `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *UserCreateWithoutFriendshipsFromInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *UserConnectOrCreateWithoutFriendshipsFromInput `json:"connectOrCreate,omitempty"`
 }
 
+// Identifies a record using all fields of a compound unique key.
 type FriendshipUserIDFriendIDCompoundUniqueInput struct {
-	UserID   any `json:"userID"`
+	// Specifies this field's value in the compound key.
+	UserID any `json:"userID"`
+	// Specifies this field's value in the compound key.
 	FriendID any `json:"friendID"`
 }
 
+// Specifies changes to related records and their links.
 type FriendshipUserUpdateRelationInput struct {
-	Create          *UserCreateWithoutFriendshipsFromInput          `json:"create,omitempty"`
-	Connect         *UserWhereUniqueInput                           `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *UserCreateWithoutFriendshipsFromInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *UserConnectOrCreateWithoutFriendshipsFromInput `json:"connectOrCreate,omitempty"`
-	Update          *UserUpdateWithoutFriendshipsFromInput          `json:"update,omitempty"`
-	Upsert          *UserUpsertWithoutFriendshipsFromInput          `json:"upsert,omitempty"`
+	// Changes fields on selected related records.
+	Update *UserUpdateWithoutFriendshipsFromInput `json:"update,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert *UserUpsertWithoutFriendshipsFromInput `json:"upsert,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type FriendshipWhereInput struct {
-	All      *bool                   `json:"all,omitempty"`
-	And      []*FriendshipWhereInput `json:"AND,omitempty"`
-	Or       []*FriendshipWhereInput `json:"OR,omitempty"`
-	Not      []*FriendshipWhereInput `json:"NOT,omitempty"`
-	UserID   *UUIDFilter             `json:"userID,omitempty"`
-	FriendID *UUIDFilter             `json:"friendID,omitempty"`
-	User     *UserRelationFilter     `json:"user,omitempty"`
-	Friend   *UserRelationFilter     `json:"friend,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*FriendshipWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*FriendshipWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*FriendshipWhereInput `json:"NOT,omitempty"`
+	// UserID identifies the profile at the origin of the connection.
+	UserID *UUIDFilter `json:"userID,omitempty"`
+	// FriendID identifies the profile at the destination of the connection.
+	FriendID *UUIDFilter `json:"friendID,omitempty"`
+	// User is the profile at the origin of the friendship.
+	User *UserRelationFilter `json:"user,omitempty"`
+	// Friend is the profile at the destination of the friendship.
+	Friend *UserRelationFilter `json:"friend,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type FriendshipWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	UserIDFriendID *FriendshipUserIDFriendIDCompoundUniqueInput `json:"UserID_FriendID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableUUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type NullableUUIDUpdateOperationsInput struct {
-	Set     any   `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Sets the current value to null.
 	SetNull *bool `json:"setNull,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostAuthorCreateRelationInput struct {
-	Create          *UserCreateWithoutPostsInput          `json:"create,omitempty"`
-	Connect         *UserWhereUniqueInput                 `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *UserCreateWithoutPostsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *UserConnectOrCreateWithoutPostsInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type PostAuthorUpdateRelationInput struct {
-	Create          *UserCreateWithoutPostsInput          `json:"create,omitempty"`
-	Connect         *UserWhereUniqueInput                 `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *UserCreateWithoutPostsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *UserConnectOrCreateWithoutPostsInput `json:"connectOrCreate,omitempty"`
-	Update          *UserUpdateWithoutPostsInput          `json:"update,omitempty"`
-	Upsert          *UserUpsertWithoutPostsInput          `json:"upsert,omitempty"`
+	// Changes fields on selected related records.
+	Update *UserUpdateWithoutPostsInput `json:"update,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert *UserUpsertWithoutPostsInput `json:"upsert,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostCommentsCreateRelationInput struct {
-	Create          []*CommentCreateWithoutPostInput          `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutPostInput          `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutPostInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutPostInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*CommentConnectOrCreateWithoutPostInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type PostCommentsUpdateRelationInput struct {
-	Create          []*CommentCreateWithoutPostInput              `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutPostInput              `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                    `json:"connect,omitempty"`
-	Disconnect      []*CommentWhereUniqueInput                    `json:"disconnect,omitempty"`
-	Set             []*CommentWhereUniqueInput                    `json:"set,omitempty"`
-	Delete          []*CommentWhereUniqueInput                    `json:"delete,omitempty"`
-	DeleteMany      []*CommentWhereInput                          `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*CommentConnectOrCreateWithoutPostInput     `json:"connectOrCreate,omitempty"`
-	Update          []*CommentUpdateWithWhereWithoutPostInput     `json:"update,omitempty"`
-	UpdateMany      []*CommentUpdateManyWithWhereWithoutPostInput `json:"updateMany,omitempty"`
-	Upsert          []*CommentUpsertWithWhereWithoutPostInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutPostInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutPostInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*CommentWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*CommentWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*CommentWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*CommentWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*CommentConnectOrCreateWithoutPostInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*CommentUpdateWithWhereWithoutPostInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*CommentUpdateManyWithWhereWithoutPostInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*CommentUpsertWithWhereWithoutPostInput `json:"upsert,omitempty"`
 }
 
 type PostConnectOrCreateWithoutAuthorInput struct {
@@ -488,17 +680,27 @@ type PostCountAggregateHavingInput struct {
 	Title    *BigIntAnalyticsFilter `json:"title,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostCountAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	AuthorID *SortOrder `json:"authorID,omitempty"`
-	ID       *SortOrder `json:"id,omitempty"`
-	Title    *SortOrder `json:"title,omitempty"`
+	// Sets the ordering direction for this field.
+	ID *SortOrder `json:"id,omitempty"`
+	// Sets the ordering direction for this field.
+	Title *SortOrder `json:"title,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type PostCreateInput struct {
-	ID       any                              `json:"id"`
-	Title    string                           `json:"title"`
-	Author   *PostAuthorCreateRelationInput   `json:"author"`
+	// ID identifies the feed entry.
+	ID any `json:"id"`
+	// Title is the heading displayed for the post.
+	Title string `json:"title"`
+	// Author is the profile that wrote the post.
+	Author *PostAuthorCreateRelationInput `json:"author"`
+	// Comments lists comments attached to the post.
 	Comments *PostCommentsCreateRelationInput `json:"comments,omitempty"`
+	// PostTags lists the links between the post and its topic tags.
 	PostTags *PostPostTagsCreateRelationInput `json:"postTags,omitempty"`
 }
 
@@ -540,31 +742,43 @@ type PostGroupKeyHavingInput struct {
 	Title    *StringAnalyticsFilter `json:"title,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostGroupKeyOrderByInput struct {
+	// Sets the ordering direction for this field.
 	AuthorID *SortOrder `json:"authorID,omitempty"`
-	ID       *SortOrder `json:"id,omitempty"`
-	Title    *SortOrder `json:"title,omitempty"`
+	// Sets the ordering direction for this field.
+	ID *SortOrder `json:"id,omitempty"`
+	// Sets the ordering direction for this field.
+	Title *SortOrder `json:"title,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostGroupOrderByInput struct {
-	Key         *PostGroupKeyOrderByInput       `json:"key,omitempty"`
+	Key *PostGroupKeyOrderByInput `json:"key,omitempty"`
+	// Sets the ordering direction for this field.
 	Count       *SortOrder                      `json:"count,omitempty"`
 	CountFields *PostCountAggregateOrderByInput `json:"countFields,omitempty"`
 	Min         *PostMinAggregateOrderByInput   `json:"min,omitempty"`
 	Max         *PostMaxAggregateOrderByInput   `json:"max,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type PostListRelationFilter struct {
-	Some  *PostWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *PostWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *PostWhereInput `json:"every,omitempty"`
-	None  *PostWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *PostWhereInput `json:"none,omitempty"`
 }
 
 type PostMaxAggregateHavingInput struct {
 	Title *StringAnalyticsFilter `json:"title,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostMaxAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Title *SortOrder `json:"title,omitempty"`
 }
 
@@ -572,39 +786,65 @@ type PostMinAggregateHavingInput struct {
 	Title *StringAnalyticsFilter `json:"title,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostMinAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Title *SortOrder `json:"title,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostOrderByInput struct {
-	ID       *SortOrder `json:"id,omitempty"`
+	// ID identifies the feed entry.
+	ID *SortOrder `json:"id,omitempty"`
+	// AuthorID identifies the user who wrote the post.
 	AuthorID *SortOrder `json:"authorID,omitempty"`
-	Title    *SortOrder `json:"title,omitempty"`
+	// Title is the heading displayed for the post.
+	Title *SortOrder `json:"title,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostPostTagsCreateRelationInput struct {
-	Create          []*PostTagCreateWithoutPostInput          `json:"create,omitempty"`
-	CreateMany      []*PostTagCreateWithoutPostInput          `json:"createMany,omitempty"`
-	Connect         []*PostTagWhereUniqueInput                `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*PostTagCreateWithoutPostInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*PostTagCreateWithoutPostInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*PostTagWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*PostTagConnectOrCreateWithoutPostInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type PostPostTagsUpdateRelationInput struct {
-	Create          []*PostTagCreateWithoutPostInput              `json:"create,omitempty"`
-	CreateMany      []*PostTagCreateWithoutPostInput              `json:"createMany,omitempty"`
-	Connect         []*PostTagWhereUniqueInput                    `json:"connect,omitempty"`
-	Disconnect      []*PostTagWhereUniqueInput                    `json:"disconnect,omitempty"`
-	Set             []*PostTagWhereUniqueInput                    `json:"set,omitempty"`
-	Delete          []*PostTagWhereUniqueInput                    `json:"delete,omitempty"`
-	DeleteMany      []*PostTagWhereInput                          `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*PostTagConnectOrCreateWithoutPostInput     `json:"connectOrCreate,omitempty"`
-	Update          []*PostTagUpdateWithWhereWithoutPostInput     `json:"update,omitempty"`
-	UpdateMany      []*PostTagUpdateManyWithWhereWithoutPostInput `json:"updateMany,omitempty"`
-	Upsert          []*PostTagUpsertWithWhereWithoutPostInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*PostTagCreateWithoutPostInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*PostTagCreateWithoutPostInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*PostTagWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*PostTagWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*PostTagWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*PostTagWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*PostTagWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*PostTagConnectOrCreateWithoutPostInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*PostTagUpdateWithWhereWithoutPostInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*PostTagUpdateManyWithWhereWithoutPostInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*PostTagUpsertWithWhereWithoutPostInput `json:"upsert,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type PostRelationFilter struct {
-	Is    *PostWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *PostWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *PostWhereInput `json:"isNot,omitempty"`
 }
 
@@ -626,19 +866,26 @@ type PostRelationGroupKeyHavingInput struct {
 	Title      *StringAnalyticsFilter `json:"title,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostRelationGroupKeyOrderByInput struct {
-	AuthorID   *SortOrder `json:"authorID,omitempty"`
+	// Sets the ordering direction for this field.
+	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// Sets the ordering direction for this field.
 	AuthorName *SortOrder `json:"authorName,omitempty"`
-	ID         *SortOrder `json:"id,omitempty"`
-	Title      *SortOrder `json:"title,omitempty"`
+	// Sets the ordering direction for this field.
+	ID *SortOrder `json:"id,omitempty"`
+	// Sets the ordering direction for this field.
+	Title *SortOrder `json:"title,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostRelationGroupOrderByInput struct {
-	Key         *PostRelationGroupKeyOrderByInput `json:"key,omitempty"`
-	Count       *SortOrder                        `json:"count,omitempty"`
-	CountFields *PostCountAggregateOrderByInput   `json:"countFields,omitempty"`
-	Min         *PostMinAggregateOrderByInput     `json:"min,omitempty"`
-	Max         *PostMaxAggregateOrderByInput     `json:"max,omitempty"`
+	Key *PostRelationGroupKeyOrderByInput `json:"key,omitempty"`
+	// Sets the ordering direction for this field.
+	Count       *SortOrder                      `json:"count,omitempty"`
+	CountFields *PostCountAggregateOrderByInput `json:"countFields,omitempty"`
+	Min         *PostMinAggregateOrderByInput   `json:"min,omitempty"`
+	Max         *PostMaxAggregateOrderByInput   `json:"max,omitempty"`
 }
 
 type PostTagConnectOrCreateWithoutPostInput struct {
@@ -651,9 +898,12 @@ type PostTagConnectOrCreateWithoutTagInput struct {
 	Create *PostTagCreateWithoutTagInput `json:"create"`
 }
 
+// Supplies client-owned values for a new record.
 type PostTagCreateInput struct {
+	// Post is the feed entry associated with this tag.
 	Post *PostTagPostCreateRelationInput `json:"post"`
-	Tag  *PostTagTagCreateRelationInput  `json:"tag"`
+	// Tag is the topic attached to the post.
+	Tag *PostTagTagCreateRelationInput `json:"tag"`
 }
 
 type PostTagCreateWithoutPostInput struct {
@@ -664,57 +914,93 @@ type PostTagCreateWithoutTagInput struct {
 	Post *PostTagPostCreateRelationInput `json:"post"`
 }
 
+// Restricts records based on which related records match a predicate.
 type PostTagListRelationFilter struct {
-	Some  *PostTagWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *PostTagWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *PostTagWhereInput `json:"every,omitempty"`
-	None  *PostTagWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *PostTagWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostTagOrderByInput struct {
-	PostID  *SortOrder `json:"postID,omitempty"`
+	// PostID identifies the tagged feed entry.
+	PostID *SortOrder `json:"postID,omitempty"`
+	// TagName is the unique name of the attached topic.
 	TagName *SortOrder `json:"tagName,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostTagPostCreateRelationInput struct {
-	Create          *PostCreateWithoutPostTagsInput          `json:"create,omitempty"`
-	Connect         *PostWhereUniqueInput                    `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *PostCreateWithoutPostTagsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *PostConnectOrCreateWithoutPostTagsInput `json:"connectOrCreate,omitempty"`
 }
 
+// Identifies a record using all fields of a compound unique key.
 type PostTagPostIDTagNameCompoundUniqueInput struct {
-	PostID  any    `json:"postID"`
+	// Specifies this field's value in the compound key.
+	PostID any `json:"postID"`
+	// Specifies this field's value in the compound key.
 	TagName string `json:"tagName"`
 }
 
+// Specifies changes to related records and their links.
 type PostTagPostUpdateRelationInput struct {
-	Create          *PostCreateWithoutPostTagsInput          `json:"create,omitempty"`
-	Connect         *PostWhereUniqueInput                    `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *PostCreateWithoutPostTagsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *PostConnectOrCreateWithoutPostTagsInput `json:"connectOrCreate,omitempty"`
-	Update          *PostUpdateWithoutPostTagsInput          `json:"update,omitempty"`
-	Upsert          *PostUpsertWithoutPostTagsInput          `json:"upsert,omitempty"`
+	// Changes fields on selected related records.
+	Update *PostUpdateWithoutPostTagsInput `json:"update,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert *PostUpsertWithoutPostTagsInput `json:"upsert,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostTagTagCreateRelationInput struct {
-	Create          *TagCreateWithoutPostTagsInput          `json:"create,omitempty"`
-	Connect         *TagWhereUniqueInput                    `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *TagCreateWithoutPostTagsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *TagWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *TagConnectOrCreateWithoutPostTagsInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type PostTagTagUpdateRelationInput struct {
-	Create          *TagCreateWithoutPostTagsInput          `json:"create,omitempty"`
-	Connect         *TagWhereUniqueInput                    `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *TagCreateWithoutPostTagsInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *TagWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *TagConnectOrCreateWithoutPostTagsInput `json:"connectOrCreate,omitempty"`
-	Update          *TagUpdateWithoutPostTagsInput          `json:"update,omitempty"`
-	Upsert          *TagUpsertWithoutPostTagsInput          `json:"upsert,omitempty"`
+	// Changes fields on selected related records.
+	Update *TagUpdateWithoutPostTagsInput `json:"update,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert *TagUpsertWithoutPostTagsInput `json:"upsert,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type PostTagUpdateInput struct {
+	// Post is the feed entry associated with this tag.
 	Post *PostTagPostUpdateRelationInput `json:"post,omitempty"`
-	Tag  *PostTagTagUpdateRelationInput  `json:"tag,omitempty"`
+	// Tag is the topic attached to the post.
+	Tag *PostTagTagUpdateRelationInput `json:"tag,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type PostTagUpdateManyInput struct {
-	PostID  *UUIDUpdateOperationsInput   `json:"postID,omitempty"`
+	// PostID identifies the tagged feed entry.
+	PostID *UUIDUpdateOperationsInput `json:"postID,omitempty"`
+	// TagName is the unique name of the attached topic.
 	TagName *StringUpdateOperationsInput `json:"tagName,omitempty"`
 }
 
@@ -758,33 +1044,54 @@ type PostTagUpsertWithWhereWithoutTagInput struct {
 	Update *PostTagUpdateWithoutTagInput `json:"update"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type PostTagWhereInput struct {
-	All     *bool                `json:"all,omitempty"`
-	And     []*PostTagWhereInput `json:"AND,omitempty"`
-	Or      []*PostTagWhereInput `json:"OR,omitempty"`
-	Not     []*PostTagWhereInput `json:"NOT,omitempty"`
-	PostID  *UUIDFilter          `json:"postID,omitempty"`
-	TagName *StringFilter        `json:"tagName,omitempty"`
-	Post    *PostRelationFilter  `json:"post,omitempty"`
-	Tag     *TagRelationFilter   `json:"tag,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*PostTagWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*PostTagWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*PostTagWhereInput `json:"NOT,omitempty"`
+	// PostID identifies the tagged feed entry.
+	PostID *UUIDFilter `json:"postID,omitempty"`
+	// TagName is the unique name of the attached topic.
+	TagName *StringFilter `json:"tagName,omitempty"`
+	// Post is the feed entry associated with this tag.
+	Post *PostRelationFilter `json:"post,omitempty"`
+	// Tag is the topic attached to the post.
+	Tag *TagRelationFilter `json:"tag,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type PostTagWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	PostIDTagName *PostTagPostIDTagNameCompoundUniqueInput `json:"PostID_TagName,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type PostUpdateInput struct {
-	ID       *UUIDUpdateOperationsInput       `json:"id,omitempty"`
-	Title    *StringUpdateOperationsInput     `json:"title,omitempty"`
-	Author   *PostAuthorUpdateRelationInput   `json:"author,omitempty"`
+	// ID identifies the feed entry.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Title is the heading displayed for the post.
+	Title *StringUpdateOperationsInput `json:"title,omitempty"`
+	// Author is the profile that wrote the post.
+	Author *PostAuthorUpdateRelationInput `json:"author,omitempty"`
+	// Comments lists comments attached to the post.
 	Comments *PostCommentsUpdateRelationInput `json:"comments,omitempty"`
+	// PostTags lists the links between the post and its topic tags.
 	PostTags *PostPostTagsUpdateRelationInput `json:"postTags,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type PostUpdateManyInput struct {
-	ID       *UUIDUpdateOperationsInput   `json:"id,omitempty"`
-	AuthorID *UUIDUpdateOperationsInput   `json:"authorID,omitempty"`
-	Title    *StringUpdateOperationsInput `json:"title,omitempty"`
+	// ID identifies the feed entry.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// AuthorID identifies the user who wrote the post.
+	AuthorID *UUIDUpdateOperationsInput `json:"authorID,omitempty"`
+	// Title is the heading displayed for the post.
+	Title *StringUpdateOperationsInput `json:"title,omitempty"`
 }
 
 type PostUpdateManyWithWhereWithoutAuthorInput struct {
@@ -834,53 +1141,93 @@ type PostUpsertWithoutPostTagsInput struct {
 	Update *PostUpdateWithoutPostTagsInput `json:"update"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type PostWhereInput struct {
-	All      *bool                      `json:"all,omitempty"`
-	And      []*PostWhereInput          `json:"AND,omitempty"`
-	Or       []*PostWhereInput          `json:"OR,omitempty"`
-	Not      []*PostWhereInput          `json:"NOT,omitempty"`
-	ID       *UUIDFilter                `json:"id,omitempty"`
-	AuthorID *UUIDFilter                `json:"authorID,omitempty"`
-	Title    *StringFilter              `json:"title,omitempty"`
-	Author   *UserRelationFilter        `json:"author,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*PostWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*PostWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*PostWhereInput `json:"NOT,omitempty"`
+	// ID identifies the feed entry.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// AuthorID identifies the user who wrote the post.
+	AuthorID *UUIDFilter `json:"authorID,omitempty"`
+	// Title is the heading displayed for the post.
+	Title *StringFilter `json:"title,omitempty"`
+	// Author is the profile that wrote the post.
+	Author *UserRelationFilter `json:"author,omitempty"`
+	// Comments lists comments attached to the post.
 	Comments *CommentListRelationFilter `json:"comments,omitempty"`
+	// PostTags lists the links between the post and its topic tags.
 	PostTags *PostTagListRelationFilter `json:"postTags,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type PostWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type StringAnalyticsFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
-	IsNull     *bool      `json:"isNull,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type StringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type StringUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *string `json:"set,omitempty"`
 }
 
@@ -889,9 +1236,13 @@ type TagConnectOrCreateWithoutPostTagsInput struct {
 	Create *TagCreateWithoutPostTagsInput `json:"create"`
 }
 
+// Supplies client-owned values for a new record.
 type TagCreateInput struct {
-	ID       any                             `json:"id"`
-	Name     string                          `json:"name"`
+	// ID identifies the topic tag.
+	ID any `json:"id"`
+	// Name is the unique topic label used to attach the tag to a post.
+	Name string `json:"name"`
+	// PostTags lists post links that use this topic label.
 	PostTags *TagPostTagsCreateRelationInput `json:"postTags,omitempty"`
 }
 
@@ -900,45 +1251,75 @@ type TagCreateWithoutPostTagsInput struct {
 	Name string `json:"name"`
 }
 
+// Specifies fields and directions for ordering results.
 type TagOrderByInput struct {
-	ID   *SortOrder `json:"id,omitempty"`
+	// ID identifies the topic tag.
+	ID *SortOrder `json:"id,omitempty"`
+	// Name is the unique topic label used to attach the tag to a post.
 	Name *SortOrder `json:"name,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type TagPostTagsCreateRelationInput struct {
-	Create          []*PostTagCreateWithoutTagInput          `json:"create,omitempty"`
-	CreateMany      []*PostTagCreateWithoutTagInput          `json:"createMany,omitempty"`
-	Connect         []*PostTagWhereUniqueInput               `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*PostTagCreateWithoutTagInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*PostTagCreateWithoutTagInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*PostTagWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*PostTagConnectOrCreateWithoutTagInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type TagPostTagsUpdateRelationInput struct {
-	Create          []*PostTagCreateWithoutTagInput              `json:"create,omitempty"`
-	CreateMany      []*PostTagCreateWithoutTagInput              `json:"createMany,omitempty"`
-	Connect         []*PostTagWhereUniqueInput                   `json:"connect,omitempty"`
-	Disconnect      []*PostTagWhereUniqueInput                   `json:"disconnect,omitempty"`
-	Set             []*PostTagWhereUniqueInput                   `json:"set,omitempty"`
-	Delete          []*PostTagWhereUniqueInput                   `json:"delete,omitempty"`
-	DeleteMany      []*PostTagWhereInput                         `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*PostTagConnectOrCreateWithoutTagInput     `json:"connectOrCreate,omitempty"`
-	Update          []*PostTagUpdateWithWhereWithoutTagInput     `json:"update,omitempty"`
-	UpdateMany      []*PostTagUpdateManyWithWhereWithoutTagInput `json:"updateMany,omitempty"`
-	Upsert          []*PostTagUpsertWithWhereWithoutTagInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*PostTagCreateWithoutTagInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*PostTagCreateWithoutTagInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*PostTagWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*PostTagWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*PostTagWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*PostTagWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*PostTagWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*PostTagConnectOrCreateWithoutTagInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*PostTagUpdateWithWhereWithoutTagInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*PostTagUpdateManyWithWhereWithoutTagInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*PostTagUpsertWithWhereWithoutTagInput `json:"upsert,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type TagRelationFilter struct {
-	Is    *TagWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *TagWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *TagWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type TagUpdateInput struct {
-	ID       *UUIDUpdateOperationsInput      `json:"id,omitempty"`
-	Name     *StringUpdateOperationsInput    `json:"name,omitempty"`
+	// ID identifies the topic tag.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the unique topic label used to attach the tag to a post.
+	Name *StringUpdateOperationsInput `json:"name,omitempty"`
+	// PostTags lists post links that use this topic label.
 	PostTags *TagPostTagsUpdateRelationInput `json:"postTags,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type TagUpdateManyInput struct {
-	ID   *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the topic tag.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the unique topic label used to attach the tag to a post.
 	Name *StringUpdateOperationsInput `json:"name,omitempty"`
 }
 
@@ -952,57 +1333,96 @@ type TagUpsertWithoutPostTagsInput struct {
 	Update *TagUpdateWithoutPostTagsInput `json:"update"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type TagWhereInput struct {
-	All      *bool                      `json:"all,omitempty"`
-	And      []*TagWhereInput           `json:"AND,omitempty"`
-	Or       []*TagWhereInput           `json:"OR,omitempty"`
-	Not      []*TagWhereInput           `json:"NOT,omitempty"`
-	ID       *UUIDFilter                `json:"id,omitempty"`
-	Name     *StringFilter              `json:"name,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*TagWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*TagWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*TagWhereInput `json:"NOT,omitempty"`
+	// ID identifies the topic tag.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Name is the unique topic label used to attach the tag to a post.
+	Name *StringFilter `json:"name,omitempty"`
+	// PostTags lists post links that use this topic label.
 	PostTags *PostTagListRelationFilter `json:"postTags,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type TagWhereUniqueInput struct {
-	ID   any     `json:"ID,omitempty"`
+	// Selects a record using this unique key.
+	ID any `json:"ID,omitempty"`
+	// Selects a record using this unique key.
 	Name *string `json:"Name,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type UUIDAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type UUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type UUIDUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type UserCommentsCreateRelationInput struct {
-	Create          []*CommentCreateWithoutAuthorInput          `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutAuthorInput          `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                  `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutAuthorInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutAuthorInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*CommentConnectOrCreateWithoutAuthorInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type UserCommentsUpdateRelationInput struct {
-	Create          []*CommentCreateWithoutAuthorInput              `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutAuthorInput              `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                      `json:"connect,omitempty"`
-	Disconnect      []*CommentWhereUniqueInput                      `json:"disconnect,omitempty"`
-	Set             []*CommentWhereUniqueInput                      `json:"set,omitempty"`
-	Delete          []*CommentWhereUniqueInput                      `json:"delete,omitempty"`
-	DeleteMany      []*CommentWhereInput                            `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*CommentConnectOrCreateWithoutAuthorInput     `json:"connectOrCreate,omitempty"`
-	Update          []*CommentUpdateWithWhereWithoutAuthorInput     `json:"update,omitempty"`
-	UpdateMany      []*CommentUpdateManyWithWhereWithoutAuthorInput `json:"updateMany,omitempty"`
-	Upsert          []*CommentUpsertWithWhereWithoutAuthorInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutAuthorInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutAuthorInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*CommentWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*CommentWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*CommentWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*CommentWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*CommentConnectOrCreateWithoutAuthorInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*CommentUpdateWithWhereWithoutAuthorInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*CommentUpdateManyWithWhereWithoutAuthorInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*CommentUpsertWithWhereWithoutAuthorInput `json:"upsert,omitempty"`
 }
 
 type UserConnectOrCreateWithoutCommentsInput struct {
@@ -1025,13 +1445,20 @@ type UserConnectOrCreateWithoutPostsInput struct {
 	Create *UserCreateWithoutPostsInput `json:"create"`
 }
 
+// Supplies client-owned values for a new record.
 type UserCreateInput struct {
-	ID              any                                     `json:"id"`
-	Name            string                                  `json:"name"`
-	Posts           *UserPostsCreateRelationInput           `json:"posts,omitempty"`
-	Comments        *UserCommentsCreateRelationInput        `json:"comments,omitempty"`
+	// ID identifies the social profile.
+	ID any `json:"id"`
+	// Name is the display name of the profile.
+	Name string `json:"name"`
+	// Posts lists entries authored by this user.
+	Posts *UserPostsCreateRelationInput `json:"posts,omitempty"`
+	// Comments lists comments authored by this user.
+	Comments *UserCommentsCreateRelationInput `json:"comments,omitempty"`
+	// FriendshipsFrom lists directed friendships that originate at this user.
 	FriendshipsFrom *UserFriendshipsFromCreateRelationInput `json:"friendshipsFrom,omitempty"`
-	FriendshipsTo   *UserFriendshipsToCreateRelationInput   `json:"friendshipsTo,omitempty"`
+	// FriendshipsTo lists directed friendships that name this user as their destination.
+	FriendshipsTo *UserFriendshipsToCreateRelationInput `json:"friendshipsTo,omitempty"`
 }
 
 type UserCreateWithoutCommentsInput struct {
@@ -1066,90 +1493,157 @@ type UserCreateWithoutPostsInput struct {
 	FriendshipsTo   *UserFriendshipsToCreateRelationInput   `json:"friendshipsTo,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type UserFriendshipsFromCreateRelationInput struct {
-	Create          []*FriendshipCreateWithoutUserInput          `json:"create,omitempty"`
-	CreateMany      []*FriendshipCreateWithoutUserInput          `json:"createMany,omitempty"`
-	Connect         []*FriendshipWhereUniqueInput                `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*FriendshipCreateWithoutUserInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*FriendshipCreateWithoutUserInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*FriendshipWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*FriendshipConnectOrCreateWithoutUserInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type UserFriendshipsFromUpdateRelationInput struct {
-	Create          []*FriendshipCreateWithoutUserInput              `json:"create,omitempty"`
-	CreateMany      []*FriendshipCreateWithoutUserInput              `json:"createMany,omitempty"`
-	Connect         []*FriendshipWhereUniqueInput                    `json:"connect,omitempty"`
-	Disconnect      []*FriendshipWhereUniqueInput                    `json:"disconnect,omitempty"`
-	Set             []*FriendshipWhereUniqueInput                    `json:"set,omitempty"`
-	Delete          []*FriendshipWhereUniqueInput                    `json:"delete,omitempty"`
-	DeleteMany      []*FriendshipWhereInput                          `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*FriendshipConnectOrCreateWithoutUserInput     `json:"connectOrCreate,omitempty"`
-	Update          []*FriendshipUpdateWithWhereWithoutUserInput     `json:"update,omitempty"`
-	UpdateMany      []*FriendshipUpdateManyWithWhereWithoutUserInput `json:"updateMany,omitempty"`
-	Upsert          []*FriendshipUpsertWithWhereWithoutUserInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*FriendshipCreateWithoutUserInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*FriendshipCreateWithoutUserInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*FriendshipWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*FriendshipWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*FriendshipWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*FriendshipWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*FriendshipWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*FriendshipConnectOrCreateWithoutUserInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*FriendshipUpdateWithWhereWithoutUserInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*FriendshipUpdateManyWithWhereWithoutUserInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*FriendshipUpsertWithWhereWithoutUserInput `json:"upsert,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type UserFriendshipsToCreateRelationInput struct {
-	Create          []*FriendshipCreateWithoutFriendInput          `json:"create,omitempty"`
-	CreateMany      []*FriendshipCreateWithoutFriendInput          `json:"createMany,omitempty"`
-	Connect         []*FriendshipWhereUniqueInput                  `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*FriendshipCreateWithoutFriendInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*FriendshipCreateWithoutFriendInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*FriendshipWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*FriendshipConnectOrCreateWithoutFriendInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type UserFriendshipsToUpdateRelationInput struct {
-	Create          []*FriendshipCreateWithoutFriendInput              `json:"create,omitempty"`
-	CreateMany      []*FriendshipCreateWithoutFriendInput              `json:"createMany,omitempty"`
-	Connect         []*FriendshipWhereUniqueInput                      `json:"connect,omitempty"`
-	Disconnect      []*FriendshipWhereUniqueInput                      `json:"disconnect,omitempty"`
-	Set             []*FriendshipWhereUniqueInput                      `json:"set,omitempty"`
-	Delete          []*FriendshipWhereUniqueInput                      `json:"delete,omitempty"`
-	DeleteMany      []*FriendshipWhereInput                            `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*FriendshipConnectOrCreateWithoutFriendInput     `json:"connectOrCreate,omitempty"`
-	Update          []*FriendshipUpdateWithWhereWithoutFriendInput     `json:"update,omitempty"`
-	UpdateMany      []*FriendshipUpdateManyWithWhereWithoutFriendInput `json:"updateMany,omitempty"`
-	Upsert          []*FriendshipUpsertWithWhereWithoutFriendInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*FriendshipCreateWithoutFriendInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*FriendshipCreateWithoutFriendInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*FriendshipWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*FriendshipWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*FriendshipWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*FriendshipWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*FriendshipWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*FriendshipConnectOrCreateWithoutFriendInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*FriendshipUpdateWithWhereWithoutFriendInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*FriendshipUpdateManyWithWhereWithoutFriendInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*FriendshipUpsertWithWhereWithoutFriendInput `json:"upsert,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type UserOrderByInput struct {
-	ID   *SortOrder `json:"id,omitempty"`
+	// ID identifies the social profile.
+	ID *SortOrder `json:"id,omitempty"`
+	// Name is the display name of the profile.
 	Name *SortOrder `json:"name,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type UserPostsCreateRelationInput struct {
-	Create          []*PostCreateWithoutAuthorInput          `json:"create,omitempty"`
-	CreateMany      []*PostCreateWithoutAuthorInput          `json:"createMany,omitempty"`
-	Connect         []*PostWhereUniqueInput                  `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*PostCreateWithoutAuthorInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*PostCreateWithoutAuthorInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*PostWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*PostConnectOrCreateWithoutAuthorInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type UserPostsUpdateRelationInput struct {
-	Create          []*PostCreateWithoutAuthorInput              `json:"create,omitempty"`
-	CreateMany      []*PostCreateWithoutAuthorInput              `json:"createMany,omitempty"`
-	Connect         []*PostWhereUniqueInput                      `json:"connect,omitempty"`
-	Disconnect      []*PostWhereUniqueInput                      `json:"disconnect,omitempty"`
-	Set             []*PostWhereUniqueInput                      `json:"set,omitempty"`
-	Delete          []*PostWhereUniqueInput                      `json:"delete,omitempty"`
-	DeleteMany      []*PostWhereInput                            `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*PostConnectOrCreateWithoutAuthorInput     `json:"connectOrCreate,omitempty"`
-	Update          []*PostUpdateWithWhereWithoutAuthorInput     `json:"update,omitempty"`
-	UpdateMany      []*PostUpdateManyWithWhereWithoutAuthorInput `json:"updateMany,omitempty"`
-	Upsert          []*PostUpsertWithWhereWithoutAuthorInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*PostCreateWithoutAuthorInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*PostCreateWithoutAuthorInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*PostWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*PostWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*PostWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*PostWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*PostWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*PostConnectOrCreateWithoutAuthorInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*PostUpdateWithWhereWithoutAuthorInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*PostUpdateManyWithWhereWithoutAuthorInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*PostUpsertWithWhereWithoutAuthorInput `json:"upsert,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type UserRelationFilter struct {
-	Is    *UserWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *UserWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *UserWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type UserUpdateInput struct {
-	ID              *UUIDUpdateOperationsInput              `json:"id,omitempty"`
-	Name            *StringUpdateOperationsInput            `json:"name,omitempty"`
-	Posts           *UserPostsUpdateRelationInput           `json:"posts,omitempty"`
-	Comments        *UserCommentsUpdateRelationInput        `json:"comments,omitempty"`
+	// ID identifies the social profile.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the display name of the profile.
+	Name *StringUpdateOperationsInput `json:"name,omitempty"`
+	// Posts lists entries authored by this user.
+	Posts *UserPostsUpdateRelationInput `json:"posts,omitempty"`
+	// Comments lists comments authored by this user.
+	Comments *UserCommentsUpdateRelationInput `json:"comments,omitempty"`
+	// FriendshipsFrom lists directed friendships that originate at this user.
 	FriendshipsFrom *UserFriendshipsFromUpdateRelationInput `json:"friendshipsFrom,omitempty"`
-	FriendshipsTo   *UserFriendshipsToUpdateRelationInput   `json:"friendshipsTo,omitempty"`
+	// FriendshipsTo lists directed friendships that name this user as their destination.
+	FriendshipsTo *UserFriendshipsToUpdateRelationInput `json:"friendshipsTo,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type UserUpdateManyInput struct {
-	ID   *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the social profile.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the display name of the profile.
 	Name *StringUpdateOperationsInput `json:"name,omitempty"`
 }
 
@@ -1205,31 +1699,49 @@ type UserUpsertWithoutPostsInput struct {
 	Update *UserUpdateWithoutPostsInput `json:"update"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type UserWhereInput struct {
-	All             *bool                         `json:"all,omitempty"`
-	And             []*UserWhereInput             `json:"AND,omitempty"`
-	Or              []*UserWhereInput             `json:"OR,omitempty"`
-	Not             []*UserWhereInput             `json:"NOT,omitempty"`
-	ID              *UUIDFilter                   `json:"id,omitempty"`
-	Name            *StringFilter                 `json:"name,omitempty"`
-	Posts           *PostListRelationFilter       `json:"posts,omitempty"`
-	Comments        *CommentListRelationFilter    `json:"comments,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*UserWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*UserWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*UserWhereInput `json:"NOT,omitempty"`
+	// ID identifies the social profile.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Name is the display name of the profile.
+	Name *StringFilter `json:"name,omitempty"`
+	// Posts lists entries authored by this user.
+	Posts *PostListRelationFilter `json:"posts,omitempty"`
+	// Comments lists comments authored by this user.
+	Comments *CommentListRelationFilter `json:"comments,omitempty"`
+	// FriendshipsFrom lists directed friendships that originate at this user.
 	FriendshipsFrom *FriendshipListRelationFilter `json:"friendshipsFrom,omitempty"`
-	FriendshipsTo   *FriendshipListRelationFilter `json:"friendshipsTo,omitempty"`
+	// FriendshipsTo lists directed friendships that name this user as their destination.
+	FriendshipsTo *FriendshipListRelationFilter `json:"friendshipsTo,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type UserWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
 type CommentScalarField string
 
 const (
-	CommentScalarFieldID       CommentScalarField = "id"
-	CommentScalarFieldPostID   CommentScalarField = "postID"
+	// ID identifies the discussion message.
+	CommentScalarFieldID CommentScalarField = "id"
+	// PostID identifies the post under discussion.
+	CommentScalarFieldPostID CommentScalarField = "postID"
+	// AuthorID identifies the user who wrote the comment.
 	CommentScalarFieldAuthorID CommentScalarField = "authorID"
+	// ParentID identifies the comment being answered, if this is a reply.
 	CommentScalarFieldParentID CommentScalarField = "parentID"
-	CommentScalarFieldBody     CommentScalarField = "body"
+	// Body contains the text of the comment.
+	CommentScalarFieldBody CommentScalarField = "body"
 )
 
 var AllCommentScalarField = []CommentScalarField{
@@ -1286,7 +1798,9 @@ func (e CommentScalarField) MarshalJSON() ([]byte, error) {
 type FriendshipScalarField string
 
 const (
-	FriendshipScalarFieldUserID   FriendshipScalarField = "userID"
+	// UserID identifies the profile at the origin of the connection.
+	FriendshipScalarFieldUserID FriendshipScalarField = "userID"
+	// FriendID identifies the profile at the destination of the connection.
 	FriendshipScalarFieldFriendID FriendshipScalarField = "friendID"
 )
 
@@ -1457,9 +1971,12 @@ func (e PostRelationGroupField) MarshalJSON() ([]byte, error) {
 type PostScalarField string
 
 const (
-	PostScalarFieldID       PostScalarField = "id"
+	// ID identifies the feed entry.
+	PostScalarFieldID PostScalarField = "id"
+	// AuthorID identifies the user who wrote the post.
 	PostScalarFieldAuthorID PostScalarField = "authorID"
-	PostScalarFieldTitle    PostScalarField = "title"
+	// Title is the heading displayed for the post.
+	PostScalarFieldTitle PostScalarField = "title"
 )
 
 var AllPostScalarField = []PostScalarField{
@@ -1514,7 +2031,9 @@ func (e PostScalarField) MarshalJSON() ([]byte, error) {
 type PostTagScalarField string
 
 const (
-	PostTagScalarFieldPostID  PostTagScalarField = "postID"
+	// PostID identifies the tagged feed entry.
+	PostTagScalarFieldPostID PostTagScalarField = "postID"
+	// TagName is the unique name of the attached topic.
 	PostTagScalarFieldTagName PostTagScalarField = "tagName"
 )
 
@@ -1566,10 +2085,13 @@ func (e PostTagScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Controls whether text comparisons consider letter case.
 type QueryMode string
 
 const (
-	QueryModeSensitive   QueryMode = "sensitive"
+	// Compare text with case sensitivity.
+	QueryModeSensitive QueryMode = "sensitive"
+	// Compare text without case sensitivity.
 	QueryModeInsensitive QueryMode = "insensitive"
 )
 
@@ -1621,10 +2143,13 @@ func (e QueryMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// The direction in which a field is sorted.
 type SortOrder string
 
 const (
-	SortOrderAsc  SortOrder = "asc"
+	// Sort from the lowest value to the highest.
+	SortOrderAsc SortOrder = "asc"
+	// Sort from the highest value to the lowest.
 	SortOrderDesc SortOrder = "desc"
 )
 
@@ -1679,7 +2204,9 @@ func (e SortOrder) MarshalJSON() ([]byte, error) {
 type TagScalarField string
 
 const (
-	TagScalarFieldID   TagScalarField = "id"
+	// ID identifies the topic tag.
+	TagScalarFieldID TagScalarField = "id"
+	// Name is the unique topic label used to attach the tag to a post.
 	TagScalarFieldName TagScalarField = "name"
 )
 
@@ -1734,7 +2261,9 @@ func (e TagScalarField) MarshalJSON() ([]byte, error) {
 type UserScalarField string
 
 const (
-	UserScalarFieldID   UserScalarField = "id"
+	// ID identifies the social profile.
+	UserScalarFieldID UserScalarField = "id"
+	// Name is the display name of the profile.
 	UserScalarFieldName UserScalarField = "name"
 )
 

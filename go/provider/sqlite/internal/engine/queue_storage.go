@@ -137,6 +137,11 @@ func inspectSQLiteQueueStorage(ctx context.Context, query catalogQuerier) (queue
 }
 
 func (store *queueStore) UpgradeStorage(ctx context.Context) (queueprovider.StorageInspection, error) {
+	release, err := store.admitWriter(ctx, nil)
+	if err != nil {
+		return queueprovider.StorageInspection{}, err
+	}
+	defer release()
 	connection, err := store.database.Connx(ctx)
 	if err != nil {
 		return queueprovider.StorageInspection{}, err

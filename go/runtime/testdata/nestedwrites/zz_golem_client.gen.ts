@@ -2,6 +2,9 @@
 export const golemClientManifest = {
   "contract": "dda522983a0a7238ec10580f847c6cf08d82fe0c200353c6ceca798d631d2711",
   "models": {
+    /**
+     * Attachment is a named record owned by a user and available for nested writes.
+     */
     "Attachment": {
       "primaryKey": [
         "id"
@@ -19,6 +22,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Folder is a named record linked to a user.
+     */
     "Folder": {
       "primaryKey": [
         "id"
@@ -36,6 +42,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Note stores text owned by a user and can be linked through the nested notes relation.
+     */
     "Note": {
       "primaryKey": [
         "id"
@@ -53,6 +62,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * User owns the records targeted by nested mutations.
+     */
     "User": {
       "primaryKey": [
         "id"
@@ -84,6 +96,9 @@ export const golemClientManifest = {
     }
   },
   "roots": {
+    /**
+     * Find a Attachment by a unique selector.
+     */
     "attachment": {
       "kind": "generated",
       "models": [
@@ -92,6 +107,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * Find a Folder by a unique selector.
+     */
     "folder": {
       "kind": "generated",
       "models": [
@@ -100,6 +118,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * Find a Note by a unique selector.
+     */
     "note": {
       "kind": "generated",
       "models": [
@@ -108,6 +129,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * Update a User record selected by a unique key.
+     */
     "updateUser": {
       "mutationScope": {
         "kind": "models",
@@ -125,6 +149,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Find a User by a unique selector.
+     */
     "user": {
       "kind": "generated",
       "models": [

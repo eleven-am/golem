@@ -108,6 +108,7 @@ func flushMutationBinding(ctx context.Context, executor sqlx.ExecerContext, bind
 }
 
 func commitMutationBinding(ctx context.Context, binding *executionBinding) {
+	binding.releaseMutationWriter()
 	state, err := binding.mutationState()
 	if err != nil {
 		return

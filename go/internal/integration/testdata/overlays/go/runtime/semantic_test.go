@@ -439,6 +439,43 @@ func TestSemanticStartupDoesNotScheduleFullScansByDefault(t *testing.T) {
 	}
 }
 
+func TestSemanticStartupRecoversPendingDrain(t *testing.T) {
+	ctx := context.Background()
+	fixture := newSemanticJobFixture(t, nil)
+	if _, err := fixture.database.Exec(`UPDATE "` + semanticJobStateTable + `" SET status='failed'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.app.startSemanticJobs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := fixture.jobs(t, semanticDrainJobType); got != 0 {
+		t.Fatalf("startup with only failed rows scheduled %d drains", got)
+	}
+
+	fixture.mark(t, "a")
+	current := semanticJobFor(fixture.app.semantic.IndexRefs()[0])
+	legacy := semanticJob{Model: current.Model, Index: current.Index}
+	legacyKey := semanticDrainJobType + ":" + legacy.Model + ":" + legacy.Index
+	if _, err := fixture.app.enqueueSemanticJob(ctx, nil, fixture.app.semanticDrain, legacy, legacyKey); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := fixture.app.startSemanticJobs(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := fixture.jobs(t, semanticDrainJobType); got != 2 {
+		t.Fatalf("startup found %d drains, want one legacy and one current", got)
+	}
+	legacyOutcome := queue.Classify(fixture.app.runSemanticDrain(ctx, queue.Job[semanticJob]{Payload: legacy}))
+	if legacyOutcome.Resolution != queue.ResolutionFailed {
+		t.Fatalf("legacy drain resolution=%q, want terminal failure", legacyOutcome.Resolution)
+	}
+	if err := fixture.app.runSemanticDrain(ctx, queue.Job[semanticJob]{Payload: current}); err != nil {
+		t.Fatalf("current drain could not recover durable pending work: %v", err)
+	}
+}
+
 func TestSemanticStartupInvalidatesRowsFromAnotherEmbeddingSpace(t *testing.T) {
 	fixture := newSemanticJobFixture(t, nil)
 	if _, err := fixture.database.Exec(`UPDATE "` + semanticJobStateTable + `" SET space_fingerprint='old',status='ready',attempt_count=4,error_code='old',ambiguous_strikes=3`); err != nil {
@@ -468,7 +505,7 @@ func TestSemanticReconcileReschedulesItsStableDurableJob(t *testing.T) {
 	ctx := context.Background()
 	fixture := newSemanticJobFixture(t, nil)
 	fixture.app.semanticReconcileInterval = time.Minute
-	payload := semanticJob{Model: string(semanticJobModelID()), Index: "related"}
+	payload := semanticJobFor(fixture.app.semantic.IndexRefs()[0])
 	err := fixture.app.runSemanticReconcile(ctx, queue.Job[semanticJob]{ID: "reconcile-current", Payload: payload})
 	outcome := queue.Classify(err)
 	if outcome.Resolution != queue.ResolutionRetry || outcome.Delay != time.Minute || !outcome.Uncounted {
@@ -486,7 +523,7 @@ func TestSemanticReconcileFailureReschedulesTheSameJobWithoutConsumingAnAttempt(
 	if _, err := fixture.database.ExecContext(ctx, `DROP TABLE "posts"`); err != nil {
 		t.Fatal(err)
 	}
-	payload := semanticJob{Model: string(semanticJobModelID()), Index: "related"}
+	payload := semanticJobFor(fixture.app.semantic.IndexRefs()[0])
 	err := fixture.app.runSemanticReconcile(ctx, queue.Job[semanticJob]{ID: "reconcile-failed", Payload: payload})
 	if err == nil {
 		t.Fatal("failed refresh returned success")
@@ -531,7 +568,7 @@ func TestSemanticDrainJobChainsWorkThatArrivedUnderItsLease(t *testing.T) {
 	}
 	fixture.mark(t, "a")
 	armed = true
-	payload := semanticJob{Model: string(semanticJobModelID()), Index: "related"}
+	payload := semanticJobFor(fixture.app.semantic.IndexRefs()[0])
 	if err := fixture.app.runSemanticDrain(ctx, queue.Job[semanticJob]{ID: "drain-under-lease", Payload: payload}); err != nil {
 		t.Fatal(err)
 	}
@@ -596,7 +633,7 @@ func TestSemanticDrainLeasedCollisionCreatesTransactionalContinuation(t *testing
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
 			fixture := newSemanticJobFixture(t, nil)
-			payload := semanticJob{Model: string(semanticJobModelID()), Index: "related"}
+			payload := semanticJobFor(fixture.app.semantic.IndexRefs()[0])
 			base := semanticJobKey(semanticDrainJobType, payload)
 			if _, err := fixture.app.enqueueSemanticJob(ctx, nil, fixture.app.semanticDrain, payload, base); err != nil {
 				t.Fatal(err)

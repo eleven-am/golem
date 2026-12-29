@@ -57,8 +57,10 @@ import "github.com/eleven-am/golem/go/golem"
 
 type Actor struct{ ID int64 }
 
+// User is an account in the startup compatibility fixture.
 type User struct {
 	_ struct{} %[1]sgolem:"model;id=p8.User;table=users"%[1]s
+	// ID is the stable key of the account.
 	ID int64 %[1]sdb:"id" golem:"id=p8.User.ID;pk"%[1]s
 }
 

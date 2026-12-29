@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.13.1`
+**Go module:** `go/v0.14.0`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.13.1
-go get github.com/eleven-am/golem/go@v0.13.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
+go get github.com/eleven-am/golem/go@v0.14.0
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.13.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.13.1
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.13.1
+go get github.com/eleven-am/golem/go@v0.14.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.0
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -108,11 +108,15 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 
+	// ID identifies the note.
 	ID        golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// Title is the heading shown in the notebook.
 	Title     string     `db:"title" golem:"type=varchar(200)"`
+	// CreatedAt records when the note was created.
 	CreatedAt time.Time  `db:"created_at" golem:"default=now;readonly"`
 }
 
@@ -474,24 +478,35 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Author represents a writer in the notes application.
 type Author struct {
 	_ struct{} `golem:"model;id=example.notes.Author;table=authors;graphql=Author"`
 	_ struct{} `golem:"unique=uq_authors_handle(handle)"`
 
+	// ID identifies the author.
 	ID     golem.UUID `db:"id" golem:"id=example.notes.Author.ID;pk;default=uuid"`
+	// Handle is the author’s unique public name.
 	Handle string     `db:"handle" golem:"type=varchar(40)"`
+	// Notes are the notes written by the author.
 	Notes  []Note     `db:"-" golem:"relation=has_many;fields=id;references=author_id"`
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 	_ struct{} `golem:"index=idx_notes_author(author_id,id)"`
 
+	// ID identifies the note.
 	ID        golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// AuthorID identifies the author of the note.
 	AuthorID  golem.UUID `db:"author_id" golem:"id=example.notes.Note.AuthorID"`
+	// Title is the note heading.
 	Title     string     `db:"title" golem:"type=varchar(200)"`
+	// Published reports whether the note is published.
 	Published bool       `db:"published"`
+	// CreatedAt records when the note was written.
 	CreatedAt time.Time  `db:"created_at" golem:"default=now;readonly"`
+	// Author is the person who wrote the note.
 	Author    *Author    `db:"-" golem:"relation=belongs_to;fields=author_id;references=id"`
 }
 
@@ -2004,6 +2019,81 @@ headers and protocol extensions can add overhead outside the offline artifact.
 Regenerate both artifacts after schema changes;
 an unsupported checker format is refused rather than interpreted using guessed rules.
 
+<a id="application-mcp-read-tools"></a>
+
+#### MCP read tools
+
+Each generated tool executes a fixed selection through the application's
+GraphQL executor. A tool call applies the same row and field rules as a
+GraphQL request. If a selected field is forbidden for a caller, the tool
+returns the executor's refusal. Use a narrower declared selection for a
+tool intended for callers with less field access.
+
+Generated list tools return `rows` and `next` under the operation's result
+field. Pass a non-null `next` value back as `cursor` with the same filter and
+order. A null value means there is no continuation. A selection must include
+all the fields of a non-null unique key. For other shapes, declare a
+`PageQuery` or register a document with its own continuation. Nested lists
+follow their declared limits inside each row.
+
+For a generated list tool, `MaxItems` caps the number of returned rows.
+The page can use at most one fewer row than the model's list limit so the
+executor can fetch one extra row to determine whether there is a continuation.
+
+Each page uses the caller's current permissions and the database state at
+the time of that request. Changes to rows used for ordering can cause rows
+to move between pages. Use a stable order for a traversal. A deleted or
+hidden cursor row follows the same behavior as an ordinary GraphQL list.
+
+<a id="application-mcp-write-tools"></a>
+
+#### MCP write tools
+
+The application enables write tools with transaction-scoped consent and
+receipt hooks and a registered source for each tool's idempotency key. Choose
+a field in the validated arguments or request metadata. A call that supplies
+different values in both locations is refused before consent is checked. Tool annotations describe the effect.
+The application decides whether the effect may run.
+
+Claim the key atomically within the caller's transaction. Bind the claim
+to the resolved caller, the operation and catalog digests, the target and
+the normalized arguments. The claim that owns a new write consumes consent
+inside that transaction. Concurrent requests for an existing key must read
+its receipt and check its scope before returning a status. Reusing the key
+for a different scope is a conflict.
+
+The receipt hook runs in the same transaction before commit, so a rollback
+also rolls back the claim and restores its consent. Store a receipt reference
+or affected keys instead of response data. A status tool can check the
+receipt under the caller's current permissions. The MCP response provides
+the known state, `denied`, `pending`, `committed` or `unknown`, with the
+receipt when available. If the result is unavailable after commit, look up
+the receipt. After an unknown outcome, use status lookup and keep the same
+key. An absent receipt alone does not establish that it is safe to repeat
+the write.
+
+A `denied` result always has an empty receipt. These are the possible codes
+for that state. “Safe” means sending the same request with the same key
+cannot repeat a committed effect. It does not imply the request will succeed.
+
+| Code | Retry the same request with the same key |
+| --- | --- |
+| `FORBIDDEN`, `UNAUTHENTICATED`, `NOT_FOUND` | No |
+| `BAD_REQUEST`, `BAD_USER_INPUT`, `GRAPHQL_PARSE_FAILED`, `GRAPHQL_VALIDATION_FAILED` | No |
+| `INPUT_LIMIT_EXCEEDED`, `LIMIT_EXCEEDED`, `QUERY_LIMIT_EXCEEDED` | No |
+| `CONFLICT` | No. Check the key, request scope or expected state |
+| `DEADLINE_EXCEEDED`, `MCP_WRITE_NOT_APPLIED` | Yes. No commit occurred |
+
+A provider or hook failure with a confirmed rollback, including a serialization
+conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the
+receipt and does not replay previous data. A fresh commit whose result could
+not be returned uses `COMMITTED_RESULT_UNAVAILABLE`. Use the application's
+status tool for `pending` or `unknown`.
+
+An application action that saves a file or calls an external service can
+record a durable intent in the transaction and perform the external work
+after commit. The application owns that work, its idempotency and its status.
+
 <a id="application-nested-writes-from-graphql-clients"></a>
 
 #### Nested writes from GraphQL clients
@@ -2772,6 +2862,32 @@ committed facts and publishes them through the configured `EventTransport`.
 Each subscriber's process judges each event against that subscriber's policy
 when the event arrives. A model hidden from GraphQL with `GraphQLHidden()` may
 have events too; GraphQL still never exposes it.
+
+If the generated event payload name collides with another type, choose an
+explicit name in the subscription declaration.
+
+```go
+golem.Subscriptions[Calendar](golem.EventPayloadName[Calendar]("CalendarChange"))
+```
+
+This changes the public GraphQL object type and the generated Go stream
+payload type. Regenerate clients that use the old type. The subscription
+root, event identity and durable event schema stay the same. If a generated
+read root also shares the subscription root's name, rename the read root
+with `golem.GraphQLRoots`.
+
+In a fixture, start the publisher and call
+`application.WaitForEventDelivery(ctx)` after committing the writes under
+test. Give the context a deadline. The wait covers the outstanding
+causations visible in its initial database snapshot. Later writes do not
+extend the wait. Success means the outbox acknowledged publication to the
+transport. A subscriber can still need to process the delivered events.
+
+Use `errors.As` with `*events.DeliveryWaitError` to distinguish a blocked or
+retired causation. Inspect its ID and failure code through that error and
+the application’s event operator. Cancellation returns the context error.
+If an outstanding causation disappears before the waiter observes its
+acknowledgement, the wait reports that delivery state is unavailable.
 
 A caller subscribes through the generated client:
 
@@ -5280,12 +5396,17 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Status tracks the outcome of an export request.
 type Status string
 
 const (
+	// StatusQueued means the export is waiting or running.
 	StatusQueued    Status = "queued"
+	// StatusSucceeded means the export completed.
 	StatusSucceeded Status = "succeeded"
+	// StatusFailed means the worker could not finish the export.
 	StatusFailed    Status = "failed"
+	// StatusCanceled means the export was canceled.
 	StatusCanceled  Status = "canceled"
 )
 
@@ -5298,15 +5419,23 @@ func (Status) GolemEnum() golem.EnumSpec[Status] {
 	)
 }
 
+// Export records a durable request and its eventual result.
 type Export struct {
 	_ struct{} `golem:"model;id=example.durable.Export;table=exports;graphql=Export"`
 
+	// ID identifies the export request.
 	ID              string     `db:"id" golem:"id=example.durable.Export.ID;pk;type=varchar(64)"`
+	// OwnerID identifies the caller who requested the export.
 	OwnerID         golem.UUID `db:"owner_id"`
+	// JobID identifies the durable job that performs the export.
 	JobID           string     `db:"job_id" golem:"type=varchar(64)"`
+	// Status reports the current export outcome.
 	Status          Status     `db:"status" golem:"default=queued"`
+	// CancelRequested reports whether cancellation was requested.
 	CancelRequested bool       `db:"cancel_requested" golem:"default=false"`
+	// ErrorCode reports the failure code when export fails.
 	ErrorCode       string     `db:"error_code" golem:"type=varchar(64)"`
+	// Result contains the result when export succeeds.
 	Result          string     `db:"result" golem:"type=varchar(200)"`
 }
 
@@ -5360,11 +5489,14 @@ type ExportPayload struct {
 var ExportJob queue.Type[ExportPayload]
 
 type RequestExportArgs struct {
+	// ID identifies the export to create.
 	ID   string `golem:"graphql=id"`
+	// Fail requests a simulated worker failure in this example.
 	Fail bool   `golem:"graphql=fail"`
 }
 
 type CancelExportArgs struct {
+	// ID identifies the export to cancel.
 	ID string `golem:"graphql=id"`
 }
 
@@ -5373,6 +5505,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Mutation(graphql, "cancelExport", CancelExport)
 }
 
+// RequestExport records an export and enqueues its job in one transaction.
 func RequestExport(ctx context.Context, caller *Caller[Principal], args RequestExportArgs) (golem.Row[Export], error) {
 	pending, err := ExportJob.New(ExportPayload{ID: args.ID, Fail: args.Fail}, queue.Dedupe("export:"+args.ID))
 	if err != nil {
@@ -5435,6 +5568,7 @@ func MarkExportFailed(ctx context.Context, tx *SystemTx[Principal], failure queu
 	return err
 }
 
+// CancelExport requests cancellation of an existing export.
 func CancelExport(ctx context.Context, caller *Caller[Principal], args CancelExportArgs) (golem.Row[Export], error) {
 	var handle golem.Row[Export]
 	err := caller.Transaction(ctx, func(tx *CallerTx[Principal]) error {
@@ -5630,10 +5764,13 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 
+	// ID identifies the note.
 	ID    golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// Title is the note heading.
 	Title string     `db:"title" golem:"type=varchar(200)"`
 }
 
@@ -6029,11 +6166,15 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 
+	// ID identifies the note.
 	ID    golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// Title is the note heading.
 	Title string     `db:"title" golem:"type=varchar(200)"`
+	// Body contains the full note text.
 	Body  string     `db:"body" golem:"type=varchar(2000)"`
 }
 
@@ -6387,15 +6528,40 @@ path and nothing else. Rows changed by raw SQL, a restore, or another writer
 are never noticed. Set an interval, between one minute and 24 hours, if
 anything writes to your database that is not golem.
 
-Startup checks the private state table for vectors from another embedding-space
-fingerprint. Only when it finds one does it mark those rows pending and enqueue
-a deduplicated drain; an unchanged startup remains read-only. This is distinct
-from the optional full owner-table reconcile.
+Startup marks vectors from a previous embedding-space fingerprint pending.
+It schedules a deduplicated drain for indexes with pending work, including
+work recorded before a restart. Rows quarantined under the current embedding
+configuration stay quarantined. Startup does not scan the owner table.
+
+Before applying a same-name semantic index replacement or removal, stop
+writers and semantic workers running versions that predate reviewed generation
+fencing. Those versions can still write to reused physical table names. SQLite
+applications opened with the fence must reopen after any reviewed migration.
+A stale semantic query or mutation mark is refused with
+`P9_SEMANTIC_GENERATION`, and stale background jobs terminate. Startup schedules
+pending records under the new generation. An empty replacement still needs
+reconciliation to discover source rows.
+
+The applied migration chain distinguishes successive definitions even when an
+older definition returns. When restoring or rebuilding a database, disconnect
+every process holding the previous database before admitting work on a replayed
+chain.
 
 If you add a semantic index to a model whose rows already exist, there are no
 state rows for startup's fingerprint check to find. Run
 `RefreshSemanticIndexes` once after deploying that schema change, or configure
 `SemanticReconcileInterval`, to create the initial vectors.
+
+Call the generated application's `SemanticIndexProgress(ctx, modelID, indexName)`
+to read aggregate tracked counts. Ready, Pending and Failed describe the current
+embedding space. Outdated counts tracked rows from other embedding spaces.
+An untracked source row has no shadow state, so zero Pending does not mean
+backfill is complete. These counts do not disclose indexed text or record IDs.
+
+After an interrupted backfill, run `RefreshSemanticIndexes` again to continue.
+The refresh rescans the owner table and skips already committed embeddings
+whose source and embedding fingerprints still match. Startup alone schedules
+durable pending work and does not discover untracked backfill rows.
 
 <a id="semantic-when-the-provider-fails"></a>
 
@@ -6537,11 +6703,15 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 
+	// ID identifies the note.
 	ID    golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// Title is the note heading.
 	Title string     `db:"title" golem:"type=varchar(200)"`
+	// Body contains the full note text.
 	Body  string     `db:"body" golem:"type=varchar(2000)"`
 }
 
@@ -6970,6 +7140,32 @@ This profile enforces `journal_mode=DELETE`, `synchronous=FULL`, foreign keys,
 a 5-second busy timeout, immediate transactions, and a single open/idle
 connection. It is explicit rather than filesystem-detected. Named in-memory
 databases and caller overrides of provider-owned pragmas remain rejected.
+
+<a id="sqlite-writer-admission"></a>
+
+### Writer admission
+
+SQLite allows one writer at a time. Golem orders supported writes on a shared
+SQLite handle before they borrow a pooled connection. Writers wait in arrival
+order for up to five seconds and can cancel sooner. Reads can continue on available
+connections. Operations inside a Golem transaction use its admitted writer
+and keep that admission until the outer transaction finishes.
+
+A queued write returns `Unavailable` after five seconds, even if its caller
+allows more time. A large batch or a slow inline hook can hold admission long
+enough to affect other writes. Keep write transactions short. If a call
+returns this admission error, retry the same write in a separate attempt.
+
+Inline hooks and MCP write callbacks must write through their transaction-bound
+handles. With the supplied context, a standalone write to the same pool is
+refused while that transaction owns admission. Use the supplied context
+throughout the callback. A writer that replaces its context can still hit
+the five-second admission timeout. After-commit hooks can start a new write.
+
+The order applies to one open handle in one process. Raw `UnsafeSQLX` calls,
+separate handles and other processes still compete through SQLite locking,
+immediate transactions and the configured busy timeout. A long-lived writer
+on another handle can delay a Golem write after admission.
 
 <a id="sqlite-write-ahead-logging-on-a-network-filesystem"></a>
 
@@ -8166,6 +8362,85 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+### Explicit projections with All and Except
+
+A generated model's `All()` selects its readable scalar and enum fields.
+Relations and computed fields require explicit selections. Use `Except` to
+remove fields from the selection. For example, a post can include a full
+author projection with the author’s email excluded.
+
+```go
+Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
+```
+
+The selection still runs through the caller’s read policy and field masks.
+Review wildcard selections when adding fields to a model.
+
+### go/v0.14.0
+
+Upgrade the core, selected provider and CLI together. Use the same CLI and
+library versions when regenerating Go, GraphQL and TypeScript artifacts.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.14.0 github.com/eleven-am/golem/go/provider/sqlite@v0.14.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
+```
+
+#### SQLite writer wait limit
+
+SQLite writers in the same process now wait at most five seconds for
+admission on an open handle, matching SQLite's busy timeout. An earlier
+caller deadline still takes precedence. A writer queued behind a large
+batch or slow inline hook can receive `Unavailable` even with a later
+deadline. Shorten write transactions or retry after an admission
+`Unavailable` error.
+
+#### Mandatory schema descriptions
+
+The v0.14 release requires meaningful Go doc comments on application-owned
+declarations that appear in the generated GraphQL schema. Public descriptions
+are visible through introspection. Review comments for internal information
+before upgrading.
+
+Run `golem inspect --docs --schema ./notes` to preview the public GraphQL SDL
+and see which declarations need descriptions.
+
+Run `golem check --docs --schema ./notes` to report missing descriptions
+without comparing generated files. Fix every reported source location before
+running `generate` or a regular `check`. Document models, exposed fields and
+relationships, enum types and values, computed fields, custom operations,
+their arguments and registered input and output types. Compiler-owned
+declarations do not require application comments.
+
+#### MCP declarations and catalog
+
+Use one exposure declaration per model. Keep `GraphQL[M]` for existing
+GraphQL-only declarations, or move its operations to `Expose[M]` when you
+enable MCP. Combining both on one model fails generation. Use
+`DefineOperations` for custom operations whose transports you declare
+explicitly.
+
+`Query`, `Mutation`, `Input` and `Output` have new generic signatures. Direct
+calls infer the destination type from the declaration block. When a function
+value or an explicit instantiation uses the old signature, specialize the
+destination as `*golem.GraphQLSchema` or `*golem.Operations`.
+
+Applications that expose tools generate `zz_golem_mcp.catalog.json` beside
+the schema. Commit the catalog with the generated files. Review each new
+tool and writable field as a change to the application's tool contract.
+`golem check` reports a stale catalog. Regenerate it after changes to
+declarations or fixed operation documents.
+
+#### MCP write outcomes
+
+The adapter exposes four write outcomes: `denied`, `pending`, `committed`
+and `unknown`. A `denied` response always has an empty receipt. A confirmed
+rollback uses a retry-safe error code within `denied`, while a consent or
+validation refusal requires application or caller action. Use the
+[write error code table](#application-mcp-write-tools) to decide whether
+to send the same request with the same key. Resolve an uncertain outcome
+through the application's status tool.
 
 ### go/v0.13.1
 

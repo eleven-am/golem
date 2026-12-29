@@ -127,7 +127,7 @@ func (index *scopeIndex) prepare() {
 		index.relations[relation.ID] = relation
 	}
 	for _, symbol := range index.manifest.Symbols {
-		if symbol.Kind == modelcodegen.SymbolField || symbol.Kind == modelcodegen.SymbolRelation {
+		if symbol.Kind == modelcodegen.SymbolField || symbol.Kind == modelcodegen.SymbolRelation || symbol.Kind == modelcodegen.SymbolNamespace {
 			index.symbols[scopeSymbolKey{symbol.PackagePath, symbol.Namespace, symbol.Name}] = symbol
 		}
 	}

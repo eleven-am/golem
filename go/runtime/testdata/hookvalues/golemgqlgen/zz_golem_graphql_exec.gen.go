@@ -480,330 +480,330 @@ func newExecutionContext(
 var sources = []*ast.Source{
 	{Name: "../zz_golem_graphql.schema.graphqls", Input: `directive @oneOf on INPUT_OBJECT
 
-scalar BigInt
+"A signed integer represented as a string in results." scalar BigInt
 
-scalar Decimal
+"An exact decimal value represented as a string." scalar Decimal
 
-scalar UUID
+"A universally unique identifier." scalar UUID
 
-scalar Date
+"A calendar date without a time or time zone." scalar Date
 
-scalar Time
+"A time of day without a calendar date." scalar Time
 
-scalar DateTime
+"A timestamp with a date, time and time zone." scalar DateTime
 
-scalar Bytes
+"Binary data encoded as a base64 string." scalar Bytes
 
-enum SortOrder { asc desc }
+"The direction in which a field is sorted." enum SortOrder { "Sort from the lowest value to the highest." asc "Sort from the highest value to the lowest." desc }
 
-enum QueryMode { sensitive insensitive }
+"Controls whether text comparisons consider letter case." enum QueryMode { "Compare text with case sensitivity." sensitive "Compare text without case sensitivity." insensitive }
 
-input BooleanFilter { equals: Boolean not: Boolean in: [Boolean!] notIn: [Boolean!] }
+"Restricts results by comparing a field value." input BooleanFilter { "Matches the supplied value exactly." equals: Boolean "Excludes the supplied value." not: Boolean "Matches a value present in the supplied list." in: [Boolean!] "Matches a value absent from the supplied list." notIn: [Boolean!] }
 
-input BooleanUpdateOperationsInput @oneOf { set: Boolean }
+"Selects one operation to apply to the existing field value." input BooleanUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Boolean }
 
-input IntFilter { equals: Int not: Int in: [Int!] notIn: [Int!] lt: Int lte: Int gt: Int gte: Int }
+"Restricts results by comparing a field value." input IntFilter { "Matches the supplied value exactly." equals: Int "Excludes the supplied value." not: Int "Matches a value present in the supplied list." in: [Int!] "Matches a value absent from the supplied list." notIn: [Int!] "Matches values less than the supplied value." lt: Int "Matches values less than or equal to the supplied value." lte: Int "Matches values greater than the supplied value." gt: Int "Matches values greater than or equal to the supplied value." gte: Int }
 
-input IntUpdateOperationsInput @oneOf { set: Int increment: Int decrement: Int }
+"Selects one operation to apply to the existing field value." input IntUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Int "Adds the supplied amount to the current value." increment: Int "Subtracts the supplied amount from the current value." decrement: Int }
 
-input BigIntFilter { equals: BigInt not: BigInt in: [BigInt!] notIn: [BigInt!] lt: BigInt lte: BigInt gt: BigInt gte: BigInt }
+"Restricts results by comparing a field value." input BigIntFilter { "Matches the supplied value exactly." equals: BigInt "Excludes the supplied value." not: BigInt "Matches a value present in the supplied list." in: [BigInt!] "Matches a value absent from the supplied list." notIn: [BigInt!] "Matches values less than the supplied value." lt: BigInt "Matches values less than or equal to the supplied value." lte: BigInt "Matches values greater than the supplied value." gt: BigInt "Matches values greater than or equal to the supplied value." gte: BigInt }
 
-input NullableBigIntFilter { equals: BigInt not: BigInt in: [BigInt!] notIn: [BigInt!] lt: BigInt lte: BigInt gt: BigInt gte: BigInt isNull: Boolean }
+"Restricts results by comparing a field value." input NullableBigIntFilter { "Matches the supplied value exactly." equals: BigInt "Excludes the supplied value." not: BigInt "Matches a value present in the supplied list." in: [BigInt!] "Matches a value absent from the supplied list." notIn: [BigInt!] "Matches values less than the supplied value." lt: BigInt "Matches values less than or equal to the supplied value." lte: BigInt "Matches values greater than the supplied value." gt: BigInt "Matches values greater than or equal to the supplied value." gte: BigInt "Checks whether the value is null." isNull: Boolean }
 
-input BigIntUpdateOperationsInput @oneOf { set: BigInt increment: BigInt decrement: BigInt }
+"Selects one operation to apply to the existing field value." input BigIntUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: BigInt "Adds the supplied amount to the current value." increment: BigInt "Subtracts the supplied amount from the current value." decrement: BigInt }
 
-input NullableBigIntUpdateOperationsInput @oneOf { set: BigInt setNull: Boolean increment: BigInt decrement: BigInt }
+"Selects one operation to apply to the existing field value." input NullableBigIntUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: BigInt "Sets the current value to null." setNull: Boolean "Adds the supplied amount to the current value." increment: BigInt "Subtracts the supplied amount from the current value." decrement: BigInt }
 
-input FloatFilter { equals: Float not: Float in: [Float!] notIn: [Float!] lt: Float lte: Float gt: Float gte: Float }
+"Restricts results by comparing a field value." input FloatFilter { "Matches the supplied value exactly." equals: Float "Excludes the supplied value." not: Float "Matches a value present in the supplied list." in: [Float!] "Matches a value absent from the supplied list." notIn: [Float!] "Matches values less than the supplied value." lt: Float "Matches values less than or equal to the supplied value." lte: Float "Matches values greater than the supplied value." gt: Float "Matches values greater than or equal to the supplied value." gte: Float }
 
-input FloatUpdateOperationsInput @oneOf { set: Float increment: Float decrement: Float }
+"Selects one operation to apply to the existing field value." input FloatUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Float "Adds the supplied amount to the current value." increment: Float "Subtracts the supplied amount from the current value." decrement: Float }
 
-input DecimalFilter { equals: Decimal not: Decimal in: [Decimal!] notIn: [Decimal!] lt: Decimal lte: Decimal gt: Decimal gte: Decimal }
+"Restricts results by comparing a field value." input DecimalFilter { "Matches the supplied value exactly." equals: Decimal "Excludes the supplied value." not: Decimal "Matches a value present in the supplied list." in: [Decimal!] "Matches a value absent from the supplied list." notIn: [Decimal!] "Matches values less than the supplied value." lt: Decimal "Matches values less than or equal to the supplied value." lte: Decimal "Matches values greater than the supplied value." gt: Decimal "Matches values greater than or equal to the supplied value." gte: Decimal }
 
-input DecimalUpdateOperationsInput @oneOf { set: Decimal increment: Decimal decrement: Decimal }
+"Selects one operation to apply to the existing field value." input DecimalUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Decimal "Adds the supplied amount to the current value." increment: Decimal "Subtracts the supplied amount from the current value." decrement: Decimal }
 
-input StringFilter { equals: String not: String in: [String!] notIn: [String!] lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode }
+"Restricts results by comparing a field value." input StringFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches a value present in the supplied list." in: [String!] "Matches a value absent from the supplied list." notIn: [String!] "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode }
 
-input NullableStringFilter { equals: String not: String in: [String!] notIn: [String!] lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode isNull: Boolean }
+"Restricts results by comparing a field value." input NullableStringFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches a value present in the supplied list." in: [String!] "Matches a value absent from the supplied list." notIn: [String!] "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode "Checks whether the value is null." isNull: Boolean }
 
-input StringUpdateOperationsInput @oneOf { set: String }
+"Selects one operation to apply to the existing field value." input StringUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: String }
 
-input NullableStringUpdateOperationsInput @oneOf { set: String setNull: Boolean }
+"Selects one operation to apply to the existing field value." input NullableStringUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: String "Sets the current value to null." setNull: Boolean }
 
-input UUIDFilter { equals: UUID not: UUID in: [UUID!] notIn: [UUID!] }
+"Restricts results by comparing a field value." input UUIDFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Matches a value present in the supplied list." in: [UUID!] "Matches a value absent from the supplied list." notIn: [UUID!] }
 
-input NullableUUIDFilter { equals: UUID not: UUID in: [UUID!] notIn: [UUID!] isNull: Boolean }
+"Restricts results by comparing a field value." input NullableUUIDFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Matches a value present in the supplied list." in: [UUID!] "Matches a value absent from the supplied list." notIn: [UUID!] "Checks whether the value is null." isNull: Boolean }
 
-input UUIDUpdateOperationsInput @oneOf { set: UUID }
+"Selects one operation to apply to the existing field value." input UUIDUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: UUID }
 
-input NullableUUIDUpdateOperationsInput @oneOf { set: UUID setNull: Boolean }
+"Selects one operation to apply to the existing field value." input NullableUUIDUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: UUID "Sets the current value to null." setNull: Boolean }
 
-input DateFilter { equals: Date not: Date in: [Date!] notIn: [Date!] lt: Date lte: Date gt: Date gte: Date }
+"Restricts results by comparing a field value." input DateFilter { "Matches the supplied value exactly." equals: Date "Excludes the supplied value." not: Date "Matches a value present in the supplied list." in: [Date!] "Matches a value absent from the supplied list." notIn: [Date!] "Matches values less than the supplied value." lt: Date "Matches values less than or equal to the supplied value." lte: Date "Matches values greater than the supplied value." gt: Date "Matches values greater than or equal to the supplied value." gte: Date }
 
-input DateUpdateOperationsInput @oneOf { set: Date }
+"Selects one operation to apply to the existing field value." input DateUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Date }
 
-input TimeFilter { equals: Time not: Time in: [Time!] notIn: [Time!] lt: Time lte: Time gt: Time gte: Time }
+"Restricts results by comparing a field value." input TimeFilter { "Matches the supplied value exactly." equals: Time "Excludes the supplied value." not: Time "Matches a value present in the supplied list." in: [Time!] "Matches a value absent from the supplied list." notIn: [Time!] "Matches values less than the supplied value." lt: Time "Matches values less than or equal to the supplied value." lte: Time "Matches values greater than the supplied value." gt: Time "Matches values greater than or equal to the supplied value." gte: Time }
 
-input TimeUpdateOperationsInput @oneOf { set: Time }
+"Selects one operation to apply to the existing field value." input TimeUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Time }
 
-input DateTimeFilter { equals: DateTime not: DateTime in: [DateTime!] notIn: [DateTime!] lt: DateTime lte: DateTime gt: DateTime gte: DateTime }
+"Restricts results by comparing a field value." input DateTimeFilter { "Matches the supplied value exactly." equals: DateTime "Excludes the supplied value." not: DateTime "Matches a value present in the supplied list." in: [DateTime!] "Matches a value absent from the supplied list." notIn: [DateTime!] "Matches values less than the supplied value." lt: DateTime "Matches values less than or equal to the supplied value." lte: DateTime "Matches values greater than the supplied value." gt: DateTime "Matches values greater than or equal to the supplied value." gte: DateTime }
 
-input DateTimeUpdateOperationsInput @oneOf { set: DateTime }
+"Selects one operation to apply to the existing field value." input DateTimeUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: DateTime }
 
-input BytesFilter { equals: Bytes not: Bytes in: [Bytes!] notIn: [Bytes!] }
+"Restricts results by comparing a field value." input BytesFilter { "Matches the supplied value exactly." equals: Bytes "Excludes the supplied value." not: Bytes "Matches a value present in the supplied list." in: [Bytes!] "Matches a value absent from the supplied list." notIn: [Bytes!] }
 
-input BytesUpdateOperationsInput @oneOf { set: Bytes }
+"Selects one operation to apply to the existing field value." input BytesUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Bytes }
 
-input StringListFilter { equals: [String!] has: String hasEvery: [String!] hasSome: [String!] isEmpty: Boolean }
+"Restricts results by comparing a list or its elements." input StringListFilter { "Matches the supplied value exactly." equals: [String!] "Matches lists containing the supplied element." has: String "Matches lists containing every supplied element." hasEvery: [String!] "Matches lists containing at least one supplied element." hasSome: [String!] "Checks whether the list has no elements." isEmpty: Boolean }
 
-input StringListUpdateOperationsInput @oneOf { set: [String!] }
+"Selects one operation to apply to the existing field value." input StringListUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: [String!] }
 
-enum Kind {
-  KindAlpha
-  KindOmega
+"Kind identifies the enum values recorded by mutation hooks." enum Kind {
+  "KindAlpha is the starting state used in create requests." KindAlpha
+  "KindOmega is the replacement state used in update requests." KindOmega
 }
 
-input KindFilter { equals: Kind not: Kind in: [Kind!] notIn: [Kind!] }
+"Restricts results by comparing a field value." input KindFilter { "Matches the supplied value exactly." equals: Kind "Excludes the supplied value." not: Kind "Matches a value present in the supplied list." in: [Kind!] "Matches a value absent from the supplied list." notIn: [Kind!] }
 
-input KindUpdateOperationsInput @oneOf { set: Kind }
+"Selects one operation to apply to the existing field value." input KindUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Kind }
 
-input KindListFilter { equals: [Kind!] has: Kind hasEvery: [Kind!] hasSome: [Kind!] isEmpty: Boolean }
+"Restricts results by comparing a list or its elements." input KindListFilter { "Matches the supplied value exactly." equals: [Kind!] "Matches lists containing the supplied element." has: Kind "Matches lists containing every supplied element." hasEvery: [Kind!] "Matches lists containing at least one supplied element." hasSome: [Kind!] "Checks whether the list has no elements." isEmpty: Boolean }
 
-input KindListUpdateOperationsInput @oneOf { set: [Kind!] }
+"Selects one operation to apply to the existing field value." input KindListUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: [Kind!] }
 
-type Entry {
-  id: UUID
-  ownerID: UUID
-  text: String
-  flag: Boolean
-  small: Int
-  integer: Int
-  big: BigInt
-  single: Float
-  double: Float
-  amount: Decimal
-  ref: UUID
-  day: Date
-  clock: Time
-  instant: DateTime
-  payload: Bytes
-  state: Kind
-  tags: [String!]
-  states: [Kind!]
-  nick: String
-  rank: BigInt
-  owner: Owner
+"Entry carries the typed values observed by the create and update hooks." type Entry {
+  "ID uniquely identifies this entry." id: UUID
+  "OwnerID identifies the linked owner when the entry has one." ownerID: UUID
+  "Text stores the entry text supplied by a mutation." text: String
+  "Flag stores the Boolean value recorded by the mutation hook." flag: Boolean
+  "Small stores the signed 16-bit input value." small: Int
+  "Integer stores the signed 32-bit input value." integer: Int
+  "Big stores a signed 64-bit value without rounding large integers." big: BigInt
+  "Single stores the single-precision floating-point value." single: Float
+  "Double stores the double-precision floating-point value." double: Float
+  "Amount stores an exact decimal with up to four fractional digits." amount: Decimal
+  "Ref stores the UUID value separately from the entry key and owner link." ref: UUID
+  "Day stores a calendar date without a time of day." day: Date
+  "Clock stores a time of day without a calendar date." clock: Time
+  "Instant stores the timestamp supplied by the mutation." instant: DateTime
+  "Payload stores the binary content of the entry." payload: Bytes
+  "State stores the current kind recorded by the hook." state: Kind
+  "Tags stores the ordered list of text labels supplied to the mutation." tags: [String!]
+  "States stores the ordered list of recorded kinds." states: [Kind!]
+  "Nick stores an optional nickname and can be cleared to null." nick: String
+  "Rank stores an optional integer that can be adjusted by a mutation." rank: BigInt
+  "Owner is the related record when this entry has an owner identifier." owner: Owner
 }
 
-input EntryWhereInput {
-  all: Boolean
-  AND: [EntryWhereInput!]
-  OR: [EntryWhereInput!]
-  NOT: [EntryWhereInput!]
-  id: UUIDFilter
-  ownerID: NullableUUIDFilter
-  text: StringFilter
-  flag: BooleanFilter
-  small: IntFilter
-  integer: IntFilter
-  big: BigIntFilter
-  single: FloatFilter
-  double: FloatFilter
-  amount: DecimalFilter
-  ref: UUIDFilter
-  day: DateFilter
-  clock: TimeFilter
-  instant: DateTimeFilter
-  payload: BytesFilter
-  state: KindFilter
-  tags: StringListFilter
-  states: KindListFilter
-  nick: NullableStringFilter
-  rank: NullableBigIntFilter
-  owner: OwnerRelationFilter
+"Restricts records using field predicates and logical combinations." input EntryWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [EntryWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [EntryWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [EntryWhereInput!]
+  "ID uniquely identifies this entry." id: UUIDFilter
+  "OwnerID identifies the linked owner when the entry has one." ownerID: NullableUUIDFilter
+  "Text stores the entry text supplied by a mutation." text: StringFilter
+  "Flag stores the Boolean value recorded by the mutation hook." flag: BooleanFilter
+  "Small stores the signed 16-bit input value." small: IntFilter
+  "Integer stores the signed 32-bit input value." integer: IntFilter
+  "Big stores a signed 64-bit value without rounding large integers." big: BigIntFilter
+  "Single stores the single-precision floating-point value." single: FloatFilter
+  "Double stores the double-precision floating-point value." double: FloatFilter
+  "Amount stores an exact decimal with up to four fractional digits." amount: DecimalFilter
+  "Ref stores the UUID value separately from the entry key and owner link." ref: UUIDFilter
+  "Day stores a calendar date without a time of day." day: DateFilter
+  "Clock stores a time of day without a calendar date." clock: TimeFilter
+  "Instant stores the timestamp supplied by the mutation." instant: DateTimeFilter
+  "Payload stores the binary content of the entry." payload: BytesFilter
+  "State stores the current kind recorded by the hook." state: KindFilter
+  "Tags stores the ordered list of text labels supplied to the mutation." tags: StringListFilter
+  "States stores the ordered list of recorded kinds." states: KindListFilter
+  "Nick stores an optional nickname and can be cleared to null." nick: NullableStringFilter
+  "Rank stores an optional integer that can be adjusted by a mutation." rank: NullableBigIntFilter
+  "Owner is the related record when this entry has an owner identifier." owner: OwnerRelationFilter
 }
 
-input EntryOrderByInput {
-  id: SortOrder
-  ownerID: SortOrder
-  text: SortOrder
-  flag: SortOrder
-  small: SortOrder
-  integer: SortOrder
-  big: SortOrder
-  single: SortOrder
-  double: SortOrder
-  amount: SortOrder
-  ref: SortOrder
-  day: SortOrder
-  clock: SortOrder
-  instant: SortOrder
-  payload: SortOrder
-  state: SortOrder
-  tags: SortOrder
-  states: SortOrder
-  nick: SortOrder
-  rank: SortOrder
+"Specifies fields and directions for ordering results." input EntryOrderByInput {
+  "ID uniquely identifies this entry." id: SortOrder
+  "OwnerID identifies the linked owner when the entry has one." ownerID: SortOrder
+  "Text stores the entry text supplied by a mutation." text: SortOrder
+  "Flag stores the Boolean value recorded by the mutation hook." flag: SortOrder
+  "Small stores the signed 16-bit input value." small: SortOrder
+  "Integer stores the signed 32-bit input value." integer: SortOrder
+  "Big stores a signed 64-bit value without rounding large integers." big: SortOrder
+  "Single stores the single-precision floating-point value." single: SortOrder
+  "Double stores the double-precision floating-point value." double: SortOrder
+  "Amount stores an exact decimal with up to four fractional digits." amount: SortOrder
+  "Ref stores the UUID value separately from the entry key and owner link." ref: SortOrder
+  "Day stores a calendar date without a time of day." day: SortOrder
+  "Clock stores a time of day without a calendar date." clock: SortOrder
+  "Instant stores the timestamp supplied by the mutation." instant: SortOrder
+  "Payload stores the binary content of the entry." payload: SortOrder
+  "State stores the current kind recorded by the hook." state: SortOrder
+  "Tags stores the ordered list of text labels supplied to the mutation." tags: SortOrder
+  "States stores the ordered list of recorded kinds." states: SortOrder
+  "Nick stores an optional nickname and can be cleared to null." nick: SortOrder
+  "Rank stores an optional integer that can be adjusted by a mutation." rank: SortOrder
 }
 
 enum EntryScalarField {
-  id
-  ownerID
-  text
-  flag
-  small
-  integer
-  big
-  single
-  double
-  amount
-  ref
-  day
-  clock
-  instant
-  payload
-  state
-  tags
-  states
-  nick
-  rank
+  "ID uniquely identifies this entry." id
+  "OwnerID identifies the linked owner when the entry has one." ownerID
+  "Text stores the entry text supplied by a mutation." text
+  "Flag stores the Boolean value recorded by the mutation hook." flag
+  "Small stores the signed 16-bit input value." small
+  "Integer stores the signed 32-bit input value." integer
+  "Big stores a signed 64-bit value without rounding large integers." big
+  "Single stores the single-precision floating-point value." single
+  "Double stores the double-precision floating-point value." double
+  "Amount stores an exact decimal with up to four fractional digits." amount
+  "Ref stores the UUID value separately from the entry key and owner link." ref
+  "Day stores a calendar date without a time of day." day
+  "Clock stores a time of day without a calendar date." clock
+  "Instant stores the timestamp supplied by the mutation." instant
+  "Payload stores the binary content of the entry." payload
+  "State stores the current kind recorded by the hook." state
+  "Tags stores the ordered list of text labels supplied to the mutation." tags
+  "States stores the ordered list of recorded kinds." states
+  "Nick stores an optional nickname and can be cleared to null." nick
+  "Rank stores an optional integer that can be adjusted by a mutation." rank
 }
 
-input EntryWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input EntryWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-input EntryCreateInput {
-  id: UUID!
-  text: String!
-  flag: Boolean!
-  small: Int!
-  integer: Int!
-  big: BigInt!
-  single: Float!
-  double: Float!
-  amount: Decimal!
-  ref: UUID!
-  day: Date!
-  clock: Time!
-  instant: DateTime!
-  payload: Bytes!
-  state: Kind!
-  tags: [String!]!
-  states: [Kind!]!
-  nick: String
-  rank: BigInt
-  owner: EntryOwnerCreateRelationInput
+"Supplies client-owned values for a new record." input EntryCreateInput {
+  "ID uniquely identifies this entry." id: UUID!
+  "Text stores the entry text supplied by a mutation." text: String!
+  "Flag stores the Boolean value recorded by the mutation hook." flag: Boolean!
+  "Small stores the signed 16-bit input value." small: Int!
+  "Integer stores the signed 32-bit input value." integer: Int!
+  "Big stores a signed 64-bit value without rounding large integers." big: BigInt!
+  "Single stores the single-precision floating-point value." single: Float!
+  "Double stores the double-precision floating-point value." double: Float!
+  "Amount stores an exact decimal with up to four fractional digits." amount: Decimal!
+  "Ref stores the UUID value separately from the entry key and owner link." ref: UUID!
+  "Day stores a calendar date without a time of day." day: Date!
+  "Clock stores a time of day without a calendar date." clock: Time!
+  "Instant stores the timestamp supplied by the mutation." instant: DateTime!
+  "Payload stores the binary content of the entry." payload: Bytes!
+  "State stores the current kind recorded by the hook." state: Kind!
+  "Tags stores the ordered list of text labels supplied to the mutation." tags: [String!]!
+  "States stores the ordered list of recorded kinds." states: [Kind!]!
+  "Nick stores an optional nickname and can be cleared to null." nick: String
+  "Rank stores an optional integer that can be adjusted by a mutation." rank: BigInt
+  "Owner is the related record when this entry has an owner identifier." owner: EntryOwnerCreateRelationInput
 }
 
-input EntryUpdateInput {
-  id: UUIDUpdateOperationsInput
-  text: StringUpdateOperationsInput
-  flag: BooleanUpdateOperationsInput
-  small: IntUpdateOperationsInput
-  integer: IntUpdateOperationsInput
-  big: BigIntUpdateOperationsInput
-  single: FloatUpdateOperationsInput
-  double: FloatUpdateOperationsInput
-  amount: DecimalUpdateOperationsInput
-  ref: UUIDUpdateOperationsInput
-  day: DateUpdateOperationsInput
-  clock: TimeUpdateOperationsInput
-  instant: DateTimeUpdateOperationsInput
-  payload: BytesUpdateOperationsInput
-  state: KindUpdateOperationsInput
-  tags: StringListUpdateOperationsInput
-  states: KindListUpdateOperationsInput
-  nick: NullableStringUpdateOperationsInput
-  rank: NullableBigIntUpdateOperationsInput
-  owner: EntryOwnerUpdateRelationInput
+"Specifies field and relation changes to a record." input EntryUpdateInput {
+  "ID uniquely identifies this entry." id: UUIDUpdateOperationsInput
+  "Text stores the entry text supplied by a mutation." text: StringUpdateOperationsInput
+  "Flag stores the Boolean value recorded by the mutation hook." flag: BooleanUpdateOperationsInput
+  "Small stores the signed 16-bit input value." small: IntUpdateOperationsInput
+  "Integer stores the signed 32-bit input value." integer: IntUpdateOperationsInput
+  "Big stores a signed 64-bit value without rounding large integers." big: BigIntUpdateOperationsInput
+  "Single stores the single-precision floating-point value." single: FloatUpdateOperationsInput
+  "Double stores the double-precision floating-point value." double: FloatUpdateOperationsInput
+  "Amount stores an exact decimal with up to four fractional digits." amount: DecimalUpdateOperationsInput
+  "Ref stores the UUID value separately from the entry key and owner link." ref: UUIDUpdateOperationsInput
+  "Day stores a calendar date without a time of day." day: DateUpdateOperationsInput
+  "Clock stores a time of day without a calendar date." clock: TimeUpdateOperationsInput
+  "Instant stores the timestamp supplied by the mutation." instant: DateTimeUpdateOperationsInput
+  "Payload stores the binary content of the entry." payload: BytesUpdateOperationsInput
+  "State stores the current kind recorded by the hook." state: KindUpdateOperationsInput
+  "Tags stores the ordered list of text labels supplied to the mutation." tags: StringListUpdateOperationsInput
+  "States stores the ordered list of recorded kinds." states: KindListUpdateOperationsInput
+  "Nick stores an optional nickname and can be cleared to null." nick: NullableStringUpdateOperationsInput
+  "Rank stores an optional integer that can be adjusted by a mutation." rank: NullableBigIntUpdateOperationsInput
+  "Owner is the related record when this entry has an owner identifier." owner: EntryOwnerUpdateRelationInput
 }
 
-input EntryUpdateManyInput {
-  id: UUIDUpdateOperationsInput
-  ownerID: NullableUUIDUpdateOperationsInput
-  text: StringUpdateOperationsInput
-  flag: BooleanUpdateOperationsInput
-  small: IntUpdateOperationsInput
-  integer: IntUpdateOperationsInput
-  big: BigIntUpdateOperationsInput
-  single: FloatUpdateOperationsInput
-  double: FloatUpdateOperationsInput
-  amount: DecimalUpdateOperationsInput
-  ref: UUIDUpdateOperationsInput
-  day: DateUpdateOperationsInput
-  clock: TimeUpdateOperationsInput
-  instant: DateTimeUpdateOperationsInput
-  payload: BytesUpdateOperationsInput
-  state: KindUpdateOperationsInput
-  tags: StringListUpdateOperationsInput
-  states: KindListUpdateOperationsInput
-  nick: NullableStringUpdateOperationsInput
-  rank: NullableBigIntUpdateOperationsInput
+"Specifies field changes to apply to all matching records." input EntryUpdateManyInput {
+  "ID uniquely identifies this entry." id: UUIDUpdateOperationsInput
+  "OwnerID identifies the linked owner when the entry has one." ownerID: NullableUUIDUpdateOperationsInput
+  "Text stores the entry text supplied by a mutation." text: StringUpdateOperationsInput
+  "Flag stores the Boolean value recorded by the mutation hook." flag: BooleanUpdateOperationsInput
+  "Small stores the signed 16-bit input value." small: IntUpdateOperationsInput
+  "Integer stores the signed 32-bit input value." integer: IntUpdateOperationsInput
+  "Big stores a signed 64-bit value without rounding large integers." big: BigIntUpdateOperationsInput
+  "Single stores the single-precision floating-point value." single: FloatUpdateOperationsInput
+  "Double stores the double-precision floating-point value." double: FloatUpdateOperationsInput
+  "Amount stores an exact decimal with up to four fractional digits." amount: DecimalUpdateOperationsInput
+  "Ref stores the UUID value separately from the entry key and owner link." ref: UUIDUpdateOperationsInput
+  "Day stores a calendar date without a time of day." day: DateUpdateOperationsInput
+  "Clock stores a time of day without a calendar date." clock: TimeUpdateOperationsInput
+  "Instant stores the timestamp supplied by the mutation." instant: DateTimeUpdateOperationsInput
+  "Payload stores the binary content of the entry." payload: BytesUpdateOperationsInput
+  "State stores the current kind recorded by the hook." state: KindUpdateOperationsInput
+  "Tags stores the ordered list of text labels supplied to the mutation." tags: StringListUpdateOperationsInput
+  "States stores the ordered list of recorded kinds." states: KindListUpdateOperationsInput
+  "Nick stores an optional nickname and can be cleared to null." nick: NullableStringUpdateOperationsInput
+  "Rank stores an optional integer that can be adjusted by a mutation." rank: NullableBigIntUpdateOperationsInput
 }
 
-input EntryOwnerCreateRelationInput @oneOf {
-  create: OwnerCreateWithoutEntriesInput
-  connect: OwnerWhereUniqueInput
-  connectOrCreate: OwnerConnectOrCreateWithoutEntriesInput
+"Specifies how to link or create related records along with a new record." input EntryOwnerCreateRelationInput @oneOf {
+  "Creates and links new related records." create: OwnerCreateWithoutEntriesInput
+  "Links existing related records selected by unique key." connect: OwnerWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: OwnerConnectOrCreateWithoutEntriesInput
 }
 
 input OwnerConnectOrCreateWithoutEntriesInput { where: OwnerWhereUniqueInput! create: OwnerCreateWithoutEntriesInput! }
 
-input EntryOwnerUpdateRelationInput {
-  create: OwnerCreateWithoutEntriesInput
-  connect: OwnerWhereUniqueInput
-  connectOrCreate: OwnerConnectOrCreateWithoutEntriesInput
-  update: OwnerUpdateWithoutEntriesInput
-  upsert: OwnerUpsertWithoutEntriesInput
-  disconnect: Boolean
-  delete: Boolean
+"Specifies changes to related records and their links." input EntryOwnerUpdateRelationInput {
+  "Creates and links new related records." create: OwnerCreateWithoutEntriesInput
+  "Links existing related records selected by unique key." connect: OwnerWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: OwnerConnectOrCreateWithoutEntriesInput
+  "Changes fields on selected related records." update: OwnerUpdateWithoutEntriesInput
+  "Updates a matching related record or creates a new one." upsert: OwnerUpsertWithoutEntriesInput
+  "Removes links to related records without deleting them." disconnect: Boolean
+  "Deletes selected related records." delete: Boolean
 }
 
 input OwnerUpsertWithoutEntriesInput { create: OwnerCreateWithoutEntriesInput! update: OwnerUpdateWithoutEntriesInput! }
 
-type Owner {
-  id: UUID
-  name: String
-  entries(where: EntryWhereInput, orderBy: [EntryOrderByInput!], cursor: EntryWhereUniqueInput, distinct: [EntryScalarField!], skip: Int, take: Int = 50): [Entry!]
-  _count: OwnerCountOutput
+"Owner groups entries that may be written through a nested mutation." type Owner {
+  "ID identifies the owner and links its entries." id: UUID
+  "Name is the owner label stored with the record." name: String
+  "Entries are the records linked to this owner." entries("Restricts the records considered by the operation." where: EntryWhereInput, "Specifies the ordering of matching records." orderBy: [EntryOrderByInput!], "Starts from the supplied unique record selector." cursor: EntryWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [EntryScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Entry!]
+  "Counts the visible records in each selected relation." _count: OwnerCountOutput
 }
 
-type OwnerCountOutput {
-  entries(where: EntryWhereInput): Int
+"Counts of related records visible to the caller." type OwnerCountOutput {
+  "Counts related records visible to the caller." entries("Restricts the records considered by the operation." where: EntryWhereInput): Int
 }
 
-input OwnerWhereInput {
-  all: Boolean
-  AND: [OwnerWhereInput!]
-  OR: [OwnerWhereInput!]
-  NOT: [OwnerWhereInput!]
-  id: UUIDFilter
-  name: StringFilter
-  entries: EntryListRelationFilter
+"Restricts records using field predicates and logical combinations." input OwnerWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [OwnerWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [OwnerWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [OwnerWhereInput!]
+  "ID identifies the owner and links its entries." id: UUIDFilter
+  "Name is the owner label stored with the record." name: StringFilter
+  "Entries are the records linked to this owner." entries: EntryListRelationFilter
 }
 
-input OwnerWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input OwnerWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-input OwnerCreateInput {
-  id: UUID!
-  name: String!
-  entries: OwnerEntriesCreateRelationInput
+"Supplies client-owned values for a new record." input OwnerCreateInput {
+  "ID identifies the owner and links its entries." id: UUID!
+  "Name is the owner label stored with the record." name: String!
+  "Entries are the records linked to this owner." entries: OwnerEntriesCreateRelationInput
 }
 
-input OwnerUpdateInput {
-  id: UUIDUpdateOperationsInput
-  name: StringUpdateOperationsInput
-  entries: OwnerEntriesUpdateRelationInput
+"Specifies field and relation changes to a record." input OwnerUpdateInput {
+  "ID identifies the owner and links its entries." id: UUIDUpdateOperationsInput
+  "Name is the owner label stored with the record." name: StringUpdateOperationsInput
+  "Entries are the records linked to this owner." entries: OwnerEntriesUpdateRelationInput
 }
 
-input OwnerEntriesCreateRelationInput {
-  create: [EntryCreateWithoutOwnerInput!]
-  createMany: [EntryCreateWithoutOwnerInput!]
-  connect: [EntryWhereUniqueInput!]
-  connectOrCreate: [EntryConnectOrCreateWithoutOwnerInput!]
+"Specifies how to link or create related records along with a new record." input OwnerEntriesCreateRelationInput {
+  "Creates and links new related records." create: [EntryCreateWithoutOwnerInput!]
+  "Creates and links multiple related records." createMany: [EntryCreateWithoutOwnerInput!]
+  "Links existing related records selected by unique key." connect: [EntryWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [EntryConnectOrCreateWithoutOwnerInput!]
 }
 
 input EntryConnectOrCreateWithoutOwnerInput {
@@ -811,18 +811,18 @@ input EntryConnectOrCreateWithoutOwnerInput {
   create: EntryCreateWithoutOwnerInput!
 }
 
-input OwnerEntriesUpdateRelationInput {
-  create: [EntryCreateWithoutOwnerInput!]
-  createMany: [EntryCreateWithoutOwnerInput!]
-  connect: [EntryWhereUniqueInput!]
-  disconnect: [EntryWhereUniqueInput!]
-  set: [EntryWhereUniqueInput!]
-  delete: [EntryWhereUniqueInput!]
-  deleteMany: [EntryWhereInput!]
-  connectOrCreate: [EntryConnectOrCreateWithoutOwnerInput!]
-  update: [EntryUpdateWithWhereWithoutOwnerInput!]
-  updateMany: [EntryUpdateManyWithWhereWithoutOwnerInput!]
-  upsert: [EntryUpsertWithWhereWithoutOwnerInput!]
+"Specifies changes to related records and their links." input OwnerEntriesUpdateRelationInput {
+  "Creates and links new related records." create: [EntryCreateWithoutOwnerInput!]
+  "Creates and links multiple related records." createMany: [EntryCreateWithoutOwnerInput!]
+  "Links existing related records selected by unique key." connect: [EntryWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [EntryWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [EntryWhereUniqueInput!]
+  "Deletes selected related records." delete: [EntryWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [EntryWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [EntryConnectOrCreateWithoutOwnerInput!]
+  "Changes fields on selected related records." update: [EntryUpdateWithWhereWithoutOwnerInput!]
+  "Changes fields on related records that match a predicate." updateMany: [EntryUpdateManyWithWhereWithoutOwnerInput!]
+  "Updates a matching related record or creates a new one." upsert: [EntryUpsertWithWhereWithoutOwnerInput!]
 }
 
 input EntryUpdateWithWhereWithoutOwnerInput { where: EntryWhereUniqueInput! data: EntryUpdateWithoutOwnerInput! }
@@ -885,27 +885,27 @@ input OwnerUpdateWithoutEntriesInput {
   name: StringUpdateOperationsInput
 }
 
-input EntryListRelationFilter {
-  some: EntryWhereInput
-  every: EntryWhereInput
-  none: EntryWhereInput
+"Restricts records based on which related records match a predicate." input EntryListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: EntryWhereInput
+  "Matches records whose related records all satisfy the predicate." every: EntryWhereInput
+  "Matches records with no related record satisfying the predicate." none: EntryWhereInput
 }
 
-input OwnerRelationFilter {
-  is: OwnerWhereInput
-  isNot: OwnerWhereInput
+"Restricts records based on whether a single related record matches a predicate." input OwnerRelationFilter {
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: OwnerWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: OwnerWhereInput
 }
 
-type Query {
-  entry(where: EntryWhereUniqueInput!): Entry
-  owner(where: OwnerWhereUniqueInput!): Owner
+"Read records and run application queries." type Query {
+  "Find a Entry by a unique selector." entry("Restricts the records considered by the operation." where: EntryWhereUniqueInput!): Entry
+  "Find a Owner by a unique selector." owner("Restricts the records considered by the operation." where: OwnerWhereUniqueInput!): Owner
 }
 
-type Mutation {
-  createEntry(data: EntryCreateInput!): Entry!
-  updateEntry(where: EntryWhereUniqueInput!, data: EntryUpdateInput!): Entry!
-  createOwner(data: OwnerCreateInput!): Owner!
-  updateOwner(where: OwnerWhereUniqueInput!, data: OwnerUpdateInput!): Owner!
+"Write records and run application mutations." type Mutation {
+  "Create a Entry record." createEntry("Supplies the values to write." data: EntryCreateInput!): Entry!
+  "Update a Entry record selected by a unique key." updateEntry("Restricts the records considered by the operation." where: EntryWhereUniqueInput!, "Supplies the values to write." data: EntryUpdateInput!): Entry!
+  "Create a Owner record." createOwner("Supplies the values to write." data: OwnerCreateInput!): Owner!
+  "Update a Owner record selected by a unique key." updateOwner("Restricts the records considered by the operation." where: OwnerWhereUniqueInput!, "Supplies the values to write." data: OwnerUpdateInput!): Owner!
 }
 `, BuiltIn: false},
 }

@@ -92,6 +92,9 @@ func TestInterpretTypedOverlayAndOptionalMethod(t *testing.T) {
 	if graphql.DeleteSnapshot == nil || !reflect.DeepEqual(*graphql.DeleteSnapshot, []ir.FieldID{"13000000000000000000000000000000"}) {
 		t.Fatalf("declared delete snapshot = %#v", graphql.DeleteSnapshot)
 	}
+	if graphql.EventPayloadName == nil || *graphql.EventPayloadName != "AccountChange" || graphql.EventPayloadNameSpan.StartLine == 0 {
+		t.Fatalf("declared event payload name = %#v", graphql)
+	}
 	if !reflect.DeepEqual(graphql.HookOwnedCreateFields, []ir.FieldID{"12000000000000000000000000000000"}) {
 		t.Fatalf("GraphQL hook-owned fields = %#v", graphql.HookOwnedCreateFields)
 	}
@@ -199,15 +202,17 @@ func TestInterpretRejectsHelpersAndForgedTypedValues(t *testing.T) {
 		Packages: []modelcodegen.PackageSpec{{ImportPath: rejectPackage, PackageName: "reject", Directory: fixtureDirectory(t, "reject")}},
 	})
 	want := map[string]bool{
-		"P1_CONCURRENCY_FIELD":          false,
-		"P1_CONCURRENCY_DUPLICATE":      false,
-		"P1_CONCURRENCY_PROVIDER_SCOPE": false,
-		"P1_METHOD_OPTION_CALL":         false,
-		"P1_METHOD_PROVIDER":            false,
-		"P1_METHOD_PROVIDER_NESTING":    false,
-		"P1_METHOD_RELATION_ACTION":     false,
-		"P1_METHOD_CAST_IDENTITY":       false,
-		"P1_METHOD_INDEX_COLUMN":        false,
+		"P1_CONCURRENCY_FIELD":            false,
+		"P1_CONCURRENCY_DUPLICATE":        false,
+		"P1_CONCURRENCY_PROVIDER_SCOPE":   false,
+		"P1_METHOD_OPTION_CALL":           false,
+		"P1_METHOD_PROVIDER":              false,
+		"P1_METHOD_PROVIDER_NESTING":      false,
+		"P1_METHOD_RELATION_ACTION":       false,
+		"P7_EVENT_PAYLOAD_NAME":           false,
+		"P7_EVENT_PAYLOAD_NAME_DUPLICATE": false,
+		"P1_METHOD_CAST_IDENTITY":         false,
+		"P1_METHOD_INDEX_COLUMN":          false,
 	}
 	for _, diagnostic := range result.Diagnostics {
 		if _, exists := want[diagnostic.Code]; exists {

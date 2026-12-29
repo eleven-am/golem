@@ -73,7 +73,7 @@ func TestSemanticDrainDefersAProviderOutageWithoutSpendingAnAttempt(t *testing.T
 			}
 			fixture.mark(t, "a")
 			fixture.withProvider(t, outageEmbedder{specification: fixture.embedder.specification, failure: failure})
-			payload := semanticJob{Model: string(semanticJobModelID()), Index: "related"}
+			payload := semanticJobFor(fixture.app.semantic.IndexRefs()[0])
 			for _, test := range []struct {
 				name     string
 				waited   time.Duration
@@ -115,7 +115,7 @@ func TestSemanticDrainStillSpendsAnAttemptOnItsOwnFailure(t *testing.T) {
 	if _, err := fixture.database.Exec(`DROP TABLE "posts"`); err != nil {
 		t.Fatal(err)
 	}
-	payload := semanticJob{Model: string(semanticJobModelID()), Index: "related"}
+	payload := semanticJobFor(fixture.app.semantic.IndexRefs()[0])
 	err := fixture.app.runSemanticDrain(ctx, queue.Job[semanticJob]{ID: "drain-broken", Payload: payload, EnqueuedAt: time.Now()})
 	if err == nil {
 		t.Fatal("a drain that could not read its source completed")

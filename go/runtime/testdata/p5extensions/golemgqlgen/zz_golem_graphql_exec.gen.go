@@ -348,102 +348,102 @@ func newExecutionContext(
 var sources = []*ast.Source{
 	{Name: "../zz_golem_graphql.schema.graphqls", Input: `directive @oneOf on INPUT_OBJECT
 
-scalar UUID
+"A universally unique identifier." scalar UUID
 
-enum SortOrder { asc desc }
+"The direction in which a field is sorted." enum SortOrder { "Sort from the lowest value to the highest." asc "Sort from the highest value to the lowest." desc }
 
-enum QueryMode { sensitive insensitive }
+"Controls whether text comparisons consider letter case." enum QueryMode { "Compare text with case sensitivity." sensitive "Compare text without case sensitivity." insensitive }
 
-input IntFilter { equals: Int not: Int in: [Int!] notIn: [Int!] lt: Int lte: Int gt: Int gte: Int }
+"Restricts results by comparing a field value." input IntFilter { "Matches the supplied value exactly." equals: Int "Excludes the supplied value." not: Int "Matches a value present in the supplied list." in: [Int!] "Matches a value absent from the supplied list." notIn: [Int!] "Matches values less than the supplied value." lt: Int "Matches values less than or equal to the supplied value." lte: Int "Matches values greater than the supplied value." gt: Int "Matches values greater than or equal to the supplied value." gte: Int }
 
-input IntUpdateOperationsInput @oneOf { set: Int increment: Int decrement: Int }
+"Selects one operation to apply to the existing field value." input IntUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Int "Adds the supplied amount to the current value." increment: Int "Subtracts the supplied amount from the current value." decrement: Int }
 
-input StringFilter { equals: String not: String in: [String!] notIn: [String!] lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode }
+"Restricts results by comparing a field value." input StringFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches a value present in the supplied list." in: [String!] "Matches a value absent from the supplied list." notIn: [String!] "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode }
 
-input StringUpdateOperationsInput @oneOf { set: String }
+"Selects one operation to apply to the existing field value." input StringUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: String }
 
-input UUIDFilter { equals: UUID not: UUID in: [UUID!] notIn: [UUID!] }
+"Restricts results by comparing a field value." input UUIDFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Matches a value present in the supplied list." in: [UUID!] "Matches a value absent from the supplied list." notIn: [UUID!] }
 
-input UUIDUpdateOperationsInput @oneOf { set: UUID }
+"Selects one operation to apply to the existing field value." input UUIDUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: UUID }
 
-type User {
-  id: UUID
-  owner: String
-  name: String
-  counter: Int
-  batchGreeting(prefix: String!): String!
-  counterSteps: [Int!]
-  greeting(prefix: String!): String!
+"User is a profile owned by an account, with a display name and a counter." type User {
+  "ID identifies the profile and keys batched greetings." id: UUID
+  "Owner identifies the account authorized to access and modify the profile." owner: String
+  "Name is the profile display name, subject to field visibility rules." name: String
+  "Counter records the current count used to produce the profile’s counter steps." counter: Int
+  "LoadGreetings returns a prefixed greeting for each requested user identifier." batchGreeting("Prefix is the text to place before the name or user identifier in the greeting." prefix: String!): String!
+  "CounterSteps returns integers from one through the visible counter, subject to the field’s declared list limit." counterSteps: [Int!]
+  "Greeting prefixes the visible profile name and uses a masked label when the caller cannot read the name." greeting("Prefix is the text to place before the name or user identifier in the greeting." prefix: String!): String!
 }
 
-input UserWhereInput {
-  all: Boolean
-  AND: [UserWhereInput!]
-  OR: [UserWhereInput!]
-  NOT: [UserWhereInput!]
-  id: UUIDFilter
-  owner: StringFilter
-  name: StringFilter
-  counter: IntFilter
+"Restricts records using field predicates and logical combinations." input UserWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [UserWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [UserWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [UserWhereInput!]
+  "ID identifies the profile and keys batched greetings." id: UUIDFilter
+  "Owner identifies the account authorized to access and modify the profile." owner: StringFilter
+  "Name is the profile display name, subject to field visibility rules." name: StringFilter
+  "Counter records the current count used to produce the profile’s counter steps." counter: IntFilter
 }
 
-input UserOrderByInput {
-  id: SortOrder
-  owner: SortOrder
-  name: SortOrder
-  counter: SortOrder
+"Specifies fields and directions for ordering results." input UserOrderByInput {
+  "ID identifies the profile and keys batched greetings." id: SortOrder
+  "Owner identifies the account authorized to access and modify the profile." owner: SortOrder
+  "Name is the profile display name, subject to field visibility rules." name: SortOrder
+  "Counter records the current count used to produce the profile’s counter steps." counter: SortOrder
 }
 
 enum UserScalarField {
-  id
-  owner
-  name
-  counter
+  "ID identifies the profile and keys batched greetings." id
+  "Owner identifies the account authorized to access and modify the profile." owner
+  "Name is the profile display name, subject to field visibility rules." name
+  "Counter records the current count used to produce the profile’s counter steps." counter
 }
 
-input UserWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input UserWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-input UserCreateInput {
-  id: UUID!
-  owner: String!
-  name: String!
-  counter: Int
+"Supplies client-owned values for a new record." input UserCreateInput {
+  "ID identifies the profile and keys batched greetings." id: UUID!
+  "Owner identifies the account authorized to access and modify the profile." owner: String!
+  "Name is the profile display name, subject to field visibility rules." name: String!
+  "Counter records the current count used to produce the profile’s counter steps." counter: Int
 }
 
-input UserUpdateInput {
-  id: UUIDUpdateOperationsInput
-  owner: StringUpdateOperationsInput
-  name: StringUpdateOperationsInput
-  counter: IntUpdateOperationsInput
+"Specifies field and relation changes to a record." input UserUpdateInput {
+  "ID identifies the profile and keys batched greetings." id: UUIDUpdateOperationsInput
+  "Owner identifies the account authorized to access and modify the profile." owner: StringUpdateOperationsInput
+  "Name is the profile display name, subject to field visibility rules." name: StringUpdateOperationsInput
+  "Counter records the current count used to produce the profile’s counter steps." counter: IntUpdateOperationsInput
 }
 
-input UserUpdateManyInput {
-  id: UUIDUpdateOperationsInput
-  owner: StringUpdateOperationsInput
-  name: StringUpdateOperationsInput
-  counter: IntUpdateOperationsInput
+"Specifies field changes to apply to all matching records." input UserUpdateManyInput {
+  "ID identifies the profile and keys batched greetings." id: UUIDUpdateOperationsInput
+  "Owner identifies the account authorized to access and modify the profile." owner: StringUpdateOperationsInput
+  "Name is the profile display name, subject to field visibility rules." name: StringUpdateOperationsInput
+  "Counter records the current count used to produce the profile’s counter steps." counter: IntUpdateOperationsInput
 }
 
-type Query {
-  user(where: UserWhereUniqueInput!): User
-  users(where: UserWhereInput, orderBy: [UserOrderByInput!], cursor: UserWhereUniqueInput, distinct: [UserScalarField!], skip: Int, take: Int = 50): [User!]!
-  searchUsers(where: UserWhereInput!): [User!]!
+"Read records and run application queries." type Query {
+  "Find a User by a unique selector." user("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User
+  "List matching User records visible to the caller." users("Restricts the records considered by the operation." where: UserWhereInput, "Specifies the ordering of matching records." orderBy: [UserOrderByInput!], "Starts from the supplied unique record selector." cursor: UserWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [UserScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [User!]!
+  "SearchUsers returns up to ten matching profiles the caller can read, ordered by user identifier." searchUsers("Where restricts the profiles returned by the search." where: UserWhereInput!): [User!]!
 }
 
-type Mutation {
-  createUser(data: UserCreateInput!): User!
-  updateUser(where: UserWhereUniqueInput!, data: UserUpdateInput!): User!
-  upsertUser(where: UserWhereUniqueInput!, create: UserCreateInput!, update: UserUpdateInput!): User!
-  deleteUser(where: UserWhereUniqueInput!): User!
-  updateManyUsers(where: UserWhereInput!, data: UserUpdateManyInput!): BatchPayload!
-  deleteManyUsers(where: UserWhereInput!): BatchPayload!
-  transactionalUser(fail: Boolean!, id: UUID!, name: String!, owner: String!): User!
+"Write records and run application mutations." type Mutation {
+  "Create a User record." createUser("Supplies the values to write." data: UserCreateInput!): User!
+  "Update a User record selected by a unique key." updateUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, "Supplies the values to write." data: UserUpdateInput!): User!
+  "Update a selected User record or create it if it is absent." upsertUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: UserCreateInput!, "Supplies changes when a matching record exists." update: UserUpdateInput!): User!
+  "Delete a User record selected by a unique key." deleteUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User!
+  "Update matching User records." updateManyUsers("Restricts the records considered by the operation." where: UserWhereInput!, "Supplies the values to write." data: UserUpdateManyInput!): BatchPayload!
+  "Delete matching User records." deleteManyUsers("Restricts the records considered by the operation." where: UserWhereInput!): BatchPayload!
+  "TransactionalUser creates a profile in a transaction and can roll it back at the caller’s request." transactionalUser("Fail requests a rollback after the profile is created inside the transaction." fail: Boolean!, "ID identifies the new profile." id: UUID!, "Name supplies the display name to store on the new profile." name: String!, "Owner identifies the account that will own the new profile." owner: String!): User!
 }
 
-type BatchPayload {
-  count: Int!
+"The number of records affected by a batch mutation." type BatchPayload {
+  "The number of records affected by the completed mutation." count: Int!
 }
 `, BuiltIn: false},
 }

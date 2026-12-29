@@ -24,11 +24,15 @@ func Configuration(database *providerapi.Database, handlers *Handlers, limits go
 	}
 }
 
+// User is a profile whose owning account controls access to the profile and its display name.
 type User struct {
-	_     struct{} `golem:"model;id=instanceextensions.User;table=users;graphql=User"`
-	ID    int64    `db:"id" golem:"pk"`
-	Owner string   `db:"owner"`
-	Name  string   `db:"name"`
+	_ struct{} `golem:"model;id=instanceextensions.User;table=users;graphql=User"`
+	// ID identifies the profile and keys batched greetings.
+	ID int64 `db:"id" golem:"pk"`
+	// Owner identifies the account authorized to read or rename the profile.
+	Owner string `db:"owner"`
+	// Name is the profile display name, subject to the caller’s field permissions.
+	Name string `db:"name"`
 }
 
 func (User) GolemModel() golem.ModelSpec[User] { return golem.DefineModel(golem.Subscriptions[User]()) }
@@ -54,10 +58,13 @@ func (User) DefinePolicy(rules *golem.Rules[User], actor Actor) {
 
 type NoArgs struct{}
 type GreetingArgs struct {
+	// Text supplies the caller’s message to include in the greeting.
 	Text string `golem:"graphql=text"`
 }
 type RenameArgs struct {
-	ID   int64  `golem:"graphql=id"`
+	// ID identifies the profile to rename.
+	ID int64 `golem:"graphql=id"`
+	// Name supplies the replacement display name before the application prefix is added.
 	Name string `golem:"graphql=name"`
 }
 
@@ -84,10 +91,12 @@ type Handlers struct {
 	withheld bool
 }
 
+// Greeting combines the application’s prefix, the caller’s identity, and the supplied message.
 func (handlers *Handlers) Greeting(ctx context.Context, _ *Caller[Principal], args GreetingArgs) (string, error) {
 	return handlers.Prefix + ":" + golem.ActorFrom[Actor](ctx).ID + ":" + args.Text, nil
 }
 
+// Rename stores the application-prefixed display name for the selected profile and returns the prefix.
 func (handlers *Handlers) Rename(ctx context.Context, caller *Caller[Principal], args RenameArgs) (string, error) {
 	_, err := caller.Users.Update(ctx, Users.ByID.Value(args.ID), Users.Update(Users.Name.Set(handlers.Prefix+":"+args.Name)))
 	return handlers.Prefix, err
@@ -98,6 +107,7 @@ func (handlers *Handlers) RenameInTx(ctx context.Context, tx *CallerTx[Principal
 	return handlers.Prefix, err
 }
 
+// ScopedGreeting combines the profile name, caller label, and count of profiles returned by a bounded read.
 func (handlers *Handlers) ScopedGreeting(ctx context.Context, scope *ReadScope[Principal], parent golem.Row[User], _ NoArgs) (string, error) {
 	rows, err := scope.Users.FindMany(ctx, Users.Take(10), Users.Select(Users.ID))
 	if err != nil {
@@ -107,6 +117,7 @@ func (handlers *Handlers) ScopedGreeting(ctx context.Context, scope *ReadScope[P
 	return handlers.parentGreeting(ctx, parent, len(rows)), nil
 }
 
+// ScopedBatchGreeting computes a scoped greeting for each profile in a batch.
 func (handlers *Handlers) ScopedBatchGreeting(ctx context.Context, scope *ReadScope[Principal], parents []golem.Row[User], _ NoArgs) (map[int64]string, error) {
 	rows, err := scope.Users.FindMany(ctx, Users.Take(10), Users.Select(Users.ID))
 	if err != nil {

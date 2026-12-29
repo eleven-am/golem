@@ -425,95 +425,95 @@ func newExecutionContext(
 var sources = []*ast.Source{
 	{Name: "../zz_golem_graphql.schema.graphqls", Input: `directive @oneOf on INPUT_OBJECT
 
-scalar BigInt
+"A signed integer represented as a string in results." scalar BigInt
 
-scalar UUID
+"A universally unique identifier." scalar UUID
 
-scalar DateTime
+"A timestamp with a date, time and time zone." scalar DateTime
 
-enum SortOrder { asc desc }
+"The direction in which a field is sorted." enum SortOrder { "Sort from the lowest value to the highest." asc "Sort from the highest value to the lowest." desc }
 
-enum QueryMode { sensitive insensitive }
+"Controls whether text comparisons consider letter case." enum QueryMode { "Compare text with case sensitivity." sensitive "Compare text without case sensitivity." insensitive }
 
-input BigIntFilter { equals: BigInt not: BigInt in: [BigInt!] notIn: [BigInt!] lt: BigInt lte: BigInt gt: BigInt gte: BigInt }
+"Restricts results by comparing a field value." input BigIntFilter { "Matches the supplied value exactly." equals: BigInt "Excludes the supplied value." not: BigInt "Matches a value present in the supplied list." in: [BigInt!] "Matches a value absent from the supplied list." notIn: [BigInt!] "Matches values less than the supplied value." lt: BigInt "Matches values less than or equal to the supplied value." lte: BigInt "Matches values greater than the supplied value." gt: BigInt "Matches values greater than or equal to the supplied value." gte: BigInt }
 
-input BigIntUpdateOperationsInput @oneOf { set: BigInt increment: BigInt decrement: BigInt }
+"Selects one operation to apply to the existing field value." input BigIntUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: BigInt "Adds the supplied amount to the current value." increment: BigInt "Subtracts the supplied amount from the current value." decrement: BigInt }
 
-input StringFilter { equals: String not: String in: [String!] notIn: [String!] lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode }
+"Restricts results by comparing a field value." input StringFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches a value present in the supplied list." in: [String!] "Matches a value absent from the supplied list." notIn: [String!] "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode }
 
-input StringUpdateOperationsInput @oneOf { set: String }
+"Selects one operation to apply to the existing field value." input StringUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: String }
 
-type User {
-  id: BigInt
-  owner: String
-  name: String
+"User is a profile whose owning account controls access to the profile and its display name." type User {
+  "ID identifies the profile and keys batched greetings." id: BigInt
+  "Owner identifies the account authorized to read or rename the profile." owner: String
+  "Name is the profile display name, subject to the caller’s field permissions." name: String
   _version: String!
-  scopedBatchGreeting: String!
-  scopedGreeting: String!
+  "ScopedBatchGreeting computes a scoped greeting for each profile in a batch." scopedBatchGreeting: String!
+  "ScopedGreeting combines the profile name, caller label, and count of profiles returned by a bounded read." scopedGreeting: String!
 }
 
-input UserWhereInput {
-  all: Boolean
-  AND: [UserWhereInput!]
-  OR: [UserWhereInput!]
-  NOT: [UserWhereInput!]
-  id: BigIntFilter
-  owner: StringFilter
-  name: StringFilter
+"Restricts records using field predicates and logical combinations." input UserWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [UserWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [UserWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [UserWhereInput!]
+  "ID identifies the profile and keys batched greetings." id: BigIntFilter
+  "Owner identifies the account authorized to read or rename the profile." owner: StringFilter
+  "Name is the profile display name, subject to the caller’s field permissions." name: StringFilter
 }
 
-input UserOrderByInput {
-  id: SortOrder
-  owner: SortOrder
-  name: SortOrder
+"Specifies fields and directions for ordering results." input UserOrderByInput {
+  "ID identifies the profile and keys batched greetings." id: SortOrder
+  "Owner identifies the account authorized to read or rename the profile." owner: SortOrder
+  "Name is the profile display name, subject to the caller’s field permissions." name: SortOrder
 }
 
 enum UserScalarField {
-  id
-  owner
-  name
+  "ID identifies the profile and keys batched greetings." id
+  "Owner identifies the account authorized to read or rename the profile." owner
+  "Name is the profile display name, subject to the caller’s field permissions." name
 }
 
-input UserWhereUniqueInput @oneOf {
-  ID: BigInt
+"Selects a single record by one unique key." input UserWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: BigInt
 }
 
-input UserCreateInput {
-  id: BigInt!
-  owner: String!
-  name: String!
+"Supplies client-owned values for a new record." input UserCreateInput {
+  "ID identifies the profile and keys batched greetings." id: BigInt!
+  "Owner identifies the account authorized to read or rename the profile." owner: String!
+  "Name is the profile display name, subject to the caller’s field permissions." name: String!
 }
 
-input UserUpdateInput {
-  id: BigIntUpdateOperationsInput
-  owner: StringUpdateOperationsInput
-  name: StringUpdateOperationsInput
+"Specifies field and relation changes to a record." input UserUpdateInput {
+  "ID identifies the profile and keys batched greetings." id: BigIntUpdateOperationsInput
+  "Owner identifies the account authorized to read or rename the profile." owner: StringUpdateOperationsInput
+  "Name is the profile display name, subject to the caller’s field permissions." name: StringUpdateOperationsInput
 }
 
-input UserUpdateManyInput {
-  id: BigIntUpdateOperationsInput
-  owner: StringUpdateOperationsInput
-  name: StringUpdateOperationsInput
+"Specifies field changes to apply to all matching records." input UserUpdateManyInput {
+  "ID identifies the profile and keys batched greetings." id: BigIntUpdateOperationsInput
+  "Owner identifies the account authorized to read or rename the profile." owner: StringUpdateOperationsInput
+  "Name is the profile display name, subject to the caller’s field permissions." name: StringUpdateOperationsInput
 }
 
-type Query {
-  user(where: UserWhereUniqueInput!): User
-  users(where: UserWhereInput, orderBy: [UserOrderByInput!], cursor: UserWhereUniqueInput, distinct: [UserScalarField!], skip: Int, take: Int = 50): [User!]!
-  greeting(text: String!): String!
+"Read records and run application queries." type Query {
+  "Find a User by a unique selector." user("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User
+  "List matching User records visible to the caller." users("Restricts the records considered by the operation." where: UserWhereInput, "Specifies the ordering of matching records." orderBy: [UserOrderByInput!], "Starts from the supplied unique record selector." cursor: UserWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [UserScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [User!]!
+  "Greeting combines the application’s prefix, the caller’s identity, and the supplied message." greeting("Text supplies the caller’s message to include in the greeting." text: String!): String!
 }
 
-type Mutation {
-  createUser(data: UserCreateInput!): User!
-  updateUser(where: UserWhereUniqueInput!, data: UserUpdateInput!): User!
-  upsertUser(where: UserWhereUniqueInput!, create: UserCreateInput!, update: UserUpdateInput!): User!
-  deleteUser(where: UserWhereUniqueInput!): User!
-  updateManyUsers(where: UserWhereInput!, data: UserUpdateManyInput!): BatchPayload!
-  deleteManyUsers(where: UserWhereInput!): BatchPayload!
-  rename(id: BigInt!, name: String!): String!
+"Write records and run application mutations." type Mutation {
+  "Create a User record." createUser("Supplies the values to write." data: UserCreateInput!): User!
+  "Update a User record selected by a unique key." updateUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, "Supplies the values to write." data: UserUpdateInput!): User!
+  "Update a selected User record or create it if it is absent." upsertUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: UserCreateInput!, "Supplies changes when a matching record exists." update: UserUpdateInput!): User!
+  "Delete a User record selected by a unique key." deleteUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User!
+  "Update matching User records." updateManyUsers("Restricts the records considered by the operation." where: UserWhereInput!, "Supplies the values to write." data: UserUpdateManyInput!): BatchPayload!
+  "Delete matching User records." deleteManyUsers("Restricts the records considered by the operation." where: UserWhereInput!): BatchPayload!
+  "Rename stores the application-prefixed display name for the selected profile and returns the prefix." rename("ID identifies the profile to rename." id: BigInt!, "Name supplies the replacement display name before the application prefix is added." name: String!): String!
 }
 
-type BatchPayload {
-  count: Int!
+"The number of records affected by a batch mutation." type BatchPayload {
+  "The number of records affected by the completed mutation." count: Int!
 }
 
 enum GolemEventType {
@@ -534,8 +534,8 @@ type UserEvent {
   entity: User
 }
 
-type Subscription {
-  userEvents(where: UserWhereInput): UserEvent!
+"Listen for events and application invalidations." type Subscription {
+  "Watch changes to matching User records." userEvents("Restricts the records considered by the operation." where: UserWhereInput): UserEvent!
 }
 `, BuiltIn: false},
 }

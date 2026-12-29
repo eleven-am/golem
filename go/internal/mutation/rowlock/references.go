@@ -187,7 +187,7 @@ func (session Session) referencedKeys(ctx context.Context, reference Reference) 
 		if !found {
 			return nil, fmt.Errorf("P4_ROW_LOCK_SCHEMA: referenced primary-key field %x has no physical descriptor", primary[index])
 		}
-		columns[index] = policysql.ProjectColumn(session.Provider, field.Type, dialect.Quote(lockAlias)+"."+dialect.Quote(field.Column))
+		columns[index] = dialect.Quote(lockAlias) + "." + dialect.Quote(field.Column)
 	}
 	args := make([]any, len(reference.fields))
 	parts := make([]string, len(reference.fields))

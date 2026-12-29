@@ -83,17 +83,17 @@ func (in *interpreter) interpretGraphQLModel() {
 	}
 }
 
-func interpretGraphQLSchema(config Config, loaded loaded) ([]graphqlextension.CustomOperationDeclaration, []ir.GraphQLTypeDefinitionIR, []ir.Diagnostic) {
+func interpretGraphQLSchema(config Config, loaded loaded, documentation map[types.Object]documentedSource) ([]graphqlextension.CustomOperationDeclaration, []ir.GraphQLTypeDefinitionIR, []ir.Description, []ir.Diagnostic) {
 	packagePath := config.Compilation.Model.Schema.PackagePath
 	if packagePath == "" {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	pkg := loaded.packages[packagePath]
 	if pkg == nil {
-		return nil, nil, []ir.Diagnostic{ir.NewError("P5_GRAPHQL_SCHEMA_PACKAGE", fmt.Sprintf("schema package %q was not loaded", packagePath), ir.SourceSpan{})}
+		return nil, nil, nil, []ir.Diagnostic{ir.NewError("P5_GRAPHQL_SCHEMA_PACKAGE", fmt.Sprintf("schema package %q was not loaded", packagePath), ir.SourceSpan{})}
 	}
 	vocab, diagnostics := buildVocabulary(pkg, config.GolemImportPath)
-	entry := &interpreter{config: config, pkg: pkg, vocab: vocab, scopeIndex: &scopeIndex{model: config.Compilation.Model, manifest: loaded.overlay.Manifest}}
+	entry := &interpreter{config: config, pkg: pkg, vocab: vocab, documentation: documentation, scopeIndex: &scopeIndex{model: config.Compilation.Model, manifest: loaded.overlay.Manifest}}
 	var declarations []*ast.FuncDecl
 	for _, file := range pkg.Syntax {
 		for _, declaration := range file.Decls {
@@ -104,27 +104,27 @@ func interpretGraphQLSchema(config Config, loaded loaded) ([]graphqlextension.Cu
 		}
 	}
 	if len(declarations) == 0 {
-		return nil, nil, diagnostics
+		return nil, nil, nil, diagnostics
 	}
 	if len(declarations) != 1 {
 		for _, declaration := range declarations {
 			entry.errorAt("P5_CUSTOM_DEFINE_DUPLICATE", "schema package has multiple DefineGraphQL declarations", declaration)
 		}
-		return nil, nil, append(diagnostics, entry.diagnostics...)
+		return nil, nil, nil, append(diagnostics, entry.diagnostics...)
 	}
 	declaration := declarations[0]
 	function, _ := pkg.TypesInfo.Defs[declaration.Name].(*types.Func)
 	signature, _ := function.Type().(*types.Signature)
 	if signature == nil || signature.Params().Len() != 1 || signature.Results().Len() != 0 || !isGraphQLSchemaPointer(signature.Params().At(0).Type(), config.GolemImportPath) {
 		entry.errorAt("P5_CUSTOM_DEFINE_SIGNATURE", "schema DefineGraphQL must have signature func(*golem.GraphQLSchema)", declaration.Type)
-		return nil, nil, append(diagnostics, entry.diagnostics...)
+		return nil, nil, nil, append(diagnostics, entry.diagnostics...)
 	}
 	if declaration.Body == nil {
 		entry.errorAt("P5_CUSTOM_DEFINE_BODY", "schema DefineGraphQL requires a direct declaration body", declaration)
-		return nil, nil, append(diagnostics, entry.diagnostics...)
+		return nil, nil, nil, append(diagnostics, entry.diagnostics...)
 	}
 	parameter := signature.Params().At(0)
-	definitions := entry.collectGraphQLTypes(declaration, parameter)
+	definitions := entry.collectGraphQLTypes(declaration, parameter, nil, false)
 	var result []graphqlextension.CustomOperationDeclaration
 	for _, statement := range declaration.Body.List {
 		expressionStatement, ok := statement.(*ast.ExprStmt)
@@ -155,12 +155,12 @@ func interpretGraphQLSchema(config Config, loaded loaded) ([]graphqlextension.Cu
 			entry.errorAt("P5_CUSTOM_DEFINE_CALL", "schema DefineGraphQL accepts only direct golem.Output, golem.Input, golem.Query, golem.PageQuery or golem.Mutation calls", call)
 			continue
 		}
-		if operation, valid := entry.evalCustomOperation(call, parameter, kind, definitions); valid {
+		if operation, valid := entry.evalCustomOperation(call, parameter, kind, definitions, nil, "graphql-custom"); valid {
 			result = append(result, operation)
 		}
 	}
 	diagnostics = append(diagnostics, entry.diagnostics...)
-	return result, definitions, diagnostics
+	return result, definitions, entry.descriptions, diagnostics
 }
 
 func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Var, model *types.Named, batched, withCacheKey bool) {
@@ -254,6 +254,7 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 		in.diagnostics = append(in.diagnostics, *diagnostic)
 		return
 	}
+	in.describeOperation(ir.ExtensionIDFrom(identity), call.Args[resolverIndex], signature.Params().At(signature.Params().Len()-1).Type())
 	modelID := in.model.ID
 	callable.ModelID = &modelID
 	if batch != nil {
@@ -265,10 +266,13 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 	}})
 }
 
-func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.Var, kind ir.CustomOperationKind, definitions []ir.GraphQLTypeDefinitionIR) (graphqlextension.CustomOperationDeclaration, bool) {
+func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.Var, kind ir.CustomOperationKind, definitions []ir.GraphQLTypeDefinitionIR, options []ast.Expr, namespace string) (graphqlextension.CustomOperationDeclaration, bool) {
 	if len(call.Args) < 3 || !in.isParameter(call.Args[0], parameter) {
 		in.errorAt("P5_CUSTOM_ARITY", "custom operation requires the schema destination, name, and resolver", call)
 		return graphqlextension.CustomOperationDeclaration{}, false
+	}
+	if options == nil {
+		options = call.Args[3:]
 	}
 	name, valid := in.constString(call.Args[1])
 	if !valid {
@@ -296,7 +300,7 @@ func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.
 		in.errorAt("P5_CUSTOM_RESULT_TYPE", "custom resolver result is not a registered scalar, enum, model row, or list", call.Args[2])
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}
-	maxima, declared, valid := in.customMaxima(call.Args[3:])
+	maxima, declared, valid := in.customMaxima(options)
 	if !valid {
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}
@@ -315,7 +319,7 @@ func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.
 		in.diagnostics = append(in.diagnostics, missing...)
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}
-	identity, diagnostic := in.config.IDRegistry.Register(ir.ObjectExtension, ir.OwnedIdentity(string(in.config.Compilation.Model.Schema.ID), "graphql-custom\x00"+string(kind)+"\x00"+name), in.span(call))
+	identity, diagnostic := in.config.IDRegistry.Register(ir.ObjectExtension, ir.OwnedIdentity(string(in.config.Compilation.Model.Schema.ID), namespace+"\x00"+string(kind)+"\x00"+name), in.span(call))
 	if diagnostic != nil {
 		in.diagnostics = append(in.diagnostics, *diagnostic)
 		return graphqlextension.CustomOperationDeclaration{}, false
@@ -324,10 +328,11 @@ func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.
 		ExtensionID: ir.ExtensionIDFrom(identity), Operation: kind, Name: name, Arguments: arguments, Result: result,
 		Resolver: callable, Capability: ir.CustomOperationCallerOnly,
 	}
-	pending, valid := in.customInvalidations(call.Args[3:], &operation, signature.Params().At(2).Type(), definitions)
+	pending, valid := in.customInvalidations(options, &operation, signature.Params().At(2).Type(), definitions)
 	if !valid {
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}
+	in.describeOperation(operation.ExtensionID, call.Args[2], signature.Params().At(2).Type())
 	return graphqlextension.CustomOperationDeclaration{Span: in.span(call), Operation: operation, InvalidationTemplates: pending}, true
 }
 
@@ -656,7 +661,7 @@ func graphQLInputValueElement(value types.Type, golemPath string) (types.Type, b
 
 func (in *interpreter) graphQLModelContractName(modelID ir.ModelID) string {
 	for _, contract := range in.config.Compilation.Contract.Models {
-		if contract.ModelID == modelID && contract.Exposed {
+		if contract.ModelID == modelID && (contract.Exposed || in.privateResultModels) {
 			return contract.GraphQLName
 		}
 	}

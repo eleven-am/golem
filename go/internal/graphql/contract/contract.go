@@ -5,6 +5,7 @@ package contract
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -46,10 +47,12 @@ type ModelPatch struct {
 	HookOwnedCreateFields []ir.FieldID
 	// NestedWrites is the model's GraphQLNestedWrites level; nil when the
 	// model does not declare one.
-	NestedWrites   *ir.NestedWriteLevel
-	Subscriptions  *bool
-	DeleteSnapshot *[]ir.FieldID
-	Span           ir.SourceSpan
+	NestedWrites         *ir.NestedWriteLevel
+	Subscriptions        *bool
+	DeleteSnapshot       *[]ir.FieldID
+	EventPayloadName     *string
+	EventPayloadNameSpan ir.SourceSpan
+	Span                 ir.SourceSpan
 }
 
 func Operations() []ir.Operation { return append([]ir.Operation(nil), ordinaryOperations...) }
@@ -183,12 +186,12 @@ func Normalize(compilation *ir.CompilationIR, patches []ModelPatch) []ir.Diagnos
 				model.Subscriptions = *patch.Subscriptions
 			}
 		}
-		diagnostics = append(diagnostics, normalizeEventContract(compilation.Model, model, patch.DeleteSnapshot, patch.Span)...)
+		diagnostics = append(diagnostics, normalizeEventContract(compilation.Model, model, patch)...)
 		diagnostics = append(diagnostics, validateHookOwnedShape(compilation.Model, *model, patch.Span)...)
 		diagnostics = append(diagnostics, validateModel(*model, patch.Span)...)
 	}
 	diagnostics = append(diagnostics, validateEnums(compilation.Contract.Enums)...)
-	diagnostics = append(diagnostics, validateSchemaCollisions(compilation.Contract)...)
+	diagnostics = append(diagnostics, validateSchemaCollisions(compilation.Contract, byModel)...)
 	// Extension validation runs over the same complete ContractIR so computed
 	// fields and custom roots cannot bypass generated/reserved-name checks when
 	// a caller supplies already-interpreted declarations.
@@ -362,7 +365,19 @@ var eventMetadataFields = []string{
 	"causationID", "transactionOrdinal", "recordedAt", "version",
 }
 
-func normalizeEventContract(logical ir.ModelIR, contract *ir.ModelContractIR, declared *[]ir.FieldID, span ir.SourceSpan) []ir.Diagnostic {
+var eventPayloadNamePattern = regexp.MustCompile(`^[A-Z][A-Za-z0-9_]*$`)
+
+func normalizeEventContract(logical ir.ModelIR, contract *ir.ModelContractIR, patch ModelPatch) []ir.Diagnostic {
+	declared, span := patch.DeleteSnapshot, patch.Span
+	payloadName := contract.GraphQLName + "Event"
+	goPayloadName := ""
+	if patch.EventPayloadName != nil {
+		name := *patch.EventPayloadName
+		if !contract.Subscriptions || !eventPayloadNamePattern.MatchString(name) || ir.IsScalarGraphQLName(name) {
+			return []ir.Diagnostic{ir.NewError("P7_EVENT_PAYLOAD_NAME", "EventPayloadName requires subscriptions and an exported ASCII identifier that is not a GraphQL scalar", patch.EventPayloadNameSpan)}
+		}
+		payloadName, goPayloadName = name, name
+	}
 	if !contract.Subscriptions {
 		contract.Event = nil
 		if declared != nil {
@@ -414,7 +429,7 @@ func normalizeEventContract(logical ir.ModelIR, contract *ir.ModelContractIR, de
 		identityType = contract.GraphQLName + "EventIdentity"
 	}
 	contract.Event = &ir.EventContractIR{
-		PayloadTypeName: contract.GraphQLName + "Event", IdentityTypeName: identityType,
+		PayloadTypeName: payloadName, GoPayloadTypeName: goPayloadName, IdentityTypeName: identityType,
 		MetadataFields: append([]string(nil), eventMetadataFields...), DeleteSnapshotFull: ir.DeleteSnapshotIsFull(*model, snapshot),
 		Schema: shape, SchemaFingerprint: fingerprint,
 	}
@@ -518,7 +533,7 @@ func validateEnums(enums []ir.EnumContractIR) []ir.Diagnostic {
 	return diagnostics
 }
 
-func validateSchemaCollisions(contract ir.ContractIR) []ir.Diagnostic {
+func validateSchemaCollisions(contract ir.ContractIR, patches map[ir.ModelID]ModelPatch) []ir.Diagnostic {
 	types := map[string]string{"Query": "reserved root", "Mutation": "reserved root", "Subscription": "reserved root", "BatchPayload": "reserved generated type"}
 	for _, model := range contract.Models {
 		if model.Exposed && model.Subscriptions {
@@ -539,22 +554,10 @@ func validateSchemaCollisions(contract ir.ContractIR) []ir.Diagnostic {
 		} else {
 			types[model.GraphQLName] = "model " + string(model.ModelID)
 		}
-		if model.Subscriptions && model.Event != nil {
-			for _, generated := range []string{model.Event.PayloadTypeName, model.Event.IdentityTypeName} {
-				if generated == "" {
-					continue
-				}
-				if owner, duplicate := types[generated]; duplicate {
-					diagnostics = append(diagnostics, ir.NewError("P7_EVENT_TYPE_COLLISION", fmt.Sprintf("model %s event type %q collides with %s", model.ModelID, generated, owner), ir.SourceSpan{}))
-				} else {
-					types[generated] = "event type for model " + string(model.ModelID)
-				}
-			}
-		}
-		for _, enum := range contract.Enums {
-			if enum.GraphQLName == model.GraphQLName {
-				diagnostics = append(diagnostics, ir.NewError("P5_GRAPHQL_TYPE_COLLISION", fmt.Sprintf("model %s and enum %s both use type %q", model.ModelID, enum.EnumID, model.GraphQLName), ir.SourceSpan{}))
-			}
+	}
+	for _, model := range contract.Models {
+		if !model.Exposed {
+			continue
 		}
 		enabled := make(map[ir.Operation]bool, len(model.Operations))
 		for _, operation := range model.Operations {
@@ -610,6 +613,29 @@ func validateSchemaCollisions(contract ir.ContractIR) []ir.Diagnostic {
 			diagnostics = append(diagnostics, ir.NewError("P5_GRAPHQL_TYPE_COLLISION", fmt.Sprintf("enum %s type %q collides with %s", enum.EnumID, enum.GraphQLName, owner), ir.SourceSpan{}))
 		} else {
 			types[enum.GraphQLName] = "enum " + string(enum.EnumID)
+		}
+	}
+	// Register user-declared model and enum types before generated event types
+	// so an event collision has the same diagnostic in either declaration order.
+	models := append([]ir.ModelContractIR(nil), contract.Models...)
+	sort.SliceStable(models, func(i, j int) bool { return models[i].ModelID < models[j].ModelID })
+	for _, model := range models {
+		if !model.Exposed || !model.Subscriptions || model.Event == nil {
+			continue
+		}
+		for _, generated := range []string{model.Event.PayloadTypeName, model.Event.IdentityTypeName} {
+			if generated == "" {
+				continue
+			}
+			if owner, duplicate := types[generated]; duplicate {
+				span := ir.SourceSpan{}
+				if generated == model.Event.PayloadTypeName {
+					span = patches[model.ModelID].EventPayloadNameSpan
+				}
+				diagnostics = append(diagnostics, ir.NewError("P7_EVENT_TYPE_COLLISION", fmt.Sprintf("model %s event type %q collides with %s", model.ModelID, generated, owner), span))
+			} else {
+				types[generated] = "event type for model " + string(model.ModelID)
+			}
 		}
 	}
 	return diagnostics

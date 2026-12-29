@@ -6,24 +6,34 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 )
 
+// Account owns a collection of notes.
 type Account struct {
 	_ struct{} `golem:"model;id=example.kernel.Account;table=accounts"`
 	_ struct{} `golem:"unique=uq_accounts_handle(handle)"`
 
-	ID     golem.UUID `db:"id" golem:"id=example.kernel.Account.ID;pk;default=uuid"`
-	Handle string     `db:"handle" golem:"type=varchar(40)"`
-	Notes  []Note     `db:"-" golem:"relation=has_many;fields=id;references=owner_id"`
+	// ID identifies the owning account.
+	ID golem.UUID `db:"id" golem:"id=example.kernel.Account.ID;pk;default=uuid"`
+	// Handle is the unique account name.
+	Handle string `db:"handle" golem:"type=varchar(40)"`
+	// Notes are the entries owned by this account.
+	Notes []Note `db:"-" golem:"relation=has_many;fields=id;references=owner_id"`
 }
 
+// Note is a titled entry in an account’s notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.kernel.Note;table=notes"`
 	_ struct{} `golem:"index=idx_notes_owner(owner_id,id)"`
 
-	ID       golem.UUID `db:"id" golem:"id=example.kernel.Note.ID;pk;default=uuid"`
-	OwnerID  golem.UUID `db:"owner_id" golem:"immutable"`
-	Title    string     `db:"title" golem:"type=varchar(160)"`
-	Archived bool       `db:"archived" golem:"default=false"`
-	Owner    *Account   `db:"-" golem:"relation=belongs_to;fields=owner_id;references=id"`
+	// ID identifies the note.
+	ID golem.UUID `db:"id" golem:"id=example.kernel.Note.ID;pk;default=uuid"`
+	// OwnerID identifies the account that owns the note.
+	OwnerID golem.UUID `db:"owner_id" golem:"immutable"`
+	// Title is the note heading.
+	Title string `db:"title" golem:"type=varchar(160)"`
+	// Archived indicates whether the note is archived.
+	Archived bool `db:"archived" golem:"default=false"`
+	// Owner is the account that owns the note.
+	Owner *Account `db:"-" golem:"relation=belongs_to;fields=owner_id;references=id"`
 }
 
 func (Note) GolemModel() golem.ModelSpec[Note] {
@@ -53,6 +63,7 @@ func (Note) DefinePolicy(rules *golem.Rules[Note], actor Actor) {
 }
 
 type ArchiveNotesArgs struct {
+	// Title matches notes whose heading should be archived.
 	Title string `golem:"graphql=title"`
 }
 
@@ -60,6 +71,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Mutation(graphql, "archiveNotes", ArchiveNotes)
 }
 
+// ArchiveNotes archives the caller’s notes that match a title and returns the number updated.
 func ArchiveNotes(ctx context.Context, caller *Caller[Principal], arguments ArchiveNotesArgs) (int64, error) {
 	return caller.Notes.UpdateMany(ctx, Notes.Title.Eq(arguments.Title), Notes.UpdateMany(Notes.Archived.Set(true)))
 }

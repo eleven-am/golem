@@ -2,6 +2,9 @@
 export const golemClientManifest = {
   "contract": "732d4d709af82d12d75c1cf3fd14b75816b3e6fc1f76b60db8ab04c7a58be8a7",
   "models": {
+    /**
+     * User is a profile whose owning account controls access to the profile and its display name.
+     */
     "User": {
       "primaryKey": [
         "id"
@@ -17,6 +20,9 @@ export const golemClientManifest = {
     }
   },
   "roots": {
+    /**
+     * Create a User record.
+     */
     "createUser": {
       "mutationScope": {
         "kind": "unscoped"
@@ -28,6 +34,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Delete matching User records.
+     */
     "deleteManyUsers": {
       "mutationScope": {
         "kind": "unscoped"
@@ -39,6 +48,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete a User record selected by a unique key.
+     */
     "deleteUser": {
       "mutationScope": {
         "kind": "unscoped"
@@ -50,12 +62,18 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Greeting combines the application’s prefix, the caller’s identity, and the supplied message.
+     */
     "greeting": {
       "kind": "opaque",
       "models": [],
       "shape": "value",
       "nullable": false
     },
+    /**
+     * Rename stores the application-prefixed display name for the selected profile and returns the prefix.
+     */
     "rename": {
       "mutationScope": {
         "kind": "unscoped"
@@ -65,6 +83,9 @@ export const golemClientManifest = {
       "shape": "value",
       "nullable": false
     },
+    /**
+     * Update matching User records.
+     */
     "updateManyUsers": {
       "mutationScope": {
         "kind": "unscoped"
@@ -76,6 +97,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update a User record selected by a unique key.
+     */
     "updateUser": {
       "mutationScope": {
         "kind": "unscoped"
@@ -87,6 +111,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected User record or create it if it is absent.
+     */
     "upsertUser": {
       "mutationScope": {
         "kind": "unscoped"
@@ -98,6 +125,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Find a User by a unique selector.
+     */
     "user": {
       "kind": "generated",
       "models": [
@@ -106,6 +136,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching User records visible to the caller.
+     */
     "users": {
       "kind": "generated",
       "models": [

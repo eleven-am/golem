@@ -161,7 +161,7 @@ func New(compilation compilerir.CompilationIR, limits Limits) (*Compiler, error)
 		if contract.Aggregation == nil || !contract.Aggregation.Enabled {
 			return nil, fmt.Errorf("P6_GRAPHQL_ANALYTICS_CONTRACT: model %s has no analytics contract", contract.GraphQLName)
 		}
-		binding, bindErr := buildModelBinding(models[contract.ModelID], contract, models, contracts, relations)
+		binding, bindErr := buildModelBinding(models[contract.ModelID], contract, models, contracts, relations, enabled[compilerir.OperationRelationGroupBy])
 		if bindErr != nil {
 			return nil, bindErr
 		}
@@ -209,7 +209,7 @@ func (c *Compiler) GroupRootMaxima() map[string]int {
 	return maxima
 }
 
-func buildModelBinding(model compilerir.ModelDeclIR, contract compilerir.ModelContractIR, models map[compilerir.ModelID]compilerir.ModelDeclIR, contracts map[compilerir.ModelID]compilerir.ModelContractIR, relations map[compilerir.RelationID]compilerir.RelationIR) (modelBinding, error) {
+func buildModelBinding(model compilerir.ModelDeclIR, contract compilerir.ModelContractIR, models map[compilerir.ModelID]compilerir.ModelDeclIR, contracts map[compilerir.ModelID]compilerir.ModelContractIR, relations map[compilerir.RelationID]compilerir.RelationIR, includeRelationDimensions bool) (modelBinding, error) {
 	result := modelBinding{model: model, contract: contract, localDimensions: map[string]termBinding{}, relationDimensions: map[string]termBinding{}, measureFields: map[string]compilerir.FieldIR{}}
 	fields := map[compilerir.FieldID]compilerir.FieldIR{}
 	fieldContracts := map[compilerir.FieldID]compilerir.FieldContractIR{}
@@ -255,6 +255,9 @@ func buildModelBinding(model compilerir.ModelDeclIR, contract compilerir.ModelCo
 	}
 	if !allMeasures && len(result.measureFields) != len(allowedMeasures) {
 		return result, fmt.Errorf("P6_GRAPHQL_ANALYTICS_CONTRACT: model %s measure allowlist contains an unavailable field", contract.GraphQLName)
+	}
+	if !includeRelationDimensions {
+		return result, nil
 	}
 	for _, dimension := range contract.Aggregation.RelationDimensions {
 		if localNames[dimension.Name] {

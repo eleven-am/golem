@@ -219,7 +219,7 @@ func (binding *executionBinding) acquire(ctx context.Context, start, floor *held
 	}
 	held := &heldWrite{scope: innermostHeldWrite(ctx), binding: binding, owner: owner, calls: (&usageGate{}).init()}
 	if ctx != nil {
-		ctx = context.WithValue(ctx, heldWriteKey{}, held)
+		ctx = binding.writerLease.Context(context.WithValue(ctx, heldWriteKey{}, held))
 	}
 	return ctx, held.end, nil
 }

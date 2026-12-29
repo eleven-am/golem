@@ -404,7 +404,7 @@ func TestGeneratedGraphQLBindsTypedEventsAndNativeSubscriptionResolver(t *testin
 		}
 		contract.Subscriptions = true
 		contract.Roots.Events = "postEvents"
-		contract.Event = &ir.EventContractIR{PayloadTypeName: "PostEvent", Schema: shape, SchemaFingerprint: fingerprint}
+		contract.Event = &ir.EventContractIR{PayloadTypeName: "PostChange", GoPayloadTypeName: "PostChange", Schema: shape, SchemaFingerprint: fingerprint}
 	}
 	document, err := graphqlschema.Build(*compiled.Compilation)
 	if err != nil {
@@ -418,8 +418,11 @@ func TestGeneratedGraphQLBindsTypedEventsAndNativeSubscriptionResolver(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(document.SDL, "postEvents(where: PostWhereInput): PostChange!") {
+		t.Fatalf("renamed subscription payload missing from SDL:\n%s", document.SDL)
+	}
 	adapter := string(result.Source)
-	for _, required := range []string{"WebSocketInit", "golemgraphql.SubscriptionRecheck[P]", "SubscriptionRecheck: config.SubscriptionRecheck", "Shutdown(ctx context.Context)", "SubscribeFrozenEvents", "CallerFrozenReadEvents", "AdaptGeneratedEventStream", "NewGeneratedEvent", `Kind: "subscription", Field: "postEvents"`} {
+	for _, required := range []string{"func(event PostChange)", "WebSocketInit", "golemgraphql.SubscriptionRecheck[P]", "SubscriptionRecheck: config.SubscriptionRecheck", "Shutdown(ctx context.Context)", "SubscribeFrozenEvents", "CallerFrozenReadEvents", "AdaptGeneratedEventStream", "NewGeneratedEvent", `Kind: "subscription", Field: "postEvents"`} {
 		if !strings.Contains(adapter, required) {
 			t.Errorf("generated P7 adapter missing %q", required)
 		}
@@ -634,10 +637,16 @@ func TestEmitDerivesPublicGraphQLImportFromConfiguredGolemModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	consumer := t.TempDir()
-	consumerModule := "module example.test/app\n\ngo 1.26.0\n\nrequire example.test/golem v0.0.0\nreplace example.test/golem => " + filepath.ToSlash(fork) + "\n"
-	if err := os.WriteFile(filepath.Join(consumer, "go.mod"), []byte(consumerModule), 0o600); err != nil {
+	const gqlgen = "github.com/99designs/gqlgen"
+	consumerModule := "module example.test/app\n\ngo 1.26.0\n\nrequire (\n" +
+		"\texample.test/golem v0.0.0\n\t" + gqlgen + " " + selectedVersion(t, gqlgen) +
+		"\n)\n\nreplace example.test/golem => " + filepath.ToSlash(fork) + "\n"
+	writeTreeFile(t, consumer, "go.mod", consumerModule)
+	frameworkSums, err := os.ReadFile(filepath.Join(frameworkModule(t), "go.sum"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	writeTreeFile(t, consumer, "go.sum", string(frameworkSums))
 	result, err := Emit(Request{
 		PackageName: "social", AppImportPath: "example.test/golem/app", Actor: ir.GoNamedTypeIR{PackagePath: "example.test/golem/app", Name: "Actor"}, SDL: "type Query { ok: Boolean }", ContractFingerprint: "digest",
 		ModuleDir: consumer, Env: []string{"GOWORK=off"}, GolemImportPath: "example.test/golem/golem", GenerationDigest: "generation", GeneratorVersion: "generator", TemplateABIVersion: "template",

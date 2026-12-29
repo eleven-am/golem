@@ -31,29 +31,34 @@ type vocabulary struct {
 }
 
 type interpreter struct {
-	config          Config
-	pkg             *packages.Package
-	model           ir.ModelDeclIR
-	engine          *schemaexpr.Engine
-	vocab           vocabulary
-	handles         map[*types.Var]handleBinding
-	advanced        keyindex.AdvancedModelDeclarations
-	relations       []RelationOptionDeclaration
-	concurrency     *compilerconcurrency.Declaration
-	generated       []pendingGenerated
-	diagnostics     []ir.Diagnostic
-	graphql         *graphqlcontract.ModelPatch
-	graphqlDeclared bool
-	analytics       *analyticscontract.ModelPatch
-	computed        []graphqlextension.ComputedDeclaration
-	extensions      []ir.ProviderExtensionIR
-	semanticIndexes map[string]bool
-	fullTextIndexes map[string]bool
-	semanticNodes   []*ast.CallExpr
-	objectTypes     map[string]ir.GraphQLTypeIR
-	scopeTemplates  []scopecontract.Declaration
-	factTemplates   []scopecontract.FactDeclaration
-	scopeIndex      *scopeIndex
+	documentation       map[types.Object]documentedSource
+	descriptions        []ir.Description
+	config              Config
+	pkg                 *packages.Package
+	model               ir.ModelDeclIR
+	engine              *schemaexpr.Engine
+	vocab               vocabulary
+	handles             map[*types.Var]handleBinding
+	advanced            keyindex.AdvancedModelDeclarations
+	relations           []RelationOptionDeclaration
+	concurrency         *compilerconcurrency.Declaration
+	generated           []pendingGenerated
+	diagnostics         []ir.Diagnostic
+	graphql             *graphqlcontract.ModelPatch
+	graphqlDeclared     bool
+	exposeDeclared      bool
+	mcpExposure         *ModelMCPExposure
+	analytics           *analyticscontract.ModelPatch
+	computed            []graphqlextension.ComputedDeclaration
+	extensions          []ir.ProviderExtensionIR
+	semanticIndexes     map[string]bool
+	fullTextIndexes     map[string]bool
+	semanticNodes       []*ast.CallExpr
+	objectTypes         map[string]ir.GraphQLTypeIR
+	privateResultModels bool
+	scopeTemplates      []scopecontract.Declaration
+	factTemplates       []scopecontract.FactDeclaration
+	scopeIndex          *scopeIndex
 }
 
 type handleBinding struct {
@@ -94,7 +99,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 	}
 	// Named transport registrations are shared by schema roots and model
 	// computed declarations, regardless of source or model traversal order.
-	objectTypes := make(map[string]ir.GraphQLTypeIR)
+	objectTypes := goObjectTypes(nil)
 	var receiverDiagnostics []ir.Diagnostic
 	config.extensionReceivers, receiverDiagnostics = collectExtensionReceivers(config, loaded)
 	result.Diagnostics = append(result.Diagnostics, receiverDiagnostics...)
@@ -107,18 +112,24 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		}
 		return result.ExtensionReceivers[i].Name < result.ExtensionReceivers[j].Name
 	})
+	var documentation map[types.Object]documentedSource
 	if !typeErrored {
-		custom, definitions, customDiagnostics := interpretGraphQLSchema(config, loaded)
+		documentation = indexDocumentation(loaded)
+		custom, definitions, descriptions, customDiagnostics := interpretGraphQLSchema(config, loaded, documentation)
+		operations := interpretOperations(config, loaded, documentation, definitions)
+		result.TxOperations = operations.tx
+		result.MCPCustom = operations.mcp
+		result.MCPTypes = operations.mcpTypes
+		result.MCPTypeDescriptions = operations.mcpTypeDocs
+		result.MCPDocuments = operations.mcpDocuments
+		result.GraphQLCustom = append(result.GraphQLCustom, operations.graphql...)
+		result.Descriptions = append(result.Descriptions, operations.descriptions...)
+		result.Diagnostics = append(result.Diagnostics, operations.diagnostics...)
+		result.Descriptions = append(result.Descriptions, descriptions...)
 		result.GraphQLCustom = append(result.GraphQLCustom, custom...)
 		result.GraphQLTypes = definitions
 		result.Diagnostics = append(result.Diagnostics, customDiagnostics...)
-		for _, definition := range definitions {
-			if definition.Page {
-				continue
-			}
-			key := string(definition.Kind) + "\x00" + definition.Go.PackagePath + "\x00" + definition.Go.Name
-			objectTypes[key] = ir.GraphQLTypeIR{Kind: definition.Kind, Name: definition.Name}
-		}
+		objectTypes = goObjectTypes(definitions)
 	}
 	models := append([]ir.ModelDeclIR(nil), config.Compilation.Model.Models...)
 	scopes := &scopeIndex{model: config.Compilation.Model, manifest: loaded.overlay.Manifest}
@@ -134,7 +145,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		handles, handleDiagnostics := buildHandles(pkg, loaded.overlay.Manifest, model.Go.PackagePath)
 		result.Diagnostics = append(result.Diagnostics, handleDiagnostics...)
 		entry := &interpreter{
-			config: config, pkg: pkg, model: model, objectTypes: objectTypes, scopeIndex: scopes,
+			config: config, pkg: pkg, model: model, objectTypes: objectTypes, scopeIndex: scopes, documentation: documentation,
 			engine: schemaexpr.New(model, config.Registry), vocab: vocab, handles: handles,
 			advanced: keyindex.AdvancedModelDeclarations{ModelID: model.ID}, semanticIndexes: map[string]bool{}, fullTextIndexes: map[string]bool{},
 		}
@@ -152,20 +163,20 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		if entry.graphql != nil {
 			result.GraphQLModels = append(result.GraphQLModels, *entry.graphql)
 		}
+		if entry.mcpExposure != nil {
+			result.MCPModels = append(result.MCPModels, *entry.mcpExposure)
+		}
 		if entry.analytics != nil {
 			result.AnalyticsModels = append(result.AnalyticsModels, *entry.analytics)
 		}
 		result.GraphQLComputed = append(result.GraphQLComputed, entry.computed...)
+		result.Descriptions = append(result.Descriptions, entry.descriptions...)
 		result.Extensions = append(result.Extensions, entry.extensions...)
 		result.ScopeTemplates = append(result.ScopeTemplates, entry.scopeTemplates...)
 		result.FactTemplates = append(result.FactTemplates, entry.factTemplates...)
 		result.Diagnostics = append(result.Diagnostics, entry.diagnostics...)
 	}
-	if !typeErrored {
-		operations, operationDiagnostics := interpretOperations(config, loaded)
-		result.TxOperations = append(result.TxOperations, operations...)
-		result.Diagnostics = append(result.Diagnostics, operationDiagnostics...)
-	}
+
 	sort.Slice(result.Advanced, func(i, j int) bool { return result.Advanced[i].ModelID < result.Advanced[j].ModelID })
 	sort.Slice(result.RelationOptions, func(i, j int) bool {
 		if result.RelationOptions[i].ModelID != result.RelationOptions[j].ModelID {
@@ -225,7 +236,10 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 	if function, ok := scope.Lookup("FactTemplate").(*types.Func); ok {
 		result.functions[function] = "FactTemplate"
 	}
-	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "GraphQLNestedWrites", "Subscriptions", "DeleteSnapshot", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
+	if function, ok := scope.Lookup("MCPDocument").(*types.Func); ok {
+		result.functions[function] = "MCPDocument"
+	}
+	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "Expose", "ExposeGraphQL", "MCP", "MCPOperations", "MCPSelect", "MCPInput", "MCPConfigure", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "GraphQLNestedWrites", "Subscriptions", "DeleteSnapshot", "EventPayloadName", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
 		if fn, ok := scope.Lookup(name).(*types.Func); ok {
 			result.functions[fn] = name
 		}
@@ -236,6 +250,9 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 		"IndexKey":           {"Desc"},
 		"IndexSpec":          {"Keys", "Where"},
 		"RelationOptionSpec": {"OnUpdate", "OnDelete"},
+		"AllColumns":         {"Except"},
+		"ToOne":              {"Select"},
+		"ToMany":             {"Select"},
 		"GraphQLType":        {"NonNull"},
 	} {
 		object, _ := scope.Lookup(typeName).(*types.TypeName)
@@ -257,7 +274,7 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 			}
 		}
 	}
-	for _, name := range []string{"SQLite", "PostgreSQL", "Stored", "Virtual", "NoAction", "Restrict", "Cascade", "SetNull", "SetDefault", "Int16ToInt32", "Int16ToInt64", "Int32ToInt64", "Int64ToString", "FoldDiacritics", "FoldNone", "RankBM25", "GraphQLFindOne", "GraphQLFindMany", "GraphQLCreate", "GraphQLUpdate", "GraphQLUpsert", "GraphQLDelete", "GraphQLUpdateMany", "GraphQLDeleteMany", "GraphQLAggregate", "GraphQLGroupBy", "GraphQLRelationGroupBy", "NestedNone", "NestedConnect", "NestedWrite"} {
+	for _, name := range []string{"SQLite", "PostgreSQL", "Stored", "Virtual", "NoAction", "Restrict", "Cascade", "SetNull", "SetDefault", "Int16ToInt32", "Int16ToInt64", "Int32ToInt64", "Int64ToString", "FoldDiacritics", "FoldNone", "RankBM25", "GraphQLFindOne", "GraphQLFindMany", "GraphQLCreate", "GraphQLUpdate", "GraphQLUpsert", "GraphQLDelete", "GraphQLUpdateMany", "GraphQLDeleteMany", "GraphQLAggregate", "GraphQLGroupBy", "GraphQLRelationGroupBy", "MCPFindOne", "MCPFindMany", "MCPCreate", "MCPUpdate", "MCPUpsert", "MCPDelete", "MCPUpdateMany", "MCPDeleteMany", "MCPAggregate", "MCPGroupBy", "MCPRelationGroupBy", "NestedNone", "NestedConnect", "NestedWrite"} {
 		if object := scope.Lookup(name); object != nil {
 			result.constants[object] = name
 		}

@@ -28,12 +28,16 @@ type graphqlSchemaMarker struct{}
 
 // Output explicitly publishes a named Go struct as a GraphQL output type.
 // Registrations are interpreted statically before resolver signatures.
+// Registration in DefineOperations makes the type available only to MCP.
 // Scalar members are resolver-owned disclosures. Embedded Row members are
 // reloaded under caller authorization; ObjectRowGate can also gate their siblings.
-func Output[T any](_ *GraphQLSchema, _ string, _ ...GraphQLObjectOption) {}
+func Output[T any, Destination customOperationDestination](_ Destination, _ string, _ ...GraphQLObjectOption) {
+}
 
-// Input explicitly publishes a named Go struct as a GraphQL input type.
-func Input[T any](_ *GraphQLSchema, _ string, _ ...GraphQLInputOption) {}
+// Input registers a named Go struct as a GraphQL input type. In
+// DefineOperations the registration is private to MCP.
+func Input[T any, Destination customOperationDestination](_ Destination, _ string, _ ...GraphQLInputOption) {
+}
 
 // GraphQLInputOption is sealed to static input-object declarations.
 type GraphQLInputOption interface{ graphqlInputOption() }
@@ -179,28 +183,36 @@ func BatchedComputedField[M any, K comparable, Loader any](_ *GraphQLModel[M], _
 func BatchedComputedFieldWithCacheKey[M any, K comparable, Loader any](_ *GraphQLModel[M], _ string, _ GraphQLResultType, _ ScalarColumn[M, K], _ Loader, _ func(K) (string, error), _ uint32, _ ...ComputedOption[M]) {
 }
 
+type customOperationDestination interface {
+	*GraphQLSchema | *Operations
+}
+
 // Query and Mutation are the only custom-root constructors. Their resolver
 // signatures are statically required to receive context.Context followed by
 // the generated *Caller[Principal] and a typed argument struct. In particular,
 // no declaration API exists for System, DB, Tx, or raw SQL capabilities. In the
-// generated SDL a Query is a field of type Query whose arguments are the argument
+// generated SDL a public Query is a field of type Query whose arguments are the argument
 // struct's fields, as in searchPosts(take: Int!, where: PostWhereInput!): [Post!]!.
-func Query[Resolver any](_ *GraphQLSchema, _ string, _ Resolver, _ ...CustomOption) {}
+// In DefineOperations, pass ExposeGraphQL(), MCP(), or both to select transports.
+func Query[Resolver any, Destination customOperationDestination](_ Destination, _ string, _ Resolver, _ ...CustomOption) {
+}
 
-// Mutation declares a custom GraphQL mutation root named name. resolver is a
+// Mutation declares a custom mutation named name. resolver is a
 // package function or a method of a type registered with ExtensionReceiver, with
 // signature func(context.Context, *Caller[P], Args) (R, error). It is declared
-// in the schema's DefineGraphQL function, and the resolver may be named in
+// in DefineGraphQL or in DefineOperations with explicit transports. The resolver may be named in
 // golem.Within to grant it writes. In the generated SDL it is a field of type
 // Mutation whose arguments are Args' fields and whose type is R's, as in
 // publishPost(fail: Boolean!, postID: UUID!): BigInt!; an Args struct with no
 // fields renders as name: Type with no parentheses. Under WithoutGraphQL it is
 // not a root, but Mutate still runs it. The golem compiler reads the call from
 // source; calling it has no run-time effect.
-func Mutation[Resolver any](_ *GraphQLSchema, _ string, _ Resolver, _ ...CustomOption) {}
+func Mutation[Resolver any, Destination customOperationDestination](_ Destination, _ string, _ Resolver, _ ...CustomOption) {
+}
 
-// CustomOption is one option of Query or Mutation: MaxItems, or on Query the
-// invalidation declarations InvalidateRows and InvalidateFacts.
+// CustomOption configures Query or Mutation. MaxItems bounds list results.
+// ExposeGraphQL and MCP select transports in DefineOperations. A public Query
+// can use InvalidateRows and InvalidateFacts.
 type CustomOption interface{ customOption() }
 type customOption struct{}
 

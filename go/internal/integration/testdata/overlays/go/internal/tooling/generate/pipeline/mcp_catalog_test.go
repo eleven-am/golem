@@ -1,0 +1,123 @@
+package pipeline
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/eleven-am/golem/go/internal/tooling/generate/publication"
+	"github.com/eleven-am/golem/go/internal/tooling/mcp/catalog"
+)
+
+func TestRegisteredMCPDocumentBuildsCatalogOutsidePublicFingerprint(t *testing.T) {
+	fixture := newKernelModeFixture(t)
+	ctx := context.Background()
+	request := fixture.request(nil)
+	baseline, err := Analyze(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := strings.Replace(kernelModeSchema, "DECLARATION", "", 1) + `
+func DefineOperations(operations *golem.Operations) {
+	golem.MCPDocument(operations, "tools/list.graphql", "ListNotes")
+}
+`
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
+	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes { notes { id } }\n")
+	result, err := Build(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ContractFingerprint != baseline.contractFingerprint || result.ModelFingerprint != baseline.modelFingerprint {
+		t.Fatal("document registration changed the public fingerprint")
+	}
+	var published catalog.DocumentCatalog
+	for _, artifact := range result.Prospective.Artifacts {
+		if artifact.Path == "app/"+mcpCatalogFilename {
+			if err := json.Unmarshal(artifact.Content, &published); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if published.FormatVersion != catalog.DocumentCatalogFormatVersion || len(published.Tools) != 1 ||
+		published.Tools[0].Name != "list_notes" || len(published.Tools[0].OutputSchema) == 0 {
+		t.Fatalf("published MCP catalog = %#v", published)
+	}
+	check := publication.Request{ModuleDir: t.TempDir(), Prospective: result.Prospective, Mode: publication.ModePublish}
+	if _, err := publication.Apply(ctx, check); err != nil {
+		t.Fatal(err)
+	}
+	check.Mode = publication.ModeCheck
+	if _, err := publication.Apply(ctx, check); err != nil {
+		t.Fatalf("check rejected the generated catalog: %v", err)
+	}
+	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes { notes { noteID: id } }\n")
+	changed, err := Build(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed.ContractFingerprint != result.ContractFingerprint {
+		t.Fatal("document alias changed the web contract fingerprint")
+	}
+	check.Prospective = changed.Prospective
+	if _, err := publication.Apply(ctx, check); err == nil || !strings.Contains(err.Error(), "app/"+mcpCatalogFilename) {
+		t.Fatalf("catalog drift check = %v", err)
+	}
+	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read note IDs.\nquery ListNotes { hiddenNotes { id } }\n")
+	if _, err := Build(ctx, request); err == nil || !strings.Contains(err.Error(), "hiddenNotes") || !strings.Contains(err.Error(), "tools/list.graphql") {
+		t.Fatalf("invalid reviewed document error = %v", err)
+	}
+}
+
+func TestCatalogMatchesEquivalentGoAndDocumentDeclarations(t *testing.T) {
+	fixture := newKernelModeFixture(t)
+	ctx := context.Background()
+	request := fixture.request(nil)
+	const template = `
+type CountNoteArgs struct{}
+
+// CountNotes returns the number of notes visible to the caller.
+func CountNotes(context.Context, *Caller[Principal], CountNoteArgs) (int32, error) {
+	return 1, nil
+}
+
+func DefineOperations(operations *golem.Operations) {
+	golem.Query(operations, "countNotes", CountNotes, golem.ExposeGraphQL() EXPOSURE)
+	DOCUMENT
+}
+`
+	source := strings.Replace(kernelModeSchema, "DECLARATION", "", 1) + template
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer(
+		" EXPOSURE", ", golem.MCP()", "DOCUMENT", "",
+	).Replace(source))
+	goCatalog := readCatalogFixture(t, ctx, request)
+
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer(
+		" EXPOSURE", "", "DOCUMENT", `golem.MCPDocument(operations, "tools/count.graphql", "countNotes")`,
+	).Replace(source))
+	writePipelineAcceptanceFile(t, fixture.root, "tools/count.graphql",
+		"# CountNotes returns the number of notes visible to the caller.\nquery countNotes { countNotes }\n")
+	documentCatalog := readCatalogFixture(t, ctx, request)
+	if len(goCatalog.Tools) != 1 || !reflect.DeepEqual(goCatalog, documentCatalog) {
+		t.Fatalf("Go catalog = %#v, document catalog = %#v", goCatalog, documentCatalog)
+	}
+}
+
+func readCatalogFixture(t *testing.T, ctx context.Context, request Request) catalog.DocumentCatalog {
+	t.Helper()
+	analysis, err := Analyze(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serialized, err := analysis.MCPCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result catalog.DocumentCatalog
+	if err := json.Unmarshal(serialized, &result); err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
