@@ -615,6 +615,8 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 		fmt.Fprintf(source, "\nfunc (app *App[P]) DataIncarnation() %s.DataIncarnation { if app == nil || app.runtime == nil { return %s.DataIncarnation{} }; return app.runtime.DataIncarnation() }\n", golemAlias, golemAlias)
 	}
 	fmt.Fprintf(source, "\nfunc (app *App[P]) RunEventPublisher(ctx %s.Context) error { if app == nil { return %s.Failure(%s.CodeEventConfig) }; return app.runtime.RunEventPublisher(ctx) }\n", contextAlias, eventsAlias, eventsAlias)
+	source.WriteString("// WaitForEventDelivery waits for the outbox deliveries recorded before the call.\n")
+	fmt.Fprintf(source, "func (app *App[P]) WaitForEventDelivery(ctx %s.Context) error { if app == nil || app.runtime == nil { return %s.Failure(%s.CodeEventConfig) }; return app.runtime.WaitForEventDelivery(ctx) }\n", contextAlias, eventsAlias, eventsAlias)
 	fmt.Fprintf(source, "func (app *App[P]) RefreshSemanticIndexes(ctx %s.Context) error { if app == nil { return %s.Errorf(\"P9_SEMANTIC_RUNTIME: application is required\") }; return app.runtime.RefreshSemanticIndexes(ctx) }\n", contextAlias, fmtAlias)
 	fmt.Fprintf(source, "func (app *App[P]) RunQueueWorker(ctx %s.Context) error { if app == nil { return %s.Fail(%s.CodeConfigInvalid, \"application is required\") }; return app.runtime.RunQueueWorker(ctx) }\n", contextAlias, queueAlias, queueAlias)
 	fmt.Fprintf(source, "func (app *App[P]) ReconfigureQueue(ctx %s.Context, plan %s.Plan) (%s.PlanStatus, error) { if app == nil { return %s.PlanStatus{}, %s.Fail(%s.CodeConfigInvalid, \"application is required\") }; return app.runtime.ReconfigureQueue(ctx, plan) }\n", contextAlias, queueAlias, queueAlias, queueAlias, queueAlias, queueAlias)
