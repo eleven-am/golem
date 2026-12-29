@@ -93,3 +93,38 @@ type Query { find(where: NoteWhereInput, orderBy: NoteOrderByInput): Bytes }
 		t.Errorf("app source description = %q", got)
 	}
 }
+
+func TestDescribeDocumentsGeneratedRelationAndSelectorInputs(t *testing.T) {
+	const input = `input AuthorWhereInput { all: Boolean }
+input AuthorRelationFilter { is: AuthorWhereInput, isNot: AuthorWhereInput }
+input AuthorListRelationFilter { some: AuthorWhereInput, every: AuthorWhereInput, none: AuthorWhereInput }
+input AuthorEmail_AccountCompoundUniqueInput { email: String!, account: ID! }
+input AuthorWhereUniqueInput @oneOf { key: AuthorEmail_AccountCompoundUniqueInput }
+input PostAuthorsCreateRelationInput { connect: [AuthorWhereUniqueInput!] }
+input PostAuthorsUpdateRelationInput { disconnect: [AuthorWhereUniqueInput!] }
+type PostCountOutput { authors: Int }
+type Query { find: Boolean }
+`
+	document, diagnostics, err := Describe(Document{SDL: input}, nil)
+	if err != nil || len(diagnostics) != 0 {
+		t.Fatalf("Describe: %v, %#v", err, diagnostics)
+	}
+	graph, err := gqlparser.LoadSchema(&ast.Source{Input: document.SDL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{
+		"AuthorRelationFilter", "AuthorListRelationFilter", "AuthorEmail_AccountCompoundUniqueInput",
+		"AuthorWhereUniqueInput", "PostAuthorsCreateRelationInput", "PostAuthorsUpdateRelationInput", "PostCountOutput",
+	} {
+		definition := graph.Types[name]
+		if definition.Description == "" {
+			t.Errorf("%s is missing a description", name)
+		}
+		for _, field := range definition.Fields {
+			if field.Description == "" {
+				t.Errorf("%s.%s is missing a description", name, field.Name)
+			}
+		}
+	}
+}

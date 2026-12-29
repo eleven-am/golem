@@ -118,6 +118,9 @@ func generatedTypeDescription(definition *ast.Definition) string {
 			}
 		}
 	}
+	if definition.Kind == ast.Object && strings.HasSuffix(definition.Name, "CountOutput") {
+		return "Counts of related records visible to the caller."
+	}
 	return ""
 }
 
@@ -125,10 +128,18 @@ func generatedFieldDescription(definition *ast.Definition, field *ast.FieldDefin
 	switch {
 	case definition.Name == "BatchPayload" && field.Name == "count":
 		return "The number of records affected by the completed mutation."
+	case definition.Kind == ast.Object && strings.HasSuffix(definition.Name, "CountOutput"):
+		return "Counts related records visible to the caller."
 	case definition.Kind != ast.InputObject:
 		return ""
+	case strings.HasSuffix(definition.Name, "CompoundUniqueInput"):
+		return "Specifies this field's value in the compound key."
+	case strings.HasSuffix(definition.Name, "WhereUniqueInput"):
+		return "Selects a record using this unique key."
 	case strings.HasSuffix(definition.Name, "Filter"):
 		return generatedFilterDescriptions[field.Name]
+	case strings.HasSuffix(definition.Name, "CreateRelationInput"), strings.HasSuffix(definition.Name, "UpdateRelationInput"):
+		return generatedRelationWriteDescriptions[field.Name]
 	case strings.HasSuffix(definition.Name, "WhereInput"):
 		return generatedPredicateDescriptions[field.Name]
 	case strings.HasSuffix(definition.Name, "OrderByInput") && field.Type.Name() == "SortOrder":
@@ -159,11 +170,16 @@ var generatedTypeDescriptions = map[string]string{
 
 var generatedInputDescriptions = []struct{ suffix, description string }{
 	{"AnalyticsFilter", "Restricts results by comparison with an aggregate value."},
+	{"ListRelationFilter", "Restricts records based on which related records match a predicate."},
+	{"RelationFilter", "Restricts records based on whether a single related record matches a predicate."},
 	{"ListFilter", "Restricts results by comparing a list or its elements."},
 	{"Filter", "Restricts results by comparing a field value."},
+	{"CompoundUniqueInput", "Identifies a record using all fields of a compound unique key."},
 	{"WhereUniqueInput", "Selects a single record by one unique key."},
 	{"WhereInput", "Restricts records using field predicates and logical combinations."},
 	{"OrderByInput", "Specifies fields and directions for ordering results."},
+	{"CreateRelationInput", "Specifies how to link or create related records along with a new record."},
+	{"UpdateRelationInput", "Specifies changes to related records and their links."},
 	{"CreateInput", "Supplies client-owned values for a new record."},
 	{"UpdateOperationsInput", "Selects one operation to apply to the existing field value."},
 	{"UpdateManyInput", "Specifies field changes to apply to all matching records."},
@@ -214,6 +230,25 @@ var generatedFilterDescriptions = map[string]string{
 	"arrayStartsWith":  "Matches a JSON array beginning with the supplied value.",
 	"arrayEndsWith":    "Matches a JSON array ending with the supplied value.",
 	"path":             "Selects a nested JSON value before comparison.",
+	"is":               "Matches records whose related record satisfies the predicate.",
+	"isNot":            "Matches records whose related record does not satisfy the predicate.",
+	"some":             "Matches records with at least one related record satisfying the predicate.",
+	"every":            "Matches records whose related records all satisfy the predicate.",
+	"none":             "Matches records with no related record satisfying the predicate.",
+}
+
+var generatedRelationWriteDescriptions = map[string]string{
+	"connect":         "Links existing related records selected by unique key.",
+	"create":          "Creates and links new related records.",
+	"createMany":      "Creates and links multiple related records.",
+	"connectOrCreate": "Links a matching record or creates and links a new one.",
+	"disconnect":      "Removes links to related records without deleting them.",
+	"set":             "Replaces the current set of related records.",
+	"update":          "Changes fields on selected related records.",
+	"updateMany":      "Changes fields on related records that match a predicate.",
+	"upsert":          "Updates a matching related record or creates a new one.",
+	"delete":          "Deletes selected related records.",
+	"deleteMany":      "Deletes related records that match a predicate.",
 }
 
 var generatedUpdateDescriptions = map[string]string{

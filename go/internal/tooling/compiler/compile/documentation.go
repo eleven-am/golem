@@ -11,6 +11,7 @@ type descriptionKey struct {
 func GraphQLDescriptions(result Result, compilation ir.CompilationIR) []ir.Description {
 	type location struct{ typ, field string }
 	extensions := map[ir.ExtensionID]location{}
+	invalidationRoots := map[ir.ExtensionID]string{}
 	models := map[ir.ModelID]ir.ModelDeclIR{}
 	for _, model := range compilation.Model.Models {
 		models[model.ID] = model
@@ -52,12 +53,27 @@ func GraphQLDescriptions(result Result, compilation ir.CompilationIR) []ir.Descr
 			extensions[field.ExtensionID] = location{contract.GraphQLName, field.Name}
 		}
 	}
+	for _, definition := range compilation.Contract.GraphQLTypes {
+		if definition.Page {
+			descriptions = append(descriptions,
+				ir.Description{Type: definition.Name, Text: "A page of results with a cursor for continuing the query."},
+				ir.Description{Type: definition.Name, Field: "items", Text: "The results returned on this page."},
+				ir.Description{Type: definition.Name, Field: "next", Text: "The opaque cursor to pass as after for the next page, or null when traversal is complete."},
+			)
+		}
+	}
 	for _, op := range compilation.Contract.CustomOperations {
 		root := "Query"
 		if op.Operation == ir.CustomOperationMutation {
 			root = "Mutation"
 		}
 		extensions[op.ExtensionID] = location{root, op.Name}
+		if op.Invalidation != nil {
+			field := op.Invalidation.SubscriptionField
+			invalidationRoots[op.ExtensionID] = field
+			descriptions = append(descriptions, ir.Description{Type: "Subscription", Field: field,
+				Text: "Signals when dependencies of " + op.Name + " change and its results should be fetched again."})
+		}
 	}
 	for _, doc := range result.Descriptions {
 		if doc.Extension != "" {
@@ -66,6 +82,11 @@ func GraphQLDescriptions(result Result, compilation ir.CompilationIR) []ir.Descr
 				continue
 			}
 			doc.Type, doc.Field = target.typ, target.field
+			if field := invalidationRoots[doc.Extension]; field != "" && doc.Argument != "" {
+				argument := doc
+				argument.Type, argument.Field = "Subscription", field
+				descriptions = append(descriptions, argument)
+			}
 		}
 		descriptions = append(descriptions, doc)
 	}

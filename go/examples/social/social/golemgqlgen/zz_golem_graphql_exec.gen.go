@@ -2151,8 +2151,8 @@ var sources = []*ast.Source{
   _count: CommentCountOutput
 }
 
-type CommentCountOutput {
-  replies("Restricts the records considered by the operation." where: CommentWhereInput): Int
+"Counts of related records visible to the caller." type CommentCountOutput {
+  "Counts related records visible to the caller." replies("Restricts the records considered by the operation." where: CommentWhereInput): Int
 }
 
 "Restricts records using field predicates and logical combinations." input CommentWhereInput {
@@ -2191,7 +2191,7 @@ enum CommentScalarField {
 }
 
 "Selects a single record by one unique key." input CommentWhereUniqueInput @oneOf {
-  ID: UUID
+  "Selects a record using this unique key." ID: UUID
 }
 
 "Supplies client-owned values for a new record." input CommentCreateInput {
@@ -2218,29 +2218,29 @@ enum CommentScalarField {
   "Body contains the text of the comment." body: StringUpdateOperationsInput
 }
 
-input CommentPostCreateRelationInput @oneOf {
-  connect: PostWhereUniqueInput
+"Specifies how to link or create related records along with a new record." input CommentPostCreateRelationInput @oneOf {
+  "Links existing related records selected by unique key." connect: PostWhereUniqueInput
 }
 
-input CommentPostUpdateRelationInput {
-  connect: PostWhereUniqueInput
+"Specifies changes to related records and their links." input CommentPostUpdateRelationInput {
+  "Links existing related records selected by unique key." connect: PostWhereUniqueInput
 }
 
-input CommentAuthorCreateRelationInput @oneOf {
-  connect: UserWhereUniqueInput
+"Specifies how to link or create related records along with a new record." input CommentAuthorCreateRelationInput @oneOf {
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
 }
 
-input CommentAuthorUpdateRelationInput {
-  connect: UserWhereUniqueInput
+"Specifies changes to related records and their links." input CommentAuthorUpdateRelationInput {
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
 }
 
-input CommentParentCreateRelationInput @oneOf {
-  connect: CommentWhereUniqueInput
+"Specifies how to link or create related records along with a new record." input CommentParentCreateRelationInput @oneOf {
+  "Links existing related records selected by unique key." connect: CommentWhereUniqueInput
 }
 
-input CommentParentUpdateRelationInput {
-  connect: CommentWhereUniqueInput
-  disconnect: Boolean
+"Specifies changes to related records and their links." input CommentParentUpdateRelationInput {
+  "Links existing related records selected by unique key." connect: CommentWhereUniqueInput
+  "Removes links to related records without deleting them." disconnect: Boolean
 }
 
 "Post is an entry in an author’s feed." type Post {
@@ -2271,9 +2271,9 @@ input CommentParentUpdateRelationInput {
   _count: PostCountOutput
 }
 
-type PostCountOutput {
-  comments("Restricts the records considered by the operation." where: CommentWhereInput): Int
-  postTags("Restricts the records considered by the operation." where: PostTagWhereInput): Int
+"Counts of related records visible to the caller." type PostCountOutput {
+  "Counts related records visible to the caller." comments("Restricts the records considered by the operation." where: CommentWhereInput): Int
+  "Counts related records visible to the caller." postTags("Restricts the records considered by the operation." where: PostTagWhereInput): Int
 }
 
 "Restricts records using field predicates and logical combinations." input PostWhereInput {
@@ -2347,7 +2347,7 @@ enum PostScalarField {
 }
 
 "Selects a single record by one unique key." input PostWhereUniqueInput @oneOf {
-  ID: UUID
+  "Selects a record using this unique key." ID: UUID
 }
 
 "Supplies client-owned values for a new record." input PostCreateInput {
@@ -2406,11 +2406,11 @@ enum PostScalarField {
   "Topics lists the topics assigned to the post." topics: StringListUpdateOperationsInput
 }
 
-input PostCommentsCreateRelationInput {
-  create: [CommentCreateWithoutPostInput!]
-  createMany: [CommentCreateWithoutPostInput!]
-  connect: [CommentWhereUniqueInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
+"Specifies how to link or create related records along with a new record." input PostCommentsCreateRelationInput {
+  "Creates and links new related records." create: [CommentCreateWithoutPostInput!]
+  "Creates and links multiple related records." createMany: [CommentCreateWithoutPostInput!]
+  "Links existing related records selected by unique key." connect: [CommentWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
 }
 
 input CommentConnectOrCreateWithoutPostInput {
@@ -2418,18 +2418,18 @@ input CommentConnectOrCreateWithoutPostInput {
   create: CommentCreateWithoutPostInput!
 }
 
-input PostCommentsUpdateRelationInput {
-  create: [CommentCreateWithoutPostInput!]
-  createMany: [CommentCreateWithoutPostInput!]
-  connect: [CommentWhereUniqueInput!]
-  disconnect: [CommentWhereUniqueInput!]
-  set: [CommentWhereUniqueInput!]
-  delete: [CommentWhereUniqueInput!]
-  deleteMany: [CommentWhereInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
-  update: [CommentUpdateWithWhereWithoutPostInput!]
-  updateMany: [CommentUpdateManyWithWhereWithoutPostInput!]
-  upsert: [CommentUpsertWithWhereWithoutPostInput!]
+"Specifies changes to related records and their links." input PostCommentsUpdateRelationInput {
+  "Creates and links new related records." create: [CommentCreateWithoutPostInput!]
+  "Creates and links multiple related records." createMany: [CommentCreateWithoutPostInput!]
+  "Links existing related records selected by unique key." connect: [CommentWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [CommentWhereUniqueInput!]
+  "Replaces the current set of related records." set: [CommentWhereUniqueInput!]
+  "Deletes selected related records." delete: [CommentWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [CommentWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
+  "Changes fields on selected related records." update: [CommentUpdateWithWhereWithoutPostInput!]
+  "Changes fields on related records that match a predicate." updateMany: [CommentUpdateManyWithWhereWithoutPostInput!]
+  "Updates a matching related record or creates a new one." upsert: [CommentUpsertWithWhereWithoutPostInput!]
 }
 
 input CommentUpdateWithWhereWithoutPostInput { where: CommentWhereUniqueInput! data: CommentUpdateWithoutPostInput! }
@@ -2688,12 +2688,12 @@ enum PostTagScalarField {
 }
 
 "Selects a single record by one unique key." input PostTagWhereUniqueInput @oneOf {
-  PostID_TagName: PostTagPostID_TagNameCompoundUniqueInput
+  "Selects a record using this unique key." PostID_TagName: PostTagPostID_TagNameCompoundUniqueInput
 }
 
-input PostTagPostID_TagNameCompoundUniqueInput {
-  postID: UUID!
-  tagName: String!
+"Identifies a record using all fields of a compound unique key." input PostTagPostID_TagNameCompoundUniqueInput {
+  "Specifies this field's value in the compound key." postID: UUID!
+  "Specifies this field's value in the compound key." tagName: String!
 }
 
 "Supplies client-owned values for a new record." input PostTagCreateInput {
@@ -2711,20 +2711,20 @@ input PostTagPostID_TagNameCompoundUniqueInput {
   "TagName is the name of the assigned tag." tagName: StringUpdateOperationsInput
 }
 
-input PostTagPostCreateRelationInput @oneOf {
-  connect: PostWhereUniqueInput
+"Specifies how to link or create related records along with a new record." input PostTagPostCreateRelationInput @oneOf {
+  "Links existing related records selected by unique key." connect: PostWhereUniqueInput
 }
 
-input PostTagPostUpdateRelationInput {
-  connect: PostWhereUniqueInput
+"Specifies changes to related records and their links." input PostTagPostUpdateRelationInput {
+  "Links existing related records selected by unique key." connect: PostWhereUniqueInput
 }
 
-input PostTagTagCreateRelationInput @oneOf {
-  connect: TagWhereUniqueInput
+"Specifies how to link or create related records along with a new record." input PostTagTagCreateRelationInput @oneOf {
+  "Links existing related records selected by unique key." connect: TagWhereUniqueInput
 }
 
-input PostTagTagUpdateRelationInput {
-  connect: TagWhereUniqueInput
+"Specifies changes to related records and their links." input PostTagTagUpdateRelationInput {
+  "Links existing related records selected by unique key." connect: TagWhereUniqueInput
 }
 
 "Tag labels posts with a topic." type Tag {
@@ -2734,8 +2734,8 @@ input PostTagTagUpdateRelationInput {
   _count: TagCountOutput
 }
 
-type TagCountOutput {
-  postTags("Restricts the records considered by the operation." where: PostTagWhereInput): Int
+"Counts of related records visible to the caller." type TagCountOutput {
+  "Counts related records visible to the caller." postTags("Restricts the records considered by the operation." where: PostTagWhereInput): Int
 }
 
 "Restricts records using field predicates and logical combinations." input TagWhereInput {
@@ -2759,8 +2759,8 @@ enum TagScalarField {
 }
 
 "Selects a single record by one unique key." input TagWhereUniqueInput @oneOf {
-  ID: UUID
-  Name: String
+  "Selects a record using this unique key." ID: UUID
+  "Selects a record using this unique key." Name: String
 }
 
 "Supplies client-owned values for a new record." input TagCreateInput {
@@ -2788,9 +2788,9 @@ enum TagScalarField {
   _count: UserCountOutput
 }
 
-type UserCountOutput {
-  posts("Restricts the records considered by the operation." where: PostWhereInput): Int
-  comments("Restricts the records considered by the operation." where: CommentWhereInput): Int
+"Counts of related records visible to the caller." type UserCountOutput {
+  "Counts related records visible to the caller." posts("Restricts the records considered by the operation." where: PostWhereInput): Int
+  "Counts related records visible to the caller." comments("Restricts the records considered by the operation." where: CommentWhereInput): Int
 }
 
 "Restricts records using field predicates and logical combinations." input UserWhereInput {
@@ -2821,8 +2821,8 @@ enum UserScalarField {
 }
 
 "Selects a single record by one unique key." input UserWhereUniqueInput @oneOf {
-  Handle: String
-  ID: UUID
+  "Selects a record using this unique key." Handle: String
+  "Selects a record using this unique key." ID: UUID
 }
 
 "Supplies client-owned values for a new record." input UserCreateInput {
@@ -2872,7 +2872,7 @@ enum VersionedNoteScalarField {
 }
 
 "Selects a single record by one unique key." input VersionedNoteWhereUniqueInput @oneOf {
-  ID: UUID
+  "Selects a record using this unique key." ID: UUID
 }
 
 "Supplies client-owned values for a new record." input VersionedNoteCreateInput {
@@ -2904,42 +2904,42 @@ input CommentUpdateWithoutPostInput {
   parent: CommentParentUpdateRelationInput
 }
 
-"Restricts results by comparing a field value." input CommentListRelationFilter {
-  some: CommentWhereInput
-  every: CommentWhereInput
-  none: CommentWhereInput
+"Restricts records based on which related records match a predicate." input CommentListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: CommentWhereInput
+  "Matches records whose related records all satisfy the predicate." every: CommentWhereInput
+  "Matches records with no related record satisfying the predicate." none: CommentWhereInput
 }
 
-"Restricts results by comparing a field value." input CommentRelationFilter {
-  is: CommentWhereInput
-  isNot: CommentWhereInput
+"Restricts records based on whether a single related record matches a predicate." input CommentRelationFilter {
+  "Matches records whose related record satisfies the predicate." is: CommentWhereInput
+  "Matches records whose related record does not satisfy the predicate." isNot: CommentWhereInput
 }
 
-"Restricts results by comparing a field value." input PostListRelationFilter {
-  some: PostWhereInput
-  every: PostWhereInput
-  none: PostWhereInput
+"Restricts records based on which related records match a predicate." input PostListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: PostWhereInput
+  "Matches records whose related records all satisfy the predicate." every: PostWhereInput
+  "Matches records with no related record satisfying the predicate." none: PostWhereInput
 }
 
-"Restricts results by comparing a field value." input PostRelationFilter {
-  is: PostWhereInput
-  isNot: PostWhereInput
+"Restricts records based on whether a single related record matches a predicate." input PostRelationFilter {
+  "Matches records whose related record satisfies the predicate." is: PostWhereInput
+  "Matches records whose related record does not satisfy the predicate." isNot: PostWhereInput
 }
 
-"Restricts results by comparing a field value." input PostTagListRelationFilter {
-  some: PostTagWhereInput
-  every: PostTagWhereInput
-  none: PostTagWhereInput
+"Restricts records based on which related records match a predicate." input PostTagListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: PostTagWhereInput
+  "Matches records whose related records all satisfy the predicate." every: PostTagWhereInput
+  "Matches records with no related record satisfying the predicate." none: PostTagWhereInput
 }
 
-"Restricts results by comparing a field value." input TagRelationFilter {
-  is: TagWhereInput
-  isNot: TagWhereInput
+"Restricts records based on whether a single related record matches a predicate." input TagRelationFilter {
+  "Matches records whose related record satisfies the predicate." is: TagWhereInput
+  "Matches records whose related record does not satisfy the predicate." isNot: TagWhereInput
 }
 
-"Restricts results by comparing a field value." input UserRelationFilter {
-  is: UserWhereInput
-  isNot: UserWhereInput
+"Restricts records based on whether a single related record matches a predicate." input UserRelationFilter {
+  "Matches records whose related record satisfies the predicate." is: UserWhereInput
+  "Matches records whose related record does not satisfy the predicate." isNot: UserWhereInput
 }
 
 "Read records and run application queries." type Query {

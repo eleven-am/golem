@@ -86,11 +86,15 @@ type BooleanUpdateOperationsInput struct {
 	Set *bool `json:"set,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentAuthorCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentAuthorUpdateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
 }
 
@@ -120,11 +124,14 @@ type CommentCreateWithoutPostInput struct {
 	Parent *CommentParentCreateRelationInput `json:"parent,omitempty"`
 }
 
-// Restricts results by comparing a field value.
+// Restricts records based on which related records match a predicate.
 type CommentListRelationFilter struct {
-	Some  *CommentWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *CommentWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *CommentWhereInput `json:"every,omitempty"`
-	None  *CommentWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *CommentWhereInput `json:"none,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
@@ -143,26 +150,37 @@ type CommentOrderByInput struct {
 	CreatedAt *SortOrder `json:"createdAt,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentParentCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *CommentWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentParentUpdateRelationInput struct {
-	Connect    *CommentWhereUniqueInput `json:"connect,omitempty"`
-	Disconnect *bool                    `json:"disconnect,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect *bool `json:"disconnect,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type CommentPostCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type CommentPostUpdateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
 }
 
-// Restricts results by comparing a field value.
+// Restricts records based on whether a single related record matches a predicate.
 type CommentRelationFilter struct {
-	Is    *CommentWhereInput `json:"is,omitempty"`
+	// Matches records whose related record satisfies the predicate.
+	Is *CommentWhereInput `json:"is,omitempty"`
+	// Matches records whose related record does not satisfy the predicate.
 	IsNot *CommentWhereInput `json:"isNot,omitempty"`
 }
 
@@ -251,6 +269,7 @@ type CommentWhereInput struct {
 
 // Selects a single record by one unique key.
 type CommentWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
@@ -502,25 +521,42 @@ type PostAvgAggregateOrderByInput struct {
 	Views *SortOrder `json:"views,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostCommentsCreateRelationInput struct {
-	Create          []*CommentCreateWithoutPostInput          `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutPostInput          `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutPostInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutPostInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*CommentConnectOrCreateWithoutPostInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type PostCommentsUpdateRelationInput struct {
-	Create          []*CommentCreateWithoutPostInput              `json:"create,omitempty"`
-	CreateMany      []*CommentCreateWithoutPostInput              `json:"createMany,omitempty"`
-	Connect         []*CommentWhereUniqueInput                    `json:"connect,omitempty"`
-	Disconnect      []*CommentWhereUniqueInput                    `json:"disconnect,omitempty"`
-	Set             []*CommentWhereUniqueInput                    `json:"set,omitempty"`
-	Delete          []*CommentWhereUniqueInput                    `json:"delete,omitempty"`
-	DeleteMany      []*CommentWhereInput                          `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*CommentConnectOrCreateWithoutPostInput     `json:"connectOrCreate,omitempty"`
-	Update          []*CommentUpdateWithWhereWithoutPostInput     `json:"update,omitempty"`
-	UpdateMany      []*CommentUpdateManyWithWhereWithoutPostInput `json:"updateMany,omitempty"`
-	Upsert          []*CommentUpsertWithWhereWithoutPostInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*CommentCreateWithoutPostInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*CommentCreateWithoutPostInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*CommentWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of related records.
+	Set []*CommentWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*CommentWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*CommentWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*CommentConnectOrCreateWithoutPostInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*CommentUpdateWithWhereWithoutPostInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*CommentUpdateManyWithWhereWithoutPostInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*CommentUpsertWithWhereWithoutPostInput `json:"upsert,omitempty"`
 }
 
 type PostCountAggregateHavingInput struct {
@@ -619,11 +655,14 @@ type PostGroupOrderByInput struct {
 	Max         *PostMaxAggregateOrderByInput   `json:"max,omitempty"`
 }
 
-// Restricts results by comparing a field value.
+// Restricts records based on which related records match a predicate.
 type PostListRelationFilter struct {
-	Some  *PostWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *PostWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *PostWhereInput `json:"every,omitempty"`
-	None  *PostWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *PostWhereInput `json:"none,omitempty"`
 }
 
 type PostMaxAggregateHavingInput struct {
@@ -698,9 +737,11 @@ type PostOrderByInput struct {
 	UpdatedAt *SortOrder `json:"updatedAt,omitempty"`
 }
 
-// Restricts results by comparing a field value.
+// Restricts records based on whether a single related record matches a predicate.
 type PostRelationFilter struct {
-	Is    *PostWhereInput `json:"is,omitempty"`
+	// Matches records whose related record satisfies the predicate.
+	Is *PostWhereInput `json:"is,omitempty"`
+	// Matches records whose related record does not satisfy the predicate.
 	IsNot *PostWhereInput `json:"isNot,omitempty"`
 }
 
@@ -772,11 +813,14 @@ type PostTagCreateInput struct {
 	Tag *PostTagTagCreateRelationInput `json:"tag"`
 }
 
-// Restricts results by comparing a field value.
+// Restricts records based on which related records match a predicate.
 type PostTagListRelationFilter struct {
-	Some  *PostTagWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *PostTagWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *PostTagWhereInput `json:"every,omitempty"`
-	None  *PostTagWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *PostTagWhereInput `json:"none,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
@@ -787,24 +831,35 @@ type PostTagOrderByInput struct {
 	TagName *SortOrder `json:"tagName,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostTagPostCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Identifies a record using all fields of a compound unique key.
 type PostTagPostIDTagNameCompoundUniqueInput struct {
-	PostID  any    `json:"postID"`
+	// Specifies this field's value in the compound key.
+	PostID any `json:"postID"`
+	// Specifies this field's value in the compound key.
 	TagName string `json:"tagName"`
 }
 
+// Specifies changes to related records and their links.
 type PostTagPostUpdateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type PostTagTagCreateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *TagWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type PostTagTagUpdateRelationInput struct {
+	// Links existing related records selected by unique key.
 	Connect *TagWhereUniqueInput `json:"connect,omitempty"`
 }
 
@@ -846,6 +901,7 @@ type PostTagWhereInput struct {
 
 // Selects a single record by one unique key.
 type PostTagWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	PostIDTagName *PostTagPostIDTagNameCompoundUniqueInput `json:"PostID_TagName,omitempty"`
 }
 
@@ -975,6 +1031,7 @@ type PostWhereInput struct {
 
 // Selects a single record by one unique key.
 type PostWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
@@ -1074,9 +1131,11 @@ type TagOrderByInput struct {
 	Name *SortOrder `json:"name,omitempty"`
 }
 
-// Restricts results by comparing a field value.
+// Restricts records based on whether a single related record matches a predicate.
 type TagRelationFilter struct {
-	Is    *TagWhereInput `json:"is,omitempty"`
+	// Matches records whose related record satisfies the predicate.
+	Is *TagWhereInput `json:"is,omitempty"`
+	// Matches records whose related record does not satisfy the predicate.
 	IsNot *TagWhereInput `json:"isNot,omitempty"`
 }
 
@@ -1116,7 +1175,9 @@ type TagWhereInput struct {
 
 // Selects a single record by one unique key.
 type TagWhereUniqueInput struct {
-	ID   any     `json:"ID,omitempty"`
+	// Selects a record using this unique key.
+	ID any `json:"ID,omitempty"`
+	// Selects a record using this unique key.
 	Name *string `json:"Name,omitempty"`
 }
 
@@ -1196,9 +1257,11 @@ type UserOrderByInput struct {
 	CreatedAt *SortOrder `json:"createdAt,omitempty"`
 }
 
-// Restricts results by comparing a field value.
+// Restricts records based on whether a single related record matches a predicate.
 type UserRelationFilter struct {
-	Is    *UserWhereInput `json:"is,omitempty"`
+	// Matches records whose related record satisfies the predicate.
+	Is *UserWhereInput `json:"is,omitempty"`
+	// Matches records whose related record does not satisfy the predicate.
 	IsNot *UserWhereInput `json:"isNot,omitempty"`
 }
 
@@ -1248,8 +1311,10 @@ type UserWhereInput struct {
 
 // Selects a single record by one unique key.
 type UserWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	Handle *string `json:"Handle,omitempty"`
-	ID     any     `json:"ID,omitempty"`
+	// Selects a record using this unique key.
+	ID any `json:"ID,omitempty"`
 }
 
 // Requires a known record version or an absent record before the write.
@@ -1304,6 +1369,7 @@ type VersionedNoteWhereInput struct {
 
 // Selects a single record by one unique key.
 type VersionedNoteWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
