@@ -1,6 +1,9 @@
 package schema
 
-import "github.com/eleven-am/golem/go/internal/compiler/ir"
+import (
+	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	"slices"
+)
 
 func unavailableMutationOperations(model ir.ModelDeclIR, contract ir.ModelContractIR, relations map[ir.RelationID]ir.RelationIR) map[ir.Operation]string {
 	unavailable := make(map[ir.Operation]string)
@@ -64,7 +67,7 @@ func UnavailableModelOperations(compilation ir.CompilationIR, model ir.ModelDecl
 		fields[field.FieldID] = field
 	}
 	view := modelView{model: model, contract: contract, fields: fields, relations: relations}
-	dimensions, _, relationDimensions, err := analyticsInputFields(view, models, contracts, allowPrivate)
+	dimensions, _, relationDimensions, err := analyticsInputFields(view, models, contracts, slices.Contains(analyticsOperations, ir.OperationRelationGroupBy), allowPrivate)
 	for _, operation := range analyticsOperations {
 		if err != nil {
 			unavailable[operation] = err.Error()

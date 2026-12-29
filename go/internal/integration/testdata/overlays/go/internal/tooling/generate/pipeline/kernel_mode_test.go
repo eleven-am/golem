@@ -153,8 +153,18 @@ func TestKernelModeRunsNoGQLGenAndEmitsNoGraphQLArtifacts(t *testing.T) {
 }
 
 func TestKernelModeBuildsWithOnlyExplicitMCPExposure(t *testing.T) {
+	t.Run("explicit kernel", func(t *testing.T) {
+		assertOnlyMCPAppBuilds(t, "golem.WithoutGraphQL(schema)")
+	})
+	t.Run("inferred kernel", func(t *testing.T) {
+		assertOnlyMCPAppBuilds(t, "")
+	})
+}
+
+func assertOnlyMCPAppBuilds(t *testing.T, schemaOption string) {
+	t.Helper()
 	fixture := newKernelModeFixture(t)
-	source := strings.Replace(kernelModeSchema, "DECLARATION", "golem.WithoutGraphQL(schema)", 1)
+	source := strings.Replace(kernelModeSchema, "DECLARATION", schemaOption, 1)
 	source = strings.Replace(source, "golem.GraphQL[Note](golem.GraphQLHookOwned(Notes.Owner))",
 		"golem.Expose[Note](golem.MCP(golem.MCPOperations(golem.MCPFindOne, golem.MCPCreate)))", 1)
 	source, _, _ = strings.Cut(source, "func DefineGraphQL")

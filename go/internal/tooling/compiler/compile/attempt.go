@@ -162,6 +162,7 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 		result.MCPCustom = interpreted.MCPCustom
 		result.MCPTypes = interpreted.MCPTypes
 		result.MCPTypeDescriptions = interpreted.MCPTypeDescriptions
+		result.GraphQL = result.GraphQL && (len(mcpModels)+len(interpreted.MCPCustom) == 0 || hasPublicGraphQL(result.Compilation.Contract))
 	}
 	return result, nil
 }

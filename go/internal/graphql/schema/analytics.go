@@ -29,7 +29,7 @@ func renderAnalyticsModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, 
 	if !enabled[ir.OperationAggregate] && !enabled[ir.OperationGroupBy] && !enabled[ir.OperationRelationGroupBy] {
 		return nil, nil
 	}
-	dimensions, measures, relationDimensions, err := analyticsInputFields(view, models, contracts, false)
+	dimensions, measures, relationDimensions, err := analyticsInputFields(view, models, contracts, enabled[ir.OperationRelationGroupBy], false)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func renderAnalyticsModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, 
 	return sections, nil
 }
 
-func analyticsInputFields(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, allowPrivate bool) (dimensions, measures, relationDimensions []analyticsField, err error) {
+func analyticsInputFields(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, includeRelations, allowPrivate bool) (dimensions, measures, relationDimensions []analyticsField, err error) {
 	aggregation := view.contract.Aggregation
 	if aggregation == nil || !aggregation.Enabled {
 		return nil, nil, nil, fmt.Errorf("model %s enables GraphQL analytics without an analytics contract", view.contract.GraphQLName)
@@ -98,7 +98,9 @@ func analyticsInputFields(view modelView, models map[ir.ModelID]ir.ModelDeclIR, 
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	relationDimensions, err = relationAnalyticsFields(view, models, contracts, allowPrivate)
+	if includeRelations {
+		relationDimensions, err = relationAnalyticsFields(view, models, contracts, allowPrivate)
+	}
 	return dimensions, measures, relationDimensions, err
 }
 

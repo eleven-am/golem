@@ -52,3 +52,15 @@ func normalizeMCPModelExposure(compilation ir.CompilationIR, declarations []meth
 	}
 	return result, diagnostics
 }
+
+func hasPublicGraphQL(contract ir.ContractIR) bool {
+	if len(contract.CustomOperations) != 0 {
+		return true
+	}
+	for _, model := range contract.Models {
+		if model.Exposed {
+			return true
+		}
+	}
+	return false
+}
