@@ -45,9 +45,6 @@ func MCPDescriptions(result Result, compilation ir.CompilationIR) []ir.Descripti
 		for _, doc := range tool.Descriptions {
 			doc.Type = "MCP"
 			doc.Field = name
-			if doc.Argument == "" {
-				doc.Text = tool.Description
-			}
 			descriptions = append(descriptions, doc)
 		}
 		for _, argument := range tool.Operation.Arguments {

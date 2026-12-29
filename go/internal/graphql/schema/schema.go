@@ -85,7 +85,11 @@ func validateOptimisticConcurrencyProjection(model ir.ModelDeclIR, contract ir.M
 // reachable from its operation roots, and records the owner of each type. It
 // fails when the contract is not normalized or cannot be rendered.
 func Build(compilation ir.CompilationIR) (Document, error) {
-	assembled, err := assemble(compilation)
+	return build(compilation, false)
+}
+
+func build(compilation ir.CompilationIR, allowMutationOnly bool) (Document, error) {
+	assembled, err := assemble(compilation, allowMutationOnly)
 	if err != nil {
 		return Document{}, err
 	}
@@ -96,7 +100,7 @@ func Build(compilation ir.CompilationIR) (Document, error) {
 	return Document{SDL: pruned, RelationInputs: assembled.relationInputs, TypeOwners: assembled.owners}, nil
 }
 
-func assemble(compilation ir.CompilationIR) (ownedSections, error) {
+func assemble(compilation ir.CompilationIR, allowMutationOnly bool) (ownedSections, error) {
 	if compilation.Contract.GraphQLABIVersion == 0 {
 		return ownedSections{}, fmt.Errorf("GraphQL ContractIR is not normalized")
 	}
@@ -193,7 +197,7 @@ func assemble(compilation ir.CompilationIR) (ownedSections, error) {
 	}
 	sections.add(OwnerShared, withoutInputs...)
 	sections.add(OwnerShared, allRelationFilterTypes(views, contractByModel)...)
-	query, mutation, subscription, err := renderRoots(views, compilation)
+	query, mutation, subscription, err := renderRoots(views, compilation, allowMutationOnly)
 	if err != nil {
 		return ownedSections{}, err
 	}
@@ -625,7 +629,7 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 	return append(sections, relationSections...), relationInputs, nil
 }
 
-func renderRoots(views []modelView, compilation ir.CompilationIR) (string, string, string, error) {
+func renderRoots(views []modelView, compilation ir.CompilationIR, allowMutationOnly bool) (string, string, string, error) {
 	var query, mutation, subscription bytes.Buffer
 	query.WriteString("type Query {\n")
 	mutation.WriteString("type Mutation {\n")
@@ -752,6 +756,9 @@ func renderRoots(views []modelView, compilation ir.CompilationIR) (string, strin
 	mutation.WriteString("}")
 	subscription.WriteString("}")
 	if queryCount == 0 {
+		if allowMutationOnly && mutationCount != 0 {
+			return "type Query {\n  golemMCPPlaceholder: Boolean\n}", mutation.String(), "", nil
+		}
 		return "", "", "", nil
 	}
 	if mutationCount == 0 {

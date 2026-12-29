@@ -1,4 +1,4 @@
-package schema
+package schema_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 )
 
@@ -51,7 +52,7 @@ func inputBlock(t *testing.T, sdl, name string) string {
 }
 
 func TestSystemModeFieldIsAbsentFromEveryGeneratedInputType(t *testing.T) {
-	document, err := Build(systemModeCompilation(t, "Post", "body", compilerir.ModeSystem))
+	document, err := graphqlschema.Build(systemModeCompilation(t, "Post", "body", compilerir.ModeSystem))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func TestSystemModeFieldIsAbsentFromEveryGeneratedInputType(t *testing.T) {
 }
 
 func TestSystemModeFieldRemainsReadable(t *testing.T) {
-	document, err := Build(systemModeCompilation(t, "Post", "body", compilerir.ModeSystem))
+	document, err := graphqlschema.Build(systemModeCompilation(t, "Post", "body", compilerir.ModeSystem))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestSystemModeFieldRemainsReadable(t *testing.T) {
 }
 
 func TestSystemImmutableFieldIsAbsentFromEveryGeneratedInputType(t *testing.T) {
-	document, err := Build(systemModeCompilation(t, "Post", "body", compilerir.ModeSystem, compilerir.ModeImmutable))
+	document, err := graphqlschema.Build(systemModeCompilation(t, "Post", "body", compilerir.ModeSystem, compilerir.ModeImmutable))
 	if err != nil {
 		t.Fatal(err)
 	}

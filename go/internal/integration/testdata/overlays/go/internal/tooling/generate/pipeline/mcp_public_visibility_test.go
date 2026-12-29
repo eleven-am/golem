@@ -27,6 +27,13 @@ type Note struct {
 	ID int64 §db:"id" golem:"pk"§
 }
 
+// Board groups messages for public GraphQL callers.
+type Board struct {
+	_ struct{} §golem:"model;id=visibility.Board;table=boards"§
+	// ID identifies the board.
+	ID int64 §db:"id" golem:"pk"§
+}
+
 // Vault is a record accessed by approved private tools.
 type Vault struct {
 	_ struct{} §golem:"model;id=visibility.Vault;table=vaults"§
@@ -38,6 +45,7 @@ func DefineSchema(schema *golem.Schema) {
 	golem.SchemaName(schema, "mcp_visibility")
 	golem.Actor[Actor](schema)
 	golem.Model[Note](schema)
+	golem.Model[Board](schema)
 	golem.Model[Vault](schema)
 	golem.Providers(schema, golem.SQLite)
 }
@@ -47,7 +55,14 @@ func (Note) DefinePolicy(rules *golem.Rules[Note], _ Actor) {
 }
 
 func (Note) GolemModel() golem.ModelSpec[Note] {
-	return golem.DefineModel(golem.Subscriptions[Note]())
+	return golem.DefineModel(
+		golem.Expose[Note](golem.GraphQLOperations(golem.GraphQLFindMany), golem.MCP(golem.MCPOperations(golem.MCPFindOne))),
+		golem.Subscriptions[Note](),
+	)
+}
+
+func (Board) DefinePolicy(rules *golem.Rules[Board], _ Actor) {
+	rules.CanRead(golem.All[Board]())
 }
 
 func (Vault) DefinePolicy(rules *golem.Rules[Vault], _ Actor) {
@@ -145,7 +160,7 @@ func TestMCPPublicVisibility(t *testing.T) {
 			t.Errorf("private name %s reached emitted SDL or manifest", name)
 		}
 	}
-	publicQuery := "{ notes { id } }"
+	publicQuery := "{ notes { id } boards { id } }"
 	if body := visibilityHTTP(t, server.Handler(), publicQuery, "application/json"); !strings.Contains(body, "\"id\":\"7\"") || strings.Contains(body, "\"errors\"") {
 		t.Fatalf("public control failed: %s", body)
 	}
@@ -176,6 +191,7 @@ func TestMCPPublicVisibility(t *testing.T) {
 
 	for _, operation := range []struct{ query, rawDiagnostic string }{
 		{"query { alias: vault(where: { ID: \"7\" }) { id } }", "internal compile failure: query root \"vault\" is not generated"},
+		{"query { alias: note(where: { ID: \"7\" }) { id } }", "internal compile failure: query root \"note\" is not generated"},
 		{"query { ...PrivateFields } fragment PrivateFields on Query { alias: inspectVault { entry { label } } }", "internal compile failure: query root \"inspectVault\" is not generated"},
 		{"query { notes { ...VaultFields } } fragment VaultFields on Vault { id }", ""},
 	} {

@@ -73,6 +73,8 @@ func TestCustomOperationTransportDiagnostics(t *testing.T) {
 		{"missing", `golem.Query(operations, "operatorHealth", OperatorHealth)`, "P14_CUSTOM_TRANSPORT_REQUIRED"},
 		{"duplicate", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.MCP(), golem.MCP())`, "P14_CUSTOM_TRANSPORT_DUPLICATE"},
 		{"nonconstant override", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.MCP(OperatorHealth))`, "P14_CUSTOM_MCP_OPTIONS"},
+		{"duplicate tool name", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.MCP())
+	golem.Mutation(operations, "exportPDF", ExportPDF, golem.MCP("operator_health"))`, "P14_CUSTOM_MCP_NAME_DUPLICATE"},
 		{"duplicate legacy root", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.ExposeGraphQL())`, "P1_ID_DUPLICATE"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

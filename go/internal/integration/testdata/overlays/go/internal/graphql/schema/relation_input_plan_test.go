@@ -1,4 +1,4 @@
-package schema
+package schema_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 )
 
@@ -27,33 +28,33 @@ func TestRelationInputPlanRejectsAnUnavailableTargetAtEveryLevel(t *testing.T) {
 	for _, contract := range compilation.Contract.Models {
 		contracts[contract.ModelID] = contract
 	}
-	view, field, targetID := firstVisibleRelation(t, compilation, models, relations)
+	model, contract, field, targetID := firstVisibleRelation(t, compilation, models, relations)
 	hiddenTarget := contracts[targetID]
 	hiddenTarget.Exposed = false
 	contracts[targetID] = hiddenTarget
 	for _, level := range []compilerir.NestedWriteLevel{compilerir.NestedNone, compilerir.NestedConnect, compilerir.NestedWrite} {
 		t.Run(string(level), func(t *testing.T) {
-			levelView := view
-			levelView.contract.Fields = append([]compilerir.FieldContractIR(nil), view.contract.Fields...)
-			for index := range levelView.contract.Fields {
-				if levelView.contract.Fields[index].FieldID == field.ID {
-					levelView.contract.Fields[index].NestedWrites = level
+			levelContract := contract
+			levelContract.Fields = append([]compilerir.FieldContractIR(nil), contract.Fields...)
+			for index := range levelContract.Fields {
+				if levelContract.Fields[index].FieldID == field.ID {
+					levelContract.Fields[index].NestedWrites = level
 				}
 			}
-			if _, err := planRelationInput(levelView, field, models, contracts); err == nil || !strings.Contains(err.Error(), "is unavailable") {
+			if err := graphqlschema.PlanRelationInputForTest(model, levelContract, field, models, contracts, relations); err == nil || !strings.Contains(err.Error(), "is unavailable") {
 				t.Fatalf("planRelationInput error = %v, want unavailable target", err)
 			}
 		})
 	}
 }
 
-func firstVisibleRelation(t *testing.T, compilation compilerir.CompilationIR, models map[compilerir.ModelID]compilerir.ModelDeclIR, relations map[compilerir.RelationID]compilerir.RelationIR) (modelView, compilerir.FieldIR, compilerir.ModelID) {
+func firstVisibleRelation(t *testing.T, compilation compilerir.CompilationIR, models map[compilerir.ModelID]compilerir.ModelDeclIR, relations map[compilerir.RelationID]compilerir.RelationIR) (compilerir.ModelDeclIR, compilerir.ModelContractIR, compilerir.FieldIR, compilerir.ModelID) {
 	t.Helper()
 	for _, contract := range compilation.Contract.Models {
 		model := models[contract.ModelID]
 		for _, field := range model.Fields {
-			fieldContract, ok := fieldContractByID(contract, field.ID)
-			if field.Relation == nil || !ok || hidden(fieldContract.Modes) {
+			fieldContract, ok := graphqlschema.FieldContractByIDForTest(contract, field.ID)
+			if field.Relation == nil || !ok || compilerir.ModesGraphQLHidden(fieldContract.Modes) {
 				continue
 			}
 			relation := relations[field.Relation.RelationID]
@@ -64,9 +65,9 @@ func firstVisibleRelation(t *testing.T, compilation compilerir.CompilationIR, mo
 			if targetID == model.ID {
 				continue
 			}
-			return modelView{model: model, contract: contract, relations: relations}, field, targetID
+			return model, contract, field, targetID
 		}
 	}
 	t.Fatal("social fixture has no visible relation")
-	return modelView{}, compilerir.FieldIR{}, ""
+	return compilerir.ModelDeclIR{}, compilerir.ModelContractIR{}, compilerir.FieldIR{}, ""
 }

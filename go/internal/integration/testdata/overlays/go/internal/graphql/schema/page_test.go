@@ -1,9 +1,10 @@
-package schema
+package schema_test
 
 import (
 	"testing"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
 )
@@ -19,7 +20,7 @@ func TestPageQueryLowersToBoundedSyntheticObjectAndReservedArguments(t *testing.
 		ir.GraphQLArgumentContractIR{Name: "take", Type: ir.GraphQLTypeIR{Kind: ir.GraphQLTypeScalar, Name: "Int", Nullable: true}},
 		ir.GraphQLArgumentContractIR{Name: "after", Type: ir.GraphQLTypeIR{Kind: ir.GraphQLTypeScalar, Name: "String", Nullable: true}},
 	)
-	document, err := Build(compilation)
+	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -36,6 +36,7 @@ type ReceiptArgs struct {
 	Criteria ReceiptCriteria
 }
 
+// ExportPDF prepares the requested receipt for download.
 func ExportPDF(context.Context, *Caller[string], ReceiptArgs) (ReceiptPDF, error) {
 	return ReceiptPDF{}, nil
 }
@@ -73,7 +74,7 @@ func TestMCPPrivateNamedTypesAndDocumentationInKernelMode(t *testing.T) {
 
 	replaceExposureFixtureSource(t, config.Dir, "// ContentType is the MIME type of the PDF payload.", "// TODO.")
 	replaceExposureFixtureSource(t, config.Dir, "// Criteria selects one receipt for export.", "// Criteria.")
-	replaceExposureFixtureSource(t, config.Dir, `golem.MCP("", "Render one receipt as PDF")`, `golem.MCP()`)
+	replaceExposureFixtureSource(t, config.Dir, "// ExportPDF prepares the requested receipt for download.", "// ExportPDF.")
 	compiled = requireExposureCompilation(t, config)
 	findings := graphqlschema.ValidateDescriptions(MCPDescriptions(compiled, *compiled.Compilation))
 	if len(findings) != 3 || !strings.Contains(findings[0].Message, "ReceiptMetadata.contentType") ||

@@ -1,11 +1,13 @@
 package methods
 
 import (
+	"fmt"
 	"go/ast"
 	"go/types"
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/tooling/mcp/catalog"
 )
 
 // MCPCustomOperation is private transport metadata. The public GraphQL
@@ -119,4 +121,22 @@ func (in *interpreter) evalCustomMCP(call *ast.CallExpr) (name, description stri
 		*values[index] = value
 	}
 	return name, strings.TrimSpace(description), true
+}
+
+func (in *interpreter) validateCustomMCPNames(tools []MCPCustomOperation) {
+	names := make(map[string]ir.SourceSpan, len(tools))
+	for _, tool := range tools {
+		name, err := catalog.ResolveToolName(tool.Operation.Name, tool.NameOverride)
+		if err != nil {
+			in.diagnostics = append(in.diagnostics, ir.NewError("P14_CUSTOM_MCP_NAME", err.Error(), tool.Span))
+			continue
+		}
+		if first, duplicate := names[name]; duplicate {
+			diagnostic := ir.NewError("P14_CUSTOM_MCP_NAME_DUPLICATE", fmt.Sprintf("MCP tool name %q is already declared", name), tool.Span)
+			diagnostic.Related = []ir.DiagnosticLabel{{Message: "first tool declaration", Span: first}}
+			in.diagnostics = append(in.diagnostics, diagnostic)
+			continue
+		}
+		names[name] = tool.Span
+	}
 }

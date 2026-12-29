@@ -28,7 +28,7 @@ func ExportNotes(context.Context, *Caller[Principal], PrivateExportArgs) ([]byte
 }
 
 func DefineOperations(operations *golem.Operations) {
-	golem.Mutation(operations, "exportNotes", ExportNotes, golem.MCP())
+	golem.Mutation(operations, "exportNotes", ExportNotes, golem.MCP("", "Export notes as a downloadable document."))
 }
 `
 	fixture := newKernelModeFixture(t)
@@ -64,6 +64,11 @@ func DefineOperations(operations *golem.Operations) {
 	}
 	if analysis.graphqlSchema != nil || len(analysis.compiled.MCPCustom) != 1 {
 		t.Fatalf("kernel analysis public schema = %v, private operation count = %d", analysis.graphqlSchema != nil, len(analysis.compiled.MCPCustom))
+	}
+	private := analysis.mcpExposure
+	if private == nil || !strings.Contains(private.schema.SDL, "exportNotes(") ||
+		len(private.compilation.Contract.CustomOperations) != 1 {
+		t.Fatalf("private mutation is missing from the internal execution schema: %#v", private)
 	}
 	built, err := analysis.Build(ctx, nil)
 	if err != nil {

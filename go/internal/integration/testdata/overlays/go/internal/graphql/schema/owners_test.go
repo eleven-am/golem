@@ -1,9 +1,10 @@
-package schema
+package schema_test
 
 import (
 	"context"
 	"testing"
 
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/parser"
@@ -14,19 +15,19 @@ func TestBuildAssignsEveryTypeItsOwner(t *testing.T) {
 	if len(compiled.Diagnostics) != 0 || compiled.Compilation == nil {
 		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
 	}
-	document, err := Build(*compiled.Compilation)
+	document, err := graphqlschema.Build(*compiled.Compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]string{
 		"Post":           "Post",
 		"PostWhereInput": "Post",
-		"Query":          OwnerOperations,
-		"Mutation":       OwnerOperations,
-		"BatchPayload":   OwnerOperations,
-		"StringFilter":   OwnerShared,
-		"SortOrder":      OwnerShared,
-		"DateTime":       OwnerShared,
+		"Query":          graphqlschema.OwnerOperations,
+		"Mutation":       graphqlschema.OwnerOperations,
+		"BatchPayload":   graphqlschema.OwnerOperations,
+		"StringFilter":   graphqlschema.OwnerShared,
+		"SortOrder":      graphqlschema.OwnerShared,
+		"DateTime":       graphqlschema.OwnerShared,
 	} {
 		if got := document.TypeOwners[name]; got != want {
 			t.Fatalf("owner of %s = %q, want %q", name, got, want)

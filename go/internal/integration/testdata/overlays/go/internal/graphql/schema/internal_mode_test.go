@@ -1,16 +1,17 @@
-package schema
+package schema_test
 
 import (
 	"strings"
 	"testing"
 
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/vektah/gqlparser/v2"
 )
 
 func TestInternalModeFieldIsAbsentFromEveryGeneratedGraphQLSurface(t *testing.T) {
 	compilation := systemModeCompilation(t, "User", "handle", compilerir.ModeInternal, compilerir.ModeImmutable)
-	document, err := Build(compilation)
+	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}

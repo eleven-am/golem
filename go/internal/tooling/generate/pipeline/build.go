@@ -48,6 +48,7 @@ type Analysis struct {
 	generatorVersion         string
 	templateABI              string
 	graphqlSchema            *graphqlschema.Document
+	mcpExposure              *mcpExposure
 }
 
 func build(ctx context.Context, request Request) (Result, error) {
@@ -128,7 +129,14 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 		templateABI = manifest.TemplateABIVersion
 	}
 	var graphqlSchema *graphqlschema.Document
-	documentationDiagnostics := graphqlschema.ValidateDescriptions(compile.MCPDescriptions(compiled, compilation))
+	privateExposure, privateDiagnostics, err := compileMCPExposure(compiled, compilation)
+	if err != nil {
+		return nil, err
+	}
+	documentationDiagnostics := mergeDocumentationDiagnostics(
+		graphqlschema.ValidateDescriptions(compile.MCPDescriptions(compiled, compilation)),
+		privateDiagnostics,
+	)
 	if compiled.GraphQL {
 		document, err := graphqlschema.Build(compilation)
 		if err != nil {
@@ -138,8 +146,7 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 		if err != nil {
 			return nil, fmt.Errorf("render GraphQL descriptions: %w", err)
 		}
-		documentationDiagnostics = append(publicDiagnostics, documentationDiagnostics...)
-		ir.SortDiagnostics(documentationDiagnostics)
+		documentationDiagnostics = mergeDocumentationDiagnostics(publicDiagnostics, documentationDiagnostics)
 		graphqlSchema = &document
 		if request.GraphQLExecutables == nil {
 			request.GraphQLExecutables = &graphqlcodegen.ExecutableCache{}
@@ -150,7 +157,7 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 		request: request, compiled: compiled, compilation: compilation, documentationDiagnostics: documentationDiagnostics,
 		entries: append([]bindings.Entry(nil), discovered.Entries...), providers: providers,
 		modelFingerprint: modelFingerprint, contractFingerprint: contractFingerprint,
-		generatorVersion: generatorVersion, templateABI: templateABI, graphqlSchema: graphqlSchema,
+		generatorVersion: generatorVersion, templateABI: templateABI, graphqlSchema: graphqlSchema, mcpExposure: privateExposure,
 	}, nil
 }
 

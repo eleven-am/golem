@@ -106,6 +106,7 @@ func interpretOperations(config Config, loaded loaded, documentation map[types.O
 			entry.errorAt("P11_OPERATION_DEFINE_CALL", "schema DefineOperations accepts only direct golem.TxOperation, Query or Mutation calls", expressionStatement)
 		}
 	}
+	entry.validateCustomMCPNames(result.mcp)
 	result.diagnostics = append(diagnostics, entry.diagnostics...)
 	if hasErrors(entry.diagnostics) {
 		return operationsResult{diagnostics: result.diagnostics}

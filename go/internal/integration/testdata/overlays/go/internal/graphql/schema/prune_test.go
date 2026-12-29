@@ -1,4 +1,4 @@
-package schema
+package schema_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 	"github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -68,11 +69,11 @@ func socialCompilation(t *testing.T) compilerir.CompilationIR {
 
 func unprunedSocialSDL(t *testing.T) string {
 	t.Helper()
-	assembled, err := assemble(socialCompilation(t))
+	sdl, err := graphqlschema.AssembleSDLForTest(socialCompilation(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return assembled.sdl()
+	return sdl
 }
 
 func containsOperation(values []compilerir.Operation, target compilerir.Operation) bool {
@@ -95,7 +96,7 @@ func TestBuildEmitsOnlyReachableTypes(t *testing.T) {
 		}
 		return kept
 	})
-	document, err := Build(withoutPostCreate)
+	document, err := graphqlschema.Build(withoutPostCreate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +129,7 @@ func TestBuildKeepsNestedInputReachableThroughRelations(t *testing.T) {
 		}
 		return nil
 	})
-	document, err := Build(onlyUserUpdate)
+	document, err := graphqlschema.Build(onlyUserUpdate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +166,7 @@ func TestBuildPruningKeepsDefinitionTextByteIdentical(t *testing.T) {
 			t.Errorf("definition %s changed under pruning:\nbefore:\n%s\nafter:\n%s", name, originalDefinitions[name], text)
 		}
 	}
-	again, err := pruneUnreachable(document.SDL)
+	again, err := graphqlschema.PruneUnreachableForTest(document.SDL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +215,7 @@ func TestPruneUnreachableRejectsInvalidInputAndUnsplittableShapes(t *testing.T) 
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := pruneUnreachable(tc.sdl)
+			_, err := graphqlschema.PruneUnreachableForTest(tc.sdl)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("pruneUnreachable error = %v, want it to contain %q", err, tc.want)
 			}
@@ -232,7 +233,7 @@ func TestPruneUnreachableFollowsArgumentsAndDirectiveArguments(t *testing.T) {
 		"input Orphan {\n  value: Int\n}",
 		"type Query {\n  items(where: Filter): Int\n}",
 	}, "\n\n") + "\n"
-	pruned, err := pruneUnreachable(sdl)
+	pruned, err := graphqlschema.PruneUnreachableForTest(sdl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +250,7 @@ func TestPruneUnreachableFollowsArgumentsAndDirectiveArguments(t *testing.T) {
 
 func TestPruneUnreachableKeepsAllThreeOperationRoots(t *testing.T) {
 	sdl := "type Query {\n  q: Int\n}\n\ntype Mutation {\n  m: M\n}\n\ntype M {\n  v: Int\n}\n\ntype Subscription {\n  s: S\n}\n\ntype S {\n  v: Int\n}\n\ntype Dead {\n  v: Int\n}\n"
-	pruned, err := pruneUnreachable(sdl)
+	pruned, err := graphqlschema.PruneUnreachableForTest(sdl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +261,7 @@ func TestPruneUnreachableKeepsAllThreeOperationRoots(t *testing.T) {
 
 func TestPruneUnreachableFailsLoudlyOnShapesItDoesNotWalk(t *testing.T) {
 	sdl := "type Query {\n  a: Either\n}\n\nunion Either = Left | Right\n\ntype Left {\n  v: Int\n}\n\ntype Right {\n  v: Int\n}\n"
-	_, err := pruneUnreachable(sdl)
+	_, err := graphqlschema.PruneUnreachableForTest(sdl)
 	if err == nil || !strings.Contains(err.Error(), "pruned GraphQL schema is invalid") {
 		t.Fatalf("union members must not be silently dropped: %v", err)
 	}

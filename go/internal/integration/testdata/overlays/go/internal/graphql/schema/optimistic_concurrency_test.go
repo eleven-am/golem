@@ -1,4 +1,4 @@
-package schema
+package schema_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 	"github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -13,7 +14,7 @@ import (
 
 func TestOptimisticConcurrencyGraphQLSchemaIsExactAndUnsafeSurfacesAreAbsent(t *testing.T) {
 	compilation := versionedPostCompilation(t)
-	document, err := Build(compilation)
+	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestOptimisticConcurrencyGraphQLSchemaIsExactAndUnsafeSurfacesAreAbsent(t *
 				continue
 			}
 			fieldContract := contractFieldByIdentity(t, post, field.ID)
-			name := "Post" + exported(fieldContract.GraphQLName) + "UpdateRelationInput"
+			name := "Post" + graphqlschema.ExportedForTest(fieldContract.GraphQLName) + "UpdateRelationInput"
 			if parsed.Types[name] != nil {
 				t.Fatalf("orphan versioned-root relation helper %s was emitted", name)
 			}
@@ -144,7 +145,7 @@ func TestVersionedInverseRelationWithNoLegalCreateBranchIsOmittedAtomically(t *t
 		}
 		contract.Operations = operations
 	}
-	document, err := Build(compilation)
+	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +174,7 @@ func contractForGraphQLName(t *testing.T, contract compilerir.ContractIR, name s
 
 func TestVersionedUpdateInputOffersTheForeignKeyOfAToOneRelation(t *testing.T) {
 	compilation := versionedPostCompilation(t)
-	document, err := Build(compilation)
+	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,10 +1,11 @@
-package schema
+package schema_test
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
 )
@@ -33,7 +34,7 @@ func homeFeedObjectCompilation() ir.CompilationIR {
 
 func TestNamedGraphQLObjectsAndNestedInputsLowerToDeterministicSDL(t *testing.T) {
 	compilation := homeFeedObjectCompilation()
-	first, err := Build(compilation)
+	first, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestNamedGraphQLObjectsAndNestedInputsLowerToDeterministicSDL(t *testing.T)
 	for left, right := 0, len(definitions)-1; left < right; left, right = left+1, right-1 {
 		definitions[left], definitions[right] = definitions[right], definitions[left]
 	}
-	second, err := Build(compilation)
+	second, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +83,7 @@ func TestNamedGraphQLObjectsAndNestedInputsLowerToDeterministicSDL(t *testing.T)
 func TestNamedGraphQLDefinitionErrorsFailBeforeSchemaEmission(t *testing.T) {
 	compilation := homeFeedObjectCompilation()
 	compilation.Contract.GraphQLTypes[0].Fields[0].Type.Element.Name = "Unknown"
-	document, err := Build(compilation)
+	document, err := graphqlschema.Build(compilation)
 	if err == nil || !strings.Contains(err.Error(), "unknown") || document.SDL != "" {
 		t.Fatalf("SDL=%q error=%v", document.SDL, err)
 	}

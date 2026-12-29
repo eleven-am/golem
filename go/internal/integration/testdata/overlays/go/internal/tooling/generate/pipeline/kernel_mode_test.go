@@ -179,6 +179,11 @@ func assertOnlyMCPAppBuilds(t *testing.T, schemaOption string) {
 	if len(analysis.compiled.MCPModels) != 1 || len(analysis.compiled.MCPModels[0].Operations) != 2 {
 		t.Fatalf("normalized MCP model operations = %#v", analysis.compiled.MCPModels)
 	}
+	private := analysis.mcpExposure
+	if private == nil || !strings.Contains(private.schema.SDL, "note(") ||
+		!strings.Contains(private.schema.SDL, "createNote(") || strings.Contains(private.schema.SDL, "type Subscription") {
+		t.Fatalf("private execution schema does not contain only the selected operations: %#v", private)
+	}
 	result, err := analysis.Build(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -198,6 +203,24 @@ func assertOnlyMCPAppBuilds(t *testing.T, schemaOption string) {
 	}
 	if !registryGenerated {
 		t.Fatal("all-MCP kernel did not generate the Go registry")
+	}
+}
+
+func TestExplicitEmptyMCPExposureBuildsNoPrivateSchema(t *testing.T) {
+	fixture := newKernelModeFixture(t)
+	source := strings.Replace(kernelModeSchema, "DECLARATION", "", 1)
+	source = strings.Replace(source, "golem.GraphQL[Note](golem.GraphQLHookOwned(Notes.Owner))",
+		"golem.Expose[Note](golem.MCP(golem.MCPOperations()))", 1)
+	source, _, _ = strings.Cut(source, "func DefineGraphQL")
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
+
+	analysis, err := Analyze(context.Background(), fixture.request(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if analysis.mcpExposure != nil || analysis.graphqlSchema != nil ||
+		len(analysis.compiled.MCPModels) != 1 || len(analysis.compiled.MCPModels[0].Operations) != 0 {
+		t.Fatalf("explicit empty tool set yielded a private or public schema, or lost its selection")
 	}
 }
 

@@ -1,4 +1,4 @@
-package schema
+package schema_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 	graphqlextension "github.com/eleven-am/golem/go/internal/graphql/extension"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	semanticcontract "github.com/eleven-am/golem/go/internal/semantic/contract"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 	"github.com/vektah/gqlparser/v2"
@@ -19,11 +20,11 @@ func TestSocialSDLIsDeterministicAndValid(t *testing.T) {
 	if len(compiled.Diagnostics) != 0 || compiled.Compilation == nil {
 		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
 	}
-	first, err := Build(*compiled.Compilation)
+	first, err := graphqlschema.Build(*compiled.Compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := Build(*compiled.Compilation)
+	second, err := graphqlschema.Build(*compiled.Compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func semanticRecordCompilation(t *testing.T, limits compilerir.LimitContractIR) 
 }
 
 func TestSemanticIndexAddsGeneratedSearchQuery(t *testing.T) {
-	document, err := Build(semanticRecordCompilation(t, compilerir.LimitContractIR{DefaultPageSize: 25}))
+	document, err := graphqlschema.Build(semanticRecordCompilation(t, compilerir.LimitContractIR{DefaultPageSize: 25}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func TestSearchOperationAdvertisesItsTakeDefaultNarrowedByTheModelMaximum(t *tes
 		{"model page maximum below the page default", compilerir.LimitContractIR{DefaultPageSize: 25, MaxPageSize: 7}, "take: Int = 7"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			document, err := Build(semanticRecordCompilation(t, testCase.limits))
+			document, err := graphqlschema.Build(semanticRecordCompilation(t, testCase.limits))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -107,7 +108,7 @@ func TestRelationListDefaultTakeIsTargetModels(t *testing.T) {
 		compilation.Contract.Models[index].Limits.MaxPageSize = 1000
 		defaults[compilation.Contract.Models[index].GraphQLName] = int64(10 * (index + 1))
 	}
-	document, err := Build(compilation)
+	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +182,7 @@ func TestGraphQLHookOwnedOmitsScalarAndCanonicalRelationFromEveryCreateShape(t *
 			postContract.Fields[index].Modes = append(postContract.Fields[index].Modes, compilerir.ModeImmutable)
 		}
 	}
-	document, err := Build(compilation)
+	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,8 +225,7 @@ func TestGraphQLHookOwnedRefusesAuthoredRootWithNoClientCreatePosition(t *testin
 		Roots:                 compilerir.GraphQLRootNamesIR{FindOne: "tenant", Create: "createTenant"},
 		HookOwnedCreateFields: []compilerir.FieldID{fieldID},
 	}
-	view := modelView{model: model, contract: contract, fields: map[compilerir.FieldID]compilerir.FieldContractIR{fieldID: contract.Fields[0]}, relations: map[compilerir.RelationID]compilerir.RelationIR{}}
-	if _, _, _, err := renderRoots([]modelView{view}, compilerir.CompilationIR{}); err == nil || !strings.Contains(err.Error(), "P8_GRAPHQL_HOOK_OWNED_EMPTY_CREATE") {
+	if _, _, _, err := graphqlschema.RenderModelRootsForTest(model, contract); err == nil || !strings.Contains(err.Error(), "P8_GRAPHQL_HOOK_OWNED_EMPTY_CREATE") {
 		t.Fatalf("all-server-owned create root error = %v", err)
 	}
 
@@ -233,8 +233,7 @@ func TestGraphQLHookOwnedRefusesAuthoredRootWithNoClientCreatePosition(t *testin
 	defaulted.Default = &compilerir.DefaultIR{Kind: compilerir.DefaultLiteral}
 	model.Fields[0].Scalar = &defaulted
 	contract.HookOwnedCreateFields = nil
-	view = modelView{model: model, contract: contract, fields: map[compilerir.FieldID]compilerir.FieldContractIR{fieldID: contract.Fields[0]}, relations: map[compilerir.RelationID]compilerir.RelationIR{}}
-	_, mutation, _, err := renderRoots([]modelView{view}, compilerir.CompilationIR{})
+	_, mutation, _, err := graphqlschema.RenderModelRootsForTest(model, contract)
 	if err != nil {
 		t.Fatalf("defaulted create position refused: %v", err)
 	}
@@ -283,7 +282,7 @@ func TestGeneratedSubscriptionSDLMatchesClosedEventABIGolden(t *testing.T) {
 		}
 		contract.Event = &compilerir.EventContractIR{PayloadTypeName: contract.GraphQLName + "Event", IdentityTypeName: identityType, MetadataFields: []string{"eventID", "type", "id", "entity", "causationID", "transactionOrdinal", "recordedAt", "version"}, Schema: shape, SchemaFingerprint: fingerprint}
 	}
-	document, err := Build(*compiled.Compilation)
+	document, err := graphqlschema.Build(*compiled.Compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +318,7 @@ func TestGeneratedSubscriptionSDLMatchesClosedEventABIGolden(t *testing.T) {
 
 func TestSubscriptionDoesNotManufactureMissingQueryRoot(t *testing.T) {
 	compilation := compilerir.CompilationIR{Contract: compilerir.ContractIR{GraphQLABIVersion: 1}}
-	if _, err := Build(compilation); err == nil || !strings.Contains(err.Error(), "at least one enabled query root") {
+	if _, err := graphqlschema.Build(compilation); err == nil || !strings.Contains(err.Error(), "at least one enabled query root") {
 		t.Fatalf("subscription/no-query schema error = %v", err)
 	}
 }
@@ -330,7 +329,7 @@ func TestGeneratedGraphQLAnalyticsSDLGolden(t *testing.T) {
 		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
 	}
 	compilation := analyticsSocialCompilation(t, *compiled.Compilation)
-	document, err := Build(compilation)
+	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -448,7 +447,7 @@ func TestGraphQLAnalyticsRejectsHiddenAllowlistsTerminalsAndNameCollisions(t *te
 				}
 			}
 			mutate(&compilation)
-			if _, err := Build(compilation); err == nil {
+			if _, err := graphqlschema.Build(compilation); err == nil {
 				t.Fatal("invalid analytics GraphQL contract was accepted")
 			}
 		})
@@ -563,7 +562,7 @@ func TestGeneratedGraphQLArtifactsAreByteIdenticalAcrossShuffledInput(t *testing
 	if len(compiled.Diagnostics) != 0 || compiled.Compilation == nil {
 		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
 	}
-	first, err := Build(*compiled.Compilation)
+	first, err := graphqlschema.Build(*compiled.Compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -586,7 +585,7 @@ func TestGeneratedGraphQLArtifactsAreByteIdenticalAcrossShuffledInput(t *testing
 		reverse(shuffled.Contract.Models[index].Fields)
 		reverse(shuffled.Contract.Models[index].Selectors)
 	}
-	second, err := Build(shuffled)
+	second, err := graphqlschema.Build(shuffled)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -634,7 +633,7 @@ func TestGraphQLNestedInputCompileAndSchemaFixturesExposeOnlyLegalCardinalityOpe
 
 	requireFieldNames(t, requireDefinition(t, parsed, "UUIDUpdateOperationsInput"), "set")
 	requireFieldNames(t, requireDefinition(t, parsed, "NullableUUIDUpdateOperationsInput"), "set", "setNull")
-	preludeSchema, err := gqlparser.LoadSchema(astSource(prelude()))
+	preludeSchema, err := gqlparser.LoadSchema(astSource(graphqlschema.PreludeForTest()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -775,18 +774,18 @@ func TestExcludedRelationTargetFailsGenerationInsteadOfSilentPruning(t *testing.
 			compilation.Contract.Models[index].Exposed = false
 		}
 	}
-	if _, err := Build(compilation); err == nil || !strings.Contains(err.Error(), "targets hidden model") {
+	if _, err := graphqlschema.Build(compilation); err == nil || !strings.Contains(err.Error(), "targets hidden model") {
 		t.Fatalf("hidden relation target error = %v", err)
 	}
 }
 
-func socialDocument(t *testing.T) Document {
+func socialDocument(t *testing.T) graphqlschema.Document {
 	t.Helper()
 	compiled := compile.Compile(context.Background(), compile.Config{Dir: "../../tooling/compiler/compile/testdata/social", Pattern: "."})
 	if len(compiled.Diagnostics) != 0 || compiled.Compilation == nil {
 		t.Fatalf("compile diagnostics = %#v", compiled.Diagnostics)
 	}
-	document, err := Build(*compiled.Compilation)
+	document, err := graphqlschema.Build(*compiled.Compilation)
 	if err != nil {
 		t.Fatal(err)
 	}

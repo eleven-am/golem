@@ -24,7 +24,7 @@ type reachabilityWalk struct {
 }
 
 func ReachableTypes(compilation ir.CompilationIR) (map[string]bool, error) {
-	assembled, err := assemble(compilation)
+	assembled, err := assemble(compilation, false)
 	if err != nil {
 		return nil, err
 	}
