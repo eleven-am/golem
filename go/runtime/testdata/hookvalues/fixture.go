@@ -12,10 +12,13 @@ type Principal struct{}
 
 type Actor struct{}
 
+// Kind identifies the enum values recorded by mutation hooks.
 type Kind string
 
 const (
+	// KindAlpha is the starting state used in create requests.
 	KindAlpha Kind = "alpha"
+	// KindOmega is the replacement state used in update requests.
 	KindOmega Kind = "omega"
 )
 
@@ -23,12 +26,16 @@ func (Kind) GolemEnum() golem.EnumSpec[Kind] {
 	return golem.DefineEnum(golem.EnumValue(KindAlpha), golem.EnumValue(KindOmega))
 }
 
+// Owner groups entries that may be written through a nested mutation.
 type Owner struct {
 	_ struct{} `golem:"model;id=hookvalues.Owner;table=owners;graphql=Owner"`
 
-	ID      golem.UUID `db:"id" golem:"id=hookvalues.Owner.ID;pk"`
-	Name    string     `db:"name" golem:"type=varchar(120)"`
-	Entries []Entry    `db:"-" golem:"relation=has_many;fields=id;references=owner_id"`
+	// ID identifies the owner and links its entries.
+	ID golem.UUID `db:"id" golem:"id=hookvalues.Owner.ID;pk"`
+	// Name is the owner label stored with the record.
+	Name string `db:"name" golem:"type=varchar(120)"`
+	// Entries are the records linked to this owner.
+	Entries []Entry `db:"-" golem:"relation=has_many;fields=id;references=owner_id"`
 }
 
 func (Owner) GolemModel() golem.ModelSpec[Owner] {
@@ -37,30 +44,52 @@ func (Owner) GolemModel() golem.ModelSpec[Owner] {
 	)
 }
 
+// Entry carries the typed values observed by the create and update hooks.
 type Entry struct {
 	_ struct{} `golem:"model;id=hookvalues.Entry;table=entries;graphql=Entry"`
 
-	ID      golem.UUID             `db:"id" golem:"id=hookvalues.Entry.ID;pk"`
+	// ID uniquely identifies this entry.
+	ID golem.UUID `db:"id" golem:"id=hookvalues.Entry.ID;pk"`
+	// OwnerID identifies the linked owner when the entry has one.
 	OwnerID golem.Null[golem.UUID] `db:"owner_id"`
-	Text    string                 `db:"text" golem:"type=varchar(120)"`
-	Flag    bool                   `db:"flag"`
-	Small   int16                  `db:"small"`
-	Integer int32                  `db:"integer_value"`
-	Big     int64                  `db:"big_value"`
-	Single  float32                `db:"single_value"`
-	Double  float64                `db:"double_value"`
-	Amount  golem.Decimal          `db:"amount" golem:"type=decimal(18,4)"`
-	Ref     golem.UUID             `db:"ref"`
-	Day     golem.Date             `db:"day"`
-	Clock   golem.Time             `db:"clock"`
-	Instant time.Time              `db:"instant"`
-	Payload []byte                 `db:"payload"`
-	State   Kind                   `db:"state"`
-	Tags    golem.List[string]     `db:"tags"`
-	States  golem.List[Kind]       `db:"states"`
-	Nick    golem.Null[string]     `db:"nick" golem:"type=varchar(120)"`
-	Rank    golem.Null[int64]      `db:"rank"`
-	Owner   *Owner                 `db:"-" golem:"relation=belongs_to;fields=owner_id;references=id"`
+	// Text stores the entry text supplied by a mutation.
+	Text string `db:"text" golem:"type=varchar(120)"`
+	// Flag stores the Boolean value recorded by the mutation hook.
+	Flag bool `db:"flag"`
+	// Small stores the signed 16-bit input value.
+	Small int16 `db:"small"`
+	// Integer stores the signed 32-bit input value.
+	Integer int32 `db:"integer_value"`
+	// Big stores a signed 64-bit value without rounding large integers.
+	Big int64 `db:"big_value"`
+	// Single stores the single-precision floating-point value.
+	Single float32 `db:"single_value"`
+	// Double stores the double-precision floating-point value.
+	Double float64 `db:"double_value"`
+	// Amount stores an exact decimal with up to four fractional digits.
+	Amount golem.Decimal `db:"amount" golem:"type=decimal(18,4)"`
+	// Ref stores the UUID value separately from the entry key and owner link.
+	Ref golem.UUID `db:"ref"`
+	// Day stores a calendar date without a time of day.
+	Day golem.Date `db:"day"`
+	// Clock stores a time of day without a calendar date.
+	Clock golem.Time `db:"clock"`
+	// Instant stores the timestamp supplied by the mutation.
+	Instant time.Time `db:"instant"`
+	// Payload stores the binary content of the entry.
+	Payload []byte `db:"payload"`
+	// State stores the current kind recorded by the hook.
+	State Kind `db:"state"`
+	// Tags stores the ordered list of text labels supplied to the mutation.
+	Tags golem.List[string] `db:"tags"`
+	// States stores the ordered list of recorded kinds.
+	States golem.List[Kind] `db:"states"`
+	// Nick stores an optional nickname and can be cleared to null.
+	Nick golem.Null[string] `db:"nick" golem:"type=varchar(120)"`
+	// Rank stores an optional integer that can be adjusted by a mutation.
+	Rank golem.Null[int64] `db:"rank"`
+	// Owner is the related record when this entry has an owner identifier.
+	Owner *Owner `db:"-" golem:"relation=belongs_to;fields=owner_id;references=id"`
 }
 
 func (Entry) GolemModel() golem.ModelSpec[Entry] {

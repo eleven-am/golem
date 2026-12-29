@@ -172,6 +172,11 @@ func (golemGeneratedNoteFields) Cursor(selector golem.UniqueSelectorValue[Note])
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedNoteFields) All() golem.AllColumns[Note] {
+	return golem.GeneratedAllColumns[Note](fields.ID, fields.UserID, fields.Body)
+}
+
 func (golemGeneratedNoteFields) Select(fields ...golem.Selection[Note]) golem.Projection[Note] {
 	return golem.Select(fields...)
 }
@@ -425,6 +430,11 @@ func (golemGeneratedAttachmentFields) Cursor(selector golem.UniqueSelectorValue[
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedAttachmentFields) All() golem.AllColumns[Attachment] {
+	return golem.GeneratedAllColumns[Attachment](fields.ID, fields.UserID, fields.Name, fields.Verified)
+}
+
 func (golemGeneratedAttachmentFields) Select(fields ...golem.Selection[Attachment]) golem.Projection[Attachment] {
 	return golem.Select(fields...)
 }
@@ -655,6 +665,11 @@ func (golemGeneratedFolderFields) Distinct(fields ...golem.Column[Folder]) golem
 
 func (golemGeneratedFolderFields) Cursor(selector golem.UniqueSelectorValue[Folder]) golem.ReadOption[Folder] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedFolderFields) All() golem.AllColumns[Folder] {
+	return golem.GeneratedAllColumns[Folder](fields.ID, fields.UserID, fields.Name)
 }
 
 func (golemGeneratedFolderFields) Select(fields ...golem.Selection[Folder]) golem.Projection[Folder] {
@@ -986,6 +1001,11 @@ func (golemGeneratedUserFields) Distinct(fields ...golem.Column[User]) golem.Rea
 
 func (golemGeneratedUserFields) Cursor(selector golem.UniqueSelectorValue[User]) golem.ReadOption[User] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedUserFields) All() golem.AllColumns[User] {
+	return golem.GeneratedAllColumns[User](fields.ID, fields.Name)
 }
 
 func (golemGeneratedUserFields) Select(fields ...golem.Selection[User]) golem.Projection[User] {

@@ -381,6 +381,11 @@ func (golemGeneratedArtifactFields) Cursor(selector golem.UniqueSelectorValue[Ar
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedArtifactFields) All() golem.AllColumns[Artifact] {
+	return golem.GeneratedAllColumns[Artifact](fields.ID, fields.Owner, fields.Manager, fields.Title)
+}
+
 func (golemGeneratedArtifactFields) Select(fields ...golem.Selection[Artifact]) golem.Projection[Artifact] {
 	return golem.Select(fields...)
 }
@@ -693,6 +698,11 @@ func (golemGeneratedCollectionFields) Distinct(fields ...golem.Column[Collection
 
 func (golemGeneratedCollectionFields) Cursor(selector golem.UniqueSelectorValue[Collection]) golem.ReadOption[Collection] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedCollectionFields) All() golem.AllColumns[Collection] {
+	return golem.GeneratedAllColumns[Collection](fields.ID, fields.ArtifactID, fields.Owner, fields.Name)
 }
 
 func (golemGeneratedCollectionFields) Select(fields ...golem.Selection[Collection]) golem.Projection[Collection] {
@@ -1034,6 +1044,11 @@ func (golemGeneratedAssetFields) Cursor(selector golem.UniqueSelectorValue[Asset
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedAssetFields) All() golem.AllColumns[Asset] {
+	return golem.GeneratedAllColumns[Asset](fields.ID, fields.ArtifactID, fields.Owner, fields.Label, fields.Size, fields.GolemVersion)
+}
+
 func (golemGeneratedAssetFields) Select(fields ...golem.Selection[Asset]) golem.Projection[Asset] {
 	return golem.Select(fields...)
 }
@@ -1301,6 +1316,11 @@ func (golemGeneratedShareFields) Cursor(selector golem.UniqueSelectorValue[Share
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedShareFields) All() golem.AllColumns[Share] {
+	return golem.GeneratedAllColumns[Share](fields.ID, fields.ArtifactID, fields.Grantee)
+}
+
 func (golemGeneratedShareFields) Select(fields ...golem.Selection[Share]) golem.Projection[Share] {
 	return golem.Select(fields...)
 }
@@ -1562,6 +1582,11 @@ func (golemGeneratedDocumentFields) Cursor(selector golem.UniqueSelectorValue[Do
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedDocumentFields) All() golem.AllColumns[Document] {
+	return golem.GeneratedAllColumns[Document](fields.ID, fields.CollectionID, fields.Owner, fields.Title)
+}
+
 func (golemGeneratedDocumentFields) Select(fields ...golem.Selection[Document]) golem.Projection[Document] {
 	return golem.Select(fields...)
 }
@@ -1797,6 +1822,11 @@ func (golemGeneratedDocumentChangeFields) Distinct(fields ...golem.Column[Docume
 
 func (golemGeneratedDocumentChangeFields) Cursor(selector golem.UniqueSelectorValue[DocumentChange]) golem.ReadOption[DocumentChange] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedDocumentChangeFields) All() golem.AllColumns[DocumentChange] {
+	return golem.GeneratedAllColumns[DocumentChange](fields.ID, fields.DocumentID, fields.Author, fields.Note)
 }
 
 func (golemGeneratedDocumentChangeFields) Select(fields ...golem.Selection[DocumentChange]) golem.Projection[DocumentChange] {
@@ -2088,6 +2118,11 @@ func (golemGeneratedInviteFields) Distinct(fields ...golem.Column[Invite]) golem
 
 func (golemGeneratedInviteFields) Cursor(selector golem.UniqueSelectorValue[Invite]) golem.ReadOption[Invite] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedInviteFields) All() golem.AllColumns[Invite] {
+	return golem.GeneratedAllColumns[Invite](fields.ID, fields.ArtifactID, fields.Owner, fields.Email, fields.Status)
 }
 
 func (golemGeneratedInviteFields) Select(fields ...golem.Selection[Invite]) golem.Projection[Invite] {

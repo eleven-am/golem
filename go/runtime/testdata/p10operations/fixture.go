@@ -21,24 +21,36 @@ type Actor struct {
 	Misconfigured bool
 }
 
+// Team is an owned group that can receive membership invitations.
 type Team struct {
 	_ struct{} `golem:"model;id=p10operations.Team;table=teams;graphql=Team"`
 
-	ID      golem.UUID `db:"id" golem:"id=p10operations.Team.ID;pk"`
-	Owner   string     `db:"owner" golem:"type=varchar(80)"`
-	Invites []Invite   `db:"-" golem:"relation=has_many;fields=id;references=team_id"`
+	// ID identifies the team that invitations belong to.
+	ID golem.UUID `db:"id" golem:"id=p10operations.Team.ID;pk"`
+	// Owner identifies the account that owns and manages the team.
+	Owner string `db:"owner" golem:"type=varchar(80)"`
+	// Invites lists the membership invitations attached to the team.
+	Invites []Invite `db:"-" golem:"relation=has_many;fields=id;references=team_id"`
 }
 
+// Invite represents a membership invitation to join a team.
 type Invite struct {
 	_ struct{} `golem:"model;id=p10operations.Invite;table=invites;graphql=Invite"`
 
-	ID     golem.UUID         `db:"id" golem:"id=p10operations.Invite.ID;pk"`
-	TeamID golem.UUID         `db:"team_id"`
-	Owner  string             `db:"owner" golem:"type=varchar(80)"`
-	Email  string             `db:"email" golem:"type=varchar(160)"`
-	Status string             `db:"status" golem:"type=varchar(40)"`
-	Note   golem.Null[string] `db:"note" golem:"type=varchar(80)"`
-	Team   *Team              `db:"-" golem:"relation=belongs_to;fields=team_id;references=id"`
+	// ID identifies the membership invitation.
+	ID golem.UUID `db:"id" golem:"id=p10operations.Invite.ID;pk"`
+	// TeamID identifies the team the recipient is invited to join.
+	TeamID golem.UUID `db:"team_id"`
+	// Owner identifies the account that owns the invitation record.
+	Owner string `db:"owner" golem:"type=varchar(80)"`
+	// Email is the recipient’s address, subject to the invitation’s visibility rules.
+	Email string `db:"email" golem:"type=varchar(160)"`
+	// Status records the invitation’s current processing state, such as pending or accepted.
+	Status string `db:"status" golem:"type=varchar(40)"`
+	// Note is optional text stored with the invitation.
+	Note golem.Null[string] `db:"note" golem:"type=varchar(80)"`
+	// Team is the group that the invitation is for.
+	Team *Team `db:"-" golem:"relation=belongs_to;fields=team_id;references=id"`
 }
 
 func (Team) GolemModel() golem.ModelSpec[Team] {
@@ -55,6 +67,7 @@ func (Team) DefineGraphQL(graphql *golem.GraphQLModel[Team]) {
 	golem.ComputedField(graphql, "openInvites", golem.GraphQLList(golem.GraphQLObject[Invite]().NonNull(), 20).NonNull(), Team{}.OpenInvites, golem.Requires(Teams.Owner))
 }
 
+// NewestInvite returns the first invitation supplied by the team’s invite source and fails when none is available.
 func (Team) NewestInvite(ctx context.Context, row golem.Row[Team], _ NoArgs) (golem.Row[Invite], error) {
 	rows, err := computedInvites(ctx, row)
 	if err != nil || len(rows) == 0 {
@@ -63,18 +76,22 @@ func (Team) NewestInvite(ctx context.Context, row golem.Row[Team], _ NoArgs) (go
 	return rows[0], nil
 }
 
+// PinnedInvite presents the same first invitation as NewestInvite through a required result field.
 func (Team) PinnedInvite(ctx context.Context, row golem.Row[Team], arguments NoArgs) (golem.Row[Invite], error) {
 	return Team{}.NewestInvite(ctx, row, arguments)
 }
 
+// SelfTeam returns the current team as a related result.
 func (Team) SelfTeam(_ context.Context, row golem.Row[Team], _ NoArgs) (golem.Row[Team], error) {
 	return row, nil
 }
 
+// SelfTeams returns a single-item list containing the current team.
 func (Team) SelfTeams(_ context.Context, row golem.Row[Team], _ NoArgs) ([]golem.Row[Team], error) {
 	return []golem.Row[Team]{row}, nil
 }
 
+// OpenInvites returns the invitations supplied by the configured source for the team’s owner.
 func (Team) OpenInvites(ctx context.Context, row golem.Row[Team], _ NoArgs) ([]golem.Row[Invite], error) {
 	return computedInvites(ctx, row)
 }
@@ -223,47 +240,70 @@ func (Invite) AfterCommitCreate(_ context.Context, _ InviteCreateResult) error {
 }
 
 type InviteArgs struct {
-	ID     golem.UUID `golem:"graphql=id"`
+	// ID identifies the invitation to create or renew.
+	ID golem.UUID `golem:"graphql=id"`
+	// TeamID identifies the existing or newly created team associated with the invitation.
 	TeamID golem.UUID `golem:"graphql=teamID"`
-	Owner  string     `golem:"graphql=owner"`
-	Email  string     `golem:"graphql=email"`
-	Fail   bool       `golem:"graphql=fail"`
+	// Owner identifies the account that will own the invitation.
+	Owner string `golem:"graphql=owner"`
+	// Email supplies the recipient’s address before normalization.
+	Email string `golem:"graphql=email"`
+	// Fail requests a rollback when the invitation is created by the transactional operation.
+	Fail bool `golem:"graphql=fail"`
 }
 
 type AcceptArgs struct {
-	ID        golem.UUID `golem:"graphql=id"`
-	AlsoEmail bool       `golem:"graphql=alsoEmail"`
+	// ID identifies the invitation to act on.
+	ID golem.UUID `golem:"graphql=id"`
+	// AlsoEmail asks acceptance to attempt a recipient address change as well as a status update.
+	AlsoEmail bool `golem:"graphql=alsoEmail"`
 }
 
 type SearchArgs struct {
+	// Owner identifies the account whose records should be searched.
 	Owner string `golem:"graphql=owner"`
 }
 
 type SubmitArgs struct {
-	ID     golem.UUID `golem:"graphql=id"`
+	// ID identifies the invitation to submit.
+	ID golem.UUID `golem:"graphql=id"`
+	// TeamID identifies the existing or newly created recipient team.
 	TeamID golem.UUID `golem:"graphql=teamID"`
-	Owner  string     `golem:"graphql=owner"`
-	Email  string     `golem:"graphql=email"`
+	// Owner identifies the account that will own the submitted invitation.
+	Owner string `golem:"graphql=owner"`
+	// Email supplies the submitted recipient address before normalization.
+	Email string `golem:"graphql=email"`
 }
 
 type TeamArgs struct {
-	ID    golem.UUID `golem:"graphql=id"`
-	Owner string     `golem:"graphql=owner"`
+	// ID identifies the new team.
+	ID golem.UUID `golem:"graphql=id"`
+	// Owner identifies the account that will own the new team.
+	Owner string `golem:"graphql=owner"`
 }
 
 type CappedSubmitArgs struct {
-	First  golem.UUID `golem:"graphql=first"`
+	// First identifies the first invitation to submit.
+	First golem.UUID `golem:"graphql=first"`
+	// Second identifies the second invitation to submit.
 	Second golem.UUID `golem:"graphql=second"`
-	Third  golem.UUID `golem:"graphql=third"`
+	// Third identifies the third invitation to submit.
+	Third golem.UUID `golem:"graphql=third"`
+	// TeamID identifies the team receiving the three invitations.
 	TeamID golem.UUID `golem:"graphql=teamID"`
 }
 
 type SubmitManyArgs struct {
-	First   golem.UUID `golem:"graphql=first"`
-	Second  golem.UUID `golem:"graphql=second"`
-	Third   golem.UUID `golem:"graphql=third"`
-	TeamID  golem.UUID `golem:"graphql=teamID"`
-	Foreign string     `golem:"graphql=foreign"`
+	// First identifies the first invitation in the batch.
+	First golem.UUID `golem:"graphql=first"`
+	// Second identifies the second invitation, which uses the alternate owner.
+	Second golem.UUID `golem:"graphql=second"`
+	// Third identifies the last invitation in the batch.
+	Third golem.UUID `golem:"graphql=third"`
+	// TeamID identifies the team receiving all invitations in the batch.
+	TeamID golem.UUID `golem:"graphql=teamID"`
+	// Foreign identifies the alternate owner assigned to the second invitation.
+	Foreign string `golem:"graphql=foreign"`
 }
 
 func DefineGraphQL(graphql *golem.GraphQLSchema) {
@@ -303,6 +343,7 @@ func normalizedEmail(value string) (string, error) {
 	return email, nil
 }
 
+// InviteMember normalizes the recipient address, creates a pending invitation, and returns its identifier.
 func InviteMember(ctx context.Context, caller *Caller[Principal], arguments InviteArgs) (string, error) {
 	recordResolver("inviteMember")
 	if err := runProbe(ctx, "inviteMember", caller); err != nil {
@@ -320,6 +361,7 @@ func InviteMember(ctx context.Context, caller *Caller[Principal], arguments Invi
 	return id.String(), nil
 }
 
+// AcceptInvite sets the selected invitation’s status to accepted and returns the updated status.
 func AcceptInvite(ctx context.Context, caller *Caller[Principal], arguments AcceptArgs) (string, error) {
 	recordResolver("acceptInvite")
 	if err := runProbe(ctx, "acceptInvite", caller); err != nil {
@@ -337,6 +379,7 @@ func AcceptInvite(ctx context.Context, caller *Caller[Principal], arguments Acce
 	return status, nil
 }
 
+// ReviewInvite returns a review acknowledgement without updating the invitation.
 func ReviewInvite(ctx context.Context, caller *Caller[Principal], _ AcceptArgs) (string, error) {
 	recordResolver("reviewInvite")
 	if err := runProbe(ctx, "reviewInvite", caller); err != nil {
@@ -345,6 +388,7 @@ func ReviewInvite(ctx context.Context, caller *Caller[Principal], _ AcceptArgs) 
 	return "reviewed", nil
 }
 
+// NestedTeamInvite creates a team with a pending invitation and returns the new team identifier.
 func NestedTeamInvite(ctx context.Context, caller *Caller[Principal], arguments InviteArgs) (string, error) {
 	recordResolver("nestedTeamInvite")
 	email, err := normalizedEmail(arguments.Email)
@@ -368,6 +412,7 @@ func NestedTeamInvite(ctx context.Context, caller *Caller[Principal], arguments 
 	return id.String(), nil
 }
 
+// TransactionalInvite creates a pending invitation within a caller transaction and returns its identifier on success.
 func TransactionalInvite(ctx context.Context, caller *Caller[Principal], arguments InviteArgs) (string, error) {
 	recordResolver("transactionalInvite")
 	email, err := normalizedEmail(arguments.Email)
@@ -390,6 +435,7 @@ func TransactionalInvite(ctx context.Context, caller *Caller[Principal], argumen
 	return result, err
 }
 
+// UpsertInvite creates a pending invitation if it is missing or marks the existing invitation as renewed.
 func UpsertInvite(ctx context.Context, caller *Caller[Principal], arguments InviteArgs) (string, error) {
 	recordResolver("upsertInvite")
 	email, err := normalizedEmail(arguments.Email)
@@ -404,6 +450,7 @@ func UpsertInvite(ctx context.Context, caller *Caller[Principal], arguments Invi
 	return status, nil
 }
 
+// SearchInvites returns the invitations visible to the caller for the requested owner.
 func SearchInvites(ctx context.Context, caller *Caller[Principal], arguments SearchArgs) ([]golem.Row[Invite], error) {
 	recordResolver("searchInvites")
 	if err := runProbe(ctx, "searchInvites", caller); err != nil {
@@ -412,11 +459,13 @@ func SearchInvites(ctx context.Context, caller *Caller[Principal], arguments Sea
 	return inviteRows(ctx, caller, arguments.Owner)
 }
 
+// CappedInvites uses the owner’s invitation results with a declared two-item output limit.
 func CappedInvites(ctx context.Context, caller *Caller[Principal], arguments SearchArgs) ([]golem.Row[Invite], error) {
 	recordResolver("cappedInvites")
 	return inviteRows(ctx, caller, arguments.Owner)
 }
 
+// FirstInvite returns the first visible invitation for the requested owner, or null when there are no results.
 func FirstInvite(ctx context.Context, caller *Caller[Principal], arguments SearchArgs) (*golem.Row[Invite], error) {
 	recordResolver("firstInvite")
 	rows, err := inviteRows(ctx, caller, arguments.Owner)
@@ -426,6 +475,7 @@ func FirstInvite(ctx context.Context, caller *Caller[Principal], arguments Searc
 	return &rows[0], nil
 }
 
+// RequiredInvite returns the first visible invitation for the requested owner and fails when there are no results.
 func RequiredInvite(ctx context.Context, caller *Caller[Principal], arguments SearchArgs) (golem.Row[Invite], error) {
 	recordResolver("requiredInvite")
 	rows, err := inviteRows(ctx, caller, arguments.Owner)
@@ -438,6 +488,7 @@ func RequiredInvite(ctx context.Context, caller *Caller[Principal], arguments Se
 	return rows[0], nil
 }
 
+// GroupedInvites returns the owner’s visible invitations in consecutive groups of up to two.
 func GroupedInvites(ctx context.Context, caller *Caller[Principal], arguments SearchArgs) ([][]golem.Row[Invite], error) {
 	recordResolver("groupedInvites")
 	rows, err := inviteRows(ctx, caller, arguments.Owner)
@@ -455,6 +506,7 @@ func GroupedInvites(ctx context.Context, caller *Caller[Principal], arguments Se
 	return groups, nil
 }
 
+// SearchTeams returns up to twenty visible teams for the requested owner, ordered by team identifier.
 func SearchTeams(ctx context.Context, caller *Caller[Principal], arguments SearchArgs) ([]golem.Row[Team], error) {
 	recordResolver("searchTeams")
 	return caller.Teams.FindMany(ctx, Teams.Where(Teams.Owner.Eq(arguments.Owner)), Teams.OrderBy(Teams.ID.Asc()), Teams.Take(20), Teams.Select(Teams.ID))
@@ -492,11 +544,13 @@ func submitted(ctx context.Context, caller *Caller[Principal], id, teamID golem.
 	), Invites.Select(Invites.ID, Invites.Status))
 }
 
+// SubmitInvite creates a submitted invitation for an existing team and returns the created record.
 func SubmitInvite(ctx context.Context, caller *Caller[Principal], arguments SubmitArgs) (golem.Row[Invite], error) {
 	recordResolver("submitInvite")
 	return submitted(ctx, caller, arguments.ID, arguments.TeamID, arguments.Owner, arguments.Email)
 }
 
+// SubmitInviteMaybe creates a submitted invitation and returns it through a nullable result.
 func SubmitInviteMaybe(ctx context.Context, caller *Caller[Principal], arguments SubmitArgs) (*golem.Row[Invite], error) {
 	recordResolver("submitInviteMaybe")
 	row, err := submitted(ctx, caller, arguments.ID, arguments.TeamID, arguments.Owner, arguments.Email)
@@ -506,6 +560,7 @@ func SubmitInviteMaybe(ctx context.Context, caller *Caller[Principal], arguments
 	return &row, nil
 }
 
+// SubmitInvites submits three invitations for a team in order, assigning the second to the alternate owner.
 func SubmitInvites(ctx context.Context, caller *Caller[Principal], arguments SubmitManyArgs) ([]golem.Row[Invite], error) {
 	recordResolver("submitInvites")
 	var rows []golem.Row[Invite]
@@ -523,6 +578,7 @@ func SubmitInvites(ctx context.Context, caller *Caller[Principal], arguments Sub
 	return rows, nil
 }
 
+// SubmitCappedInvites submits three invitations under a two-item result limit to exercise output-bound enforcement.
 func SubmitCappedInvites(ctx context.Context, caller *Caller[Principal], arguments CappedSubmitArgs) ([]golem.Row[Invite], error) {
 	recordResolver("submitCappedInvites")
 	var rows []golem.Row[Invite]
@@ -536,6 +592,7 @@ func SubmitCappedInvites(ctx context.Context, caller *Caller[Principal], argumen
 	return rows, nil
 }
 
+// SubmitNested creates a submitted invitation together with a new team and returns the invitation.
 func SubmitNested(ctx context.Context, caller *Caller[Principal], arguments SubmitArgs) (golem.Row[Invite], error) {
 	recordResolver("submitNested")
 	email, err := normalizedEmail(arguments.Email)
@@ -551,11 +608,13 @@ func SubmitNested(ctx context.Context, caller *Caller[Principal], arguments Subm
 	), Invites.Select(Invites.ID, Invites.Status))
 }
 
+// SubmitTeam creates a team with the requested identifier and owner.
 func SubmitTeam(ctx context.Context, caller *Caller[Principal], arguments TeamArgs) (golem.Row[Team], error) {
 	recordResolver("submitTeam")
 	return caller.Teams.Create(ctx, Teams.Create(Teams.ID.Create(arguments.ID), Teams.Owner.Create(arguments.Owner)), Teams.Select(Teams.ID, Teams.Owner))
 }
 
+// SubmitBlank creates a submitted invitation, then returns an empty row to exercise result identity validation.
 func SubmitBlank(ctx context.Context, caller *Caller[Principal], arguments SubmitArgs) (golem.Row[Invite], error) {
 	recordResolver("submitBlank")
 	if _, err := submitted(ctx, caller, arguments.ID, arguments.TeamID, arguments.Owner, arguments.Email); err != nil {

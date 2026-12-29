@@ -6,20 +6,28 @@ type Principal struct{}
 
 type Actor struct{}
 
+// Parent groups child records through a publicly readable relation.
 type Parent struct {
 	_ struct{} `golem:"model;id=internalrelation.Parent;table=parents;graphql=Parent"`
 
-	ID       golem.UUID `db:"id" golem:"id=internalrelation.Parent.ID;pk"`
-	Name     string     `db:"name" golem:"type=varchar(80)"`
-	Children []Child    `db:"-" golem:"relation=has_many;fields=id;references=parent_id"`
+	// ID identifies the parent referenced by its children.
+	ID golem.UUID `db:"id" golem:"id=internalrelation.Parent.ID;pk"`
+	// Name stores the parent label used to distinguish parent records.
+	Name string `db:"name" golem:"type=varchar(80)"`
+	// Children are the records whose parent identifier matches this parent.
+	Children []Child `db:"-" golem:"relation=has_many;fields=id;references=parent_id"`
 }
 
+// Child belongs to a parent through an inverse relation kept inside the Go runtime.
 type Child struct {
 	_ struct{} `golem:"model;id=internalrelation.Child;table=children;graphql=Child"`
 
-	ID       golem.UUID `db:"id" golem:"id=internalrelation.Child.ID;pk"`
+	// ID uniquely identifies this child.
+	ID golem.UUID `db:"id" golem:"id=internalrelation.Child.ID;pk"`
+	// ParentID identifies the associated parent record.
 	ParentID golem.UUID `db:"parent_id"`
-	Parent   *Parent    `db:"-" golem:"relation=belongs_to;fields=parent_id;references=id;internal"`
+	// Parent is the associated record used by internal reads rather than public GraphQL navigation.
+	Parent *Parent `db:"-" golem:"relation=belongs_to;fields=parent_id;references=id;internal"`
 }
 
 func (Parent) GolemModel() golem.ModelSpec[Parent] {

@@ -10,89 +10,151 @@ import (
 	"strconv"
 )
 
+// Restricts results by comparing a field value.
 type BigIntFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type BigIntUpdateOperationsInput struct {
-	Set       any `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
 	Increment any `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
 	Decrement any `json:"decrement,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type BooleanFilter struct {
-	Equals *bool  `json:"equals,omitempty"`
-	Not    *bool  `json:"not,omitempty"`
-	In     []bool `json:"in,omitempty"`
-	NotIn  []bool `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *bool `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *bool `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []bool `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []bool `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type BooleanUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *bool `json:"set,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type BytesFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type BytesUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DateFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DateTimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type DateTimeUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type DateUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DecimalFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type DecimalUpdateOperationsInput struct {
-	Set       any `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
 	Increment any `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
 	Decrement any `json:"decrement,omitempty"`
 }
 
@@ -101,27 +163,48 @@ type EntryConnectOrCreateWithoutOwnerInput struct {
 	Create *EntryCreateWithoutOwnerInput `json:"create"`
 }
 
+// Supplies client-owned values for a new record.
 type EntryCreateInput struct {
-	ID      any                            `json:"id"`
-	Text    string                         `json:"text"`
-	Flag    bool                           `json:"flag"`
-	Small   int                            `json:"small"`
-	Integer int                            `json:"integer"`
-	Big     any                            `json:"big"`
-	Single  float64                        `json:"single"`
-	Double  float64                        `json:"double"`
-	Amount  any                            `json:"amount"`
-	Ref     any                            `json:"ref"`
-	Day     any                            `json:"day"`
-	Clock   any                            `json:"clock"`
-	Instant any                            `json:"instant"`
-	Payload any                            `json:"payload"`
-	State   Kind                           `json:"state"`
-	Tags    []string                       `json:"tags"`
-	States  []Kind                         `json:"states"`
-	Nick    *string                        `json:"nick,omitempty"`
-	Rank    any                            `json:"rank,omitempty"`
-	Owner   *EntryOwnerCreateRelationInput `json:"owner,omitempty"`
+	// ID uniquely identifies this entry.
+	ID any `json:"id"`
+	// Text stores the entry text supplied by a mutation.
+	Text string `json:"text"`
+	// Flag stores the Boolean value recorded by the mutation hook.
+	Flag bool `json:"flag"`
+	// Small stores the signed 16-bit input value.
+	Small int `json:"small"`
+	// Integer stores the signed 32-bit input value.
+	Integer int `json:"integer"`
+	// Big stores a signed 64-bit value without rounding large integers.
+	Big any `json:"big"`
+	// Single stores the single-precision floating-point value.
+	Single float64 `json:"single"`
+	// Double stores the double-precision floating-point value.
+	Double float64 `json:"double"`
+	// Amount stores an exact decimal with up to four fractional digits.
+	Amount any `json:"amount"`
+	// Ref stores the UUID value separately from the entry key and owner link.
+	Ref any `json:"ref"`
+	// Day stores a calendar date without a time of day.
+	Day any `json:"day"`
+	// Clock stores a time of day without a calendar date.
+	Clock any `json:"clock"`
+	// Instant stores the timestamp supplied by the mutation.
+	Instant any `json:"instant"`
+	// Payload stores the binary content of the entry.
+	Payload any `json:"payload"`
+	// State stores the current kind recorded by the hook.
+	State Kind `json:"state"`
+	// Tags stores the ordered list of text labels supplied to the mutation.
+	Tags []string `json:"tags"`
+	// States stores the ordered list of recorded kinds.
+	States []Kind `json:"states"`
+	// Nick stores an optional nickname and can be cleared to null.
+	Nick *string `json:"nick,omitempty"`
+	// Rank stores an optional integer that can be adjusted by a mutation.
+	Rank any `json:"rank,omitempty"`
+	// Owner is the related record when this entry has an owner identifier.
+	Owner *EntryOwnerCreateRelationInput `json:"owner,omitempty"`
 }
 
 type EntryCreateWithoutOwnerInput struct {
@@ -146,95 +229,174 @@ type EntryCreateWithoutOwnerInput struct {
 	Rank    any      `json:"rank,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type EntryListRelationFilter struct {
-	Some  *EntryWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *EntryWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *EntryWhereInput `json:"every,omitempty"`
-	None  *EntryWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *EntryWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type EntryOrderByInput struct {
-	ID      *SortOrder `json:"id,omitempty"`
+	// ID uniquely identifies this entry.
+	ID *SortOrder `json:"id,omitempty"`
+	// OwnerID identifies the linked owner when the entry has one.
 	OwnerID *SortOrder `json:"ownerID,omitempty"`
-	Text    *SortOrder `json:"text,omitempty"`
-	Flag    *SortOrder `json:"flag,omitempty"`
-	Small   *SortOrder `json:"small,omitempty"`
+	// Text stores the entry text supplied by a mutation.
+	Text *SortOrder `json:"text,omitempty"`
+	// Flag stores the Boolean value recorded by the mutation hook.
+	Flag *SortOrder `json:"flag,omitempty"`
+	// Small stores the signed 16-bit input value.
+	Small *SortOrder `json:"small,omitempty"`
+	// Integer stores the signed 32-bit input value.
 	Integer *SortOrder `json:"integer,omitempty"`
-	Big     *SortOrder `json:"big,omitempty"`
-	Single  *SortOrder `json:"single,omitempty"`
-	Double  *SortOrder `json:"double,omitempty"`
-	Amount  *SortOrder `json:"amount,omitempty"`
-	Ref     *SortOrder `json:"ref,omitempty"`
-	Day     *SortOrder `json:"day,omitempty"`
-	Clock   *SortOrder `json:"clock,omitempty"`
+	// Big stores a signed 64-bit value without rounding large integers.
+	Big *SortOrder `json:"big,omitempty"`
+	// Single stores the single-precision floating-point value.
+	Single *SortOrder `json:"single,omitempty"`
+	// Double stores the double-precision floating-point value.
+	Double *SortOrder `json:"double,omitempty"`
+	// Amount stores an exact decimal with up to four fractional digits.
+	Amount *SortOrder `json:"amount,omitempty"`
+	// Ref stores the UUID value separately from the entry key and owner link.
+	Ref *SortOrder `json:"ref,omitempty"`
+	// Day stores a calendar date without a time of day.
+	Day *SortOrder `json:"day,omitempty"`
+	// Clock stores a time of day without a calendar date.
+	Clock *SortOrder `json:"clock,omitempty"`
+	// Instant stores the timestamp supplied by the mutation.
 	Instant *SortOrder `json:"instant,omitempty"`
+	// Payload stores the binary content of the entry.
 	Payload *SortOrder `json:"payload,omitempty"`
-	State   *SortOrder `json:"state,omitempty"`
-	Tags    *SortOrder `json:"tags,omitempty"`
-	States  *SortOrder `json:"states,omitempty"`
-	Nick    *SortOrder `json:"nick,omitempty"`
-	Rank    *SortOrder `json:"rank,omitempty"`
+	// State stores the current kind recorded by the hook.
+	State *SortOrder `json:"state,omitempty"`
+	// Tags stores the ordered list of text labels supplied to the mutation.
+	Tags *SortOrder `json:"tags,omitempty"`
+	// States stores the ordered list of recorded kinds.
+	States *SortOrder `json:"states,omitempty"`
+	// Nick stores an optional nickname and can be cleared to null.
+	Nick *SortOrder `json:"nick,omitempty"`
+	// Rank stores an optional integer that can be adjusted by a mutation.
+	Rank *SortOrder `json:"rank,omitempty"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type EntryOwnerCreateRelationInput struct {
-	Create          *OwnerCreateWithoutEntriesInput          `json:"create,omitempty"`
-	Connect         *OwnerWhereUniqueInput                   `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *OwnerCreateWithoutEntriesInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *OwnerWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *OwnerConnectOrCreateWithoutEntriesInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type EntryOwnerUpdateRelationInput struct {
-	Create          *OwnerCreateWithoutEntriesInput          `json:"create,omitempty"`
-	Connect         *OwnerWhereUniqueInput                   `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create *OwnerCreateWithoutEntriesInput `json:"create,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect *OwnerWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate *OwnerConnectOrCreateWithoutEntriesInput `json:"connectOrCreate,omitempty"`
-	Update          *OwnerUpdateWithoutEntriesInput          `json:"update,omitempty"`
-	Upsert          *OwnerUpsertWithoutEntriesInput          `json:"upsert,omitempty"`
-	Disconnect      *bool                                    `json:"disconnect,omitempty"`
-	Delete          *bool                                    `json:"delete,omitempty"`
+	// Changes fields on selected related records.
+	Update *OwnerUpdateWithoutEntriesInput `json:"update,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert *OwnerUpsertWithoutEntriesInput `json:"upsert,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect *bool `json:"disconnect,omitempty"`
+	// Deletes selected related records.
+	Delete *bool `json:"delete,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type EntryUpdateInput struct {
-	ID      *UUIDUpdateOperationsInput           `json:"id,omitempty"`
-	Text    *StringUpdateOperationsInput         `json:"text,omitempty"`
-	Flag    *BooleanUpdateOperationsInput        `json:"flag,omitempty"`
-	Small   *IntUpdateOperationsInput            `json:"small,omitempty"`
-	Integer *IntUpdateOperationsInput            `json:"integer,omitempty"`
-	Big     *BigIntUpdateOperationsInput         `json:"big,omitempty"`
-	Single  *FloatUpdateOperationsInput          `json:"single,omitempty"`
-	Double  *FloatUpdateOperationsInput          `json:"double,omitempty"`
-	Amount  *DecimalUpdateOperationsInput        `json:"amount,omitempty"`
-	Ref     *UUIDUpdateOperationsInput           `json:"ref,omitempty"`
-	Day     *DateUpdateOperationsInput           `json:"day,omitempty"`
-	Clock   *TimeUpdateOperationsInput           `json:"clock,omitempty"`
-	Instant *DateTimeUpdateOperationsInput       `json:"instant,omitempty"`
-	Payload *BytesUpdateOperationsInput          `json:"payload,omitempty"`
-	State   *KindUpdateOperationsInput           `json:"state,omitempty"`
-	Tags    *StringListUpdateOperationsInput     `json:"tags,omitempty"`
-	States  *KindListUpdateOperationsInput       `json:"states,omitempty"`
-	Nick    *NullableStringUpdateOperationsInput `json:"nick,omitempty"`
-	Rank    *NullableBigIntUpdateOperationsInput `json:"rank,omitempty"`
-	Owner   *EntryOwnerUpdateRelationInput       `json:"owner,omitempty"`
+	// ID uniquely identifies this entry.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Text stores the entry text supplied by a mutation.
+	Text *StringUpdateOperationsInput `json:"text,omitempty"`
+	// Flag stores the Boolean value recorded by the mutation hook.
+	Flag *BooleanUpdateOperationsInput `json:"flag,omitempty"`
+	// Small stores the signed 16-bit input value.
+	Small *IntUpdateOperationsInput `json:"small,omitempty"`
+	// Integer stores the signed 32-bit input value.
+	Integer *IntUpdateOperationsInput `json:"integer,omitempty"`
+	// Big stores a signed 64-bit value without rounding large integers.
+	Big *BigIntUpdateOperationsInput `json:"big,omitempty"`
+	// Single stores the single-precision floating-point value.
+	Single *FloatUpdateOperationsInput `json:"single,omitempty"`
+	// Double stores the double-precision floating-point value.
+	Double *FloatUpdateOperationsInput `json:"double,omitempty"`
+	// Amount stores an exact decimal with up to four fractional digits.
+	Amount *DecimalUpdateOperationsInput `json:"amount,omitempty"`
+	// Ref stores the UUID value separately from the entry key and owner link.
+	Ref *UUIDUpdateOperationsInput `json:"ref,omitempty"`
+	// Day stores a calendar date without a time of day.
+	Day *DateUpdateOperationsInput `json:"day,omitempty"`
+	// Clock stores a time of day without a calendar date.
+	Clock *TimeUpdateOperationsInput `json:"clock,omitempty"`
+	// Instant stores the timestamp supplied by the mutation.
+	Instant *DateTimeUpdateOperationsInput `json:"instant,omitempty"`
+	// Payload stores the binary content of the entry.
+	Payload *BytesUpdateOperationsInput `json:"payload,omitempty"`
+	// State stores the current kind recorded by the hook.
+	State *KindUpdateOperationsInput `json:"state,omitempty"`
+	// Tags stores the ordered list of text labels supplied to the mutation.
+	Tags *StringListUpdateOperationsInput `json:"tags,omitempty"`
+	// States stores the ordered list of recorded kinds.
+	States *KindListUpdateOperationsInput `json:"states,omitempty"`
+	// Nick stores an optional nickname and can be cleared to null.
+	Nick *NullableStringUpdateOperationsInput `json:"nick,omitempty"`
+	// Rank stores an optional integer that can be adjusted by a mutation.
+	Rank *NullableBigIntUpdateOperationsInput `json:"rank,omitempty"`
+	// Owner is the related record when this entry has an owner identifier.
+	Owner *EntryOwnerUpdateRelationInput `json:"owner,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type EntryUpdateManyInput struct {
-	ID      *UUIDUpdateOperationsInput           `json:"id,omitempty"`
-	OwnerID *NullableUUIDUpdateOperationsInput   `json:"ownerID,omitempty"`
-	Text    *StringUpdateOperationsInput         `json:"text,omitempty"`
-	Flag    *BooleanUpdateOperationsInput        `json:"flag,omitempty"`
-	Small   *IntUpdateOperationsInput            `json:"small,omitempty"`
-	Integer *IntUpdateOperationsInput            `json:"integer,omitempty"`
-	Big     *BigIntUpdateOperationsInput         `json:"big,omitempty"`
-	Single  *FloatUpdateOperationsInput          `json:"single,omitempty"`
-	Double  *FloatUpdateOperationsInput          `json:"double,omitempty"`
-	Amount  *DecimalUpdateOperationsInput        `json:"amount,omitempty"`
-	Ref     *UUIDUpdateOperationsInput           `json:"ref,omitempty"`
-	Day     *DateUpdateOperationsInput           `json:"day,omitempty"`
-	Clock   *TimeUpdateOperationsInput           `json:"clock,omitempty"`
-	Instant *DateTimeUpdateOperationsInput       `json:"instant,omitempty"`
-	Payload *BytesUpdateOperationsInput          `json:"payload,omitempty"`
-	State   *KindUpdateOperationsInput           `json:"state,omitempty"`
-	Tags    *StringListUpdateOperationsInput     `json:"tags,omitempty"`
-	States  *KindListUpdateOperationsInput       `json:"states,omitempty"`
-	Nick    *NullableStringUpdateOperationsInput `json:"nick,omitempty"`
-	Rank    *NullableBigIntUpdateOperationsInput `json:"rank,omitempty"`
+	// ID uniquely identifies this entry.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// OwnerID identifies the linked owner when the entry has one.
+	OwnerID *NullableUUIDUpdateOperationsInput `json:"ownerID,omitempty"`
+	// Text stores the entry text supplied by a mutation.
+	Text *StringUpdateOperationsInput `json:"text,omitempty"`
+	// Flag stores the Boolean value recorded by the mutation hook.
+	Flag *BooleanUpdateOperationsInput `json:"flag,omitempty"`
+	// Small stores the signed 16-bit input value.
+	Small *IntUpdateOperationsInput `json:"small,omitempty"`
+	// Integer stores the signed 32-bit input value.
+	Integer *IntUpdateOperationsInput `json:"integer,omitempty"`
+	// Big stores a signed 64-bit value without rounding large integers.
+	Big *BigIntUpdateOperationsInput `json:"big,omitempty"`
+	// Single stores the single-precision floating-point value.
+	Single *FloatUpdateOperationsInput `json:"single,omitempty"`
+	// Double stores the double-precision floating-point value.
+	Double *FloatUpdateOperationsInput `json:"double,omitempty"`
+	// Amount stores an exact decimal with up to four fractional digits.
+	Amount *DecimalUpdateOperationsInput `json:"amount,omitempty"`
+	// Ref stores the UUID value separately from the entry key and owner link.
+	Ref *UUIDUpdateOperationsInput `json:"ref,omitempty"`
+	// Day stores a calendar date without a time of day.
+	Day *DateUpdateOperationsInput `json:"day,omitempty"`
+	// Clock stores a time of day without a calendar date.
+	Clock *TimeUpdateOperationsInput `json:"clock,omitempty"`
+	// Instant stores the timestamp supplied by the mutation.
+	Instant *DateTimeUpdateOperationsInput `json:"instant,omitempty"`
+	// Payload stores the binary content of the entry.
+	Payload *BytesUpdateOperationsInput `json:"payload,omitempty"`
+	// State stores the current kind recorded by the hook.
+	State *KindUpdateOperationsInput `json:"state,omitempty"`
+	// Tags stores the ordered list of text labels supplied to the mutation.
+	Tags *StringListUpdateOperationsInput `json:"tags,omitempty"`
+	// States stores the ordered list of recorded kinds.
+	States *KindListUpdateOperationsInput `json:"states,omitempty"`
+	// Nick stores an optional nickname and can be cleared to null.
+	Nick *NullableStringUpdateOperationsInput `json:"nick,omitempty"`
+	// Rank stores an optional integer that can be adjusted by a mutation.
+	Rank *NullableBigIntUpdateOperationsInput `json:"rank,omitempty"`
 }
 
 type EntryUpdateManyWithWhereWithoutOwnerInput struct {
@@ -275,145 +437,255 @@ type EntryUpsertWithWhereWithoutOwnerInput struct {
 	Update *EntryUpdateWithoutOwnerInput `json:"update"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type EntryWhereInput struct {
-	All     *bool                 `json:"all,omitempty"`
-	And     []*EntryWhereInput    `json:"AND,omitempty"`
-	Or      []*EntryWhereInput    `json:"OR,omitempty"`
-	Not     []*EntryWhereInput    `json:"NOT,omitempty"`
-	ID      *UUIDFilter           `json:"id,omitempty"`
-	OwnerID *NullableUUIDFilter   `json:"ownerID,omitempty"`
-	Text    *StringFilter         `json:"text,omitempty"`
-	Flag    *BooleanFilter        `json:"flag,omitempty"`
-	Small   *IntFilter            `json:"small,omitempty"`
-	Integer *IntFilter            `json:"integer,omitempty"`
-	Big     *BigIntFilter         `json:"big,omitempty"`
-	Single  *FloatFilter          `json:"single,omitempty"`
-	Double  *FloatFilter          `json:"double,omitempty"`
-	Amount  *DecimalFilter        `json:"amount,omitempty"`
-	Ref     *UUIDFilter           `json:"ref,omitempty"`
-	Day     *DateFilter           `json:"day,omitempty"`
-	Clock   *TimeFilter           `json:"clock,omitempty"`
-	Instant *DateTimeFilter       `json:"instant,omitempty"`
-	Payload *BytesFilter          `json:"payload,omitempty"`
-	State   *KindFilter           `json:"state,omitempty"`
-	Tags    *StringListFilter     `json:"tags,omitempty"`
-	States  *KindListFilter       `json:"states,omitempty"`
-	Nick    *NullableStringFilter `json:"nick,omitempty"`
-	Rank    *NullableBigIntFilter `json:"rank,omitempty"`
-	Owner   *OwnerRelationFilter  `json:"owner,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*EntryWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*EntryWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*EntryWhereInput `json:"NOT,omitempty"`
+	// ID uniquely identifies this entry.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// OwnerID identifies the linked owner when the entry has one.
+	OwnerID *NullableUUIDFilter `json:"ownerID,omitempty"`
+	// Text stores the entry text supplied by a mutation.
+	Text *StringFilter `json:"text,omitempty"`
+	// Flag stores the Boolean value recorded by the mutation hook.
+	Flag *BooleanFilter `json:"flag,omitempty"`
+	// Small stores the signed 16-bit input value.
+	Small *IntFilter `json:"small,omitempty"`
+	// Integer stores the signed 32-bit input value.
+	Integer *IntFilter `json:"integer,omitempty"`
+	// Big stores a signed 64-bit value without rounding large integers.
+	Big *BigIntFilter `json:"big,omitempty"`
+	// Single stores the single-precision floating-point value.
+	Single *FloatFilter `json:"single,omitempty"`
+	// Double stores the double-precision floating-point value.
+	Double *FloatFilter `json:"double,omitempty"`
+	// Amount stores an exact decimal with up to four fractional digits.
+	Amount *DecimalFilter `json:"amount,omitempty"`
+	// Ref stores the UUID value separately from the entry key and owner link.
+	Ref *UUIDFilter `json:"ref,omitempty"`
+	// Day stores a calendar date without a time of day.
+	Day *DateFilter `json:"day,omitempty"`
+	// Clock stores a time of day without a calendar date.
+	Clock *TimeFilter `json:"clock,omitempty"`
+	// Instant stores the timestamp supplied by the mutation.
+	Instant *DateTimeFilter `json:"instant,omitempty"`
+	// Payload stores the binary content of the entry.
+	Payload *BytesFilter `json:"payload,omitempty"`
+	// State stores the current kind recorded by the hook.
+	State *KindFilter `json:"state,omitempty"`
+	// Tags stores the ordered list of text labels supplied to the mutation.
+	Tags *StringListFilter `json:"tags,omitempty"`
+	// States stores the ordered list of recorded kinds.
+	States *KindListFilter `json:"states,omitempty"`
+	// Nick stores an optional nickname and can be cleared to null.
+	Nick *NullableStringFilter `json:"nick,omitempty"`
+	// Rank stores an optional integer that can be adjusted by a mutation.
+	Rank *NullableBigIntFilter `json:"rank,omitempty"`
+	// Owner is the related record when this entry has an owner identifier.
+	Owner *OwnerRelationFilter `json:"owner,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type EntryWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type FloatFilter struct {
-	Equals *float64  `json:"equals,omitempty"`
-	Not    *float64  `json:"not,omitempty"`
-	In     []float64 `json:"in,omitempty"`
-	NotIn  []float64 `json:"notIn,omitempty"`
-	Lt     *float64  `json:"lt,omitempty"`
-	Lte    *float64  `json:"lte,omitempty"`
-	Gt     *float64  `json:"gt,omitempty"`
-	Gte    *float64  `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *float64 `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *float64 `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []float64 `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []float64 `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *float64 `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *float64 `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *float64 `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *float64 `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type FloatUpdateOperationsInput struct {
-	Set       *float64 `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set *float64 `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
 	Increment *float64 `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
 	Decrement *float64 `json:"decrement,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type IntFilter struct {
-	Equals *int  `json:"equals,omitempty"`
-	Not    *int  `json:"not,omitempty"`
-	In     []int `json:"in,omitempty"`
-	NotIn  []int `json:"notIn,omitempty"`
-	Lt     *int  `json:"lt,omitempty"`
-	Lte    *int  `json:"lte,omitempty"`
-	Gt     *int  `json:"gt,omitempty"`
-	Gte    *int  `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *int `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *int `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []int `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []int `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *int `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *int `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *int `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *int `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type IntUpdateOperationsInput struct {
-	Set       *int `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set *int `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
 	Increment *int `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
 	Decrement *int `json:"decrement,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type KindFilter struct {
-	Equals *Kind  `json:"equals,omitempty"`
-	Not    *Kind  `json:"not,omitempty"`
-	In     []Kind `json:"in,omitempty"`
-	NotIn  []Kind `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *Kind `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *Kind `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []Kind `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []Kind `json:"notIn,omitempty"`
 }
 
+// Restricts results by comparing a list or its elements.
 type KindListFilter struct {
-	Equals   []Kind `json:"equals,omitempty"`
-	Has      *Kind  `json:"has,omitempty"`
+	// Matches the supplied value exactly.
+	Equals []Kind `json:"equals,omitempty"`
+	// Matches lists containing the supplied element.
+	Has *Kind `json:"has,omitempty"`
+	// Matches lists containing every supplied element.
 	HasEvery []Kind `json:"hasEvery,omitempty"`
-	HasSome  []Kind `json:"hasSome,omitempty"`
-	IsEmpty  *bool  `json:"isEmpty,omitempty"`
+	// Matches lists containing at least one supplied element.
+	HasSome []Kind `json:"hasSome,omitempty"`
+	// Checks whether the list has no elements.
+	IsEmpty *bool `json:"isEmpty,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type KindListUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set []Kind `json:"set,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type KindUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *Kind `json:"set,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableBigIntFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type NullableBigIntUpdateOperationsInput struct {
-	Set       any   `json:"set,omitempty"`
-	SetNull   *bool `json:"setNull,omitempty"`
-	Increment any   `json:"increment,omitempty"`
-	Decrement any   `json:"decrement,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Sets the current value to null.
+	SetNull *bool `json:"setNull,omitempty"`
+	// Adds the supplied amount to the current value.
+	Increment any `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
+	Decrement any `json:"decrement,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type NullableStringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
-	IsNull     *bool      `json:"isNull,omitempty"`
-}
-
-type NullableStringUpdateOperationsInput struct {
-	Set     *string `json:"set,omitempty"`
-	SetNull *bool   `json:"setNull,omitempty"`
-}
-
-type NullableUUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
+type NullableStringUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set *string `json:"set,omitempty"`
+	// Sets the current value to null.
+	SetNull *bool `json:"setNull,omitempty"`
+}
+
+// Restricts results by comparing a field value.
+type NullableUUIDFilter struct {
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
 type NullableUUIDUpdateOperationsInput struct {
-	Set     any   `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Sets the current value to null.
 	SetNull *bool `json:"setNull,omitempty"`
 }
 
@@ -422,9 +694,13 @@ type OwnerConnectOrCreateWithoutEntriesInput struct {
 	Create *OwnerCreateWithoutEntriesInput `json:"create"`
 }
 
+// Supplies client-owned values for a new record.
 type OwnerCreateInput struct {
-	ID      any                              `json:"id"`
-	Name    string                           `json:"name"`
+	// ID identifies the owner and links its entries.
+	ID any `json:"id"`
+	// Name is the owner label stored with the record.
+	Name string `json:"name"`
+	// Entries are the records linked to this owner.
 	Entries *OwnerEntriesCreateRelationInput `json:"entries,omitempty"`
 }
 
@@ -433,35 +709,59 @@ type OwnerCreateWithoutEntriesInput struct {
 	Name string `json:"name"`
 }
 
+// Specifies how to link or create related records along with a new record.
 type OwnerEntriesCreateRelationInput struct {
-	Create          []*EntryCreateWithoutOwnerInput          `json:"create,omitempty"`
-	CreateMany      []*EntryCreateWithoutOwnerInput          `json:"createMany,omitempty"`
-	Connect         []*EntryWhereUniqueInput                 `json:"connect,omitempty"`
+	// Creates and links new related records.
+	Create []*EntryCreateWithoutOwnerInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*EntryCreateWithoutOwnerInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*EntryWhereUniqueInput `json:"connect,omitempty"`
+	// Links a matching record or creates and links a new one.
 	ConnectOrCreate []*EntryConnectOrCreateWithoutOwnerInput `json:"connectOrCreate,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type OwnerEntriesUpdateRelationInput struct {
-	Create          []*EntryCreateWithoutOwnerInput              `json:"create,omitempty"`
-	CreateMany      []*EntryCreateWithoutOwnerInput              `json:"createMany,omitempty"`
-	Connect         []*EntryWhereUniqueInput                     `json:"connect,omitempty"`
-	Disconnect      []*EntryWhereUniqueInput                     `json:"disconnect,omitempty"`
-	Set             []*EntryWhereUniqueInput                     `json:"set,omitempty"`
-	Delete          []*EntryWhereUniqueInput                     `json:"delete,omitempty"`
-	DeleteMany      []*EntryWhereInput                           `json:"deleteMany,omitempty"`
-	ConnectOrCreate []*EntryConnectOrCreateWithoutOwnerInput     `json:"connectOrCreate,omitempty"`
-	Update          []*EntryUpdateWithWhereWithoutOwnerInput     `json:"update,omitempty"`
-	UpdateMany      []*EntryUpdateManyWithWhereWithoutOwnerInput `json:"updateMany,omitempty"`
-	Upsert          []*EntryUpsertWithWhereWithoutOwnerInput     `json:"upsert,omitempty"`
+	// Creates and links new related records.
+	Create []*EntryCreateWithoutOwnerInput `json:"create,omitempty"`
+	// Creates and links multiple related records.
+	CreateMany []*EntryCreateWithoutOwnerInput `json:"createMany,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*EntryWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
+	Disconnect []*EntryWhereUniqueInput `json:"disconnect,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*EntryWhereUniqueInput `json:"set,omitempty"`
+	// Deletes selected related records.
+	Delete []*EntryWhereUniqueInput `json:"delete,omitempty"`
+	// Deletes related records that match a predicate.
+	DeleteMany []*EntryWhereInput `json:"deleteMany,omitempty"`
+	// Links a matching record or creates and links a new one.
+	ConnectOrCreate []*EntryConnectOrCreateWithoutOwnerInput `json:"connectOrCreate,omitempty"`
+	// Changes fields on selected related records.
+	Update []*EntryUpdateWithWhereWithoutOwnerInput `json:"update,omitempty"`
+	// Changes fields on related records that match a predicate.
+	UpdateMany []*EntryUpdateManyWithWhereWithoutOwnerInput `json:"updateMany,omitempty"`
+	// Updates a matching related record or creates a new one.
+	Upsert []*EntryUpsertWithWhereWithoutOwnerInput `json:"upsert,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type OwnerRelationFilter struct {
-	Is    *OwnerWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *OwnerWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *OwnerWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type OwnerUpdateInput struct {
-	ID      *UUIDUpdateOperationsInput       `json:"id,omitempty"`
-	Name    *StringUpdateOperationsInput     `json:"name,omitempty"`
+	// ID identifies the owner and links its entries.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the owner label stored with the record.
+	Name *StringUpdateOperationsInput `json:"name,omitempty"`
+	// Entries are the records linked to this owner.
 	Entries *OwnerEntriesUpdateRelationInput `json:"entries,omitempty"`
 }
 
@@ -475,100 +775,171 @@ type OwnerUpsertWithoutEntriesInput struct {
 	Update *OwnerUpdateWithoutEntriesInput `json:"update"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type OwnerWhereInput struct {
-	All     *bool                    `json:"all,omitempty"`
-	And     []*OwnerWhereInput       `json:"AND,omitempty"`
-	Or      []*OwnerWhereInput       `json:"OR,omitempty"`
-	Not     []*OwnerWhereInput       `json:"NOT,omitempty"`
-	ID      *UUIDFilter              `json:"id,omitempty"`
-	Name    *StringFilter            `json:"name,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*OwnerWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*OwnerWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*OwnerWhereInput `json:"NOT,omitempty"`
+	// ID identifies the owner and links its entries.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Name is the owner label stored with the record.
+	Name *StringFilter `json:"name,omitempty"`
+	// Entries are the records linked to this owner.
 	Entries *EntryListRelationFilter `json:"entries,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type OwnerWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type StringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
 }
 
+// Restricts results by comparing a list or its elements.
 type StringListFilter struct {
-	Equals   []string `json:"equals,omitempty"`
-	Has      *string  `json:"has,omitempty"`
+	// Matches the supplied value exactly.
+	Equals []string `json:"equals,omitempty"`
+	// Matches lists containing the supplied element.
+	Has *string `json:"has,omitempty"`
+	// Matches lists containing every supplied element.
 	HasEvery []string `json:"hasEvery,omitempty"`
-	HasSome  []string `json:"hasSome,omitempty"`
-	IsEmpty  *bool    `json:"isEmpty,omitempty"`
+	// Matches lists containing at least one supplied element.
+	HasSome []string `json:"hasSome,omitempty"`
+	// Checks whether the list has no elements.
+	IsEmpty *bool `json:"isEmpty,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type StringListUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set []string `json:"set,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type StringUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *string `json:"set,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type TimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type TimeUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type UUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type UUIDUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
 type EntryScalarField string
 
 const (
-	EntryScalarFieldID      EntryScalarField = "id"
+	// ID uniquely identifies this entry.
+	EntryScalarFieldID EntryScalarField = "id"
+	// OwnerID identifies the linked owner when the entry has one.
 	EntryScalarFieldOwnerID EntryScalarField = "ownerID"
-	EntryScalarFieldText    EntryScalarField = "text"
-	EntryScalarFieldFlag    EntryScalarField = "flag"
-	EntryScalarFieldSmall   EntryScalarField = "small"
+	// Text stores the entry text supplied by a mutation.
+	EntryScalarFieldText EntryScalarField = "text"
+	// Flag stores the Boolean value recorded by the mutation hook.
+	EntryScalarFieldFlag EntryScalarField = "flag"
+	// Small stores the signed 16-bit input value.
+	EntryScalarFieldSmall EntryScalarField = "small"
+	// Integer stores the signed 32-bit input value.
 	EntryScalarFieldInteger EntryScalarField = "integer"
-	EntryScalarFieldBig     EntryScalarField = "big"
-	EntryScalarFieldSingle  EntryScalarField = "single"
-	EntryScalarFieldDouble  EntryScalarField = "double"
-	EntryScalarFieldAmount  EntryScalarField = "amount"
-	EntryScalarFieldRef     EntryScalarField = "ref"
-	EntryScalarFieldDay     EntryScalarField = "day"
-	EntryScalarFieldClock   EntryScalarField = "clock"
+	// Big stores a signed 64-bit value without rounding large integers.
+	EntryScalarFieldBig EntryScalarField = "big"
+	// Single stores the single-precision floating-point value.
+	EntryScalarFieldSingle EntryScalarField = "single"
+	// Double stores the double-precision floating-point value.
+	EntryScalarFieldDouble EntryScalarField = "double"
+	// Amount stores an exact decimal with up to four fractional digits.
+	EntryScalarFieldAmount EntryScalarField = "amount"
+	// Ref stores the UUID value separately from the entry key and owner link.
+	EntryScalarFieldRef EntryScalarField = "ref"
+	// Day stores a calendar date without a time of day.
+	EntryScalarFieldDay EntryScalarField = "day"
+	// Clock stores a time of day without a calendar date.
+	EntryScalarFieldClock EntryScalarField = "clock"
+	// Instant stores the timestamp supplied by the mutation.
 	EntryScalarFieldInstant EntryScalarField = "instant"
+	// Payload stores the binary content of the entry.
 	EntryScalarFieldPayload EntryScalarField = "payload"
-	EntryScalarFieldState   EntryScalarField = "state"
-	EntryScalarFieldTags    EntryScalarField = "tags"
-	EntryScalarFieldStates  EntryScalarField = "states"
-	EntryScalarFieldNick    EntryScalarField = "nick"
-	EntryScalarFieldRank    EntryScalarField = "rank"
+	// State stores the current kind recorded by the hook.
+	EntryScalarFieldState EntryScalarField = "state"
+	// Tags stores the ordered list of text labels supplied to the mutation.
+	EntryScalarFieldTags EntryScalarField = "tags"
+	// States stores the ordered list of recorded kinds.
+	EntryScalarFieldStates EntryScalarField = "states"
+	// Nick stores an optional nickname and can be cleared to null.
+	EntryScalarFieldNick EntryScalarField = "nick"
+	// Rank stores an optional integer that can be adjusted by a mutation.
+	EntryScalarFieldRank EntryScalarField = "rank"
 )
 
 var AllEntryScalarField = []EntryScalarField{
@@ -637,10 +1008,13 @@ func (e EntryScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Kind identifies the enum values recorded by mutation hooks.
 type Kind string
 
 const (
+	// KindAlpha is the starting state used in create requests.
 	KindKindAlpha Kind = "KindAlpha"
+	// KindOmega is the replacement state used in update requests.
 	KindKindOmega Kind = "KindOmega"
 )
 
@@ -692,10 +1066,13 @@ func (e Kind) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Controls whether text comparisons consider letter case.
 type QueryMode string
 
 const (
-	QueryModeSensitive   QueryMode = "sensitive"
+	// Compare text with case sensitivity.
+	QueryModeSensitive QueryMode = "sensitive"
+	// Compare text without case sensitivity.
 	QueryModeInsensitive QueryMode = "insensitive"
 )
 
@@ -747,10 +1124,13 @@ func (e QueryMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// The direction in which a field is sorted.
 type SortOrder string
 
 const (
-	SortOrderAsc  SortOrder = "asc"
+	// Sort from the lowest value to the highest.
+	SortOrderAsc SortOrder = "asc"
+	// Sort from the highest value to the lowest.
 	SortOrderDesc SortOrder = "desc"
 )
 

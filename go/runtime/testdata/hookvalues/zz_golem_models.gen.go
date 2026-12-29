@@ -755,6 +755,11 @@ func (golemGeneratedEntryFields) Cursor(selector golem.UniqueSelectorValue[Entry
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedEntryFields) All() golem.AllColumns[Entry] {
+	return golem.GeneratedAllColumns[Entry](fields.ID, fields.OwnerID, fields.Text, fields.Flag, fields.Small, fields.Integer, fields.Big, fields.Single, fields.Double, fields.Amount, fields.Ref, fields.Day, fields.Clock, fields.Instant, fields.Payload, fields.State, fields.Nick, fields.Rank)
+}
+
 func (golemGeneratedEntryFields) Select(fields ...golem.Selection[Entry]) golem.Projection[Entry] {
 	return golem.Select(fields...)
 }
@@ -1003,6 +1008,11 @@ func (golemGeneratedOwnerFields) Distinct(fields ...golem.Column[Owner]) golem.R
 
 func (golemGeneratedOwnerFields) Cursor(selector golem.UniqueSelectorValue[Owner]) golem.ReadOption[Owner] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedOwnerFields) All() golem.AllColumns[Owner] {
+	return golem.GeneratedAllColumns[Owner](fields.ID, fields.Name)
 }
 
 func (golemGeneratedOwnerFields) Select(fields ...golem.Selection[Owner]) golem.Projection[Owner] {

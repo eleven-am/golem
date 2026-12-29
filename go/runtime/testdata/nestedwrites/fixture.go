@@ -10,42 +10,64 @@ type Actor struct {
 	UserID golem.UUID
 }
 
+// User owns the records targeted by nested mutations.
 type User struct {
 	_ struct{} `golem:"model;id=nestedwrites.User;table=users;graphql=User"`
 
-	ID          golem.UUID   `db:"id" golem:"id=nestedwrites.User.ID;pk"`
-	Name        string       `db:"name" golem:"type=varchar(80)"`
+	// ID identifies the user and is matched against the caller for self-service updates.
+	ID golem.UUID `db:"id" golem:"id=nestedwrites.User.ID;pk"`
+	// Name is the display label stored on the user record.
+	Name string `db:"name" golem:"type=varchar(80)"`
+	// Attachments are the records linked to the user for nested attachment writes.
 	Attachments []Attachment `db:"-" golem:"relation=has_many;fields=id;references=user_id"`
-	Notes       []Note       `db:"-" golem:"relation=has_many;fields=id;references=user_id;nested=connect"`
-	Folders     []Folder     `db:"-" golem:"relation=has_many;fields=id;references=user_id"`
+	// Notes are linked to the user through the connect-only nested relation.
+	Notes []Note `db:"-" golem:"relation=has_many;fields=id;references=user_id;nested=connect"`
+	// Folders are the records currently linked to this user.
+	Folders []Folder `db:"-" golem:"relation=has_many;fields=id;references=user_id"`
 }
 
+// Attachment is a named record owned by a user and available for nested writes.
 type Attachment struct {
 	_ struct{} `golem:"model;id=nestedwrites.Attachment;table=attachments;graphql=Attachment"`
 
-	ID       golem.UUID `db:"id" golem:"id=nestedwrites.Attachment.ID;pk"`
-	UserID   golem.UUID `db:"user_id"`
-	Name     string     `db:"name" golem:"type=varchar(80)"`
-	Verified bool       `db:"verified"`
-	User     *User      `db:"-" golem:"relation=belongs_to;fields=user_id;references=id"`
+	// ID uniquely identifies the attachment in selectors.
+	ID golem.UUID `db:"id" golem:"id=nestedwrites.Attachment.ID;pk"`
+	// UserID identifies the owning user checked by the attachment policy.
+	UserID golem.UUID `db:"user_id"`
+	// Name stores the attachment label.
+	Name string `db:"name" golem:"type=varchar(80)"`
+	// Verified records the attachment verification flag.
+	Verified bool `db:"verified"`
+	// User is the owner linked by the attachment user identifier.
+	User *User `db:"-" golem:"relation=belongs_to;fields=user_id;references=id"`
 }
 
+// Note stores text owned by a user and can be linked through the nested notes relation.
 type Note struct {
 	_ struct{} `golem:"model;id=nestedwrites.Note;table=notes;graphql=Note"`
 
-	ID     golem.UUID `db:"id" golem:"id=nestedwrites.Note.ID;pk"`
+	// ID uniquely identifies this note in connection selectors.
+	ID golem.UUID `db:"id" golem:"id=nestedwrites.Note.ID;pk"`
+	// UserID identifies the owning user checked by the note policy.
 	UserID golem.UUID `db:"user_id"`
-	Body   string     `db:"body" golem:"type=varchar(80)"`
-	User   *User      `db:"-" golem:"relation=belongs_to;fields=user_id;references=id"`
+	// Body stores the text of the note.
+	Body string `db:"body" golem:"type=varchar(80)"`
+	// User is the owning record referenced by the note.
+	User *User `db:"-" golem:"relation=belongs_to;fields=user_id;references=id"`
 }
 
+// Folder is a named record linked to a user.
 type Folder struct {
 	_ struct{} `golem:"model;id=nestedwrites.Folder;table=folders;graphql=Folder"`
 
-	ID     golem.UUID `db:"id" golem:"id=nestedwrites.Folder.ID;pk"`
+	// ID uniquely identifies the folder.
+	ID golem.UUID `db:"id" golem:"id=nestedwrites.Folder.ID;pk"`
+	// UserID identifies the user to whom the folder belongs.
 	UserID golem.UUID `db:"user_id"`
-	Name   string     `db:"name" golem:"type=varchar(80)"`
-	User   *User      `db:"-" golem:"relation=belongs_to;fields=user_id;references=id"`
+	// Name stores the folder label.
+	Name string `db:"name" golem:"type=varchar(80)"`
+	// User is the record referenced by the folder user identifier.
+	User *User `db:"-" golem:"relation=belongs_to;fields=user_id;references=id"`
 }
 
 func (User) GolemModel() golem.ModelSpec[User] {

@@ -10,165 +10,278 @@ import (
 	"strconv"
 )
 
+// Restricts records based on which related records match a predicate.
 type AttachmentListRelationFilter struct {
-	Some  *AttachmentWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *AttachmentWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *AttachmentWhereInput `json:"every,omitempty"`
-	None  *AttachmentWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *AttachmentWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type AttachmentOrderByInput struct {
-	ID       *SortOrder `json:"id,omitempty"`
-	UserID   *SortOrder `json:"userID,omitempty"`
-	Name     *SortOrder `json:"name,omitempty"`
+	// ID uniquely identifies the attachment in selectors.
+	ID *SortOrder `json:"id,omitempty"`
+	// UserID identifies the owning user checked by the attachment policy.
+	UserID *SortOrder `json:"userID,omitempty"`
+	// Name stores the attachment label.
+	Name *SortOrder `json:"name,omitempty"`
+	// Verified records the attachment verification flag.
 	Verified *SortOrder `json:"verified,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type AttachmentWhereInput struct {
-	All      *bool                   `json:"all,omitempty"`
-	And      []*AttachmentWhereInput `json:"AND,omitempty"`
-	Or       []*AttachmentWhereInput `json:"OR,omitempty"`
-	Not      []*AttachmentWhereInput `json:"NOT,omitempty"`
-	ID       *UUIDFilter             `json:"id,omitempty"`
-	UserID   *UUIDFilter             `json:"userID,omitempty"`
-	Name     *StringFilter           `json:"name,omitempty"`
-	Verified *BooleanFilter          `json:"verified,omitempty"`
-	User     *UserRelationFilter     `json:"user,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*AttachmentWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*AttachmentWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*AttachmentWhereInput `json:"NOT,omitempty"`
+	// ID uniquely identifies the attachment in selectors.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// UserID identifies the owning user checked by the attachment policy.
+	UserID *UUIDFilter `json:"userID,omitempty"`
+	// Name stores the attachment label.
+	Name *StringFilter `json:"name,omitempty"`
+	// Verified records the attachment verification flag.
+	Verified *BooleanFilter `json:"verified,omitempty"`
+	// User is the owner linked by the attachment user identifier.
+	User *UserRelationFilter `json:"user,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type AttachmentWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type BooleanFilter struct {
-	Equals *bool  `json:"equals,omitempty"`
-	Not    *bool  `json:"not,omitempty"`
-	In     []bool `json:"in,omitempty"`
-	NotIn  []bool `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *bool `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *bool `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []bool `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []bool `json:"notIn,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type FolderListRelationFilter struct {
-	Some  *FolderWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *FolderWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *FolderWhereInput `json:"every,omitempty"`
-	None  *FolderWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *FolderWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type FolderOrderByInput struct {
-	ID     *SortOrder `json:"id,omitempty"`
+	// ID uniquely identifies the folder.
+	ID *SortOrder `json:"id,omitempty"`
+	// UserID identifies the user to whom the folder belongs.
 	UserID *SortOrder `json:"userID,omitempty"`
-	Name   *SortOrder `json:"name,omitempty"`
+	// Name stores the folder label.
+	Name *SortOrder `json:"name,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type FolderWhereInput struct {
-	All    *bool               `json:"all,omitempty"`
-	And    []*FolderWhereInput `json:"AND,omitempty"`
-	Or     []*FolderWhereInput `json:"OR,omitempty"`
-	Not    []*FolderWhereInput `json:"NOT,omitempty"`
-	ID     *UUIDFilter         `json:"id,omitempty"`
-	UserID *UUIDFilter         `json:"userID,omitempty"`
-	Name   *StringFilter       `json:"name,omitempty"`
-	User   *UserRelationFilter `json:"user,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*FolderWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*FolderWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*FolderWhereInput `json:"NOT,omitempty"`
+	// ID uniquely identifies the folder.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// UserID identifies the user to whom the folder belongs.
+	UserID *UUIDFilter `json:"userID,omitempty"`
+	// Name stores the folder label.
+	Name *StringFilter `json:"name,omitempty"`
+	// User is the record referenced by the folder user identifier.
+	User *UserRelationFilter `json:"user,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type FolderWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts records based on which related records match a predicate.
 type NoteListRelationFilter struct {
-	Some  *NoteWhereInput `json:"some,omitempty"`
+	// Matches records with at least one related record satisfying the predicate.
+	Some *NoteWhereInput `json:"some,omitempty"`
+	// Matches records whose related records all satisfy the predicate.
 	Every *NoteWhereInput `json:"every,omitempty"`
-	None  *NoteWhereInput `json:"none,omitempty"`
+	// Matches records with no related record satisfying the predicate.
+	None *NoteWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type NoteOrderByInput struct {
-	ID     *SortOrder `json:"id,omitempty"`
+	// ID uniquely identifies this note in connection selectors.
+	ID *SortOrder `json:"id,omitempty"`
+	// UserID identifies the owning user checked by the note policy.
 	UserID *SortOrder `json:"userID,omitempty"`
-	Body   *SortOrder `json:"body,omitempty"`
+	// Body stores the text of the note.
+	Body *SortOrder `json:"body,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type NoteWhereInput struct {
-	All    *bool               `json:"all,omitempty"`
-	And    []*NoteWhereInput   `json:"AND,omitempty"`
-	Or     []*NoteWhereInput   `json:"OR,omitempty"`
-	Not    []*NoteWhereInput   `json:"NOT,omitempty"`
-	ID     *UUIDFilter         `json:"id,omitempty"`
-	UserID *UUIDFilter         `json:"userID,omitempty"`
-	Body   *StringFilter       `json:"body,omitempty"`
-	User   *UserRelationFilter `json:"user,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*NoteWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*NoteWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*NoteWhereInput `json:"NOT,omitempty"`
+	// ID uniquely identifies this note in connection selectors.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// UserID identifies the owning user checked by the note policy.
+	UserID *UUIDFilter `json:"userID,omitempty"`
+	// Body stores the text of the note.
+	Body *StringFilter `json:"body,omitempty"`
+	// User is the owning record referenced by the note.
+	User *UserRelationFilter `json:"user,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type NoteWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type StringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type StringUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *string `json:"set,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type UUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type UUIDUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Specifies changes to related records and their links.
 type UserNotesUpdateRelationInput struct {
-	Connect    []*NoteWhereUniqueInput `json:"connect,omitempty"`
+	// Links existing related records selected by unique key.
+	Connect []*NoteWhereUniqueInput `json:"connect,omitempty"`
+	// Removes links to related records without deleting them.
 	Disconnect []*NoteWhereUniqueInput `json:"disconnect,omitempty"`
-	Set        []*NoteWhereUniqueInput `json:"set,omitempty"`
+	// Replaces the current set of links to related records.
+	Set []*NoteWhereUniqueInput `json:"set,omitempty"`
 }
 
+// Restricts records based on whether a single related record matches a predicate.
 type UserRelationFilter struct {
-	Is    *UserWhereInput `json:"is,omitempty"`
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
+	Is *UserWhereInput `json:"is,omitempty"`
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *UserWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type UserUpdateInput struct {
-	ID    *UUIDUpdateOperationsInput    `json:"id,omitempty"`
-	Name  *StringUpdateOperationsInput  `json:"name,omitempty"`
+	// ID identifies the user and is matched against the caller for self-service updates.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the display label stored on the user record.
+	Name *StringUpdateOperationsInput `json:"name,omitempty"`
+	// Notes are linked to the user through the connect-only nested relation.
 	Notes *UserNotesUpdateRelationInput `json:"notes,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type UserWhereInput struct {
-	All         *bool                         `json:"all,omitempty"`
-	And         []*UserWhereInput             `json:"AND,omitempty"`
-	Or          []*UserWhereInput             `json:"OR,omitempty"`
-	Not         []*UserWhereInput             `json:"NOT,omitempty"`
-	ID          *UUIDFilter                   `json:"id,omitempty"`
-	Name        *StringFilter                 `json:"name,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*UserWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*UserWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*UserWhereInput `json:"NOT,omitempty"`
+	// ID identifies the user and is matched against the caller for self-service updates.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Name is the display label stored on the user record.
+	Name *StringFilter `json:"name,omitempty"`
+	// Attachments are the records linked to the user for nested attachment writes.
 	Attachments *AttachmentListRelationFilter `json:"attachments,omitempty"`
-	Notes       *NoteListRelationFilter       `json:"notes,omitempty"`
-	Folders     *FolderListRelationFilter     `json:"folders,omitempty"`
+	// Notes are linked to the user through the connect-only nested relation.
+	Notes *NoteListRelationFilter `json:"notes,omitempty"`
+	// Folders are the records currently linked to this user.
+	Folders *FolderListRelationFilter `json:"folders,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type UserWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
 type AttachmentScalarField string
 
 const (
-	AttachmentScalarFieldID       AttachmentScalarField = "id"
-	AttachmentScalarFieldUserID   AttachmentScalarField = "userID"
-	AttachmentScalarFieldName     AttachmentScalarField = "name"
+	// ID uniquely identifies the attachment in selectors.
+	AttachmentScalarFieldID AttachmentScalarField = "id"
+	// UserID identifies the owning user checked by the attachment policy.
+	AttachmentScalarFieldUserID AttachmentScalarField = "userID"
+	// Name stores the attachment label.
+	AttachmentScalarFieldName AttachmentScalarField = "name"
+	// Verified records the attachment verification flag.
 	AttachmentScalarFieldVerified AttachmentScalarField = "verified"
 )
 
@@ -225,9 +338,12 @@ func (e AttachmentScalarField) MarshalJSON() ([]byte, error) {
 type FolderScalarField string
 
 const (
-	FolderScalarFieldID     FolderScalarField = "id"
+	// ID uniquely identifies the folder.
+	FolderScalarFieldID FolderScalarField = "id"
+	// UserID identifies the user to whom the folder belongs.
 	FolderScalarFieldUserID FolderScalarField = "userID"
-	FolderScalarFieldName   FolderScalarField = "name"
+	// Name stores the folder label.
+	FolderScalarFieldName FolderScalarField = "name"
 )
 
 var AllFolderScalarField = []FolderScalarField{
@@ -282,9 +398,12 @@ func (e FolderScalarField) MarshalJSON() ([]byte, error) {
 type NoteScalarField string
 
 const (
-	NoteScalarFieldID     NoteScalarField = "id"
+	// ID uniquely identifies this note in connection selectors.
+	NoteScalarFieldID NoteScalarField = "id"
+	// UserID identifies the owning user checked by the note policy.
 	NoteScalarFieldUserID NoteScalarField = "userID"
-	NoteScalarFieldBody   NoteScalarField = "body"
+	// Body stores the text of the note.
+	NoteScalarFieldBody NoteScalarField = "body"
 )
 
 var AllNoteScalarField = []NoteScalarField{
@@ -336,10 +455,13 @@ func (e NoteScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Controls whether text comparisons consider letter case.
 type QueryMode string
 
 const (
-	QueryModeSensitive   QueryMode = "sensitive"
+	// Compare text with case sensitivity.
+	QueryModeSensitive QueryMode = "sensitive"
+	// Compare text without case sensitivity.
 	QueryModeInsensitive QueryMode = "insensitive"
 )
 
@@ -391,10 +513,13 @@ func (e QueryMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// The direction in which a field is sorted.
 type SortOrder string
 
 const (
-	SortOrderAsc  SortOrder = "asc"
+	// Sort from the lowest value to the highest.
+	SortOrderAsc SortOrder = "asc"
+	// Sort from the highest value to the lowest.
 	SortOrderDesc SortOrder = "desc"
 )
 

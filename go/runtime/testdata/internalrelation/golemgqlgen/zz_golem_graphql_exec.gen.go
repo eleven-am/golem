@@ -414,116 +414,116 @@ func newExecutionContext(
 var sources = []*ast.Source{
 	{Name: "../zz_golem_graphql.schema.graphqls", Input: `directive @oneOf on INPUT_OBJECT
 
-scalar UUID
+"A universally unique identifier." scalar UUID
 
-scalar DateTime
+"A timestamp with a date, time and time zone." scalar DateTime
 
-enum SortOrder { asc desc }
+"The direction in which a field is sorted." enum SortOrder { "Sort from the lowest value to the highest." asc "Sort from the highest value to the lowest." desc }
 
-enum QueryMode { sensitive insensitive }
+"Controls whether text comparisons consider letter case." enum QueryMode { "Compare text with case sensitivity." sensitive "Compare text without case sensitivity." insensitive }
 
-input StringFilter { equals: String not: String in: [String!] notIn: [String!] lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode }
+"Restricts results by comparing a field value." input StringFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches a value present in the supplied list." in: [String!] "Matches a value absent from the supplied list." notIn: [String!] "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode }
 
-input UUIDFilter { equals: UUID not: UUID in: [UUID!] notIn: [UUID!] }
+"Restricts results by comparing a field value." input UUIDFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Matches a value present in the supplied list." in: [UUID!] "Matches a value absent from the supplied list." notIn: [UUID!] }
 
-input UUIDUpdateOperationsInput @oneOf { set: UUID }
+"Selects one operation to apply to the existing field value." input UUIDUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: UUID }
 
-type Child {
-  id: UUID
-  parentID: UUID
+"Child belongs to a parent through an inverse relation kept inside the Go runtime." type Child {
+  "ID uniquely identifies this child." id: UUID
+  "ParentID identifies the associated parent record." parentID: UUID
   _version: String!
 }
 
-input ChildWhereInput {
-  all: Boolean
-  AND: [ChildWhereInput!]
-  OR: [ChildWhereInput!]
-  NOT: [ChildWhereInput!]
-  id: UUIDFilter
-  parentID: UUIDFilter
+"Restricts records using field predicates and logical combinations." input ChildWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [ChildWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [ChildWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [ChildWhereInput!]
+  "ID uniquely identifies this child." id: UUIDFilter
+  "ParentID identifies the associated parent record." parentID: UUIDFilter
 }
 
-input ChildOrderByInput {
-  id: SortOrder
-  parentID: SortOrder
+"Specifies fields and directions for ordering results." input ChildOrderByInput {
+  "ID uniquely identifies this child." id: SortOrder
+  "ParentID identifies the associated parent record." parentID: SortOrder
 }
 
 enum ChildScalarField {
-  id
-  parentID
+  "ID uniquely identifies this child." id
+  "ParentID identifies the associated parent record." parentID
 }
 
-input ChildWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input ChildWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-input ChildCreateInput {
-  id: UUID!
-  parentID: UUID!
+"Supplies client-owned values for a new record." input ChildCreateInput {
+  "ID uniquely identifies this child." id: UUID!
+  "ParentID identifies the associated parent record." parentID: UUID!
 }
 
-input ChildUpdateInput {
-  id: UUIDUpdateOperationsInput
-  parentID: UUIDUpdateOperationsInput
+"Specifies field and relation changes to a record." input ChildUpdateInput {
+  "ID uniquely identifies this child." id: UUIDUpdateOperationsInput
+  "ParentID identifies the associated parent record." parentID: UUIDUpdateOperationsInput
 }
 
-type Parent {
-  id: UUID
-  name: String
-  children(where: ChildWhereInput, orderBy: [ChildOrderByInput!], cursor: ChildWhereUniqueInput, distinct: [ChildScalarField!], skip: Int, take: Int = 50): [Child!]
-  _count: ParentCountOutput
+"Parent groups child records through a publicly readable relation." type Parent {
+  "ID identifies the parent referenced by its children." id: UUID
+  "Name stores the parent label used to distinguish parent records." name: String
+  "Children are the records whose parent identifier matches this parent." children("Restricts the records considered by the operation." where: ChildWhereInput, "Specifies the ordering of matching records." orderBy: [ChildOrderByInput!], "Starts from the supplied unique record selector." cursor: ChildWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [ChildScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Child!]
+  "Counts the visible records in each selected relation." _count: ParentCountOutput
 }
 
-type ParentCountOutput {
-  children(where: ChildWhereInput): Int
+"Counts of related records visible to the caller." type ParentCountOutput {
+  "Counts related records visible to the caller." children("Restricts the records considered by the operation." where: ChildWhereInput): Int
 }
 
-input ParentWhereInput {
-  all: Boolean
-  AND: [ParentWhereInput!]
-  OR: [ParentWhereInput!]
-  NOT: [ParentWhereInput!]
-  id: UUIDFilter
-  name: StringFilter
-  children: ChildListRelationFilter
+"Restricts records using field predicates and logical combinations." input ParentWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [ParentWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [ParentWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [ParentWhereInput!]
+  "ID identifies the parent referenced by its children." id: UUIDFilter
+  "Name stores the parent label used to distinguish parent records." name: StringFilter
+  "Children are the records whose parent identifier matches this parent." children: ChildListRelationFilter
 }
 
-input ParentOrderByInput {
-  id: SortOrder
-  name: SortOrder
+"Specifies fields and directions for ordering results." input ParentOrderByInput {
+  "ID identifies the parent referenced by its children." id: SortOrder
+  "Name stores the parent label used to distinguish parent records." name: SortOrder
 }
 
 enum ParentScalarField {
-  id
-  name
+  "ID identifies the parent referenced by its children." id
+  "Name stores the parent label used to distinguish parent records." name
 }
 
-input ParentWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input ParentWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-input ParentCreateInput {
-  id: UUID!
-  name: String!
+"Supplies client-owned values for a new record." input ParentCreateInput {
+  "ID identifies the parent referenced by its children." id: UUID!
+  "Name stores the parent label used to distinguish parent records." name: String!
 }
 
-input ChildListRelationFilter {
-  some: ChildWhereInput
-  every: ChildWhereInput
-  none: ChildWhereInput
+"Restricts records based on which related records match a predicate." input ChildListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: ChildWhereInput
+  "Matches records whose related records all satisfy the predicate." every: ChildWhereInput
+  "Matches records with no related record satisfying the predicate." none: ChildWhereInput
 }
 
-type Query {
-  child(where: ChildWhereUniqueInput!): Child
-  children(where: ChildWhereInput, orderBy: [ChildOrderByInput!], cursor: ChildWhereUniqueInput, distinct: [ChildScalarField!], skip: Int, take: Int = 50): [Child!]!
-  parent(where: ParentWhereUniqueInput!): Parent
-  parents(where: ParentWhereInput, orderBy: [ParentOrderByInput!], cursor: ParentWhereUniqueInput, distinct: [ParentScalarField!], skip: Int, take: Int = 50): [Parent!]!
+"Read records and run application queries." type Query {
+  "Find a Child by a unique selector." child("Restricts the records considered by the operation." where: ChildWhereUniqueInput!): Child
+  "List matching Child records visible to the caller." children("Restricts the records considered by the operation." where: ChildWhereInput, "Specifies the ordering of matching records." orderBy: [ChildOrderByInput!], "Starts from the supplied unique record selector." cursor: ChildWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [ChildScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Child!]!
+  "Find a Parent by a unique selector." parent("Restricts the records considered by the operation." where: ParentWhereUniqueInput!): Parent
+  "List matching Parent records visible to the caller." parents("Restricts the records considered by the operation." where: ParentWhereInput, "Specifies the ordering of matching records." orderBy: [ParentOrderByInput!], "Starts from the supplied unique record selector." cursor: ParentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [ParentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Parent!]!
 }
 
-type Mutation {
-  createChild(data: ChildCreateInput!): Child!
-  updateChild(where: ChildWhereUniqueInput!, data: ChildUpdateInput!): Child!
-  createParent(data: ParentCreateInput!): Parent!
+"Write records and run application mutations." type Mutation {
+  "Create a Child record." createChild("Supplies the values to write." data: ChildCreateInput!): Child!
+  "Update a Child record selected by a unique key." updateChild("Restricts the records considered by the operation." where: ChildWhereUniqueInput!, "Supplies the values to write." data: ChildUpdateInput!): Child!
+  "Create a Parent record." createParent("Supplies the values to write." data: ParentCreateInput!): Parent!
 }
 
 enum GolemEventType {
@@ -544,8 +544,8 @@ type ChildEvent {
   entity: Child
 }
 
-type Subscription {
-  childEvents(where: ChildWhereInput): ChildEvent!
+"Listen for events and application invalidations." type Subscription {
+  "Watch changes to matching Child records." childEvents("Restricts the records considered by the operation." where: ChildWhereInput): ChildEvent!
 }
 `, BuiltIn: false},
 }

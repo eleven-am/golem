@@ -2,6 +2,9 @@
 export const golemClientManifest = {
   "contract": "2cf52d850b013437b409583fded6f16484d04a8785516f1b2f8ec402a83bacb9",
   "models": {
+    /**
+     * Invite represents a membership invitation to join a team.
+     */
     "Invite": {
       "primaryKey": [
         "id"
@@ -19,6 +22,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Team is an owned group that can receive membership invitations.
+     */
     "Team": {
       "primaryKey": [
         "id"
@@ -54,6 +60,9 @@ export const golemClientManifest = {
     }
   },
   "roots": {
+    /**
+     * AcceptInvite sets the selected invitation’s status to accepted and returns the updated status.
+     */
     "acceptInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -63,6 +72,9 @@ export const golemClientManifest = {
       "shape": "value",
       "nullable": false
     },
+    /**
+     * CappedInvites uses the owner’s invitation results with a declared two-item output limit.
+     */
     "cappedInvites": {
       "kind": "opaque",
       "models": [
@@ -71,6 +83,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Create a Invite record.
+     */
     "createInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -82,6 +97,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a Team record.
+     */
     "createTeam": {
       "mutationScope": {
         "kind": "unscoped"
@@ -93,6 +111,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Delete a Invite record selected by a unique key.
+     */
     "deleteInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -104,6 +125,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete matching Invite records.
+     */
     "deleteManyInvites": {
       "mutationScope": {
         "kind": "unscoped"
@@ -115,6 +139,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching Team records.
+     */
     "deleteManyTeams": {
       "mutationScope": {
         "kind": "unscoped"
@@ -126,6 +153,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete a Team record selected by a unique key.
+     */
     "deleteTeam": {
       "mutationScope": {
         "kind": "unscoped"
@@ -137,6 +167,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * FirstInvite returns the first visible invitation for the requested owner, or null when there are no results.
+     */
     "firstInvite": {
       "kind": "opaque",
       "models": [
@@ -145,6 +178,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * GroupedInvites returns the owner’s visible invitations in consecutive groups of up to two.
+     */
     "groupedInvites": {
       "kind": "opaque",
       "models": [
@@ -153,6 +189,9 @@ export const golemClientManifest = {
       "shape": "value",
       "nullable": false
     },
+    /**
+     * Find a Invite by a unique selector.
+     */
     "invite": {
       "kind": "generated",
       "models": [
@@ -161,6 +200,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * InviteMember normalizes the recipient address, creates a pending invitation, and returns its identifier.
+     */
     "inviteMember": {
       "mutationScope": {
         "kind": "unscoped"
@@ -170,6 +212,9 @@ export const golemClientManifest = {
       "shape": "value",
       "nullable": false
     },
+    /**
+     * List matching Invite records visible to the caller.
+     */
     "invites": {
       "kind": "generated",
       "models": [
@@ -178,6 +223,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * NestedTeamInvite creates a team with a pending invitation and returns the new team identifier.
+     */
     "nestedTeamInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -187,6 +235,9 @@ export const golemClientManifest = {
       "shape": "value",
       "nullable": false
     },
+    /**
+     * UpsertInvite creates a pending invitation if it is missing or marks the existing invitation as renewed.
+     */
     "renewInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -196,6 +247,9 @@ export const golemClientManifest = {
       "shape": "value",
       "nullable": false
     },
+    /**
+     * RequiredInvite returns the first visible invitation for the requested owner and fails when there are no results.
+     */
     "requiredInvite": {
       "kind": "opaque",
       "models": [
@@ -204,6 +258,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * ReviewInvite returns a review acknowledgement without updating the invitation.
+     */
     "reviewInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -213,6 +270,9 @@ export const golemClientManifest = {
       "shape": "value",
       "nullable": false
     },
+    /**
+     * SearchInvites returns the invitations visible to the caller for the requested owner.
+     */
     "searchInvites": {
       "kind": "opaque",
       "models": [
@@ -221,6 +281,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * SearchTeams returns up to twenty visible teams for the requested owner, ordered by team identifier.
+     */
     "searchTeams": {
       "kind": "opaque",
       "models": [
@@ -229,6 +292,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * SubmitBlank creates a submitted invitation, then returns an empty row to exercise result identity validation.
+     */
     "submitBlank": {
       "mutationScope": {
         "kind": "unscoped"
@@ -240,6 +306,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * SubmitCappedInvites submits three invitations under a two-item result limit to exercise output-bound enforcement.
+     */
     "submitCappedInvites": {
       "mutationScope": {
         "kind": "unscoped"
@@ -251,6 +320,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * SubmitInvite creates a submitted invitation for an existing team and returns the created record.
+     */
     "submitInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -262,6 +334,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * SubmitInviteMaybe creates a submitted invitation and returns it through a nullable result.
+     */
     "submitInviteMaybe": {
       "mutationScope": {
         "kind": "unscoped"
@@ -273,6 +348,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * SubmitInvites submits three invitations for a team in order, assigning the second to the alternate owner.
+     */
     "submitInvites": {
       "mutationScope": {
         "kind": "unscoped"
@@ -284,6 +362,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * SubmitNested creates a submitted invitation together with a new team and returns the invitation.
+     */
     "submitNested": {
       "mutationScope": {
         "kind": "unscoped"
@@ -295,6 +376,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * SubmitTeam creates a team with the requested identifier and owner.
+     */
     "submitTeam": {
       "mutationScope": {
         "kind": "unscoped"
@@ -306,6 +390,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Find a Team by a unique selector.
+     */
     "team": {
       "kind": "generated",
       "models": [
@@ -314,6 +401,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching Team records visible to the caller.
+     */
     "teams": {
       "kind": "generated",
       "models": [
@@ -322,6 +412,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * TransactionalInvite creates a pending invitation within a caller transaction and returns its identifier on success.
+     */
     "transactionalInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -331,6 +424,9 @@ export const golemClientManifest = {
       "shape": "value",
       "nullable": false
     },
+    /**
+     * Update a Invite record selected by a unique key.
+     */
     "updateInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -342,6 +438,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update matching Invite records.
+     */
     "updateManyInvites": {
       "mutationScope": {
         "kind": "unscoped"
@@ -353,6 +452,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching Team records.
+     */
     "updateManyTeams": {
       "mutationScope": {
         "kind": "unscoped"
@@ -364,6 +466,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update a Team record selected by a unique key.
+     */
     "updateTeam": {
       "mutationScope": {
         "kind": "unscoped"
@@ -375,6 +480,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected Invite record or create it if it is absent.
+     */
     "upsertInvite": {
       "mutationScope": {
         "kind": "unscoped"
@@ -386,6 +494,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected Team record or create it if it is absent.
+     */
     "upsertTeam": {
       "mutationScope": {
         "kind": "unscoped"

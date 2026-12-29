@@ -2,6 +2,9 @@
 export const golemClientManifest = {
   "contract": "16d322e7f268156ff6b75f4ecf12656acafb6a21b63312b56b5b4f9d7920795f",
   "models": {
+    /**
+     * Child belongs to a parent through an inverse relation kept inside the Go runtime.
+     */
     "Child": {
       "primaryKey": [
         "id"
@@ -12,6 +15,9 @@ export const golemClientManifest = {
       "relations": {},
       "computed": {}
     },
+    /**
+     * Parent groups child records through a publicly readable relation.
+     */
     "Parent": {
       "primaryKey": [
         "id"
@@ -31,6 +37,9 @@ export const golemClientManifest = {
     }
   },
   "roots": {
+    /**
+     * Find a Child by a unique selector.
+     */
     "child": {
       "kind": "generated",
       "models": [
@@ -39,6 +48,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching Child records visible to the caller.
+     */
     "children": {
       "kind": "generated",
       "models": [
@@ -47,6 +59,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Create a Child record.
+     */
     "createChild": {
       "mutationScope": {
         "kind": "models",
@@ -62,6 +77,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a Parent record.
+     */
     "createParent": {
       "mutationScope": {
         "kind": "models",
@@ -77,6 +95,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Find a Parent by a unique selector.
+     */
     "parent": {
       "kind": "generated",
       "models": [
@@ -85,6 +106,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching Parent records visible to the caller.
+     */
     "parents": {
       "kind": "generated",
       "models": [
@@ -93,6 +117,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Update a Child record selected by a unique key.
+     */
     "updateChild": {
       "mutationScope": {
         "kind": "models",

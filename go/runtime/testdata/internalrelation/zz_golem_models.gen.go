@@ -171,6 +171,11 @@ func (golemGeneratedChildFields) Cursor(selector golem.UniqueSelectorValue[Child
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedChildFields) All() golem.AllColumns[Child] {
+	return golem.GeneratedAllColumns[Child](fields.ID, fields.ParentID, fields.GolemVersion)
+}
+
 func (golemGeneratedChildFields) Select(fields ...golem.Selection[Child]) golem.Projection[Child] {
 	return golem.Select(fields...)
 }
@@ -402,6 +407,11 @@ func (golemGeneratedParentFields) Distinct(fields ...golem.Column[Parent]) golem
 
 func (golemGeneratedParentFields) Cursor(selector golem.UniqueSelectorValue[Parent]) golem.ReadOption[Parent] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedParentFields) All() golem.AllColumns[Parent] {
+	return golem.GeneratedAllColumns[Parent](fields.ID, fields.Name)
 }
 
 func (golemGeneratedParentFields) Select(fields ...golem.Selection[Parent]) golem.Projection[Parent] {
