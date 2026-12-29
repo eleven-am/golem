@@ -230,7 +230,7 @@
     {
       "path": "social/zz_golem_registry.gen.go",
       "kind": "registry_go",
-      "contentSha256": "8ac5889ceb37f617029d93aaf998b01b47e1b5dab0e31756a43512156d850894",
+      "contentSha256": "2cc001707696d444b08af47b88f260d2b07a7949844252b9819cdebf2841f8df",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",

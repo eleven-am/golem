@@ -414,14 +414,14 @@ database_free() {
 	local bound packages
 	check_database_tier || return 1
 	bound="$(database_bound_packages)" || return 1
-	packages="$(cd "$GO_DIR" && workspace_go list ./... ./cmd/golem/... ./provider/sqlite/... ./provider/postgresql/... ./internal/tooling/... ./internal/integration/... ./identity/isis/... | grep -vxF -f <(printf '%s\n' "$bound"))" || return 1
+	packages="$(cd "$GO_DIR" && workspace_go list ./... ./cmd/golem/... ./provider/sqlite/... ./provider/postgresql/... ./internal/tooling/... ./internal/integration/... ./identity/isis/... ./mcp/... | grep -vxF -f <(printf '%s\n' "$bound"))" || return 1
 	go_test -count=1 -timeout=30m $packages
 }
 
 run() {
 	case "$1" in
 	format) format ;;
-	vet) workspace_go vet ./... ./cmd/golem/... ./provider/sqlite/... ./provider/postgresql/... ./internal/tooling/... ./internal/integration/... ./identity/isis/... ;;
+	vet) workspace_go vet ./... ./cmd/golem/... ./provider/sqlite/... ./provider/postgresql/... ./internal/tooling/... ./internal/integration/... ./identity/isis/... ./mcp/... ;;
 	gate) gate ;;
 	database-free) database_free ;;
 	cli-and-harness) go_test -json -p=1 -count=1 -timeout=90m "${CLI_PACKAGES[@]}" ;;
@@ -450,7 +450,7 @@ run() {
 		require_local_nats || return 1
 		docker --host "$DOCKER_HOST" pull "$NATS_IMAGE"
 		;;
-	vulncheck) workspace_go run "$GOVULNCHECK" ./... ./provider/sqlite/... ./provider/postgresql/... ./cmd/golem/... ./internal/tooling/... ./identity/isis/... ;;
+	vulncheck) workspace_go run "$GOVULNCHECK" ./... ./provider/sqlite/... ./provider/postgresql/... ./cmd/golem/... ./internal/tooling/... ./identity/isis/... ./mcp/... ;;
 	*)
 		echo "unknown step: $1 (steps: ${STEPS[*]}; explicit actions: cache-nats cache-compatibility compatibility generation-identity writer4-database writer4-client)" >&2
 		return 2

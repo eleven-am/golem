@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.13.1`
+**Go module:** `go/v0.14.0`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.13.1
-go get github.com/eleven-am/golem/go@v0.13.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
+go get github.com/eleven-am/golem/go@v0.14.0
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.13.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.13.1
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.13.1
+go get github.com/eleven-am/golem/go@v0.14.0
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.0
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -8366,7 +8366,17 @@ Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
 The selection still runs through the caller’s read policy and field masks.
 Review wildcard selections when adding fields to a model.
 
-### Preparing for mandatory schema descriptions
+### go/v0.14.0
+
+Upgrade the core, selected provider and CLI together. Use the same CLI and
+library versions when regenerating Go, GraphQL and TypeScript artifacts.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.14.0 github.com/eleven-am/golem/go/provider/sqlite@v0.14.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
+```
+
+#### Mandatory schema descriptions
 
 The v0.14 release requires meaningful Go doc comments on application-owned
 declarations that appear in the generated GraphQL schema. Public descriptions
@@ -8383,7 +8393,21 @@ relationships, enum types and values, computed fields, custom operations,
 their arguments and registered input and output types. Compiler-owned
 declarations do not require application comments.
 
-### MCP write outcomes in v0.14
+#### MCP declarations and catalog
+
+Use one exposure declaration per model. Keep `GraphQL[M]` for existing
+GraphQL-only declarations, or move its operations to `Expose[M]` when you
+enable MCP. Combining both on one model fails generation. Use
+`DefineOperations` for custom operations whose transports you declare
+explicitly.
+
+Applications that expose tools generate `zz_golem_mcp.catalog.json` beside
+the schema. Commit the catalog with the generated files. Review each new
+tool and writable field as a change to the application's tool contract.
+`golem check` reports a stale catalog. Regenerate it after changes to
+declarations or fixed operation documents.
+
+#### MCP write outcomes
 
 The adapter exposes four write outcomes: `denied`, `pending`, `committed`
 and `unknown`. A `denied` response always has an empty receipt. A confirmed
