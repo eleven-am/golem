@@ -16,7 +16,7 @@ enum State { READY HELD }
 input Selector @oneOf { id: UUID, number: BigInt }
 input Filter { state: State = READY, parent: Filter }
 type Note { id: UUID!, amount: Decimal, number: BigInt!, state: State! }
-type Query { notes(key: Selector!, filter: Filter, take: Int!): [Note!]! }
+type Query { notes("Selects a note by its stable key." key: Selector!, filter: Filter, take: Int!): [Note!]! }
 type Mutation { mark(key: Selector!): Note }
 type Subscription { changed: Note }
 `
@@ -26,6 +26,7 @@ func TestCompileDocumentDerivesInputAndOutputSchemas(t *testing.T) {
 		SourceName:    "tools/notes.graphql",
 		OperationName: "ReadNotes",
 		Source: `
+# Read notes using a stable key.
 query ReadNotes($key: Selector!, $filter: Filter = null, $take: Int! = 2, $show: Boolean!) {
   results: notes(key: $key, filter: $filter, take: $take) {
     ...Core
@@ -42,9 +43,15 @@ fragment Core on Note { id state }
 	if tool.OperationName != "ReadNotes" || tool.Operation != "query" {
 		t.Fatalf("operation = %s %s", tool.Operation, tool.OperationName)
 	}
+	if tool.Description != "Read notes using a stable key." {
+		t.Errorf("tool description = %q", tool.Description)
+	}
 	input := decodeSchema(t, tool.InputSchema)
 	requireKeys(t, input, "key", "show")
 	variables := schemaObject(t, input["properties"])
+	if got := schemaObject(t, variables["key"])["description"]; got != "Selects a note by its stable key." {
+		t.Errorf("key description = %v", got)
+	}
 	if got := schemaObject(t, variables["take"])["default"]; got != float64(2) {
 		t.Errorf("take default = %v, want 2", got)
 	}

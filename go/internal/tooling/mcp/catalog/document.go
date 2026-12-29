@@ -18,6 +18,7 @@ type Document struct {
 	SourceName    string
 	Source        string
 	OperationName string
+	Description   string
 }
 
 // DocumentTool describes one fixed operation. OutputSchema describes the
@@ -25,10 +26,12 @@ type Document struct {
 type DocumentTool struct {
 	OperationName string
 	Operation     ast.Operation
+	Description   string
 	InputSchema   JSONSchema
 	OutputSchema  JSONSchema
 }
 
+// JSONSchema is a tool's JSON Schema object.
 type JSONSchema map[string]any
 
 // CompileDocument validates the operation against the supplied effective SDL.
@@ -74,14 +77,36 @@ func CompileDocument(sdl string, document Document, listBounds map[string]int) (
 	if containsIntrospection(operation.SelectionSet, make(map[string]bool)) {
 		return DocumentTool{}, fmt.Errorf("MCP document %q: introspection is unsupported", operation.Name)
 	}
-	encoder := schemaEncoder{schema: schema, listBounds: listBounds, definitions: make(map[string]JSONSchema)}
-	input, err := encoder.variables(operation.VariableDefinitions)
-	if err != nil {
-		return DocumentTool{}, err
+	encoder := schemaEncoder{
+		schema: schema, listBounds: listBounds, definitions: make(map[string]JSONSchema),
+		variableDescriptions: make(map[string]string),
 	}
 	output, err := encoder.selection(root.Name, "data", []selectionBranch{{selections: operation.SelectionSet}}, 0)
 	if err != nil {
 		return DocumentTool{}, err
 	}
-	return DocumentTool{OperationName: operation.Name, Operation: operation.Operation, InputSchema: input, OutputSchema: output}, nil
+	input, err := encoder.variables(operation.VariableDefinitions)
+	if err != nil {
+		return DocumentTool{}, err
+	}
+	description := strings.TrimSpace(document.Description)
+	if description == "" {
+		description = documentDescription(operation.Description, operation.Comment)
+	}
+	return DocumentTool{
+		OperationName: operation.Name, Operation: operation.Operation, Description: description,
+		InputSchema: input, OutputSchema: output,
+	}, nil
+}
+
+func documentDescription(text string, comments *ast.CommentGroup) string {
+	text = strings.TrimSpace(text)
+	if text != "" || comments == nil {
+		return text
+	}
+	lines := make([]string, len(comments.List))
+	for index, comment := range comments.List {
+		lines[index] = strings.TrimSpace(comment.Text())
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
 }

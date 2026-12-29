@@ -125,6 +125,7 @@ func (encoder *schemaEncoder) collectFields(parent, path string, branch selectio
 		}
 		conditional = conditional || branch.conditional
 		if field != nil {
+			encoder.describeVariables(field)
 			alias := field.Alias
 			if alias == "" {
 				alias = field.Name
@@ -140,6 +141,24 @@ func (encoder *schemaEncoder) collectFields(parent, path string, branch selectio
 		}
 	}
 	return nil
+}
+
+func (encoder *schemaEncoder) describeVariables(field *ast.Field) {
+	for _, argument := range field.Arguments {
+		if argument.Value.Kind != ast.Variable {
+			continue
+		}
+		definition := field.Definition.Arguments.ForName(argument.Name)
+		if definition.Description == "" {
+			continue
+		}
+		name := argument.Value.Raw
+		if previous, found := encoder.variableDescriptions[name]; !found {
+			encoder.variableDescriptions[name] = definition.Description
+		} else if previous != definition.Description {
+			encoder.variableDescriptions[name] = ""
+		}
+	}
 }
 
 func selectionCondition(directives ast.DirectiveList) (included, conditional bool, err error) {

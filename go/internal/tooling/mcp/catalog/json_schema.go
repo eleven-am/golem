@@ -9,10 +9,11 @@ import (
 )
 
 type schemaEncoder struct {
-	schema      *ast.Schema
-	listBounds  map[string]int
-	definitions map[string]JSONSchema
-	selections  int
+	schema               *ast.Schema
+	listBounds           map[string]int
+	definitions          map[string]JSONSchema
+	variableDescriptions map[string]string
+	selections           int
 }
 
 func object(properties map[string]JSONSchema, required []string) JSONSchema {
@@ -42,6 +43,13 @@ func (encoder *schemaEncoder) variables(variables ast.VariableDefinitionList) (J
 		if err := setDefault(value, variable.DefaultValue, variable.Type, "$"+variable.Variable); err != nil {
 			return nil, err
 		}
+		description := documentDescription(variable.Description, variable.Comment)
+		if description == "" {
+			description = encoder.variableDescriptions[variable.Variable]
+		}
+		if description != "" {
+			value["description"] = description
+		}
 		properties[variable.Variable] = value
 		if variable.Type.NonNull && variable.DefaultValue == nil {
 			required = append(required, variable.Variable)
@@ -70,7 +78,6 @@ func (encoder *schemaEncoder) input(typ *ast.Type, path string) (JSONSchema, err
 	if _, found := encoder.definitions[definition.Name]; found {
 		return nullable(value, !typ.NonNull), nil
 	}
-	// Register the name before descending into recursive GraphQL inputs.
 	encoder.definitions[definition.Name] = nil
 	properties := make(map[string]JSONSchema, len(definition.Fields))
 	var required []string
