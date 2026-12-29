@@ -8258,6 +8258,9 @@ declarations that appear in the generated GraphQL schema. Public descriptions
 are visible through introspection. Review comments for internal information
 before upgrading.
 
+Run `golem inspect --docs --schema ./notes` to preview the public GraphQL SDL
+and see which declarations need descriptions.
+
 Run `golem check --docs --schema ./notes` to report missing descriptions
 without comparing generated files. Fix every reported source location before
 running `generate` or a regular `check`. Document models, exposed fields and

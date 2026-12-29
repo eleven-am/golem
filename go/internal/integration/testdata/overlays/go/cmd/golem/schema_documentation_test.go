@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,19 @@ func TestSchemaDocumentationBlocksGenerationAndChecking(t *testing.T) {
 	}
 	files["notes/schema.go"] = strings.Replace(source, comment, "// Title TODO", 1)
 	dir := writeDocumentedModule(t, "notes", files)
+	var preview, previewErr bytes.Buffer
+	if code := runGolem(t, dir, []string{"inspect", "--docs", "--schema", "./notes"}, &preview, &previewErr); code != 0 {
+		t.Fatalf("inspect --docs exited %d\n%s\n%s", code, preview.String(), previewErr.String())
+	}
+	var documentation inspectDocumentationOutput
+	if err := json.Unmarshal(preview.Bytes(), &documentation); err != nil {
+		t.Fatal(err)
+	}
+	if documentation.FormatVersion != 1 || !strings.Contains(documentation.SDL, "type Note") || strings.Contains(documentation.SDL, "Title TODO") ||
+		len(documentation.Diagnostics) != 1 || documentation.Diagnostics[0].Code != "P5_SCHEMA_DESCRIPTION" ||
+		!strings.Contains(preview.String(), "Note.title") {
+		t.Fatalf("unexpected documentation preview: %s", preview.String())
+	}
 	for _, args := range [][]string{
 		{"check", "--docs", "--schema", "./notes"},
 		{"check", "--schema", "./notes", "--app-out", "./notes"},

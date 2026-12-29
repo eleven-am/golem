@@ -10,47 +10,79 @@ import (
 	"strconv"
 )
 
+// Restricts results by comparison with an aggregate value.
 type BigIntAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type BigIntFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type BigIntUpdateOperationsInput struct {
-	Set       any `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
 	Increment any `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
 	Decrement any `json:"decrement,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type BooleanAnalyticsFilter struct {
+	// Matches the supplied value exactly.
 	Equals *bool `json:"equals,omitempty"`
-	Not    *bool `json:"not,omitempty"`
+	// Excludes the supplied value.
+	Not *bool `json:"not,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type BooleanFilter struct {
-	Equals *bool  `json:"equals,omitempty"`
-	Not    *bool  `json:"not,omitempty"`
-	In     []bool `json:"in,omitempty"`
-	NotIn  []bool `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *bool `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *bool `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []bool `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []bool `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type BooleanUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *bool `json:"set,omitempty"`
 }
 
@@ -67,6 +99,7 @@ type CommentConnectOrCreateWithoutPostInput struct {
 	Create *CommentCreateWithoutPostInput `json:"create"`
 }
 
+// Supplies client-owned values for a new record.
 type CommentCreateInput struct {
 	// ID identifies the comment.
 	ID any `json:"id,omitempty"`
@@ -87,12 +120,14 @@ type CommentCreateWithoutPostInput struct {
 	Parent *CommentParentCreateRelationInput `json:"parent,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type CommentListRelationFilter struct {
 	Some  *CommentWhereInput `json:"some,omitempty"`
 	Every *CommentWhereInput `json:"every,omitempty"`
 	None  *CommentWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type CommentOrderByInput struct {
 	// ID identifies the comment.
 	ID *SortOrder `json:"id,omitempty"`
@@ -125,11 +160,13 @@ type CommentPostUpdateRelationInput struct {
 	Connect *PostWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type CommentRelationFilter struct {
 	Is    *CommentWhereInput `json:"is,omitempty"`
 	IsNot *CommentWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type CommentUpdateInput struct {
 	// ID identifies the comment.
 	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
@@ -143,6 +180,7 @@ type CommentUpdateInput struct {
 	Parent *CommentParentUpdateRelationInput `json:"parent,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type CommentUpdateManyInput struct {
 	// ID identifies the comment.
 	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
@@ -179,10 +217,15 @@ type CommentUpsertWithWhereWithoutPostInput struct {
 	Update *CommentUpdateWithoutPostInput `json:"update"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type CommentWhereInput struct {
-	All *bool                `json:"all,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
 	And []*CommentWhereInput `json:"AND,omitempty"`
-	Or  []*CommentWhereInput `json:"OR,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*CommentWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
 	Not []*CommentWhereInput `json:"NOT,omitempty"`
 	// ID identifies the comment.
 	ID *UUIDFilter `json:"id,omitempty"`
@@ -206,138 +249,240 @@ type CommentWhereInput struct {
 	Replies *CommentListRelationFilter `json:"replies,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type CommentWhereUniqueInput struct {
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DateFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DateTimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type DateUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type DecimalAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type DecimalFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type DecimalUpdateOperationsInput struct {
-	Set       any `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
 	Increment any `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
 	Decrement any `json:"decrement,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type FloatAnalyticsFilter struct {
+	// Matches the supplied value exactly.
 	Equals *float64 `json:"equals,omitempty"`
-	Not    *float64 `json:"not,omitempty"`
-	Lt     *float64 `json:"lt,omitempty"`
-	Lte    *float64 `json:"lte,omitempty"`
-	Gt     *float64 `json:"gt,omitempty"`
-	Gte    *float64 `json:"gte,omitempty"`
-	IsNull *bool    `json:"isNull,omitempty"`
-}
-
-type FloatFilter struct {
-	Equals *float64  `json:"equals,omitempty"`
-	Not    *float64  `json:"not,omitempty"`
-	In     []float64 `json:"in,omitempty"`
-	NotIn  []float64 `json:"notIn,omitempty"`
-	Lt     *float64  `json:"lt,omitempty"`
-	Lte    *float64  `json:"lte,omitempty"`
-	Gt     *float64  `json:"gt,omitempty"`
-	Gte    *float64  `json:"gte,omitempty"`
-}
-
-type FloatUpdateOperationsInput struct {
-	Set       *float64 `json:"set,omitempty"`
-	Increment *float64 `json:"increment,omitempty"`
-	Decrement *float64 `json:"decrement,omitempty"`
-}
-
-type IntFilter struct {
-	Equals *int  `json:"equals,omitempty"`
-	Not    *int  `json:"not,omitempty"`
-	In     []int `json:"in,omitempty"`
-	NotIn  []int `json:"notIn,omitempty"`
-	Lt     *int  `json:"lt,omitempty"`
-	Lte    *int  `json:"lte,omitempty"`
-	Gt     *int  `json:"gt,omitempty"`
-	Gte    *int  `json:"gte,omitempty"`
-}
-
-type IntUpdateOperationsInput struct {
-	Set       *int `json:"set,omitempty"`
-	Increment *int `json:"increment,omitempty"`
-	Decrement *int `json:"decrement,omitempty"`
-}
-
-type JSONFilter struct {
-	Equals           any        `json:"equals,omitempty"`
-	Not              any        `json:"not,omitempty"`
-	Lt               any        `json:"lt,omitempty"`
-	Lte              any        `json:"lte,omitempty"`
-	Gt               any        `json:"gt,omitempty"`
-	Gte              any        `json:"gte,omitempty"`
-	StringContains   *string    `json:"stringContains,omitempty"`
-	StringStartsWith *string    `json:"stringStartsWith,omitempty"`
-	StringEndsWith   *string    `json:"stringEndsWith,omitempty"`
-	ArrayContains    any        `json:"arrayContains,omitempty"`
-	ArrayStartsWith  any        `json:"arrayStartsWith,omitempty"`
-	ArrayEndsWith    any        `json:"arrayEndsWith,omitempty"`
-	Path             []string   `json:"path,omitempty"`
-	Mode             *QueryMode `json:"mode,omitempty"`
-}
-
-type JSONUpdateOperationsInput struct {
-	Set any `json:"set,omitempty"`
-}
-
-type NullableUUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Excludes the supplied value.
+	Not *float64 `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *float64 `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *float64 `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *float64 `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *float64 `json:"gte,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
+type FloatFilter struct {
+	// Matches the supplied value exactly.
+	Equals *float64 `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *float64 `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []float64 `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []float64 `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *float64 `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *float64 `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *float64 `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *float64 `json:"gte,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type FloatUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set *float64 `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
+	Increment *float64 `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
+	Decrement *float64 `json:"decrement,omitempty"`
+}
+
+// Restricts results by comparing a field value.
+type IntFilter struct {
+	// Matches the supplied value exactly.
+	Equals *int `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *int `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []int `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []int `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *int `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *int `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *int `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *int `json:"gte,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type IntUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set *int `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
+	Increment *int `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
+	Decrement *int `json:"decrement,omitempty"`
+}
+
+// Restricts results by comparing a field value.
+type JSONFilter struct {
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
+	// Matches a JSON string containing the supplied substring.
+	StringContains *string `json:"stringContains,omitempty"`
+	// Matches a JSON string beginning with the supplied prefix.
+	StringStartsWith *string `json:"stringStartsWith,omitempty"`
+	// Matches a JSON string ending with the supplied suffix.
+	StringEndsWith *string `json:"stringEndsWith,omitempty"`
+	// Matches a JSON array containing the supplied value.
+	ArrayContains any `json:"arrayContains,omitempty"`
+	// Matches a JSON array beginning with the supplied value.
+	ArrayStartsWith any `json:"arrayStartsWith,omitempty"`
+	// Matches a JSON array ending with the supplied value.
+	ArrayEndsWith any `json:"arrayEndsWith,omitempty"`
+	// Selects a nested JSON value before comparison.
+	Path []string `json:"path,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
+type JSONUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+}
+
+// Restricts results by comparing a field value.
+type NullableUUIDFilter struct {
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
+}
+
+// Selects one operation to apply to the existing field value.
 type NullableUUIDUpdateOperationsInput struct {
-	Set     any   `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set any `json:"set,omitempty"`
+	// Sets the current value to null.
 	SetNull *bool `json:"setNull,omitempty"`
 }
 
@@ -347,10 +492,14 @@ type PostAvgAggregateHavingInput struct {
 	Views  *FloatAnalyticsFilter   `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostAvgAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
 type PostCommentsCreateRelationInput struct {
@@ -381,13 +530,19 @@ type PostCountAggregateHavingInput struct {
 	Views  *BigIntAnalyticsFilter `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostCountAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
-	ID     *SortOrder `json:"id,omitempty"`
+	// Sets the ordering direction for this field.
+	ID *SortOrder `json:"id,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type PostCreateInput struct {
 	// ID identifies the post.
 	ID any `json:"id,omitempty"`
@@ -442,14 +597,20 @@ type PostGroupKeyHavingInput struct {
 	Visibility *VisibilityAnalyticsFilter `json:"visibility,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostGroupKeyOrderByInput struct {
-	AuthorID   *SortOrder `json:"authorID,omitempty"`
-	Published  *SortOrder `json:"published,omitempty"`
+	// Sets the ordering direction for this field.
+	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// Sets the ordering direction for this field.
+	Published *SortOrder `json:"published,omitempty"`
+	// Sets the ordering direction for this field.
 	Visibility *SortOrder `json:"visibility,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostGroupOrderByInput struct {
-	Key         *PostGroupKeyOrderByInput       `json:"key,omitempty"`
+	Key *PostGroupKeyOrderByInput `json:"key,omitempty"`
+	// Sets the ordering direction for this field.
 	Count       *SortOrder                      `json:"count,omitempty"`
 	CountFields *PostCountAggregateOrderByInput `json:"countFields,omitempty"`
 	Sum         *PostSumAggregateOrderByInput   `json:"sum,omitempty"`
@@ -458,6 +619,7 @@ type PostGroupOrderByInput struct {
 	Max         *PostMaxAggregateOrderByInput   `json:"max,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type PostListRelationFilter struct {
 	Some  *PostWhereInput `json:"some,omitempty"`
 	Every *PostWhereInput `json:"every,omitempty"`
@@ -470,10 +632,14 @@ type PostMaxAggregateHavingInput struct {
 	Views  *BigIntAnalyticsFilter  `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostMaxAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
 type PostMinAggregateHavingInput struct {
@@ -482,12 +648,17 @@ type PostMinAggregateHavingInput struct {
 	Views  *BigIntAnalyticsFilter  `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostMinAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostOrderByInput struct {
 	// ID identifies the post.
 	ID *SortOrder `json:"id,omitempty"`
@@ -527,6 +698,7 @@ type PostOrderByInput struct {
 	UpdatedAt *SortOrder `json:"updatedAt,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type PostRelationFilter struct {
 	Is    *PostWhereInput `json:"is,omitempty"`
 	IsNot *PostWhereInput `json:"isNot,omitempty"`
@@ -552,21 +724,28 @@ type PostRelationGroupKeyHavingInput struct {
 	Visibility   *VisibilityAnalyticsFilter `json:"visibility,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostRelationGroupKeyOrderByInput struct {
+	// Sets the ordering direction for this field.
 	AuthorHandle *SortOrder `json:"authorHandle,omitempty"`
-	AuthorID     *SortOrder `json:"authorID,omitempty"`
-	Published    *SortOrder `json:"published,omitempty"`
-	Visibility   *SortOrder `json:"visibility,omitempty"`
+	// Sets the ordering direction for this field.
+	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// Sets the ordering direction for this field.
+	Published *SortOrder `json:"published,omitempty"`
+	// Sets the ordering direction for this field.
+	Visibility *SortOrder `json:"visibility,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostRelationGroupOrderByInput struct {
-	Key         *PostRelationGroupKeyOrderByInput `json:"key,omitempty"`
-	Count       *SortOrder                        `json:"count,omitempty"`
-	CountFields *PostCountAggregateOrderByInput   `json:"countFields,omitempty"`
-	Sum         *PostSumAggregateOrderByInput     `json:"sum,omitempty"`
-	Avg         *PostAvgAggregateOrderByInput     `json:"avg,omitempty"`
-	Min         *PostMinAggregateOrderByInput     `json:"min,omitempty"`
-	Max         *PostMaxAggregateOrderByInput     `json:"max,omitempty"`
+	Key *PostRelationGroupKeyOrderByInput `json:"key,omitempty"`
+	// Sets the ordering direction for this field.
+	Count       *SortOrder                      `json:"count,omitempty"`
+	CountFields *PostCountAggregateOrderByInput `json:"countFields,omitempty"`
+	Sum         *PostSumAggregateOrderByInput   `json:"sum,omitempty"`
+	Avg         *PostAvgAggregateOrderByInput   `json:"avg,omitempty"`
+	Min         *PostMinAggregateOrderByInput   `json:"min,omitempty"`
+	Max         *PostMaxAggregateOrderByInput   `json:"max,omitempty"`
 }
 
 type PostSumAggregateHavingInput struct {
@@ -575,12 +754,17 @@ type PostSumAggregateHavingInput struct {
 	Views  *BigIntAnalyticsFilter  `json:"views,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostSumAggregateOrderByInput struct {
+	// Sets the ordering direction for this field.
 	Budget *SortOrder `json:"budget,omitempty"`
+	// Sets the ordering direction for this field.
 	Rating *SortOrder `json:"rating,omitempty"`
-	Views  *SortOrder `json:"views,omitempty"`
+	// Sets the ordering direction for this field.
+	Views *SortOrder `json:"views,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type PostTagCreateInput struct {
 	// Post is the tagged post.
 	Post *PostTagPostCreateRelationInput `json:"post"`
@@ -588,12 +772,14 @@ type PostTagCreateInput struct {
 	Tag *PostTagTagCreateRelationInput `json:"tag"`
 }
 
+// Restricts results by comparing a field value.
 type PostTagListRelationFilter struct {
 	Some  *PostTagWhereInput `json:"some,omitempty"`
 	Every *PostTagWhereInput `json:"every,omitempty"`
 	None  *PostTagWhereInput `json:"none,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type PostTagOrderByInput struct {
 	// PostID identifies the tagged post.
 	PostID *SortOrder `json:"postID,omitempty"`
@@ -622,6 +808,7 @@ type PostTagTagUpdateRelationInput struct {
 	Connect *TagWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type PostTagUpdateInput struct {
 	// Post is the tagged post.
 	Post *PostTagPostUpdateRelationInput `json:"post,omitempty"`
@@ -629,6 +816,7 @@ type PostTagUpdateInput struct {
 	Tag *PostTagTagUpdateRelationInput `json:"tag,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type PostTagUpdateManyInput struct {
 	// PostID identifies the tagged post.
 	PostID *UUIDUpdateOperationsInput `json:"postID,omitempty"`
@@ -636,10 +824,15 @@ type PostTagUpdateManyInput struct {
 	TagName *StringUpdateOperationsInput `json:"tagName,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type PostTagWhereInput struct {
-	All *bool                `json:"all,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
 	And []*PostTagWhereInput `json:"AND,omitempty"`
-	Or  []*PostTagWhereInput `json:"OR,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*PostTagWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
 	Not []*PostTagWhereInput `json:"NOT,omitempty"`
 	// PostID identifies the tagged post.
 	PostID *UUIDFilter `json:"postID,omitempty"`
@@ -651,10 +844,12 @@ type PostTagWhereInput struct {
 	Tag *TagRelationFilter `json:"tag,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type PostTagWhereUniqueInput struct {
 	PostIDTagName *PostTagPostIDTagNameCompoundUniqueInput `json:"PostID_TagName,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type PostUpdateInput struct {
 	// ID identifies the post.
 	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
@@ -690,6 +885,7 @@ type PostUpdateInput struct {
 	Comments *PostCommentsUpdateRelationInput `json:"comments,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type PostUpdateManyInput struct {
 	// ID identifies the post.
 	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
@@ -723,10 +919,15 @@ type PostUpdateManyInput struct {
 	Topics *StringListUpdateOperationsInput `json:"topics,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type PostWhereInput struct {
-	All *bool             `json:"all,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
 	And []*PostWhereInput `json:"AND,omitempty"`
-	Or  []*PostWhereInput `json:"OR,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*PostWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
 	Not []*PostWhereInput `json:"NOT,omitempty"`
 	// ID identifies the post.
 	ID *UUIDFilter `json:"id,omitempty"`
@@ -772,55 +973,92 @@ type PostWhereInput struct {
 	PostTags *PostTagListRelationFilter `json:"postTags,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type PostWhereUniqueInput struct {
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type StringAnalyticsFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
-	IsNull     *bool      `json:"isNull,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type StringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
 }
 
+// Restricts results by comparing a list or its elements.
 type StringListFilter struct {
-	Equals   []string `json:"equals,omitempty"`
-	Has      *string  `json:"has,omitempty"`
+	// Matches the supplied value exactly.
+	Equals []string `json:"equals,omitempty"`
+	// Matches lists containing the supplied element.
+	Has *string `json:"has,omitempty"`
+	// Matches lists containing every supplied element.
 	HasEvery []string `json:"hasEvery,omitempty"`
-	HasSome  []string `json:"hasSome,omitempty"`
-	IsEmpty  *bool    `json:"isEmpty,omitempty"`
+	// Matches lists containing at least one supplied element.
+	HasSome []string `json:"hasSome,omitempty"`
+	// Checks whether the list has no elements.
+	IsEmpty *bool `json:"isEmpty,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type StringListUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set []string `json:"set,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type StringUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *string `json:"set,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type TagCreateInput struct {
 	// ID identifies the tag.
 	ID any `json:"id,omitempty"`
@@ -828,6 +1066,7 @@ type TagCreateInput struct {
 	Name string `json:"name"`
 }
 
+// Specifies fields and directions for ordering results.
 type TagOrderByInput struct {
 	// ID identifies the tag.
 	ID *SortOrder `json:"id,omitempty"`
@@ -835,11 +1074,13 @@ type TagOrderByInput struct {
 	Name *SortOrder `json:"name,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type TagRelationFilter struct {
 	Is    *TagWhereInput `json:"is,omitempty"`
 	IsNot *TagWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type TagUpdateInput struct {
 	// ID identifies the tag.
 	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
@@ -847,6 +1088,7 @@ type TagUpdateInput struct {
 	Name *StringUpdateOperationsInput `json:"name,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type TagUpdateManyInput struct {
 	// ID identifies the tag.
 	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
@@ -854,10 +1096,15 @@ type TagUpdateManyInput struct {
 	Name *StringUpdateOperationsInput `json:"name,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type TagWhereInput struct {
-	All *bool            `json:"all,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
 	And []*TagWhereInput `json:"AND,omitempty"`
-	Or  []*TagWhereInput `json:"OR,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*TagWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
 	Not []*TagWhereInput `json:"NOT,omitempty"`
 	// ID identifies the tag.
 	ID *UUIDFilter `json:"id,omitempty"`
@@ -867,43 +1114,67 @@ type TagWhereInput struct {
 	PostTags *PostTagListRelationFilter `json:"postTags,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type TagWhereUniqueInput struct {
 	ID   any     `json:"ID,omitempty"`
 	Name *string `json:"Name,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type TimeFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
-	Lt     any   `json:"lt,omitempty"`
-	Lte    any   `json:"lte,omitempty"`
-	Gt     any   `json:"gt,omitempty"`
-	Gte    any   `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt any `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte any `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt any `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte any `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type TimeUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type UUIDAnalyticsFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Checks whether the value is null.
 	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type UUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type UUIDUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type UserCreateInput struct {
 	// ID identifies the user.
 	ID any `json:"id,omitempty"`
@@ -913,6 +1184,7 @@ type UserCreateInput struct {
 	Email string `json:"email"`
 }
 
+// Specifies fields and directions for ordering results.
 type UserOrderByInput struct {
 	// ID identifies the user.
 	ID *SortOrder `json:"id,omitempty"`
@@ -924,11 +1196,13 @@ type UserOrderByInput struct {
 	CreatedAt *SortOrder `json:"createdAt,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type UserRelationFilter struct {
 	Is    *UserWhereInput `json:"is,omitempty"`
 	IsNot *UserWhereInput `json:"isNot,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type UserUpdateInput struct {
 	// ID identifies the user.
 	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
@@ -938,6 +1212,7 @@ type UserUpdateInput struct {
 	Email *StringUpdateOperationsInput `json:"email,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type UserUpdateManyInput struct {
 	// ID identifies the user.
 	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
@@ -947,10 +1222,15 @@ type UserUpdateManyInput struct {
 	Email *StringUpdateOperationsInput `json:"email,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type UserWhereInput struct {
-	All *bool             `json:"all,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
 	And []*UserWhereInput `json:"AND,omitempty"`
-	Or  []*UserWhereInput `json:"OR,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*UserWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
 	Not []*UserWhereInput `json:"NOT,omitempty"`
 	// ID identifies the user.
 	ID *UUIDFilter `json:"id,omitempty"`
@@ -966,16 +1246,19 @@ type UserWhereInput struct {
 	Comments *CommentListRelationFilter `json:"comments,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type UserWhereUniqueInput struct {
 	Handle *string `json:"Handle,omitempty"`
 	ID     any     `json:"ID,omitempty"`
 }
 
+// Requires a known record version or an absent record before the write.
 type VersionedNoteConcurrencyExpectationInput struct {
 	Version any   `json:"version,omitempty"`
 	Absent  *bool `json:"absent,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type VersionedNoteCreateInput struct {
 	// ID identifies the note.
 	ID any `json:"id,omitempty"`
@@ -983,6 +1266,7 @@ type VersionedNoteCreateInput struct {
 	Body string `json:"body"`
 }
 
+// Specifies fields and directions for ordering results.
 type VersionedNoteOrderByInput struct {
 	// ID identifies the note.
 	ID *SortOrder `json:"id,omitempty"`
@@ -992,6 +1276,7 @@ type VersionedNoteOrderByInput struct {
 	Version *SortOrder `json:"version,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type VersionedNoteUpdateInput struct {
 	// ID identifies the note.
 	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
@@ -999,10 +1284,15 @@ type VersionedNoteUpdateInput struct {
 	Body *StringUpdateOperationsInput `json:"body,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type VersionedNoteWhereInput struct {
-	All *bool                      `json:"all,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
 	And []*VersionedNoteWhereInput `json:"AND,omitempty"`
-	Or  []*VersionedNoteWhereInput `json:"OR,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*VersionedNoteWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
 	Not []*VersionedNoteWhereInput `json:"NOT,omitempty"`
 	// ID identifies the note.
 	ID *UUIDFilter `json:"id,omitempty"`
@@ -1012,24 +1302,36 @@ type VersionedNoteWhereInput struct {
 	Version *BigIntFilter `json:"version,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type VersionedNoteWhereUniqueInput struct {
 	ID any `json:"ID,omitempty"`
 }
 
+// Restricts results by comparison with an aggregate value.
 type VisibilityAnalyticsFilter struct {
+	// Matches the supplied value exactly.
 	Equals *Visibility `json:"equals,omitempty"`
-	Not    *Visibility `json:"not,omitempty"`
-	IsNull *bool       `json:"isNull,omitempty"`
+	// Excludes the supplied value.
+	Not *Visibility `json:"not,omitempty"`
+	// Checks whether the value is null.
+	IsNull *bool `json:"isNull,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type VisibilityFilter struct {
-	Equals *Visibility  `json:"equals,omitempty"`
-	Not    *Visibility  `json:"not,omitempty"`
-	In     []Visibility `json:"in,omitempty"`
-	NotIn  []Visibility `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *Visibility `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *Visibility `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []Visibility `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []Visibility `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type VisibilityUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *Visibility `json:"set,omitempty"`
 }
 
@@ -1439,10 +1741,13 @@ func (e PostTagScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Controls whether text comparisons consider letter case.
 type QueryMode string
 
 const (
-	QueryModeSensitive   QueryMode = "sensitive"
+	// Compare text with case sensitivity.
+	QueryModeSensitive QueryMode = "sensitive"
+	// Compare text without case sensitivity.
 	QueryModeInsensitive QueryMode = "insensitive"
 )
 
@@ -1494,10 +1799,13 @@ func (e QueryMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// The direction in which a field is sorted.
 type SortOrder string
 
 const (
-	SortOrderAsc  SortOrder = "asc"
+	// Sort from the lowest value to the highest.
+	SortOrderAsc SortOrder = "asc"
+	// Sort from the highest value to the lowest.
 	SortOrderDesc SortOrder = "desc"
 )
 

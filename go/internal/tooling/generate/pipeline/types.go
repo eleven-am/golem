@@ -142,3 +142,11 @@ func (analysis *Analysis) CheckDocumentation() error {
 	}
 	return nil
 }
+
+// PreviewDocumentation returns the public SDL and the source description gaps.
+func (analysis *Analysis) PreviewDocumentation() (string, []ir.Diagnostic) {
+	if analysis.graphqlSchema == nil {
+		return "", []ir.Diagnostic{}
+	}
+	return analysis.graphqlSchema.SDL, append([]ir.Diagnostic{}, analysis.documentationDiagnostics...)
+}

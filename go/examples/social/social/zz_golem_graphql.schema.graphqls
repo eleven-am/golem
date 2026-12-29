@@ -7,79 +7,79 @@ directive @oneOf on INPUT_OBJECT
 
 "A universally unique identifier." scalar UUID
 
-scalar Date
+"A calendar date without a time or time zone." scalar Date
 
-scalar Time
+"A time of day without a calendar date." scalar Time
 
 "A timestamp with a date, time and time zone." scalar DateTime
 
-scalar JSON
+"A JSON value, including objects, arrays and primitive values." scalar JSON
 
-enum SortOrder { asc desc }
+"The direction in which a field is sorted." enum SortOrder { "Sort from the lowest value to the highest." asc "Sort from the highest value to the lowest." desc }
 
-enum QueryMode { sensitive insensitive }
+"Controls whether text comparisons consider letter case." enum QueryMode { "Compare text with case sensitivity." sensitive "Compare text without case sensitivity." insensitive }
 
-input BooleanFilter { equals: Boolean not: Boolean in: [Boolean!] notIn: [Boolean!] }
+"Restricts results by comparing a field value." input BooleanFilter { "Matches the supplied value exactly." equals: Boolean "Excludes the supplied value." not: Boolean "Matches a value present in the supplied list." in: [Boolean!] "Matches a value absent from the supplied list." notIn: [Boolean!] }
 
-input BooleanAnalyticsFilter { equals: Boolean not: Boolean isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input BooleanAnalyticsFilter { "Matches the supplied value exactly." equals: Boolean "Excludes the supplied value." not: Boolean "Checks whether the value is null." isNull: Boolean }
 
-input BooleanUpdateOperationsInput @oneOf { set: Boolean }
+"Selects one operation to apply to the existing field value." input BooleanUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Boolean }
 
-input IntFilter { equals: Int not: Int in: [Int!] notIn: [Int!] lt: Int lte: Int gt: Int gte: Int }
+"Restricts results by comparing a field value." input IntFilter { "Matches the supplied value exactly." equals: Int "Excludes the supplied value." not: Int "Matches a value present in the supplied list." in: [Int!] "Matches a value absent from the supplied list." notIn: [Int!] "Matches values less than the supplied value." lt: Int "Matches values less than or equal to the supplied value." lte: Int "Matches values greater than the supplied value." gt: Int "Matches values greater than or equal to the supplied value." gte: Int }
 
-input IntUpdateOperationsInput @oneOf { set: Int increment: Int decrement: Int }
+"Selects one operation to apply to the existing field value." input IntUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Int "Adds the supplied amount to the current value." increment: Int "Subtracts the supplied amount from the current value." decrement: Int }
 
-input BigIntFilter { equals: BigInt not: BigInt in: [BigInt!] notIn: [BigInt!] lt: BigInt lte: BigInt gt: BigInt gte: BigInt }
+"Restricts results by comparing a field value." input BigIntFilter { "Matches the supplied value exactly." equals: BigInt "Excludes the supplied value." not: BigInt "Matches a value present in the supplied list." in: [BigInt!] "Matches a value absent from the supplied list." notIn: [BigInt!] "Matches values less than the supplied value." lt: BigInt "Matches values less than or equal to the supplied value." lte: BigInt "Matches values greater than the supplied value." gt: BigInt "Matches values greater than or equal to the supplied value." gte: BigInt }
 
-input BigIntAnalyticsFilter { equals: BigInt not: BigInt lt: BigInt lte: BigInt gt: BigInt gte: BigInt isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input BigIntAnalyticsFilter { "Matches the supplied value exactly." equals: BigInt "Excludes the supplied value." not: BigInt "Matches values less than the supplied value." lt: BigInt "Matches values less than or equal to the supplied value." lte: BigInt "Matches values greater than the supplied value." gt: BigInt "Matches values greater than or equal to the supplied value." gte: BigInt "Checks whether the value is null." isNull: Boolean }
 
-input BigIntUpdateOperationsInput @oneOf { set: BigInt increment: BigInt decrement: BigInt }
+"Selects one operation to apply to the existing field value." input BigIntUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: BigInt "Adds the supplied amount to the current value." increment: BigInt "Subtracts the supplied amount from the current value." decrement: BigInt }
 
-input FloatFilter { equals: Float not: Float in: [Float!] notIn: [Float!] lt: Float lte: Float gt: Float gte: Float }
+"Restricts results by comparing a field value." input FloatFilter { "Matches the supplied value exactly." equals: Float "Excludes the supplied value." not: Float "Matches a value present in the supplied list." in: [Float!] "Matches a value absent from the supplied list." notIn: [Float!] "Matches values less than the supplied value." lt: Float "Matches values less than or equal to the supplied value." lte: Float "Matches values greater than the supplied value." gt: Float "Matches values greater than or equal to the supplied value." gte: Float }
 
-input FloatAnalyticsFilter { equals: Float not: Float lt: Float lte: Float gt: Float gte: Float isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input FloatAnalyticsFilter { "Matches the supplied value exactly." equals: Float "Excludes the supplied value." not: Float "Matches values less than the supplied value." lt: Float "Matches values less than or equal to the supplied value." lte: Float "Matches values greater than the supplied value." gt: Float "Matches values greater than or equal to the supplied value." gte: Float "Checks whether the value is null." isNull: Boolean }
 
-input FloatUpdateOperationsInput @oneOf { set: Float increment: Float decrement: Float }
+"Selects one operation to apply to the existing field value." input FloatUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Float "Adds the supplied amount to the current value." increment: Float "Subtracts the supplied amount from the current value." decrement: Float }
 
-input DecimalFilter { equals: Decimal not: Decimal in: [Decimal!] notIn: [Decimal!] lt: Decimal lte: Decimal gt: Decimal gte: Decimal }
+"Restricts results by comparing a field value." input DecimalFilter { "Matches the supplied value exactly." equals: Decimal "Excludes the supplied value." not: Decimal "Matches a value present in the supplied list." in: [Decimal!] "Matches a value absent from the supplied list." notIn: [Decimal!] "Matches values less than the supplied value." lt: Decimal "Matches values less than or equal to the supplied value." lte: Decimal "Matches values greater than the supplied value." gt: Decimal "Matches values greater than or equal to the supplied value." gte: Decimal }
 
-input DecimalAnalyticsFilter { equals: Decimal not: Decimal lt: Decimal lte: Decimal gt: Decimal gte: Decimal isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input DecimalAnalyticsFilter { "Matches the supplied value exactly." equals: Decimal "Excludes the supplied value." not: Decimal "Matches values less than the supplied value." lt: Decimal "Matches values less than or equal to the supplied value." lte: Decimal "Matches values greater than the supplied value." gt: Decimal "Matches values greater than or equal to the supplied value." gte: Decimal "Checks whether the value is null." isNull: Boolean }
 
-input DecimalUpdateOperationsInput @oneOf { set: Decimal increment: Decimal decrement: Decimal }
+"Selects one operation to apply to the existing field value." input DecimalUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Decimal "Adds the supplied amount to the current value." increment: Decimal "Subtracts the supplied amount from the current value." decrement: Decimal }
 
-input StringFilter { equals: String not: String in: [String!] notIn: [String!] lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode }
+"Restricts results by comparing a field value." input StringFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches a value present in the supplied list." in: [String!] "Matches a value absent from the supplied list." notIn: [String!] "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode }
 
-input StringAnalyticsFilter { equals: String not: String lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input StringAnalyticsFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode "Checks whether the value is null." isNull: Boolean }
 
-input StringUpdateOperationsInput @oneOf { set: String }
+"Selects one operation to apply to the existing field value." input StringUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: String }
 
-input UUIDFilter { equals: UUID not: UUID in: [UUID!] notIn: [UUID!] }
+"Restricts results by comparing a field value." input UUIDFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Matches a value present in the supplied list." in: [UUID!] "Matches a value absent from the supplied list." notIn: [UUID!] }
 
-input NullableUUIDFilter { equals: UUID not: UUID in: [UUID!] notIn: [UUID!] isNull: Boolean }
+"Restricts results by comparing a field value." input NullableUUIDFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Matches a value present in the supplied list." in: [UUID!] "Matches a value absent from the supplied list." notIn: [UUID!] "Checks whether the value is null." isNull: Boolean }
 
-input UUIDAnalyticsFilter { equals: UUID not: UUID isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input UUIDAnalyticsFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Checks whether the value is null." isNull: Boolean }
 
-input UUIDUpdateOperationsInput @oneOf { set: UUID }
+"Selects one operation to apply to the existing field value." input UUIDUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: UUID }
 
-input NullableUUIDUpdateOperationsInput @oneOf { set: UUID setNull: Boolean }
+"Selects one operation to apply to the existing field value." input NullableUUIDUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: UUID "Sets the current value to null." setNull: Boolean }
 
-input DateFilter { equals: Date not: Date in: [Date!] notIn: [Date!] lt: Date lte: Date gt: Date gte: Date }
+"Restricts results by comparing a field value." input DateFilter { "Matches the supplied value exactly." equals: Date "Excludes the supplied value." not: Date "Matches a value present in the supplied list." in: [Date!] "Matches a value absent from the supplied list." notIn: [Date!] "Matches values less than the supplied value." lt: Date "Matches values less than or equal to the supplied value." lte: Date "Matches values greater than the supplied value." gt: Date "Matches values greater than or equal to the supplied value." gte: Date }
 
-input DateUpdateOperationsInput @oneOf { set: Date }
+"Selects one operation to apply to the existing field value." input DateUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Date }
 
-input TimeFilter { equals: Time not: Time in: [Time!] notIn: [Time!] lt: Time lte: Time gt: Time gte: Time }
+"Restricts results by comparing a field value." input TimeFilter { "Matches the supplied value exactly." equals: Time "Excludes the supplied value." not: Time "Matches a value present in the supplied list." in: [Time!] "Matches a value absent from the supplied list." notIn: [Time!] "Matches values less than the supplied value." lt: Time "Matches values less than or equal to the supplied value." lte: Time "Matches values greater than the supplied value." gt: Time "Matches values greater than or equal to the supplied value." gte: Time }
 
-input TimeUpdateOperationsInput @oneOf { set: Time }
+"Selects one operation to apply to the existing field value." input TimeUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Time }
 
-input DateTimeFilter { equals: DateTime not: DateTime in: [DateTime!] notIn: [DateTime!] lt: DateTime lte: DateTime gt: DateTime gte: DateTime }
+"Restricts results by comparing a field value." input DateTimeFilter { "Matches the supplied value exactly." equals: DateTime "Excludes the supplied value." not: DateTime "Matches a value present in the supplied list." in: [DateTime!] "Matches a value absent from the supplied list." notIn: [DateTime!] "Matches values less than the supplied value." lt: DateTime "Matches values less than or equal to the supplied value." lte: DateTime "Matches values greater than the supplied value." gt: DateTime "Matches values greater than or equal to the supplied value." gte: DateTime }
 
-input StringListFilter { equals: [String!] has: String hasEvery: [String!] hasSome: [String!] isEmpty: Boolean }
+"Restricts results by comparing a list or its elements." input StringListFilter { "Matches the supplied value exactly." equals: [String!] "Matches lists containing the supplied element." has: String "Matches lists containing every supplied element." hasEvery: [String!] "Matches lists containing at least one supplied element." hasSome: [String!] "Checks whether the list has no elements." isEmpty: Boolean }
 
-input StringListUpdateOperationsInput @oneOf { set: [String!] }
+"Selects one operation to apply to the existing field value." input StringListUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: [String!] }
 
-input JSONFilter { equals: JSON not: JSON lt: JSON lte: JSON gt: JSON gte: JSON stringContains: String stringStartsWith: String stringEndsWith: String arrayContains: JSON arrayStartsWith: JSON arrayEndsWith: JSON path: [String!] mode: QueryMode }
+"Restricts results by comparing a field value." input JSONFilter { "Matches the supplied value exactly." equals: JSON "Excludes the supplied value." not: JSON "Matches values less than the supplied value." lt: JSON "Matches values less than or equal to the supplied value." lte: JSON "Matches values greater than the supplied value." gt: JSON "Matches values greater than or equal to the supplied value." gte: JSON "Matches a JSON string containing the supplied substring." stringContains: String "Matches a JSON string beginning with the supplied prefix." stringStartsWith: String "Matches a JSON string ending with the supplied suffix." stringEndsWith: String "Matches a JSON array containing the supplied value." arrayContains: JSON "Matches a JSON array beginning with the supplied value." arrayStartsWith: JSON "Matches a JSON array ending with the supplied value." arrayEndsWith: JSON "Selects a nested JSON value before comparison." path: [String!] "Controls whether text comparisons consider letter case." mode: QueryMode }
 
-input JSONUpdateOperationsInput @oneOf { set: JSON }
+"Selects one operation to apply to the existing field value." input JSONUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: JSON }
 
 "Visibility classifies a post by its intended audience." enum Visibility {
   "VisibilityFollowers marks a post intended for the author’s followers." VisibilityFollowers
@@ -87,11 +87,11 @@ input JSONUpdateOperationsInput @oneOf { set: JSON }
   "VisibilityPublic marks a post intended for a general audience." VisibilityPublic
 }
 
-input VisibilityFilter { equals: Visibility not: Visibility in: [Visibility!] notIn: [Visibility!] }
+"Restricts results by comparing a field value." input VisibilityFilter { "Matches the supplied value exactly." equals: Visibility "Excludes the supplied value." not: Visibility "Matches a value present in the supplied list." in: [Visibility!] "Matches a value absent from the supplied list." notIn: [Visibility!] }
 
-input VisibilityAnalyticsFilter { equals: Visibility not: Visibility isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input VisibilityAnalyticsFilter { "Matches the supplied value exactly." equals: Visibility "Excludes the supplied value." not: Visibility "Checks whether the value is null." isNull: Boolean }
 
-input VisibilityUpdateOperationsInput @oneOf { set: Visibility }
+"Selects one operation to apply to the existing field value." input VisibilityUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: Visibility }
 
 "Comment is a reply to a post or another comment." type Comment {
   "ID identifies the comment." id: UUID
@@ -112,11 +112,11 @@ type CommentCountOutput {
   replies("Restricts the records considered by the operation." where: CommentWhereInput): Int
 }
 
-input CommentWhereInput {
-  all: Boolean
-  AND: [CommentWhereInput!]
-  OR: [CommentWhereInput!]
-  NOT: [CommentWhereInput!]
+"Restricts records using field predicates and logical combinations." input CommentWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [CommentWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [CommentWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [CommentWhereInput!]
   "ID identifies the comment." id: UUIDFilter
   "PostID identifies the post under discussion." postID: UUIDFilter
   "AuthorID identifies the author of the comment." authorID: UUIDFilter
@@ -129,7 +129,7 @@ input CommentWhereInput {
   "Replies are the direct replies to this comment." replies: CommentListRelationFilter
 }
 
-input CommentOrderByInput {
+"Specifies fields and directions for ordering results." input CommentOrderByInput {
   "ID identifies the comment." id: SortOrder
   "PostID identifies the post under discussion." postID: SortOrder
   "AuthorID identifies the author of the comment." authorID: SortOrder
@@ -147,11 +147,11 @@ enum CommentScalarField {
   "CreatedAt records when the comment was written." createdAt
 }
 
-input CommentWhereUniqueInput @oneOf {
+"Selects a single record by one unique key." input CommentWhereUniqueInput @oneOf {
   ID: UUID
 }
 
-input CommentCreateInput {
+"Supplies client-owned values for a new record." input CommentCreateInput {
   "ID identifies the comment." id: UUID
   "Body contains the text of the comment." body: String!
   "Post is the post under discussion." post: CommentPostCreateRelationInput!
@@ -159,7 +159,7 @@ input CommentCreateInput {
   "Parent is the comment this reply addresses." parent: CommentParentCreateRelationInput
 }
 
-input CommentUpdateInput {
+"Specifies field and relation changes to a record." input CommentUpdateInput {
   "ID identifies the comment." id: UUIDUpdateOperationsInput
   "Body contains the text of the comment." body: StringUpdateOperationsInput
   "Post is the post under discussion." post: CommentPostUpdateRelationInput
@@ -167,7 +167,7 @@ input CommentUpdateInput {
   "Parent is the comment this reply addresses." parent: CommentParentUpdateRelationInput
 }
 
-input CommentUpdateManyInput {
+"Specifies field changes to apply to all matching records." input CommentUpdateManyInput {
   "ID identifies the comment." id: UUIDUpdateOperationsInput
   "PostID identifies the post under discussion." postID: UUIDUpdateOperationsInput
   "AuthorID identifies the author of the comment." authorID: UUIDUpdateOperationsInput
@@ -233,11 +233,11 @@ type PostCountOutput {
   postTags("Restricts the records considered by the operation." where: PostTagWhereInput): Int
 }
 
-input PostWhereInput {
-  all: Boolean
-  AND: [PostWhereInput!]
-  OR: [PostWhereInput!]
-  NOT: [PostWhereInput!]
+"Restricts records using field predicates and logical combinations." input PostWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [PostWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [PostWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [PostWhereInput!]
   "ID identifies the post." id: UUIDFilter
   "AuthorID identifies the author." authorID: UUIDFilter
   "Title is the headline shown in the feed." title: StringFilter
@@ -261,7 +261,7 @@ input PostWhereInput {
   "PostTags links this post to its tags." postTags: PostTagListRelationFilter
 }
 
-input PostOrderByInput {
+"Specifies fields and directions for ordering results." input PostOrderByInput {
   "ID identifies the post." id: SortOrder
   "AuthorID identifies the author." authorID: SortOrder
   "Title is the headline shown in the feed." title: SortOrder
@@ -303,11 +303,11 @@ enum PostScalarField {
   "UpdatedAt records the last update." updatedAt
 }
 
-input PostWhereUniqueInput @oneOf {
+"Selects a single record by one unique key." input PostWhereUniqueInput @oneOf {
   ID: UUID
 }
 
-input PostCreateInput {
+"Supplies client-owned values for a new record." input PostCreateInput {
   "ID identifies the post." id: UUID
   "Title is the headline shown in the feed." title: String!
   "Body contains the full post text." body: String!
@@ -326,7 +326,7 @@ input PostCreateInput {
   "Comments are the comments attached to the post." comments: PostCommentsCreateRelationInput
 }
 
-input PostUpdateInput {
+"Specifies field and relation changes to a record." input PostUpdateInput {
   "ID identifies the post." id: UUIDUpdateOperationsInput
   "Title is the headline shown in the feed." title: StringUpdateOperationsInput
   "Body contains the full post text." body: StringUpdateOperationsInput
@@ -345,7 +345,7 @@ input PostUpdateInput {
   "Comments are the comments attached to the post." comments: PostCommentsUpdateRelationInput
 }
 
-input PostUpdateManyInput {
+"Specifies field changes to apply to all matching records." input PostUpdateManyInput {
   "ID identifies the post." id: UUIDUpdateOperationsInput
   "Title is the headline shown in the feed." title: StringUpdateOperationsInput
   "Body contains the full post text." body: StringUpdateOperationsInput
@@ -409,11 +409,11 @@ input PostCountAggregateHavingInput {
   views: BigIntAnalyticsFilter
 }
 
-input PostCountAggregateOrderByInput {
-  budget: SortOrder
-  id: SortOrder
-  rating: SortOrder
-  views: SortOrder
+"Specifies fields and directions for ordering results." input PostCountAggregateOrderByInput {
+  "Sets the ordering direction for this field." budget: SortOrder
+  "Sets the ordering direction for this field." id: SortOrder
+  "Sets the ordering direction for this field." rating: SortOrder
+  "Sets the ordering direction for this field." views: SortOrder
 }
 
 type PostSumAggregate {
@@ -428,10 +428,10 @@ input PostSumAggregateHavingInput {
   views: BigIntAnalyticsFilter
 }
 
-input PostSumAggregateOrderByInput {
-  budget: SortOrder
-  rating: SortOrder
-  views: SortOrder
+"Specifies fields and directions for ordering results." input PostSumAggregateOrderByInput {
+  "Sets the ordering direction for this field." budget: SortOrder
+  "Sets the ordering direction for this field." rating: SortOrder
+  "Sets the ordering direction for this field." views: SortOrder
 }
 
 type PostAvgAggregate {
@@ -446,10 +446,10 @@ input PostAvgAggregateHavingInput {
   views: FloatAnalyticsFilter
 }
 
-input PostAvgAggregateOrderByInput {
-  budget: SortOrder
-  rating: SortOrder
-  views: SortOrder
+"Specifies fields and directions for ordering results." input PostAvgAggregateOrderByInput {
+  "Sets the ordering direction for this field." budget: SortOrder
+  "Sets the ordering direction for this field." rating: SortOrder
+  "Sets the ordering direction for this field." views: SortOrder
 }
 
 type PostMinAggregate {
@@ -464,10 +464,10 @@ input PostMinAggregateHavingInput {
   views: BigIntAnalyticsFilter
 }
 
-input PostMinAggregateOrderByInput {
-  budget: SortOrder
-  rating: SortOrder
-  views: SortOrder
+"Specifies fields and directions for ordering results." input PostMinAggregateOrderByInput {
+  "Sets the ordering direction for this field." budget: SortOrder
+  "Sets the ordering direction for this field." rating: SortOrder
+  "Sets the ordering direction for this field." views: SortOrder
 }
 
 type PostMaxAggregate {
@@ -482,10 +482,10 @@ input PostMaxAggregateHavingInput {
   views: BigIntAnalyticsFilter
 }
 
-input PostMaxAggregateOrderByInput {
-  budget: SortOrder
-  rating: SortOrder
-  views: SortOrder
+"Specifies fields and directions for ordering results." input PostMaxAggregateOrderByInput {
+  "Sets the ordering direction for this field." budget: SortOrder
+  "Sets the ordering direction for this field." rating: SortOrder
+  "Sets the ordering direction for this field." views: SortOrder
 }
 
 type PostAggregate {
@@ -515,10 +515,10 @@ input PostGroupKeyHavingInput {
   visibility: VisibilityAnalyticsFilter
 }
 
-input PostGroupKeyOrderByInput {
-  authorID: SortOrder
-  published: SortOrder
-  visibility: SortOrder
+"Specifies fields and directions for ordering results." input PostGroupKeyOrderByInput {
+  "Sets the ordering direction for this field." authorID: SortOrder
+  "Sets the ordering direction for this field." published: SortOrder
+  "Sets the ordering direction for this field." visibility: SortOrder
 }
 
 type PostGroup {
@@ -544,9 +544,9 @@ input PostGroupHavingInput {
   max: PostMaxAggregateHavingInput
 }
 
-input PostGroupOrderByInput {
+"Specifies fields and directions for ordering results." input PostGroupOrderByInput {
   key: PostGroupKeyOrderByInput
-  count: SortOrder
+  "Sets the ordering direction for this field." count: SortOrder
   countFields: PostCountAggregateOrderByInput
   sum: PostSumAggregateOrderByInput
   avg: PostAvgAggregateOrderByInput
@@ -575,11 +575,11 @@ input PostRelationGroupKeyHavingInput {
   visibility: VisibilityAnalyticsFilter
 }
 
-input PostRelationGroupKeyOrderByInput {
-  authorHandle: SortOrder
-  authorID: SortOrder
-  published: SortOrder
-  visibility: SortOrder
+"Specifies fields and directions for ordering results." input PostRelationGroupKeyOrderByInput {
+  "Sets the ordering direction for this field." authorHandle: SortOrder
+  "Sets the ordering direction for this field." authorID: SortOrder
+  "Sets the ordering direction for this field." published: SortOrder
+  "Sets the ordering direction for this field." visibility: SortOrder
 }
 
 type PostRelationGroup {
@@ -605,9 +605,9 @@ input PostRelationGroupHavingInput {
   max: PostMaxAggregateHavingInput
 }
 
-input PostRelationGroupOrderByInput {
+"Specifies fields and directions for ordering results." input PostRelationGroupOrderByInput {
   key: PostRelationGroupKeyOrderByInput
-  count: SortOrder
+  "Sets the ordering direction for this field." count: SortOrder
   countFields: PostCountAggregateOrderByInput
   sum: PostSumAggregateOrderByInput
   avg: PostAvgAggregateOrderByInput
@@ -623,18 +623,18 @@ input PostRelationGroupOrderByInput {
   _version: String!
 }
 
-input PostTagWhereInput {
-  all: Boolean
-  AND: [PostTagWhereInput!]
-  OR: [PostTagWhereInput!]
-  NOT: [PostTagWhereInput!]
+"Restricts records using field predicates and logical combinations." input PostTagWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [PostTagWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [PostTagWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [PostTagWhereInput!]
   "PostID identifies the tagged post." postID: UUIDFilter
   "TagName is the name of the assigned tag." tagName: StringFilter
   "Post is the tagged post." post: PostRelationFilter
   "Tag is the label assigned to the post." tag: TagRelationFilter
 }
 
-input PostTagOrderByInput {
+"Specifies fields and directions for ordering results." input PostTagOrderByInput {
   "PostID identifies the tagged post." postID: SortOrder
   "TagName is the name of the assigned tag." tagName: SortOrder
 }
@@ -644,7 +644,7 @@ enum PostTagScalarField {
   "TagName is the name of the assigned tag." tagName
 }
 
-input PostTagWhereUniqueInput @oneOf {
+"Selects a single record by one unique key." input PostTagWhereUniqueInput @oneOf {
   PostID_TagName: PostTagPostID_TagNameCompoundUniqueInput
 }
 
@@ -653,17 +653,17 @@ input PostTagPostID_TagNameCompoundUniqueInput {
   tagName: String!
 }
 
-input PostTagCreateInput {
+"Supplies client-owned values for a new record." input PostTagCreateInput {
   "Post is the tagged post." post: PostTagPostCreateRelationInput!
   "Tag is the label assigned to the post." tag: PostTagTagCreateRelationInput!
 }
 
-input PostTagUpdateInput {
+"Specifies field and relation changes to a record." input PostTagUpdateInput {
   "Post is the tagged post." post: PostTagPostUpdateRelationInput
   "Tag is the label assigned to the post." tag: PostTagTagUpdateRelationInput
 }
 
-input PostTagUpdateManyInput {
+"Specifies field changes to apply to all matching records." input PostTagUpdateManyInput {
   "PostID identifies the tagged post." postID: UUIDUpdateOperationsInput
   "TagName is the name of the assigned tag." tagName: StringUpdateOperationsInput
 }
@@ -695,17 +695,17 @@ type TagCountOutput {
   postTags("Restricts the records considered by the operation." where: PostTagWhereInput): Int
 }
 
-input TagWhereInput {
-  all: Boolean
-  AND: [TagWhereInput!]
-  OR: [TagWhereInput!]
-  NOT: [TagWhereInput!]
+"Restricts records using field predicates and logical combinations." input TagWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [TagWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [TagWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [TagWhereInput!]
   "ID identifies the tag." id: UUIDFilter
   "Name is the unique topic label." name: StringFilter
   "PostTags links this tag to the posts that use it." postTags: PostTagListRelationFilter
 }
 
-input TagOrderByInput {
+"Specifies fields and directions for ordering results." input TagOrderByInput {
   "ID identifies the tag." id: SortOrder
   "Name is the unique topic label." name: SortOrder
 }
@@ -715,22 +715,22 @@ enum TagScalarField {
   "Name is the unique topic label." name
 }
 
-input TagWhereUniqueInput @oneOf {
+"Selects a single record by one unique key." input TagWhereUniqueInput @oneOf {
   ID: UUID
   Name: String
 }
 
-input TagCreateInput {
+"Supplies client-owned values for a new record." input TagCreateInput {
   "ID identifies the tag." id: UUID
   "Name is the unique topic label." name: String!
 }
 
-input TagUpdateInput {
+"Specifies field and relation changes to a record." input TagUpdateInput {
   "ID identifies the tag." id: UUIDUpdateOperationsInput
   "Name is the unique topic label." name: StringUpdateOperationsInput
 }
 
-input TagUpdateManyInput {
+"Specifies field changes to apply to all matching records." input TagUpdateManyInput {
   "ID identifies the tag." id: UUIDUpdateOperationsInput
   "Name is the unique topic label." name: StringUpdateOperationsInput
 }
@@ -750,11 +750,11 @@ type UserCountOutput {
   comments("Restricts the records considered by the operation." where: CommentWhereInput): Int
 }
 
-input UserWhereInput {
-  all: Boolean
-  AND: [UserWhereInput!]
-  OR: [UserWhereInput!]
-  NOT: [UserWhereInput!]
+"Restricts records using field predicates and logical combinations." input UserWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [UserWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [UserWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [UserWhereInput!]
   "ID identifies the user." id: UUIDFilter
   "Handle is the unique name shown in the feed." handle: StringFilter
   "Email is the email address associated with the account." email: StringFilter
@@ -763,7 +763,7 @@ input UserWhereInput {
   "Comments are the comments written by this user." comments: CommentListRelationFilter
 }
 
-input UserOrderByInput {
+"Specifies fields and directions for ordering results." input UserOrderByInput {
   "ID identifies the user." id: SortOrder
   "Handle is the unique name shown in the feed." handle: SortOrder
   "Email is the email address associated with the account." email: SortOrder
@@ -777,24 +777,24 @@ enum UserScalarField {
   "CreatedAt records when the account was created." createdAt
 }
 
-input UserWhereUniqueInput @oneOf {
+"Selects a single record by one unique key." input UserWhereUniqueInput @oneOf {
   Handle: String
   ID: UUID
 }
 
-input UserCreateInput {
+"Supplies client-owned values for a new record." input UserCreateInput {
   "ID identifies the user." id: UUID
   "Handle is the unique name shown in the feed." handle: String!
   "Email is the email address associated with the account." email: String!
 }
 
-input UserUpdateInput {
+"Specifies field and relation changes to a record." input UserUpdateInput {
   "ID identifies the user." id: UUIDUpdateOperationsInput
   "Handle is the unique name shown in the feed." handle: StringUpdateOperationsInput
   "Email is the email address associated with the account." email: StringUpdateOperationsInput
 }
 
-input UserUpdateManyInput {
+"Specifies field changes to apply to all matching records." input UserUpdateManyInput {
   "ID identifies the user." id: UUIDUpdateOperationsInput
   "Handle is the unique name shown in the feed." handle: StringUpdateOperationsInput
   "Email is the email address associated with the account." email: StringUpdateOperationsInput
@@ -806,17 +806,17 @@ input UserUpdateManyInput {
   "Version advances with edits and lets clients detect stale writes." version: BigInt
 }
 
-input VersionedNoteWhereInput {
-  all: Boolean
-  AND: [VersionedNoteWhereInput!]
-  OR: [VersionedNoteWhereInput!]
-  NOT: [VersionedNoteWhereInput!]
+"Restricts records using field predicates and logical combinations." input VersionedNoteWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [VersionedNoteWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [VersionedNoteWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [VersionedNoteWhereInput!]
   "ID identifies the note." id: UUIDFilter
   "Body contains the note’s text." body: StringFilter
   "Version advances with edits and lets clients detect stale writes." version: BigIntFilter
 }
 
-input VersionedNoteOrderByInput {
+"Specifies fields and directions for ordering results." input VersionedNoteOrderByInput {
   "ID identifies the note." id: SortOrder
   "Body contains the note’s text." body: SortOrder
   "Version advances with edits and lets clients detect stale writes." version: SortOrder
@@ -828,21 +828,21 @@ enum VersionedNoteScalarField {
   "Version advances with edits and lets clients detect stale writes." version
 }
 
-input VersionedNoteWhereUniqueInput @oneOf {
+"Selects a single record by one unique key." input VersionedNoteWhereUniqueInput @oneOf {
   ID: UUID
 }
 
-input VersionedNoteCreateInput {
+"Supplies client-owned values for a new record." input VersionedNoteCreateInput {
   "ID identifies the note." id: UUID
   "Body contains the note’s text." body: String!
 }
 
-input VersionedNoteUpdateInput {
+"Specifies field and relation changes to a record." input VersionedNoteUpdateInput {
   "ID identifies the note." id: UUIDUpdateOperationsInput
   "Body contains the note’s text." body: StringUpdateOperationsInput
 }
 
-input VersionedNoteConcurrencyExpectationInput {
+"Requires a known record version or an absent record before the write." input VersionedNoteConcurrencyExpectationInput {
   version: BigInt
   absent: Boolean
 }
@@ -861,52 +861,52 @@ input CommentUpdateWithoutPostInput {
   parent: CommentParentUpdateRelationInput
 }
 
-input CommentListRelationFilter {
+"Restricts results by comparing a field value." input CommentListRelationFilter {
   some: CommentWhereInput
   every: CommentWhereInput
   none: CommentWhereInput
 }
 
-input CommentRelationFilter {
+"Restricts results by comparing a field value." input CommentRelationFilter {
   is: CommentWhereInput
   isNot: CommentWhereInput
 }
 
-input PostListRelationFilter {
+"Restricts results by comparing a field value." input PostListRelationFilter {
   some: PostWhereInput
   every: PostWhereInput
   none: PostWhereInput
 }
 
-input PostRelationFilter {
+"Restricts results by comparing a field value." input PostRelationFilter {
   is: PostWhereInput
   isNot: PostWhereInput
 }
 
-input PostTagListRelationFilter {
+"Restricts results by comparing a field value." input PostTagListRelationFilter {
   some: PostTagWhereInput
   every: PostTagWhereInput
   none: PostTagWhereInput
 }
 
-input TagRelationFilter {
+"Restricts results by comparing a field value." input TagRelationFilter {
   is: TagWhereInput
   isNot: TagWhereInput
 }
 
-input UserRelationFilter {
+"Restricts results by comparing a field value." input UserRelationFilter {
   is: UserWhereInput
   isNot: UserWhereInput
 }
 
-type Query {
+"Read records and run application queries." type Query {
   "Find a Comment by a unique selector." comment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!): Comment
   "List matching Comment records visible to the caller." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]!
   "Find a Post by a unique selector." post("Restricts the records considered by the operation." where: PostWhereUniqueInput!): Post
   "List matching Post records visible to the caller." posts("Restricts the records considered by the operation." where: PostWhereInput, "Specifies the ordering of matching records." orderBy: [PostOrderByInput!], "Starts from the supplied unique record selector." cursor: PostWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Post!]!
   "Summarize matching Post records." aggregatePosts("Restricts the records considered by the operation." where: PostWhereInput): PostAggregate!
-  "Summarize groups of matching Post records by local fields." groupByPosts(by: [PostGroupField!]!, "Restricts the records considered by the operation." where: PostWhereInput, having: PostGroupHavingInput, "Specifies the ordering of matching records." orderBy: [PostGroupOrderByInput!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int): [PostGroup!]!
-  "Summarize groups of matching Post records using relation fields." relationGroupByPosts(by: [PostRelationGroupField!]!, "Restricts the records considered by the operation." where: PostWhereInput, having: PostRelationGroupHavingInput, "Specifies the ordering of matching records." orderBy: [PostRelationGroupOrderByInput!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int): [PostRelationGroup!]!
+  "Summarize groups of matching Post records by local fields." groupByPosts("Selects the fields used to form groups." by: [PostGroupField!]!, "Restricts the records considered by the operation." where: PostWhereInput, "Restricts the groups returned by the operation." having: PostGroupHavingInput, "Specifies the ordering of matching records." orderBy: [PostGroupOrderByInput!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int): [PostGroup!]!
+  "Summarize groups of matching Post records using relation fields." relationGroupByPosts("Selects the fields used to form groups." by: [PostRelationGroupField!]!, "Restricts the records considered by the operation." where: PostWhereInput, "Restricts the groups returned by the operation." having: PostRelationGroupHavingInput, "Specifies the ordering of matching records." orderBy: [PostRelationGroupOrderByInput!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int): [PostRelationGroup!]!
   "Find a PostTag by a unique selector." postTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!): PostTag
   "List matching PostTag records visible to the caller." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Starts from the supplied unique record selector." cursor: PostTagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostTagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [PostTag!]!
   "Find a Tag by a unique selector." tag("Restricts the records considered by the operation." where: TagWhereUniqueInput!): Tag
@@ -918,46 +918,46 @@ type Query {
   "SearchPosts returns matching visible posts, newest first." searchPosts("Take limits the number of matches returned." take: Int!, "Where restricts the posts eligible to appear in the results." where: PostWhereInput!): [Post!]!
 }
 
-type Mutation {
-  "Create a Comment record." createComment(data: CommentCreateInput!): Comment!
-  "Update a Comment record selected by a unique key." updateComment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!, data: CommentUpdateInput!): Comment!
-  "Update a selected Comment record or create it if it is absent." upsertComment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!, create: CommentCreateInput!, update: CommentUpdateInput!): Comment!
+"Write records and run application mutations." type Mutation {
+  "Create a Comment record." createComment("Supplies the values to write." data: CommentCreateInput!): Comment!
+  "Update a Comment record selected by a unique key." updateComment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!, "Supplies the values to write." data: CommentUpdateInput!): Comment!
+  "Update a selected Comment record or create it if it is absent." upsertComment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: CommentCreateInput!, "Supplies changes when a matching record exists." update: CommentUpdateInput!): Comment!
   "Delete a Comment record selected by a unique key." deleteComment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!): Comment!
-  "Update matching Comment records." updateManyComments("Restricts the records considered by the operation." where: CommentWhereInput!, data: CommentUpdateManyInput!): BatchPayload!
+  "Update matching Comment records." updateManyComments("Restricts the records considered by the operation." where: CommentWhereInput!, "Supplies the values to write." data: CommentUpdateManyInput!): BatchPayload!
   "Delete matching Comment records." deleteManyComments("Restricts the records considered by the operation." where: CommentWhereInput!): BatchPayload!
-  "Create a Post record." createPost(data: PostCreateInput!): Post!
-  "Update a Post record selected by a unique key." updatePost("Restricts the records considered by the operation." where: PostWhereUniqueInput!, data: PostUpdateInput!): Post!
-  "Update a selected Post record or create it if it is absent." upsertPost("Restricts the records considered by the operation." where: PostWhereUniqueInput!, create: PostCreateInput!, update: PostUpdateInput!): Post!
+  "Create a Post record." createPost("Supplies the values to write." data: PostCreateInput!): Post!
+  "Update a Post record selected by a unique key." updatePost("Restricts the records considered by the operation." where: PostWhereUniqueInput!, "Supplies the values to write." data: PostUpdateInput!): Post!
+  "Update a selected Post record or create it if it is absent." upsertPost("Restricts the records considered by the operation." where: PostWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: PostCreateInput!, "Supplies changes when a matching record exists." update: PostUpdateInput!): Post!
   "Delete a Post record selected by a unique key." deletePost("Restricts the records considered by the operation." where: PostWhereUniqueInput!): Post!
-  "Update matching Post records." updateManyPosts("Restricts the records considered by the operation." where: PostWhereInput!, data: PostUpdateManyInput!): BatchPayload!
+  "Update matching Post records." updateManyPosts("Restricts the records considered by the operation." where: PostWhereInput!, "Supplies the values to write." data: PostUpdateManyInput!): BatchPayload!
   "Delete matching Post records." deleteManyPosts("Restricts the records considered by the operation." where: PostWhereInput!): BatchPayload!
-  "Create a PostTag record." createPostTag(data: PostTagCreateInput!): PostTag!
-  "Update a PostTag record selected by a unique key." updatePostTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!, data: PostTagUpdateInput!): PostTag!
-  "Update a selected PostTag record or create it if it is absent." upsertPostTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!, create: PostTagCreateInput!, update: PostTagUpdateInput!): PostTag!
+  "Create a PostTag record." createPostTag("Supplies the values to write." data: PostTagCreateInput!): PostTag!
+  "Update a PostTag record selected by a unique key." updatePostTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!, "Supplies the values to write." data: PostTagUpdateInput!): PostTag!
+  "Update a selected PostTag record or create it if it is absent." upsertPostTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: PostTagCreateInput!, "Supplies changes when a matching record exists." update: PostTagUpdateInput!): PostTag!
   "Delete a PostTag record selected by a unique key." deletePostTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!): PostTag!
-  "Update matching PostTag records." updateManyPostTags("Restricts the records considered by the operation." where: PostTagWhereInput!, data: PostTagUpdateManyInput!): BatchPayload!
+  "Update matching PostTag records." updateManyPostTags("Restricts the records considered by the operation." where: PostTagWhereInput!, "Supplies the values to write." data: PostTagUpdateManyInput!): BatchPayload!
   "Delete matching PostTag records." deleteManyPostTags("Restricts the records considered by the operation." where: PostTagWhereInput!): BatchPayload!
-  "Create a Tag record." createTag(data: TagCreateInput!): Tag!
-  "Update a Tag record selected by a unique key." updateTag("Restricts the records considered by the operation." where: TagWhereUniqueInput!, data: TagUpdateInput!): Tag!
-  "Update a selected Tag record or create it if it is absent." upsertTag("Restricts the records considered by the operation." where: TagWhereUniqueInput!, create: TagCreateInput!, update: TagUpdateInput!): Tag!
+  "Create a Tag record." createTag("Supplies the values to write." data: TagCreateInput!): Tag!
+  "Update a Tag record selected by a unique key." updateTag("Restricts the records considered by the operation." where: TagWhereUniqueInput!, "Supplies the values to write." data: TagUpdateInput!): Tag!
+  "Update a selected Tag record or create it if it is absent." upsertTag("Restricts the records considered by the operation." where: TagWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: TagCreateInput!, "Supplies changes when a matching record exists." update: TagUpdateInput!): Tag!
   "Delete a Tag record selected by a unique key." deleteTag("Restricts the records considered by the operation." where: TagWhereUniqueInput!): Tag!
-  "Update matching Tag records." updateManyTags("Restricts the records considered by the operation." where: TagWhereInput!, data: TagUpdateManyInput!): BatchPayload!
+  "Update matching Tag records." updateManyTags("Restricts the records considered by the operation." where: TagWhereInput!, "Supplies the values to write." data: TagUpdateManyInput!): BatchPayload!
   "Delete matching Tag records." deleteManyTags("Restricts the records considered by the operation." where: TagWhereInput!): BatchPayload!
-  "Create a User record." createUser(data: UserCreateInput!): User!
-  "Update a User record selected by a unique key." updateUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, data: UserUpdateInput!): User!
-  "Update a selected User record or create it if it is absent." upsertUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, create: UserCreateInput!, update: UserUpdateInput!): User!
+  "Create a User record." createUser("Supplies the values to write." data: UserCreateInput!): User!
+  "Update a User record selected by a unique key." updateUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, "Supplies the values to write." data: UserUpdateInput!): User!
+  "Update a selected User record or create it if it is absent." upsertUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: UserCreateInput!, "Supplies changes when a matching record exists." update: UserUpdateInput!): User!
   "Delete a User record selected by a unique key." deleteUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User!
-  "Update matching User records." updateManyUsers("Restricts the records considered by the operation." where: UserWhereInput!, data: UserUpdateManyInput!): BatchPayload!
+  "Update matching User records." updateManyUsers("Restricts the records considered by the operation." where: UserWhereInput!, "Supplies the values to write." data: UserUpdateManyInput!): BatchPayload!
   "Delete matching User records." deleteManyUsers("Restricts the records considered by the operation." where: UserWhereInput!): BatchPayload!
-  "Create a VersionedNote record." createVersionedNote(data: VersionedNoteCreateInput!): VersionedNote!
-  "Update a VersionedNote record selected by a unique key." updateVersionedNote("Restricts the records considered by the operation." where: VersionedNoteWhereUniqueInput!, "Requires the record to have this version before updating it." expectedVersion: BigInt!, data: VersionedNoteUpdateInput!): VersionedNote!
-  "Update a selected VersionedNote record or create it if it is absent." upsertVersionedNote("Restricts the records considered by the operation." where: VersionedNoteWhereUniqueInput!, expectation: VersionedNoteConcurrencyExpectationInput!, create: VersionedNoteCreateInput!, update: VersionedNoteUpdateInput!): VersionedNote!
+  "Create a VersionedNote record." createVersionedNote("Supplies the values to write." data: VersionedNoteCreateInput!): VersionedNote!
+  "Update a VersionedNote record selected by a unique key." updateVersionedNote("Restricts the records considered by the operation." where: VersionedNoteWhereUniqueInput!, "Requires the record to have this version before updating it." expectedVersion: BigInt!, "Supplies the values to write." data: VersionedNoteUpdateInput!): VersionedNote!
+  "Update a selected VersionedNote record or create it if it is absent." upsertVersionedNote("Restricts the records considered by the operation." where: VersionedNoteWhereUniqueInput!, "Specifies the required record state before an upsert." expectation: VersionedNoteConcurrencyExpectationInput!, "Supplies values for a new record when no matching record exists." create: VersionedNoteCreateInput!, "Supplies changes when a matching record exists." update: VersionedNoteUpdateInput!): VersionedNote!
   "Delete a VersionedNote record selected by a unique key." deleteVersionedNote("Restricts the records considered by the operation." where: VersionedNoteWhereUniqueInput!, "Requires the record to have this version before updating it." expectedVersion: BigInt!): VersionedNote!
   "PublishPost marks a post as published and returns the number of updated rows." publishPost("Fail forces rollback for the example’s transaction test." fail: Boolean!, "PostID identifies the post to publish." postID: UUID!): BigInt!
 }
 
 "The number of records affected by a batch mutation." type BatchPayload {
-  count: Int!
+  "The number of records affected by the completed mutation." count: Int!
 }
 
 enum GolemEventType {
@@ -1005,7 +1005,7 @@ type PostTagEvent {
   entity: PostTag
 }
 
-type Subscription {
+"Listen for events and application invalidations." type Subscription {
   "Watch changes to matching Comment records." commentEvents("Restricts the records considered by the operation." where: CommentWhereInput): CommentEvent!
   "Watch changes to matching Post records." postEvents("Restricts the records considered by the operation." where: PostWhereInput): PostEvent!
   "Watch changes to matching PostTag records." postTagEvents("Restricts the records considered by the operation." where: PostTagWhereInput): PostTagEvent!

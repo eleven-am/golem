@@ -62,12 +62,12 @@ func Describe(document Document, descriptions []ir.Description) (Document, []ir.
 		for offset > 0 && sdl[offset-1] != '\n' {
 			offset--
 		}
-		add(descriptionPath{typ: def.Name}, offset, generatedTypeDescriptions[def.Name])
+		add(descriptionPath{typ: def.Name}, offset, generatedTypeDescription(def))
 		for _, member := range def.EnumValues {
-			add(descriptionPath{typ: def.Name, field: member.Name}, member.Position.Start, "")
+			add(descriptionPath{typ: def.Name, field: member.Name}, member.Position.Start, generatedMemberDescriptions[def.Name][member.Name])
 		}
 		for _, field := range def.Fields {
-			add(descriptionPath{typ: def.Name, field: field.Name}, field.Position.Start, "")
+			add(descriptionPath{typ: def.Name, field: field.Name}, field.Position.Start, generatedFieldDescription(def, field))
 			for _, arg := range field.Arguments {
 				add(descriptionPath{def.Name, field.Name, arg.Name}, arg.Position.Start, generatedArgumentDescriptions[arg.Name])
 			}
@@ -107,12 +107,120 @@ func meaningfulDescription(doc ir.Description) bool {
 	return true
 }
 
+func generatedTypeDescription(definition *ast.Definition) string {
+	if description := generatedTypeDescriptions[definition.Name]; description != "" {
+		return description
+	}
+	if definition.Kind == ast.InputObject {
+		for _, entry := range generatedInputDescriptions {
+			if strings.HasSuffix(definition.Name, entry.suffix) {
+				return entry.description
+			}
+		}
+	}
+	return ""
+}
+
+func generatedFieldDescription(definition *ast.Definition, field *ast.FieldDefinition) string {
+	switch {
+	case definition.Name == "BatchPayload" && field.Name == "count":
+		return "The number of records affected by the completed mutation."
+	case definition.Kind != ast.InputObject:
+		return ""
+	case strings.HasSuffix(definition.Name, "Filter"):
+		return generatedFilterDescriptions[field.Name]
+	case strings.HasSuffix(definition.Name, "WhereInput"):
+		return generatedPredicateDescriptions[field.Name]
+	case strings.HasSuffix(definition.Name, "OrderByInput") && field.Type.Name() == "SortOrder":
+		return "Sets the ordering direction for this field."
+	case strings.HasSuffix(definition.Name, "UpdateOperationsInput"):
+		return generatedUpdateDescriptions[field.Name]
+	default:
+		return ""
+	}
+}
+
 var generatedTypeDescriptions = map[string]string{
 	"UUID":         "A universally unique identifier.",
 	"Decimal":      "An exact decimal value represented as a string.",
 	"BigInt":       "A signed integer represented as a string in results.",
+	"Date":         "A calendar date without a time or time zone.",
+	"Time":         "A time of day without a calendar date.",
 	"DateTime":     "A timestamp with a date, time and time zone.",
+	"Bytes":        "Binary data encoded as a base64 string.",
+	"JSON":         "A JSON value, including objects, arrays and primitive values.",
+	"SortOrder":    "The direction in which a field is sorted.",
+	"QueryMode":    "Controls whether text comparisons consider letter case.",
 	"BatchPayload": "The number of records affected by a batch mutation.",
+	"Query":        "Read records and run application queries.",
+	"Mutation":     "Write records and run application mutations.",
+	"Subscription": "Listen for events and application invalidations.",
+}
+
+var generatedInputDescriptions = []struct{ suffix, description string }{
+	{"AnalyticsFilter", "Restricts results by comparison with an aggregate value."},
+	{"ListFilter", "Restricts results by comparing a list or its elements."},
+	{"Filter", "Restricts results by comparing a field value."},
+	{"WhereUniqueInput", "Selects a single record by one unique key."},
+	{"WhereInput", "Restricts records using field predicates and logical combinations."},
+	{"OrderByInput", "Specifies fields and directions for ordering results."},
+	{"CreateInput", "Supplies client-owned values for a new record."},
+	{"UpdateOperationsInput", "Selects one operation to apply to the existing field value."},
+	{"UpdateManyInput", "Specifies field changes to apply to all matching records."},
+	{"UpdateInput", "Specifies field and relation changes to a record."},
+	{"ConcurrencyExpectationInput", "Requires a known record version or an absent record before the write."},
+}
+
+var generatedMemberDescriptions = map[string]map[string]string{
+	"SortOrder": {
+		"asc":  "Sort from the lowest value to the highest.",
+		"desc": "Sort from the highest value to the lowest.",
+	},
+	"QueryMode": {
+		"sensitive":   "Compare text with case sensitivity.",
+		"insensitive": "Compare text without case sensitivity.",
+	},
+}
+
+var generatedPredicateDescriptions = map[string]string{
+	"all": "Matches all records visible to the caller.",
+	"AND": "Matches records that satisfy every listed predicate.",
+	"OR":  "Matches records that satisfy at least one listed predicate.",
+	"NOT": "Excludes records that satisfy any listed predicate.",
+}
+
+var generatedFilterDescriptions = map[string]string{
+	"equals":           "Matches the supplied value exactly.",
+	"not":              "Excludes the supplied value.",
+	"in":               "Matches a value present in the supplied list.",
+	"notIn":            "Matches a value absent from the supplied list.",
+	"lt":               "Matches values less than the supplied value.",
+	"lte":              "Matches values less than or equal to the supplied value.",
+	"gt":               "Matches values greater than the supplied value.",
+	"gte":              "Matches values greater than or equal to the supplied value.",
+	"isNull":           "Checks whether the value is null.",
+	"contains":         "Matches text containing the supplied substring.",
+	"startsWith":       "Matches text beginning with the supplied prefix.",
+	"endsWith":         "Matches text ending with the supplied suffix.",
+	"mode":             "Controls whether text comparisons consider letter case.",
+	"has":              "Matches lists containing the supplied element.",
+	"hasEvery":         "Matches lists containing every supplied element.",
+	"hasSome":          "Matches lists containing at least one supplied element.",
+	"isEmpty":          "Checks whether the list has no elements.",
+	"stringContains":   "Matches a JSON string containing the supplied substring.",
+	"stringStartsWith": "Matches a JSON string beginning with the supplied prefix.",
+	"stringEndsWith":   "Matches a JSON string ending with the supplied suffix.",
+	"arrayContains":    "Matches a JSON array containing the supplied value.",
+	"arrayStartsWith":  "Matches a JSON array beginning with the supplied value.",
+	"arrayEndsWith":    "Matches a JSON array ending with the supplied value.",
+	"path":             "Selects a nested JSON value before comparison.",
+}
+
+var generatedUpdateDescriptions = map[string]string{
+	"set":       "Replaces the current value with the supplied value.",
+	"setNull":   "Sets the current value to null.",
+	"increment": "Adds the supplied amount to the current value.",
+	"decrement": "Subtracts the supplied amount from the current value.",
 }
 
 var generatedArgumentDescriptions = map[string]string{
@@ -124,4 +232,10 @@ var generatedArgumentDescriptions = map[string]string{
 	"cursor":          "Starts from the supplied unique record selector.",
 	"distinct":        "Returns at most one row for each combination of these fields.",
 	"expectedVersion": "Requires the record to have this version before updating it.",
+	"data":            "Supplies the values to write.",
+	"create":          "Supplies values for a new record when no matching record exists.",
+	"update":          "Supplies changes when a matching record exists.",
+	"expectation":     "Specifies the required record state before an upsert.",
+	"by":              "Selects the fields used to form groups.",
+	"having":          "Restricts the groups returned by the operation.",
 }
