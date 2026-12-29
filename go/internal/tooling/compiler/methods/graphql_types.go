@@ -84,6 +84,7 @@ func (in *interpreter) collectGraphQLTypes(declaration *ast.FuncDecl, parameter 
 	for _, registration := range registrations {
 		structure := registration.named.Underlying().(*types.Struct)
 		definition := registration.definition
+		in.describe(registration.named.Obj(), ir.Description{Type: definition.Name}, registration.call)
 		use := graphQLCustomResult
 		if definition.Kind == ir.GraphQLTypeInputObject {
 			use = graphQLCustomArgument
@@ -118,6 +119,7 @@ func (in *interpreter) collectGraphQLTypes(declaration *ast.FuncDecl, parameter 
 			}
 			value = value.WithListMaxima(bounds)
 			_, presence := graphQLInputValueElement(field.Type(), in.config.GolemImportPath)
+			in.describe(field, ir.Description{Type: definition.Name, Field: name}, registration.call)
 			definition.Fields = append(definition.Fields, ir.GraphQLObjectFieldIR{Name: name, GoName: field.Name(), Type: value, PresenceAware: presence})
 		}
 		unused := make([]string, 0, len(maxima))

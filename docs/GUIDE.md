@@ -108,11 +108,15 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 
+	// ID identifies the note.
 	ID        golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// Title is the heading shown in the notebook.
 	Title     string     `db:"title" golem:"type=varchar(200)"`
+	// CreatedAt records when the note was created.
 	CreatedAt time.Time  `db:"created_at" golem:"default=now;readonly"`
 }
 
@@ -8166,6 +8170,20 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+### Preparing for mandatory schema descriptions
+
+The v0.14 release requires meaningful Go doc comments on application-owned
+declarations that appear in the generated GraphQL schema. Public descriptions
+are visible through introspection. Review comments for internal information
+before upgrading.
+
+Run `golem check --docs --schema ./notes` to report missing descriptions
+without comparing generated files. Fix every reported source location before
+running `generate` or a regular `check`. Document models, exposed fields and
+relationships, enum types and values, computed fields, custom operations,
+their arguments and registered input and output types. Compiler-owned
+declarations do not require application comments.
 
 ### go/v0.13.1
 

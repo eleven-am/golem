@@ -31,6 +31,8 @@ type vocabulary struct {
 }
 
 type interpreter struct {
+	documentation   map[types.Object]documentedSource
+	descriptions    []ir.Description
 	config          Config
 	pkg             *packages.Package
 	model           ir.ModelDeclIR
@@ -107,8 +109,11 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		}
 		return result.ExtensionReceivers[i].Name < result.ExtensionReceivers[j].Name
 	})
+	var documentation map[types.Object]documentedSource
 	if !typeErrored {
-		custom, definitions, customDiagnostics := interpretGraphQLSchema(config, loaded)
+		documentation = indexDocumentation(loaded)
+		custom, definitions, descriptions, customDiagnostics := interpretGraphQLSchema(config, loaded, documentation)
+		result.Descriptions = append(result.Descriptions, descriptions...)
 		result.GraphQLCustom = append(result.GraphQLCustom, custom...)
 		result.GraphQLTypes = definitions
 		result.Diagnostics = append(result.Diagnostics, customDiagnostics...)
@@ -134,7 +139,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		handles, handleDiagnostics := buildHandles(pkg, loaded.overlay.Manifest, model.Go.PackagePath)
 		result.Diagnostics = append(result.Diagnostics, handleDiagnostics...)
 		entry := &interpreter{
-			config: config, pkg: pkg, model: model, objectTypes: objectTypes, scopeIndex: scopes,
+			config: config, pkg: pkg, model: model, objectTypes: objectTypes, scopeIndex: scopes, documentation: documentation,
 			engine: schemaexpr.New(model, config.Registry), vocab: vocab, handles: handles,
 			advanced: keyindex.AdvancedModelDeclarations{ModelID: model.ID}, semanticIndexes: map[string]bool{}, fullTextIndexes: map[string]bool{},
 		}
@@ -156,6 +161,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 			result.AnalyticsModels = append(result.AnalyticsModels, *entry.analytics)
 		}
 		result.GraphQLComputed = append(result.GraphQLComputed, entry.computed...)
+		result.Descriptions = append(result.Descriptions, entry.descriptions...)
 		result.Extensions = append(result.Extensions, entry.extensions...)
 		result.ScopeTemplates = append(result.ScopeTemplates, entry.scopeTemplates...)
 		result.FactTemplates = append(result.FactTemplates, entry.factTemplates...)

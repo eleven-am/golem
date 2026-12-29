@@ -39,6 +39,7 @@ const usage = `usage:
   golem inspect  [--schema <pattern>] [--root <name>] [--manifest <path>]
   golem generate --app-out <directory> [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]
   golem check    --app-out <directory> [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]
+  golem check    --docs [--schema <pattern>] [--root <name>] [--manifest <path>] [--migrations <path>]
   golem check-documents --profile <path> --requests <path> [--json]
   golem migration new --name <slug> [--schema <pattern>] [--root <name>] [--migrations <path>] [--approve <operation-id> ...]
   golem migration plan [--schema <pattern>] [--root <name>] [--migrations <path>] [--migration <id>] [--provider <sqlite|postgresql>] [--json]
@@ -214,12 +215,16 @@ func inspectPolicyProviders(providers policyir.ProviderSet) []string {
 func runGeneration(ctx context.Context, directory string, args []string, stdout, stderr io.Writer, command string, mode publication.Mode) int {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	docsOnly := new(bool)
+	if mode == publication.ModeCheck {
+		docsOnly = flags.Bool("docs", false, "validate schema descriptions without comparing generated files")
+	}
 	schemaPattern := flags.String("schema", ".", "Go package pattern containing the schema root")
 	root := flags.String("root", "DefineSchema", "schema root function name")
 	appOut := flags.String("app-out", "", "generated application package directory")
 	manifestPath := flags.String("manifest", manifest.DefaultPath, "module-relative generated manifest path")
 	migrations := flags.String("migrations", workflow.DefaultRoot, "module-relative migration history root")
-	if err := flags.Parse(args); err != nil || *schemaPattern == "" || *appOut == "" || flags.NArg() != 0 {
+	if err := flags.Parse(args); err != nil || *schemaPattern == "" || (*appOut == "" && !*docsOnly) || flags.NArg() != 0 {
 		writeError(stderr, errors.New(usage))
 		return 2
 	}
@@ -245,10 +250,13 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 		return 1
 	}
 	defer settled.Release()
-	app, err := resolveApplicationPackage(directory, module, *appOut)
-	if err != nil {
-		writeError(stderr, err)
-		return 1
+	var app modelcodegen.PackageSpec
+	if *appOut != "" {
+		app, err = resolveApplicationPackage(directory, module, *appOut)
+		if err != nil {
+			writeError(stderr, err)
+			return 1
+		}
 	}
 	previous, err := readPreviousManifest(module.directory, *manifestPath)
 	if err != nil {
@@ -266,6 +274,13 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 	analysis, err := pipeline.Analyze(ctx, request)
 	if err != nil {
 		return writeBuildFailure(stdout, stderr, module.directory, err)
+	}
+	if err := analysis.CheckDocumentation(); err != nil {
+		return writeBuildFailure(stdout, stderr, module.directory, err)
+	}
+	if *docsOnly {
+		fmt.Fprintln(stdout, "Schema descriptions are complete.")
+		return 0
 	}
 	reviewed, historyErr := generationHistory(ctx, module.directory, migrationRoot, analysis)
 	if historyErr != nil {

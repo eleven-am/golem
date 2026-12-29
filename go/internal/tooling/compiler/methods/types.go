@@ -54,6 +54,7 @@ type RelationOptionDeclaration struct {
 }
 
 type Result struct {
+	Descriptions          []ir.Description
 	ExtensionReceivers    []ir.GoNamedTypeIR
 	Advanced              []keyindex.AdvancedModelDeclarations
 	RelationOptions       []RelationOptionDeclaration

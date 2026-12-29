@@ -4,15 +4,16 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/load"
 )
 
 type enumConstant struct {
-	goName string
-	wire   string
-	span   ir.SourceSpan
+	description string
+	wire        string
+	span        ir.SourceSpan
 }
 
 type enumMethodValue struct {
@@ -41,7 +42,7 @@ func (c *compiler) extractEnums(pkg *load.Package) {
 				c.error(pkg, "P1_ENUM_RECEIVER", "GolemEnum receiver must be a named type", method.Recv.List[0])
 				continue
 			}
-			typeSpec := findTypeSpec(pkg, enumName)
+			typeSpec, typeDoc := findTypeSpec(pkg, enumName)
 			if typeSpec == nil || typeSpec.Assign.IsValid() || typeSpec.TypeParams != nil || !isIdent(typeSpec.Type, "string") {
 				c.error(pkg, "P1_ENUM_TYPE", fmt.Sprintf("enum %s must be a non-generic named string type", enumName), method)
 				continue
@@ -60,6 +61,7 @@ func (c *compiler) extractEnums(pkg *load.Package) {
 				Method: ir.RawMethodRef{ReceiverPackage: pkg.ImportPath, ReceiverGoName: enumName, Name: "GolemEnum", Span: sourceSpan(pkg, method.Pos(), method.End())},
 				Span:   sourceSpan(pkg, typeSpec.Pos(), typeSpec.End()),
 			}
+			c.enumDocumentation = append(c.enumDocumentation, EnumDocumentation{PackagePath: pkg.ImportPath, Enum: enumName, Description: strings.TrimSpace(typeDoc.Text()), Span: raw.Span})
 			seen := map[string]bool{}
 			for _, declared := range valueNames {
 				valueName := declared.goName
@@ -73,6 +75,7 @@ func (c *compiler) extractEnums(pkg *load.Package) {
 					continue
 				}
 				seen[valueName] = true
+				c.enumDocumentation = append(c.enumDocumentation, EnumDocumentation{PackagePath: pkg.ImportPath, Enum: enumName, Member: valueName, Description: constant.description, Span: constant.span})
 				raw.Values = append(raw.Values, ir.RawEnumValue{GoName: valueName, WireValue: constant.wire, GraphQLName: declared.graphqlName, Ordinal: uint32(len(raw.Values)), Span: constant.span})
 			}
 			c.enums = append(c.enums, raw)
@@ -102,7 +105,7 @@ func enumConstants(pkg *load.Package) map[string]enumConstant {
 					continue
 				}
 				name := spec.Names[0].Name
-				result[typeName.Name+"\x00"+name] = enumConstant{goName: name, wire: wire, span: sourceSpan(pkg, spec.Pos(), spec.End())}
+				result[typeName.Name+"\x00"+name] = enumConstant{description: strings.TrimSpace(declarationDoc(spec.Doc, general.Doc, !general.Lparen.IsValid()).Text()), wire: wire, span: sourceSpan(pkg, spec.Pos(), spec.End())}
 			}
 		}
 	}
@@ -153,7 +156,7 @@ func isPackageSelector(expression ast.Expr, packageName, selectorName string) bo
 	return ok && selector.Sel.Name == selectorName && isIdent(selector.X, packageName)
 }
 
-func findTypeSpec(pkg *load.Package, name string) *ast.TypeSpec {
+func findTypeSpec(pkg *load.Package, name string) (*ast.TypeSpec, *ast.CommentGroup) {
 	for _, file := range pkg.Files {
 		for _, declaration := range file.AST.Decls {
 			general, ok := declaration.(*ast.GenDecl)
@@ -163,10 +166,10 @@ func findTypeSpec(pkg *load.Package, name string) *ast.TypeSpec {
 			for _, spec := range general.Specs {
 				typeSpec, ok := spec.(*ast.TypeSpec)
 				if ok && typeSpec.Name.Name == name {
-					return typeSpec
+					return typeSpec, declarationDoc(typeSpec.Doc, general.Doc, !general.Lparen.IsValid())
 				}
 			}
 		}
 	}
-	return nil
+	return nil, nil
 }

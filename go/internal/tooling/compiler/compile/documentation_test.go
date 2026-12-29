@@ -38,3 +38,26 @@ func TestModelDocumentationPreservesSchemaFingerprints(t *testing.T) {
 	}
 	t.Fatalf("Note description is missing: %#v", after.ModelDocumentation)
 }
+
+func TestGraphQLDescriptionsMapEnumsAndResolverComments(t *testing.T) {
+	compiled := Compile(context.Background(), Config{Dir: "testdata/graphql_extensions", Pattern: "."})
+	if compiled.Compilation == nil {
+		t.Fatalf("compile: %#v", compiled.Diagnostics)
+	}
+	found := map[[3]string]string{}
+	for _, doc := range GraphQLDescriptions(compiled, *compiled.Compilation) {
+		found[[3]string{doc.Type, doc.Field, doc.Argument}] = doc.Text
+	}
+	for path, want := range map[[3]string]string{
+		{"UserStatus", "", ""}:                 "UserStatus indicates whether an account is active.",
+		{"UserStatus", "UserStatusActive", ""}: "UserStatusActive allows ordinary account access.",
+		{"Query", "searchUsers", ""}:           "SearchUsers returns users matching the supplied filter.",
+		{"Query", "searchUsers", "where"}:      "Where restricts the users included in the search.",
+		{"Mutation", "importUsers", ""}:        "ImportUsers creates a user from imported data.",
+		{"User", "greeting", "prefix"}:         "Prefix sets the opening text of the greeting.",
+	} {
+		if got := found[path]; got != want {
+			t.Errorf("description %q = %q, want %q", path, got, want)
+		}
+	}
+}

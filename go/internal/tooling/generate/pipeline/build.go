@@ -37,16 +37,17 @@ import (
 
 // Analysis holds the outcome of every Build stage before artifact emission.
 type Analysis struct {
-	request             Request
-	compiled            compile.Result
-	compilation         ir.CompilationIR
-	entries             []bindings.Entry
-	providers           []ProviderResult
-	modelFingerprint    ir.Fingerprint
-	contractFingerprint ir.Fingerprint
-	generatorVersion    string
-	templateABI         string
-	graphqlSchema       *graphqlschema.Document
+	documentationDiagnostics []ir.Diagnostic
+	request                  Request
+	compiled                 compile.Result
+	compilation              ir.CompilationIR
+	entries                  []bindings.Entry
+	providers                []ProviderResult
+	modelFingerprint         ir.Fingerprint
+	contractFingerprint      ir.Fingerprint
+	generatorVersion         string
+	templateABI              string
+	graphqlSchema            *graphqlschema.Document
 }
 
 func build(ctx context.Context, request Request) (Result, error) {
@@ -127,10 +128,15 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 		templateABI = manifest.TemplateABIVersion
 	}
 	var graphqlSchema *graphqlschema.Document
+	var documentationDiagnostics []ir.Diagnostic
 	if compiled.GraphQL {
 		document, err := graphqlschema.Build(compilation)
 		if err != nil {
 			return nil, fmt.Errorf("emit GraphQL schema: %w", err)
+		}
+		document, documentationDiagnostics, err = graphqlschema.Describe(document, compile.GraphQLDescriptions(compiled, compilation))
+		if err != nil {
+			return nil, fmt.Errorf("render GraphQL descriptions: %w", err)
 		}
 		graphqlSchema = &document
 		if request.GraphQLExecutables == nil {
@@ -139,7 +145,7 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 	}
 	request.ReviewedMigrations = nil
 	return &Analysis{
-		request: request, compiled: compiled, compilation: compilation,
+		request: request, compiled: compiled, compilation: compilation, documentationDiagnostics: documentationDiagnostics,
 		entries: append([]bindings.Entry(nil), discovered.Entries...), providers: providers,
 		modelFingerprint: modelFingerprint, contractFingerprint: contractFingerprint,
 		generatorVersion: generatorVersion, templateABI: templateABI, graphqlSchema: graphqlSchema,

@@ -98,10 +98,7 @@ func (c *compiler) extractModel(pkg *load.Package, name string) (*ir.RawModelDec
 					continue
 				}
 				found = typeSpec
-				modelDoc = typeSpec.Doc
-				if modelDoc == nil && len(general.Specs) == 1 && !general.Lparen.IsValid() {
-					modelDoc = general.Doc
-				}
+				modelDoc = declarationDoc(typeSpec.Doc, general.Doc, !general.Lparen.IsValid())
 				foundFile = file.AST
 			}
 		}

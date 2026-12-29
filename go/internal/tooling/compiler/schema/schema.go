@@ -37,6 +37,7 @@ type Diagnostic struct {
 // Result contains Raw only when no error diagnostics were produced.
 type Result struct {
 	ModelDocumentation []ModelDocumentation
+	EnumDocumentation  []EnumDocumentation
 	Raw                ir.RawDeclIR
 	Packages           []PackageMetadata
 	Diagnostics        []Diagnostic
@@ -89,7 +90,7 @@ func Extract(ctx context.Context, config Config) Result {
 		packages = append(packages, PackageMetadata{ImportPath: pkg.ImportPath, Name: pkg.Name, Directory: pkg.Dir, ModulePath: pkg.ModulePath, ModuleDir: pkg.ModuleDir})
 	}
 	sort.Slice(packages, func(i, j int) bool { return packages[i].ImportPath < packages[j].ImportPath })
-	return Result{Packages: packages, ModelDocumentation: extractor.modelDocumentation, Raw: ir.RawDeclIR{
+	return Result{Packages: packages, ModelDocumentation: extractor.modelDocumentation, EnumDocumentation: extractor.enumDocumentation, Raw: ir.RawDeclIR{
 		FormatVersion: ir.RawDeclFormatVersion,
 		Root:          *root,
 		Models:        extractor.models,
@@ -105,6 +106,7 @@ type compiler struct {
 	packages           map[string]*load.Package
 	diagnostics        []Diagnostic
 	modelDocumentation []ModelDocumentation
+	enumDocumentation  []EnumDocumentation
 	models             []ir.RawModelDecl
 	enums              []ir.RawEnumDecl
 	methods            []ir.RawMethodDecl

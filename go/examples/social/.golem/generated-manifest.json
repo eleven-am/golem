@@ -59,7 +59,7 @@
     {
       "path": "social/golemgqlgen/zz_golem_graphql_exec.gen.go",
       "kind": "graphql_go",
-      "contentSha256": "c8897abb6193c11ba0b02330b3af9c63b9863b19877b239e669fcee7b79429ed",
+      "contentSha256": "0486cdabbbbefe50c6ca4df2a5d81991ce9e5ffc150ac4f4e9d6d02dd716458c",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
@@ -158,7 +158,7 @@
     {
       "path": "social/golemgqlgen/zz_golem_graphql_models.gen.go",
       "kind": "graphql_go",
-      "contentSha256": "f172bc80bf3898a1e0b3ce8ef95b857b350d46258325412150bccb822bf91b73",
+      "contentSha256": "c54a004620d1eebcada342b57877183f3928ebd01bb8dc26c26bade3b2a70fc0",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
@@ -203,7 +203,7 @@
     {
       "path": "social/zz_golem_graphql.gen.go",
       "kind": "graphql_go",
-      "contentSha256": "3690635913a66e0682f618ec1b7e127639a78aaf0f34064f66023ab9c07507c5",
+      "contentSha256": "b2a20b0ac0ad92987579971aeddd5e8ae83c630b4cad0eb3893e828b5f2d0fa7",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
@@ -212,7 +212,7 @@
     {
       "path": "social/zz_golem_graphql.schema.graphqls",
       "kind": "graphql_sdl",
-      "contentSha256": "35799577ecb51a30dd441cb270206960adcce1a1f3b2b02f089da0a80572d244",
+      "contentSha256": "00d0255ef2e2e08860472b6d51594f5a516357af4727746c4a965d08f2fd02bc",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",

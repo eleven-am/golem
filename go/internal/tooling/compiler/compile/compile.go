@@ -26,6 +26,8 @@ type Config struct {
 
 type Result struct {
 	ModelDocumentation  []schema.ModelDocumentation `json:"-"`
+	EnumDocumentation   []schema.EnumDocumentation  `json:"-"`
+	Descriptions        []ir.Description            `json:"-"`
 	Compilation         *ir.CompilationIR           `json:"compilation,omitempty"`
 	ModelFingerprint    ir.Fingerprint              `json:"modelFingerprint,omitempty"`
 	ContractFingerprint ir.Fingerprint              `json:"contractFingerprint,omitempty"`
@@ -63,6 +65,7 @@ func Compile(ctx context.Context, config Config) Result {
 	compiled := compileWithMethods(ctx, prepared, extracted.Packages, config.Dir)
 	if compiled.Compilation != nil {
 		compiled.ModelDocumentation = extracted.ModelDocumentation
+		compiled.EnumDocumentation = extracted.EnumDocumentation
 	}
 	return compiled
 }

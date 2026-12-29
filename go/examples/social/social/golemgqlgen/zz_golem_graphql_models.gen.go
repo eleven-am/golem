@@ -68,10 +68,15 @@ type CommentConnectOrCreateWithoutPostInput struct {
 }
 
 type CommentCreateInput struct {
-	ID     any                               `json:"id,omitempty"`
-	Body   string                            `json:"body"`
-	Post   *CommentPostCreateRelationInput   `json:"post"`
+	// ID identifies the comment.
+	ID any `json:"id,omitempty"`
+	// Body contains the text of the comment.
+	Body string `json:"body"`
+	// Post is the post under discussion.
+	Post *CommentPostCreateRelationInput `json:"post"`
+	// Author is the user who wrote the comment.
 	Author *CommentAuthorCreateRelationInput `json:"author"`
+	// Parent is the comment this reply addresses.
 	Parent *CommentParentCreateRelationInput `json:"parent,omitempty"`
 }
 
@@ -89,11 +94,17 @@ type CommentListRelationFilter struct {
 }
 
 type CommentOrderByInput struct {
-	ID        *SortOrder `json:"id,omitempty"`
-	PostID    *SortOrder `json:"postID,omitempty"`
-	AuthorID  *SortOrder `json:"authorID,omitempty"`
-	ParentID  *SortOrder `json:"parentID,omitempty"`
-	Body      *SortOrder `json:"body,omitempty"`
+	// ID identifies the comment.
+	ID *SortOrder `json:"id,omitempty"`
+	// PostID identifies the post under discussion.
+	PostID *SortOrder `json:"postID,omitempty"`
+	// AuthorID identifies the author of the comment.
+	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// ParentID identifies the parent comment when this is a reply.
+	ParentID *SortOrder `json:"parentID,omitempty"`
+	// Body contains the text of the comment.
+	Body *SortOrder `json:"body,omitempty"`
+	// CreatedAt records when the comment was written.
 	CreatedAt *SortOrder `json:"createdAt,omitempty"`
 }
 
@@ -120,19 +131,29 @@ type CommentRelationFilter struct {
 }
 
 type CommentUpdateInput struct {
-	ID     *UUIDUpdateOperationsInput        `json:"id,omitempty"`
-	Body   *StringUpdateOperationsInput      `json:"body,omitempty"`
-	Post   *CommentPostUpdateRelationInput   `json:"post,omitempty"`
+	// ID identifies the comment.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
+	// Post is the post under discussion.
+	Post *CommentPostUpdateRelationInput `json:"post,omitempty"`
+	// Author is the user who wrote the comment.
 	Author *CommentAuthorUpdateRelationInput `json:"author,omitempty"`
+	// Parent is the comment this reply addresses.
 	Parent *CommentParentUpdateRelationInput `json:"parent,omitempty"`
 }
 
 type CommentUpdateManyInput struct {
-	ID       *UUIDUpdateOperationsInput         `json:"id,omitempty"`
-	PostID   *UUIDUpdateOperationsInput         `json:"postID,omitempty"`
-	AuthorID *UUIDUpdateOperationsInput         `json:"authorID,omitempty"`
+	// ID identifies the comment.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// PostID identifies the post under discussion.
+	PostID *UUIDUpdateOperationsInput `json:"postID,omitempty"`
+	// AuthorID identifies the author of the comment.
+	AuthorID *UUIDUpdateOperationsInput `json:"authorID,omitempty"`
+	// ParentID identifies the parent comment when this is a reply.
 	ParentID *NullableUUIDUpdateOperationsInput `json:"parentID,omitempty"`
-	Body     *StringUpdateOperationsInput       `json:"body,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
 }
 
 type CommentUpdateManyWithWhereWithoutPostInput struct {
@@ -159,20 +180,30 @@ type CommentUpsertWithWhereWithoutPostInput struct {
 }
 
 type CommentWhereInput struct {
-	All       *bool                      `json:"all,omitempty"`
-	And       []*CommentWhereInput       `json:"AND,omitempty"`
-	Or        []*CommentWhereInput       `json:"OR,omitempty"`
-	Not       []*CommentWhereInput       `json:"NOT,omitempty"`
-	ID        *UUIDFilter                `json:"id,omitempty"`
-	PostID    *UUIDFilter                `json:"postID,omitempty"`
-	AuthorID  *UUIDFilter                `json:"authorID,omitempty"`
-	ParentID  *NullableUUIDFilter        `json:"parentID,omitempty"`
-	Body      *StringFilter              `json:"body,omitempty"`
-	CreatedAt *DateTimeFilter            `json:"createdAt,omitempty"`
-	Post      *PostRelationFilter        `json:"post,omitempty"`
-	Author    *UserRelationFilter        `json:"author,omitempty"`
-	Parent    *CommentRelationFilter     `json:"parent,omitempty"`
-	Replies   *CommentListRelationFilter `json:"replies,omitempty"`
+	All *bool                `json:"all,omitempty"`
+	And []*CommentWhereInput `json:"AND,omitempty"`
+	Or  []*CommentWhereInput `json:"OR,omitempty"`
+	Not []*CommentWhereInput `json:"NOT,omitempty"`
+	// ID identifies the comment.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// PostID identifies the post under discussion.
+	PostID *UUIDFilter `json:"postID,omitempty"`
+	// AuthorID identifies the author of the comment.
+	AuthorID *UUIDFilter `json:"authorID,omitempty"`
+	// ParentID identifies the parent comment when this is a reply.
+	ParentID *NullableUUIDFilter `json:"parentID,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringFilter `json:"body,omitempty"`
+	// CreatedAt records when the comment was written.
+	CreatedAt *DateTimeFilter `json:"createdAt,omitempty"`
+	// Post is the post under discussion.
+	Post *PostRelationFilter `json:"post,omitempty"`
+	// Author is the user who wrote the comment.
+	Author *UserRelationFilter `json:"author,omitempty"`
+	// Parent is the comment this reply addresses.
+	Parent *CommentRelationFilter `json:"parent,omitempty"`
+	// Replies are the direct replies to this comment.
+	Replies *CommentListRelationFilter `json:"replies,omitempty"`
 }
 
 type CommentWhereUniqueInput struct {
@@ -358,22 +389,38 @@ type PostCountAggregateOrderByInput struct {
 }
 
 type PostCreateInput struct {
-	ID         any                              `json:"id,omitempty"`
-	Title      string                           `json:"title"`
-	Body       string                           `json:"body"`
-	Published  *bool                            `json:"published,omitempty"`
-	Reactions  *int                             `json:"reactions,omitempty"`
-	Priority   *int                             `json:"priority,omitempty"`
-	Views      any                              `json:"views,omitempty"`
-	Momentum   *float64                         `json:"momentum,omitempty"`
-	Rating     *float64                         `json:"rating,omitempty"`
-	Budget     any                              `json:"budget,omitempty"`
-	LiveDate   any                              `json:"liveDate"`
-	LiveTime   any                              `json:"liveTime"`
-	Metadata   any                              `json:"metadata"`
-	Visibility *Visibility                      `json:"visibility,omitempty"`
-	Topics     []string                         `json:"topics"`
-	Comments   *PostCommentsCreateRelationInput `json:"comments,omitempty"`
+	// ID identifies the post.
+	ID any `json:"id,omitempty"`
+	// Title is the headline shown in the feed.
+	Title string `json:"title"`
+	// Body contains the full post text.
+	Body string `json:"body"`
+	// Published reports whether the post has been published.
+	Published *bool `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *int `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *int `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views any `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *float64 `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *float64 `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget any `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate any `json:"liveDate"`
+	// LiveTime records the scheduled live time.
+	LiveTime any `json:"liveTime"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata any `json:"metadata"`
+	// Visibility records the intended audience of the post.
+	Visibility *Visibility `json:"visibility,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics []string `json:"topics"`
+	// Comments are the comments attached to the post.
+	Comments *PostCommentsCreateRelationInput `json:"comments,omitempty"`
 }
 
 type PostGroupHavingInput struct {
@@ -442,24 +489,42 @@ type PostMinAggregateOrderByInput struct {
 }
 
 type PostOrderByInput struct {
-	ID         *SortOrder `json:"id,omitempty"`
-	AuthorID   *SortOrder `json:"authorID,omitempty"`
-	Title      *SortOrder `json:"title,omitempty"`
-	Body       *SortOrder `json:"body,omitempty"`
-	Published  *SortOrder `json:"published,omitempty"`
-	Reactions  *SortOrder `json:"reactions,omitempty"`
-	Priority   *SortOrder `json:"priority,omitempty"`
-	Views      *SortOrder `json:"views,omitempty"`
-	Momentum   *SortOrder `json:"momentum,omitempty"`
-	Rating     *SortOrder `json:"rating,omitempty"`
-	Budget     *SortOrder `json:"budget,omitempty"`
-	LiveDate   *SortOrder `json:"liveDate,omitempty"`
-	LiveTime   *SortOrder `json:"liveTime,omitempty"`
-	Metadata   *SortOrder `json:"metadata,omitempty"`
+	// ID identifies the post.
+	ID *SortOrder `json:"id,omitempty"`
+	// AuthorID identifies the author.
+	AuthorID *SortOrder `json:"authorID,omitempty"`
+	// Title is the headline shown in the feed.
+	Title *SortOrder `json:"title,omitempty"`
+	// Body contains the full post text.
+	Body *SortOrder `json:"body,omitempty"`
+	// Published reports whether the post has been published.
+	Published *SortOrder `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *SortOrder `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *SortOrder `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views *SortOrder `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *SortOrder `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *SortOrder `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget *SortOrder `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate *SortOrder `json:"liveDate,omitempty"`
+	// LiveTime records the scheduled live time.
+	LiveTime *SortOrder `json:"liveTime,omitempty"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata *SortOrder `json:"metadata,omitempty"`
+	// Visibility records the intended audience of the post.
 	Visibility *SortOrder `json:"visibility,omitempty"`
-	Topics     *SortOrder `json:"topics,omitempty"`
-	CreatedAt  *SortOrder `json:"createdAt,omitempty"`
-	UpdatedAt  *SortOrder `json:"updatedAt,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics *SortOrder `json:"topics,omitempty"`
+	// CreatedAt records when the post was created.
+	CreatedAt *SortOrder `json:"createdAt,omitempty"`
+	// UpdatedAt records the last update.
+	UpdatedAt *SortOrder `json:"updatedAt,omitempty"`
 }
 
 type PostRelationFilter struct {
@@ -517,8 +582,10 @@ type PostSumAggregateOrderByInput struct {
 }
 
 type PostTagCreateInput struct {
+	// Post is the tagged post.
 	Post *PostTagPostCreateRelationInput `json:"post"`
-	Tag  *PostTagTagCreateRelationInput  `json:"tag"`
+	// Tag is the label assigned to the post.
+	Tag *PostTagTagCreateRelationInput `json:"tag"`
 }
 
 type PostTagListRelationFilter struct {
@@ -528,7 +595,9 @@ type PostTagListRelationFilter struct {
 }
 
 type PostTagOrderByInput struct {
-	PostID  *SortOrder `json:"postID,omitempty"`
+	// PostID identifies the tagged post.
+	PostID *SortOrder `json:"postID,omitempty"`
+	// TagName is the name of the assigned tag.
 	TagName *SortOrder `json:"tagName,omitempty"`
 }
 
@@ -554,24 +623,32 @@ type PostTagTagUpdateRelationInput struct {
 }
 
 type PostTagUpdateInput struct {
+	// Post is the tagged post.
 	Post *PostTagPostUpdateRelationInput `json:"post,omitempty"`
-	Tag  *PostTagTagUpdateRelationInput  `json:"tag,omitempty"`
+	// Tag is the label assigned to the post.
+	Tag *PostTagTagUpdateRelationInput `json:"tag,omitempty"`
 }
 
 type PostTagUpdateManyInput struct {
-	PostID  *UUIDUpdateOperationsInput   `json:"postID,omitempty"`
+	// PostID identifies the tagged post.
+	PostID *UUIDUpdateOperationsInput `json:"postID,omitempty"`
+	// TagName is the name of the assigned tag.
 	TagName *StringUpdateOperationsInput `json:"tagName,omitempty"`
 }
 
 type PostTagWhereInput struct {
-	All     *bool                `json:"all,omitempty"`
-	And     []*PostTagWhereInput `json:"AND,omitempty"`
-	Or      []*PostTagWhereInput `json:"OR,omitempty"`
-	Not     []*PostTagWhereInput `json:"NOT,omitempty"`
-	PostID  *UUIDFilter          `json:"postID,omitempty"`
-	TagName *StringFilter        `json:"tagName,omitempty"`
-	Post    *PostRelationFilter  `json:"post,omitempty"`
-	Tag     *TagRelationFilter   `json:"tag,omitempty"`
+	All *bool                `json:"all,omitempty"`
+	And []*PostTagWhereInput `json:"AND,omitempty"`
+	Or  []*PostTagWhereInput `json:"OR,omitempty"`
+	Not []*PostTagWhereInput `json:"NOT,omitempty"`
+	// PostID identifies the tagged post.
+	PostID *UUIDFilter `json:"postID,omitempty"`
+	// TagName is the name of the assigned tag.
+	TagName *StringFilter `json:"tagName,omitempty"`
+	// Post is the tagged post.
+	Post *PostRelationFilter `json:"post,omitempty"`
+	// Tag is the label assigned to the post.
+	Tag *TagRelationFilter `json:"tag,omitempty"`
 }
 
 type PostTagWhereUniqueInput struct {
@@ -579,68 +656,120 @@ type PostTagWhereUniqueInput struct {
 }
 
 type PostUpdateInput struct {
-	ID         *UUIDUpdateOperationsInput       `json:"id,omitempty"`
-	Title      *StringUpdateOperationsInput     `json:"title,omitempty"`
-	Body       *StringUpdateOperationsInput     `json:"body,omitempty"`
-	Published  *BooleanUpdateOperationsInput    `json:"published,omitempty"`
-	Reactions  *IntUpdateOperationsInput        `json:"reactions,omitempty"`
-	Priority   *IntUpdateOperationsInput        `json:"priority,omitempty"`
-	Views      *BigIntUpdateOperationsInput     `json:"views,omitempty"`
-	Momentum   *FloatUpdateOperationsInput      `json:"momentum,omitempty"`
-	Rating     *FloatUpdateOperationsInput      `json:"rating,omitempty"`
-	Budget     *DecimalUpdateOperationsInput    `json:"budget,omitempty"`
-	LiveDate   *DateUpdateOperationsInput       `json:"liveDate,omitempty"`
-	LiveTime   *TimeUpdateOperationsInput       `json:"liveTime,omitempty"`
-	Metadata   *JSONUpdateOperationsInput       `json:"metadata,omitempty"`
+	// ID identifies the post.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Title is the headline shown in the feed.
+	Title *StringUpdateOperationsInput `json:"title,omitempty"`
+	// Body contains the full post text.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
+	// Published reports whether the post has been published.
+	Published *BooleanUpdateOperationsInput `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *IntUpdateOperationsInput `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *IntUpdateOperationsInput `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views *BigIntUpdateOperationsInput `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *FloatUpdateOperationsInput `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *FloatUpdateOperationsInput `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget *DecimalUpdateOperationsInput `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate *DateUpdateOperationsInput `json:"liveDate,omitempty"`
+	// LiveTime records the scheduled live time.
+	LiveTime *TimeUpdateOperationsInput `json:"liveTime,omitempty"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata *JSONUpdateOperationsInput `json:"metadata,omitempty"`
+	// Visibility records the intended audience of the post.
 	Visibility *VisibilityUpdateOperationsInput `json:"visibility,omitempty"`
-	Topics     *StringListUpdateOperationsInput `json:"topics,omitempty"`
-	Comments   *PostCommentsUpdateRelationInput `json:"comments,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics *StringListUpdateOperationsInput `json:"topics,omitempty"`
+	// Comments are the comments attached to the post.
+	Comments *PostCommentsUpdateRelationInput `json:"comments,omitempty"`
 }
 
 type PostUpdateManyInput struct {
-	ID         *UUIDUpdateOperationsInput       `json:"id,omitempty"`
-	Title      *StringUpdateOperationsInput     `json:"title,omitempty"`
-	Body       *StringUpdateOperationsInput     `json:"body,omitempty"`
-	Published  *BooleanUpdateOperationsInput    `json:"published,omitempty"`
-	Reactions  *IntUpdateOperationsInput        `json:"reactions,omitempty"`
-	Priority   *IntUpdateOperationsInput        `json:"priority,omitempty"`
-	Views      *BigIntUpdateOperationsInput     `json:"views,omitempty"`
-	Momentum   *FloatUpdateOperationsInput      `json:"momentum,omitempty"`
-	Rating     *FloatUpdateOperationsInput      `json:"rating,omitempty"`
-	Budget     *DecimalUpdateOperationsInput    `json:"budget,omitempty"`
-	LiveDate   *DateUpdateOperationsInput       `json:"liveDate,omitempty"`
-	LiveTime   *TimeUpdateOperationsInput       `json:"liveTime,omitempty"`
-	Metadata   *JSONUpdateOperationsInput       `json:"metadata,omitempty"`
+	// ID identifies the post.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Title is the headline shown in the feed.
+	Title *StringUpdateOperationsInput `json:"title,omitempty"`
+	// Body contains the full post text.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
+	// Published reports whether the post has been published.
+	Published *BooleanUpdateOperationsInput `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *IntUpdateOperationsInput `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *IntUpdateOperationsInput `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views *BigIntUpdateOperationsInput `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *FloatUpdateOperationsInput `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *FloatUpdateOperationsInput `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget *DecimalUpdateOperationsInput `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate *DateUpdateOperationsInput `json:"liveDate,omitempty"`
+	// LiveTime records the scheduled live time.
+	LiveTime *TimeUpdateOperationsInput `json:"liveTime,omitempty"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata *JSONUpdateOperationsInput `json:"metadata,omitempty"`
+	// Visibility records the intended audience of the post.
 	Visibility *VisibilityUpdateOperationsInput `json:"visibility,omitempty"`
-	Topics     *StringListUpdateOperationsInput `json:"topics,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics *StringListUpdateOperationsInput `json:"topics,omitempty"`
 }
 
 type PostWhereInput struct {
-	All        *bool                      `json:"all,omitempty"`
-	And        []*PostWhereInput          `json:"AND,omitempty"`
-	Or         []*PostWhereInput          `json:"OR,omitempty"`
-	Not        []*PostWhereInput          `json:"NOT,omitempty"`
-	ID         *UUIDFilter                `json:"id,omitempty"`
-	AuthorID   *UUIDFilter                `json:"authorID,omitempty"`
-	Title      *StringFilter              `json:"title,omitempty"`
-	Body       *StringFilter              `json:"body,omitempty"`
-	Published  *BooleanFilter             `json:"published,omitempty"`
-	Reactions  *IntFilter                 `json:"reactions,omitempty"`
-	Priority   *IntFilter                 `json:"priority,omitempty"`
-	Views      *BigIntFilter              `json:"views,omitempty"`
-	Momentum   *FloatFilter               `json:"momentum,omitempty"`
-	Rating     *FloatFilter               `json:"rating,omitempty"`
-	Budget     *DecimalFilter             `json:"budget,omitempty"`
-	LiveDate   *DateFilter                `json:"liveDate,omitempty"`
-	LiveTime   *TimeFilter                `json:"liveTime,omitempty"`
-	Metadata   *JSONFilter                `json:"metadata,omitempty"`
-	Visibility *VisibilityFilter          `json:"visibility,omitempty"`
-	Topics     *StringListFilter          `json:"topics,omitempty"`
-	CreatedAt  *DateTimeFilter            `json:"createdAt,omitempty"`
-	UpdatedAt  *DateTimeFilter            `json:"updatedAt,omitempty"`
-	Author     *UserRelationFilter        `json:"author,omitempty"`
-	Comments   *CommentListRelationFilter `json:"comments,omitempty"`
-	PostTags   *PostTagListRelationFilter `json:"postTags,omitempty"`
+	All *bool             `json:"all,omitempty"`
+	And []*PostWhereInput `json:"AND,omitempty"`
+	Or  []*PostWhereInput `json:"OR,omitempty"`
+	Not []*PostWhereInput `json:"NOT,omitempty"`
+	// ID identifies the post.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// AuthorID identifies the author.
+	AuthorID *UUIDFilter `json:"authorID,omitempty"`
+	// Title is the headline shown in the feed.
+	Title *StringFilter `json:"title,omitempty"`
+	// Body contains the full post text.
+	Body *StringFilter `json:"body,omitempty"`
+	// Published reports whether the post has been published.
+	Published *BooleanFilter `json:"published,omitempty"`
+	// Reactions counts reactions recorded for the post.
+	Reactions *IntFilter `json:"reactions,omitempty"`
+	// Priority sets the post’s relative priority.
+	Priority *IntFilter `json:"priority,omitempty"`
+	// Views counts recorded views.
+	Views *BigIntFilter `json:"views,omitempty"`
+	// Momentum stores the post’s momentum score.
+	Momentum *FloatFilter `json:"momentum,omitempty"`
+	// Rating stores the post’s rating score.
+	Rating *FloatFilter `json:"rating,omitempty"`
+	// Budget records the exact budget attached to the post.
+	Budget *DecimalFilter `json:"budget,omitempty"`
+	// LiveDate records the scheduled live date.
+	LiveDate *DateFilter `json:"liveDate,omitempty"`
+	// LiveTime records the scheduled live time.
+	LiveTime *TimeFilter `json:"liveTime,omitempty"`
+	// Metadata contains additional post attributes, including language and pin state.
+	Metadata *JSONFilter `json:"metadata,omitempty"`
+	// Visibility records the intended audience of the post.
+	Visibility *VisibilityFilter `json:"visibility,omitempty"`
+	// Topics lists the topics assigned to the post.
+	Topics *StringListFilter `json:"topics,omitempty"`
+	// CreatedAt records when the post was created.
+	CreatedAt *DateTimeFilter `json:"createdAt,omitempty"`
+	// UpdatedAt records the last update.
+	UpdatedAt *DateTimeFilter `json:"updatedAt,omitempty"`
+	// Author is the user who wrote the post.
+	Author *UserRelationFilter `json:"author,omitempty"`
+	// Comments are the comments attached to the post.
+	Comments *CommentListRelationFilter `json:"comments,omitempty"`
+	// PostTags links this post to its tags.
+	PostTags *PostTagListRelationFilter `json:"postTags,omitempty"`
 }
 
 type PostWhereUniqueInput struct {
@@ -693,12 +822,16 @@ type StringUpdateOperationsInput struct {
 }
 
 type TagCreateInput struct {
-	ID   any    `json:"id,omitempty"`
+	// ID identifies the tag.
+	ID any `json:"id,omitempty"`
+	// Name is the unique topic label.
 	Name string `json:"name"`
 }
 
 type TagOrderByInput struct {
-	ID   *SortOrder `json:"id,omitempty"`
+	// ID identifies the tag.
+	ID *SortOrder `json:"id,omitempty"`
+	// Name is the unique topic label.
 	Name *SortOrder `json:"name,omitempty"`
 }
 
@@ -708,22 +841,29 @@ type TagRelationFilter struct {
 }
 
 type TagUpdateInput struct {
-	ID   *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the tag.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the unique topic label.
 	Name *StringUpdateOperationsInput `json:"name,omitempty"`
 }
 
 type TagUpdateManyInput struct {
-	ID   *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the tag.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the unique topic label.
 	Name *StringUpdateOperationsInput `json:"name,omitempty"`
 }
 
 type TagWhereInput struct {
-	All      *bool                      `json:"all,omitempty"`
-	And      []*TagWhereInput           `json:"AND,omitempty"`
-	Or       []*TagWhereInput           `json:"OR,omitempty"`
-	Not      []*TagWhereInput           `json:"NOT,omitempty"`
-	ID       *UUIDFilter                `json:"id,omitempty"`
-	Name     *StringFilter              `json:"name,omitempty"`
+	All *bool            `json:"all,omitempty"`
+	And []*TagWhereInput `json:"AND,omitempty"`
+	Or  []*TagWhereInput `json:"OR,omitempty"`
+	Not []*TagWhereInput `json:"NOT,omitempty"`
+	// ID identifies the tag.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Name is the unique topic label.
+	Name *StringFilter `json:"name,omitempty"`
+	// PostTags links this tag to the posts that use it.
 	PostTags *PostTagListRelationFilter `json:"postTags,omitempty"`
 }
 
@@ -765,15 +905,22 @@ type UUIDUpdateOperationsInput struct {
 }
 
 type UserCreateInput struct {
-	ID     any    `json:"id,omitempty"`
+	// ID identifies the user.
+	ID any `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
 	Handle string `json:"handle"`
-	Email  string `json:"email"`
+	// Email is the email address associated with the account.
+	Email string `json:"email"`
 }
 
 type UserOrderByInput struct {
-	ID        *SortOrder `json:"id,omitempty"`
-	Handle    *SortOrder `json:"handle,omitempty"`
-	Email     *SortOrder `json:"email,omitempty"`
+	// ID identifies the user.
+	ID *SortOrder `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
+	Handle *SortOrder `json:"handle,omitempty"`
+	// Email is the email address associated with the account.
+	Email *SortOrder `json:"email,omitempty"`
+	// CreatedAt records when the account was created.
 	CreatedAt *SortOrder `json:"createdAt,omitempty"`
 }
 
@@ -783,28 +930,40 @@ type UserRelationFilter struct {
 }
 
 type UserUpdateInput struct {
-	ID     *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the user.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
 	Handle *StringUpdateOperationsInput `json:"handle,omitempty"`
-	Email  *StringUpdateOperationsInput `json:"email,omitempty"`
+	// Email is the email address associated with the account.
+	Email *StringUpdateOperationsInput `json:"email,omitempty"`
 }
 
 type UserUpdateManyInput struct {
-	ID     *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the user.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
 	Handle *StringUpdateOperationsInput `json:"handle,omitempty"`
-	Email  *StringUpdateOperationsInput `json:"email,omitempty"`
+	// Email is the email address associated with the account.
+	Email *StringUpdateOperationsInput `json:"email,omitempty"`
 }
 
 type UserWhereInput struct {
-	All       *bool                      `json:"all,omitempty"`
-	And       []*UserWhereInput          `json:"AND,omitempty"`
-	Or        []*UserWhereInput          `json:"OR,omitempty"`
-	Not       []*UserWhereInput          `json:"NOT,omitempty"`
-	ID        *UUIDFilter                `json:"id,omitempty"`
-	Handle    *StringFilter              `json:"handle,omitempty"`
-	Email     *StringFilter              `json:"email,omitempty"`
-	CreatedAt *DateTimeFilter            `json:"createdAt,omitempty"`
-	Posts     *PostListRelationFilter    `json:"posts,omitempty"`
-	Comments  *CommentListRelationFilter `json:"comments,omitempty"`
+	All *bool             `json:"all,omitempty"`
+	And []*UserWhereInput `json:"AND,omitempty"`
+	Or  []*UserWhereInput `json:"OR,omitempty"`
+	Not []*UserWhereInput `json:"NOT,omitempty"`
+	// ID identifies the user.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Handle is the unique name shown in the feed.
+	Handle *StringFilter `json:"handle,omitempty"`
+	// Email is the email address associated with the account.
+	Email *StringFilter `json:"email,omitempty"`
+	// CreatedAt records when the account was created.
+	CreatedAt *DateTimeFilter `json:"createdAt,omitempty"`
+	// Posts are the posts written by this user.
+	Posts *PostListRelationFilter `json:"posts,omitempty"`
+	// Comments are the comments written by this user.
+	Comments *CommentListRelationFilter `json:"comments,omitempty"`
 }
 
 type UserWhereUniqueInput struct {
@@ -818,29 +977,39 @@ type VersionedNoteConcurrencyExpectationInput struct {
 }
 
 type VersionedNoteCreateInput struct {
-	ID   any    `json:"id,omitempty"`
+	// ID identifies the note.
+	ID any `json:"id,omitempty"`
+	// Body contains the note’s text.
 	Body string `json:"body"`
 }
 
 type VersionedNoteOrderByInput struct {
-	ID      *SortOrder `json:"id,omitempty"`
-	Body    *SortOrder `json:"body,omitempty"`
+	// ID identifies the note.
+	ID *SortOrder `json:"id,omitempty"`
+	// Body contains the note’s text.
+	Body *SortOrder `json:"body,omitempty"`
+	// Version advances with edits and lets clients detect stale writes.
 	Version *SortOrder `json:"version,omitempty"`
 }
 
 type VersionedNoteUpdateInput struct {
-	ID   *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the note.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Body contains the note’s text.
 	Body *StringUpdateOperationsInput `json:"body,omitempty"`
 }
 
 type VersionedNoteWhereInput struct {
-	All     *bool                      `json:"all,omitempty"`
-	And     []*VersionedNoteWhereInput `json:"AND,omitempty"`
-	Or      []*VersionedNoteWhereInput `json:"OR,omitempty"`
-	Not     []*VersionedNoteWhereInput `json:"NOT,omitempty"`
-	ID      *UUIDFilter                `json:"id,omitempty"`
-	Body    *StringFilter              `json:"body,omitempty"`
-	Version *BigIntFilter              `json:"version,omitempty"`
+	All *bool                      `json:"all,omitempty"`
+	And []*VersionedNoteWhereInput `json:"AND,omitempty"`
+	Or  []*VersionedNoteWhereInput `json:"OR,omitempty"`
+	Not []*VersionedNoteWhereInput `json:"NOT,omitempty"`
+	// ID identifies the note.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Body contains the note’s text.
+	Body *StringFilter `json:"body,omitempty"`
+	// Version advances with edits and lets clients detect stale writes.
+	Version *BigIntFilter `json:"version,omitempty"`
 }
 
 type VersionedNoteWhereUniqueInput struct {
@@ -867,11 +1036,17 @@ type VisibilityUpdateOperationsInput struct {
 type CommentScalarField string
 
 const (
-	CommentScalarFieldID        CommentScalarField = "id"
-	CommentScalarFieldPostID    CommentScalarField = "postID"
-	CommentScalarFieldAuthorID  CommentScalarField = "authorID"
-	CommentScalarFieldParentID  CommentScalarField = "parentID"
-	CommentScalarFieldBody      CommentScalarField = "body"
+	// ID identifies the comment.
+	CommentScalarFieldID CommentScalarField = "id"
+	// PostID identifies the post under discussion.
+	CommentScalarFieldPostID CommentScalarField = "postID"
+	// AuthorID identifies the author of the comment.
+	CommentScalarFieldAuthorID CommentScalarField = "authorID"
+	// ParentID identifies the parent comment when this is a reply.
+	CommentScalarFieldParentID CommentScalarField = "parentID"
+	// Body contains the text of the comment.
+	CommentScalarFieldBody CommentScalarField = "body"
+	// CreatedAt records when the comment was written.
 	CommentScalarFieldCreatedAt CommentScalarField = "createdAt"
 )
 
@@ -1105,24 +1280,42 @@ func (e PostRelationGroupField) MarshalJSON() ([]byte, error) {
 type PostScalarField string
 
 const (
-	PostScalarFieldID         PostScalarField = "id"
-	PostScalarFieldAuthorID   PostScalarField = "authorID"
-	PostScalarFieldTitle      PostScalarField = "title"
-	PostScalarFieldBody       PostScalarField = "body"
-	PostScalarFieldPublished  PostScalarField = "published"
-	PostScalarFieldReactions  PostScalarField = "reactions"
-	PostScalarFieldPriority   PostScalarField = "priority"
-	PostScalarFieldViews      PostScalarField = "views"
-	PostScalarFieldMomentum   PostScalarField = "momentum"
-	PostScalarFieldRating     PostScalarField = "rating"
-	PostScalarFieldBudget     PostScalarField = "budget"
-	PostScalarFieldLiveDate   PostScalarField = "liveDate"
-	PostScalarFieldLiveTime   PostScalarField = "liveTime"
-	PostScalarFieldMetadata   PostScalarField = "metadata"
+	// ID identifies the post.
+	PostScalarFieldID PostScalarField = "id"
+	// AuthorID identifies the author.
+	PostScalarFieldAuthorID PostScalarField = "authorID"
+	// Title is the headline shown in the feed.
+	PostScalarFieldTitle PostScalarField = "title"
+	// Body contains the full post text.
+	PostScalarFieldBody PostScalarField = "body"
+	// Published reports whether the post has been published.
+	PostScalarFieldPublished PostScalarField = "published"
+	// Reactions counts reactions recorded for the post.
+	PostScalarFieldReactions PostScalarField = "reactions"
+	// Priority sets the post’s relative priority.
+	PostScalarFieldPriority PostScalarField = "priority"
+	// Views counts recorded views.
+	PostScalarFieldViews PostScalarField = "views"
+	// Momentum stores the post’s momentum score.
+	PostScalarFieldMomentum PostScalarField = "momentum"
+	// Rating stores the post’s rating score.
+	PostScalarFieldRating PostScalarField = "rating"
+	// Budget records the exact budget attached to the post.
+	PostScalarFieldBudget PostScalarField = "budget"
+	// LiveDate records the scheduled live date.
+	PostScalarFieldLiveDate PostScalarField = "liveDate"
+	// LiveTime records the scheduled live time.
+	PostScalarFieldLiveTime PostScalarField = "liveTime"
+	// Metadata contains additional post attributes, including language and pin state.
+	PostScalarFieldMetadata PostScalarField = "metadata"
+	// Visibility records the intended audience of the post.
 	PostScalarFieldVisibility PostScalarField = "visibility"
-	PostScalarFieldTopics     PostScalarField = "topics"
-	PostScalarFieldCreatedAt  PostScalarField = "createdAt"
-	PostScalarFieldUpdatedAt  PostScalarField = "updatedAt"
+	// Topics lists the topics assigned to the post.
+	PostScalarFieldTopics PostScalarField = "topics"
+	// CreatedAt records when the post was created.
+	PostScalarFieldCreatedAt PostScalarField = "createdAt"
+	// UpdatedAt records the last update.
+	PostScalarFieldUpdatedAt PostScalarField = "updatedAt"
 )
 
 var AllPostScalarField = []PostScalarField{
@@ -1192,7 +1385,9 @@ func (e PostScalarField) MarshalJSON() ([]byte, error) {
 type PostTagScalarField string
 
 const (
-	PostTagScalarFieldPostID  PostTagScalarField = "postID"
+	// PostID identifies the tagged post.
+	PostTagScalarFieldPostID PostTagScalarField = "postID"
+	// TagName is the name of the assigned tag.
 	PostTagScalarFieldTagName PostTagScalarField = "tagName"
 )
 
@@ -1357,7 +1552,9 @@ func (e SortOrder) MarshalJSON() ([]byte, error) {
 type TagScalarField string
 
 const (
-	TagScalarFieldID   TagScalarField = "id"
+	// ID identifies the tag.
+	TagScalarFieldID TagScalarField = "id"
+	// Name is the unique topic label.
 	TagScalarFieldName TagScalarField = "name"
 )
 
@@ -1412,9 +1609,13 @@ func (e TagScalarField) MarshalJSON() ([]byte, error) {
 type UserScalarField string
 
 const (
-	UserScalarFieldID        UserScalarField = "id"
-	UserScalarFieldHandle    UserScalarField = "handle"
-	UserScalarFieldEmail     UserScalarField = "email"
+	// ID identifies the user.
+	UserScalarFieldID UserScalarField = "id"
+	// Handle is the unique name shown in the feed.
+	UserScalarFieldHandle UserScalarField = "handle"
+	// Email is the email address associated with the account.
+	UserScalarFieldEmail UserScalarField = "email"
+	// CreatedAt records when the account was created.
 	UserScalarFieldCreatedAt UserScalarField = "createdAt"
 )
 
@@ -1471,8 +1672,11 @@ func (e UserScalarField) MarshalJSON() ([]byte, error) {
 type VersionedNoteScalarField string
 
 const (
-	VersionedNoteScalarFieldID      VersionedNoteScalarField = "id"
-	VersionedNoteScalarFieldBody    VersionedNoteScalarField = "body"
+	// ID identifies the note.
+	VersionedNoteScalarFieldID VersionedNoteScalarField = "id"
+	// Body contains the note’s text.
+	VersionedNoteScalarFieldBody VersionedNoteScalarField = "body"
+	// Version advances with edits and lets clients detect stale writes.
 	VersionedNoteScalarFieldVersion VersionedNoteScalarField = "version"
 )
 
@@ -1525,12 +1729,16 @@ func (e VersionedNoteScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Visibility classifies a post by its intended audience.
 type Visibility string
 
 const (
+	// VisibilityFollowers marks a post intended for the author’s followers.
 	VisibilityVisibilityFollowers Visibility = "VisibilityFollowers"
-	VisibilityVisibilityPrivate   Visibility = "VisibilityPrivate"
-	VisibilityVisibilityPublic    Visibility = "VisibilityPublic"
+	// VisibilityPrivate marks a post intended for personal use.
+	VisibilityVisibilityPrivate Visibility = "VisibilityPrivate"
+	// VisibilityPublic marks a post intended for a general audience.
+	VisibilityVisibilityPublic Visibility = "VisibilityPublic"
 )
 
 var AllVisibility = []Visibility{

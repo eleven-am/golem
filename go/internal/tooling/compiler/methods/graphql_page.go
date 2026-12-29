@@ -129,5 +129,6 @@ func (in *interpreter) evalPageOperation(call *ast.CallExpr, parameter *types.Va
 	if !valid {
 		return zero, empty, false
 	}
+	in.describeOperation(operation.ExtensionID, call.Args[2], args)
 	return graphqlextension.CustomOperationDeclaration{Span: in.span(call), Operation: operation, InvalidationTemplates: pending}, definition, true
 }

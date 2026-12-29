@@ -142,7 +142,11 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 		}
 		return finishWithMetadata(raw, resolved.Compilation, append(beforeInterpretation, typeErrors...), nestedWriteSources, specs, modulePath, moduleDir), finished.Compilation
 	}
-	return finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir), nil
+	result := finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir)
+	if result.Compilation != nil {
+		result.Descriptions = interpreted.Descriptions
+	}
+	return result, nil
 }
 
 func methodBootstrap(raw ir.RawDeclIR, compilation ir.CompilationIR, specs []modelcodegen.PackageSpec, surfaceFrom *ir.CompilationIR) (modelcodegen.Result, []ir.Diagnostic) {
