@@ -15,6 +15,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/physical"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
+	queueprovider "github.com/eleven-am/golem/go/internal/queue/provider"
 	"github.com/eleven-am/golem/go/observe"
 	internalsqlite "github.com/eleven-am/golem/go/provider/sqlite/internal/engine"
 	"github.com/jmoiron/sqlx"
@@ -53,6 +54,13 @@ func sqliteState(database *Database) *sqliteSession {
 // AcquireMutationWriter admits one supported outer runtime transaction.
 func (state *sqliteSession) AcquireMutationWriter(ctx context.Context) (func(), error) {
 	return state.writerAdmission.acquire(ctx)
+}
+
+func (state *sqliteSession) QueueStoreAt(database *sqlx.DB, namespace physical.PhysicalName, unmanaged []physical.UnmanagedObject) (queueprovider.Store, error) {
+	if namespace != "main" {
+		return nil, fmt.Errorf("SQLite queue system namespace is not main")
+	}
+	return state.Provider.QueueStoreWithWriter(database, unmanaged, state.AcquireMutationWriter)
 }
 
 func (state *sqliteSession) EventCoordinatorAtAdmitting(database *sqlx.DB, namespace physical.PhysicalName, unmanaged []physical.UnmanagedObject) (eventprovider.Coordinator, error) {

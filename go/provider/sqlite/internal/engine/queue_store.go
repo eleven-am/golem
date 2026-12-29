@@ -43,8 +43,9 @@ var sqliteQueueSchema = []string{
 }
 
 type queueStore struct {
-	database *sqlx.DB
-	history  bool
+	database      *sqlx.DB
+	history       bool
+	acquireWriter func(context.Context) (func(), error)
 }
 
 type sqliteSelectedClaim struct {
@@ -60,11 +61,28 @@ type sqliteSelectedClaim struct {
 // The table is storage the provider owns rather than a managed physical
 // object, so the store creates it idempotently and accepts no caller-authored
 // SQL or physical names.
-func (*Provider) QueueStore(database *sqlx.DB, unmanaged []physical.UnmanagedObject) (queueprovider.Store, error) {
+func (provider *Provider) QueueStore(database *sqlx.DB, unmanaged []physical.UnmanagedObject) (queueprovider.Store, error) {
+	return provider.QueueStoreWithWriter(database, unmanaged, nil)
+}
+
+// QueueStoreWithWriter uses the live SQLite handle gate for standalone writes.
+func (*Provider) QueueStoreWithWriter(database *sqlx.DB, unmanaged []physical.UnmanagedObject, acquire func(context.Context) (func(), error)) (queueprovider.Store, error) {
 	if database == nil {
 		return nil, fmt.Errorf("QUEUE_SQLITE_STORE: database is nil")
 	}
-	return &queueStore{database: database, history: physical.QueueHistoryAdmitted(unmanaged)}, nil
+	return &queueStore{database: database, acquireWriter: acquire, history: physical.QueueHistoryAdmitted(unmanaged)}, nil
+}
+
+// admitWriter reuses a caller transaction's existing admission.
+func (store *queueStore) admitWriter(ctx context.Context, executor queueprovider.Executor) (func(), error) {
+	if store.acquireWriter == nil || executor != nil {
+		return func() {}, nil
+	}
+	release, err := store.acquireWriter(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("QUEUE_SQLITE_STORE: admit writer: %w", err)
+	}
+	return release, nil
 }
 
 func (store *queueStore) indexedBy(name string) string {
@@ -75,6 +93,11 @@ func (store *queueStore) indexedBy(name string) string {
 }
 
 func (store *queueStore) EnsureSchema(ctx context.Context) error {
+	release, err := store.admitWriter(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer release()
 	connection, err := store.database.Connx(ctx)
 	if err != nil {
 		return err
@@ -135,6 +158,11 @@ func (store *queueStore) Enqueue(ctx context.Context, executor queueprovider.Exe
 	if err := queueprovider.ValidateEnqueue(request); err != nil {
 		return queueprovider.EnqueueResult{}, err
 	}
+	release, err := store.admitWriter(ctx, executor)
+	if err != nil {
+		return queueprovider.EnqueueResult{}, err
+	}
+	defer release()
 	if executor == nil {
 		executor = store.database
 	}
@@ -158,7 +186,7 @@ func (store *queueStore) Enqueue(ctx context.Context, executor queueprovider.Exe
 		return queueprovider.EnqueueResult{ID: request.ID, State: queueprovider.StatePending, Inserted: true}, nil
 	}
 	var stored queueprovider.EnqueueResult
-	err := executor.QueryRowContext(ctx, `INSERT INTO `+sqliteQueueTable+` ("id","type","payload","status","attempt_count","max_attempts","available_at","dedupe_key","exclusive_key","enqueued_at","updated_at","priority") VALUES (?,?,?,'pending',0,?,?,?,?,?,?,?) ON CONFLICT ("dedupe_key") WHERE "status" IN ('pending','leased') DO UPDATE SET "dedupe_key"=excluded."dedupe_key" RETURNING "id","status"`,
+	err = executor.QueryRowContext(ctx, `INSERT INTO `+sqliteQueueTable+` ("id","type","payload","status","attempt_count","max_attempts","available_at","dedupe_key","exclusive_key","enqueued_at","updated_at","priority") VALUES (?,?,?,'pending',0,?,?,?,?,?,?,?) ON CONFLICT ("dedupe_key") WHERE "status" IN ('pending','leased') DO UPDATE SET "dedupe_key"=excluded."dedupe_key" RETURNING "id","status"`,
 		request.ID, request.Type, request.Payload, request.MaxAttempts, now+request.Delay.Microseconds(), request.DedupeKey, optionalText(request.ExclusiveKey), now, now, request.Priority).Scan(&stored.ID, &stored.State)
 	if err != nil {
 		return queueprovider.EnqueueResult{}, fmt.Errorf("QUEUE_SQLITE_STORE: insert or coalesce job: %w", err)
@@ -189,6 +217,11 @@ func (store *queueStore) Claim(ctx context.Context, options queueprovider.ClaimO
 	if len(options.Types) == 0 {
 		return nil, nil
 	}
+	release, err := store.admitWriter(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	connection, err := store.database.Connx(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("QUEUE_SQLITE_STORE: reserve connection: %w", err)
@@ -422,8 +455,13 @@ func (store *queueStore) Renew(ctx context.Context, id, token string, duration t
 	if err := queueprovider.ValidateLease(duration); err != nil {
 		return queueprovider.Renewal{}, err
 	}
+	release, err := store.admitWriter(ctx, nil)
+	if err != nil {
+		return queueprovider.Renewal{}, err
+	}
+	defer release()
 	var requested sql.NullInt64
-	err := store.database.GetContext(ctx, &requested, `UPDATE `+sqliteQueueTable+` SET "available_at"=`+sqliteDatabaseMicros+`+?,"lease_until"=`+sqliteDatabaseMicros+`+?,"updated_at"=`+sqliteDatabaseMicros+` WHERE "id"=? AND "lease_token"=? AND "status"='leased' AND "lease_until">`+sqliteDatabaseMicros+` RETURNING "cancel_requested_at"`, duration.Microseconds(), duration.Microseconds(), id, token)
+	err = store.database.GetContext(ctx, &requested, `UPDATE `+sqliteQueueTable+` SET "available_at"=`+sqliteDatabaseMicros+`+?,"lease_until"=`+sqliteDatabaseMicros+`+?,"updated_at"=`+sqliteDatabaseMicros+` WHERE "id"=? AND "lease_token"=? AND "status"='leased' AND "lease_until">`+sqliteDatabaseMicros+` RETURNING "cancel_requested_at"`, duration.Microseconds(), duration.Microseconds(), id, token)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return queueprovider.Renewal{}, nil
@@ -491,13 +529,18 @@ func (store *queueStore) Cancel(ctx context.Context, executor queueprovider.Exec
 	if err := queueprovider.ValidateJobIdentity(id); err != nil {
 		return queueprovider.CancelResult{}, err
 	}
+	release, err := store.admitWriter(ctx, executor)
+	if err != nil {
+		return queueprovider.CancelResult{}, err
+	}
+	defer release()
 	if executor == nil {
 		executor = store.database
 	}
 	var typeName string
 	var attempt int64
 	var state string
-	err := executor.QueryRowContext(ctx, `UPDATE `+sqliteQueueTable+` SET "status"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN 'canceled' ELSE "status" END,"lease_token"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "lease_token" END,"lease_until"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "lease_until" END,"resource_name"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "resource_name" END,"resource_cost"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "resource_cost" END,"resource_capacity"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "resource_capacity" END,"cancel_requested_at"=CASE WHEN "status"='leased' AND "lease_until">`+sqliteDatabaseMicros+` THEN `+sqliteDatabaseMicros+` ELSE "cancel_requested_at" END,"last_code"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN 'canceled' ELSE "last_code" END,"finished_at"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN `+sqliteDatabaseMicros+` ELSE "finished_at" END,"updated_at"=`+sqliteDatabaseMicros+` WHERE "id"=? AND ("status"='pending' OR ("status"='leased' AND ("lease_until"<=`+sqliteDatabaseMicros+` OR "cancel_requested_at" IS NULL))) RETURNING "type","attempt_count","status"`, id).Scan(&typeName, &attempt, &state)
+	err = executor.QueryRowContext(ctx, `UPDATE `+sqliteQueueTable+` SET "status"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN 'canceled' ELSE "status" END,"lease_token"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "lease_token" END,"lease_until"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "lease_until" END,"resource_name"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "resource_name" END,"resource_cost"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "resource_cost" END,"resource_capacity"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN NULL ELSE "resource_capacity" END,"cancel_requested_at"=CASE WHEN "status"='leased' AND "lease_until">`+sqliteDatabaseMicros+` THEN `+sqliteDatabaseMicros+` ELSE "cancel_requested_at" END,"last_code"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN 'canceled' ELSE "last_code" END,"finished_at"=CASE WHEN "status"='pending' OR "lease_until"<=`+sqliteDatabaseMicros+` THEN `+sqliteDatabaseMicros+` ELSE "finished_at" END,"updated_at"=`+sqliteDatabaseMicros+` WHERE "id"=? AND ("status"='pending' OR ("status"='leased' AND ("lease_until"<=`+sqliteDatabaseMicros+` OR "cancel_requested_at" IS NULL))) RETURNING "type","attempt_count","status"`, id).Scan(&typeName, &attempt, &state)
 	if err == nil {
 		return queueprovider.CancelResult{Changed: true, Terminal: state == string(queueprovider.StateCanceled), Type: typeName, AttemptCount: attempt}, nil
 	}
@@ -516,6 +559,11 @@ func (store *queueStore) CancelMany(ctx context.Context, ids []string) (queuepro
 	if len(ordered) == 0 {
 		return queueprovider.CancelBatch{}, nil
 	}
+	release, err := store.admitWriter(ctx, nil)
+	if err != nil {
+		return queueprovider.CancelBatch{}, err
+	}
+	defer release()
 	arguments := make([]any, len(ordered))
 	for index, id := range ordered {
 		arguments[index] = id
@@ -567,6 +615,11 @@ func (store *queueStore) RunRetention(ctx context.Context, policy queueprovider.
 	if err := queueprovider.ValidateRetention(policy); err != nil {
 		return 0, err
 	}
+	release, err := store.admitWriter(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
 	statement, arguments := store.retentionStatement(policy)
 	result, err := store.database.ExecContext(ctx, statement, arguments...)
 	if err != nil {
@@ -733,6 +786,11 @@ func (store *queueStore) RequeueFailed(ctx context.Context, ids []string) (int, 
 }
 
 func (store *queueStore) fenced(ctx context.Context, executor queueprovider.Executor, statement string, arguments ...any) (bool, error) {
+	release, err := store.admitWriter(ctx, executor)
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	if executor == nil {
 		executor = store.database
 	}
