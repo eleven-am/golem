@@ -434,11 +434,6 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 		openReason = observe.ReasonCapability
 		return nil, err
 	}
-	semanticManager, err := semanticruntime.NewManager(database, expected.Provider.Provider, expected, semanticInventory, config.Observer)
-	if err != nil {
-		openReason = observe.ReasonCapability
-		return nil, err
-	}
 	fullTextManager, err := fulltextruntime.NewManager(database, expected.Provider.Provider, expected)
 	if err != nil {
 		openReason = observe.ReasonCapability
@@ -457,6 +452,17 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 		return nil, err
 	}
 	observeexec.Finish(migrationObservation, observe.OutcomeSuccess, observe.ReasonNone)
+	var semanticManager *semanticruntime.Manager
+	if providerIdentity == golem.SQLite && migrationStartup != nil && len(migrationStartup.manifest.Entries) != 0 {
+		entries := migrationStartup.manifest.Entries
+		semanticManager, err = semanticruntime.NewReviewedSQLiteManager(database, expected, semanticInventory, string(entries[len(entries)-1].ChainHash), config.Observer)
+	} else {
+		semanticManager, err = semanticruntime.NewManager(database, expected.Provider.Provider, expected, semanticInventory, config.Observer)
+	}
+	if err != nil {
+		openReason = observe.ReasonCapability
+		return nil, err
+	}
 	openReason = observe.ReasonCapability
 	proof, err := proveCapabilities(ctx, database, backend, [32]byte(registry.ModelFingerprint()), pool.MaximumOpen())
 	if err != nil {

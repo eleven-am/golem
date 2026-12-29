@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
 
@@ -383,6 +384,7 @@ type renderedSemanticCandidates struct {
 }
 
 func renderSemanticCandidates[P, A any](app *App[P, A], prepared PreparedRead, planned readplan.Plan, indexName string, enclosingParameters int) (renderedSemanticCandidates, error) {
+	enclosingParameters += app.semantic.GenerationParameters()
 	fields, ok := app.semantic.IndexFields(semanticModelIDFromPlan(planned), indexName)
 	if !ok {
 		return renderedSemanticCandidates{}, embedding.Failf(embedding.CodeInvalidInput, nil, "the requested model has no semantic index with the requested name")
@@ -719,6 +721,9 @@ func (app *App[P, A]) runSemanticDrain(ctx context.Context, job queue.Job[semant
 		return err
 	}
 	pending, err := app.semantic.Drain(ctx, ir.ModelID(job.Payload.Model), job.Payload.Index)
+	if errors.Is(err, semanticruntime.ErrStaleGeneration) {
+		return queue.Terminal(queue.Fail(queue.CodePayloadInvalid, "%s", err))
+	}
 	if semanticruntime.ProviderDeferred(err) {
 		return queue.RetryInWithoutAttempt(semanticOutageBackoff(time.Since(job.EnqueuedAt)), err)
 	}
@@ -745,6 +750,9 @@ func (app *App[P, A]) runSemanticReconcile(ctx context.Context, job queue.Job[se
 		return err
 	}
 	refreshErr := app.semantic.Refresh(ctx, ir.ModelID(job.Payload.Model), job.Payload.Index)
+	if errors.Is(refreshErr, semanticruntime.ErrStaleGeneration) {
+		return queue.Terminal(queue.Fail(queue.CodePayloadInvalid, "%s", refreshErr))
+	}
 	interval := app.semanticReconcileInterval
 	if interval == 0 {
 		return refreshErr

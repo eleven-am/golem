@@ -6533,6 +6533,20 @@ It schedules a deduplicated drain for indexes with pending work, including
 work recorded before a restart. Rows quarantined under the current embedding
 configuration stay quarantined. Startup does not scan the owner table.
 
+Before applying a same-name semantic index replacement or removal, stop
+writers and semantic workers running versions that predate reviewed generation
+fencing. Those versions can still write to reused physical table names. SQLite
+applications opened with the fence must reopen after any reviewed migration.
+A stale semantic query or mutation mark is refused with
+`P9_SEMANTIC_GENERATION`, and stale background jobs terminate. Startup schedules
+pending records under the new generation. An empty replacement still needs
+reconciliation to discover source rows.
+
+The applied migration chain distinguishes successive definitions even when an
+older definition returns. When restoring or rebuilding a database, disconnect
+every process holding the previous database before admitting work on a replayed
+chain.
+
 If you add a semantic index to a model whose rows already exist, there are no
 state rows for startup's fingerprint check to find. Run
 `RefreshSemanticIndexes` once after deploying that schema change, or configure

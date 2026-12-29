@@ -1,0 +1,80 @@
+package runtime
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jmoiron/sqlx"
+)
+
+// ErrStaleGeneration means the reviewed migration generation no longer matches.
+var ErrStaleGeneration = errors.New("P9_SEMANTIC_GENERATION: migration generation changed; reopen the application")
+
+func (manager *Manager) generationMatchesSQL(position int) string {
+	ledger := manager.quote(manager.schema.System.Namespace.Name) + "." + manager.quote("_golem_migrations")
+	return "(SELECT COUNT(*)=1 AND COALESCE(MIN(head.chain_hash)=" + manager.placeholder(position) +
+		",FALSE) FROM " + ledger + " AS head WHERE NOT EXISTS (SELECT 1 FROM " + ledger +
+		" AS child WHERE child.parent_chain_hash=head.chain_hash))"
+}
+
+func (manager *Manager) requireGeneration(ctx context.Context, executor sqlx.ExecerContext) error {
+	if manager.reviewedGeneration == "" {
+		return nil
+	}
+	queryer, ok := executor.(sqlx.QueryerContext)
+	if !ok {
+		return fmt.Errorf("P9_SEMANTIC_GENERATION: transaction query executor is required")
+	}
+	return manager.checkGeneration(ctx, queryer)
+}
+
+// GenerationParameters reserves the shared query budget for the generation bind.
+func (manager *Manager) GenerationParameters() int {
+	if manager != nil && manager.reviewedGeneration != "" {
+		return 1
+	}
+	return 0
+}
+
+func (manager *Manager) checkGeneration(ctx context.Context, queryer sqlx.QueryerContext) error {
+	if manager.reviewedGeneration == "" {
+		return nil
+	}
+	var current bool
+	query := "SELECT " + manager.generationMatchesSQL(1)
+	if err := sqlx.GetContext(ctx, queryer, &current, query, manager.reviewedGeneration); err != nil {
+		return fmt.Errorf("P9_SEMANTIC_GENERATION: read migration generation: %w", err)
+	}
+	if !current {
+		return ErrStaleGeneration
+	}
+	return nil
+}
+
+func (manager *Manager) execStateWrite(ctx context.Context, statement string, arguments ...any) error {
+	if manager.reviewedGeneration == "" {
+		_, err := manager.database.ExecContext(ctx, statement, arguments...)
+		return err
+	}
+	transaction, err := manager.database.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer transaction.Rollback()
+	if err := manager.requireGeneration(ctx, transaction); err != nil {
+		return err
+	}
+	if _, err := transaction.ExecContext(ctx, statement, arguments...); err != nil {
+		return err
+	}
+	return transaction.Commit()
+}
+
+// Preserve the explicit reopen signal without changing existing provider diagnostics.
+func semanticWriteError(err error, message string) error {
+	if errors.Is(err, ErrStaleGeneration) {
+		return err
+	}
+	return fmt.Errorf("%s", message)
+}
