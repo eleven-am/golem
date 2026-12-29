@@ -230,6 +230,12 @@ func (in *interpreter) evalOption(expression ast.Expr, scope ir.ProviderScope) {
 			return
 		}
 		in.evalGraphQL(call)
+	case "Expose":
+		if scope != ir.ProviderScopePortable {
+			in.errorAt("P14_EXPOSE_PROVIDER_SCOPE", "Expose cannot be provider-scoped", call)
+			return
+		}
+		in.evalExpose(call)
 	case "Subscriptions":
 		if scope != ir.ProviderScopePortable {
 			in.errorAt("P7_SUBSCRIPTIONS_DECLARATION", "Subscriptions cannot be provider-scoped", call)
@@ -566,20 +572,32 @@ func semanticField(model ir.ModelDeclIR, fieldID ir.FieldID) (ir.FieldIR, bool) 
 }
 
 func (in *interpreter) evalGraphQL(call *ast.CallExpr) {
+	if in.exposeDeclared {
+		in.errorAt("P14_EXPOSE_GRAPHQL_LEGACY", "GolemModel cannot combine Expose with GraphQL", call)
+		return
+	}
 	if in.graphqlDeclared {
 		in.errorAt("P5_GRAPHQL_MODEL_DUPLICATE", "GraphQL may be declared only once in GolemModel", call)
 		return
 	}
 	in.graphqlDeclared = true
+	patch := in.graphqlPatch(call)
+	in.evalGraphQLOptions(call.Args, patch)
+	in.graphql = patch
+}
+
+func (in *interpreter) graphqlPatch(call *ast.CallExpr) *graphqlcontract.ModelPatch {
 	patch := graphqlcontract.ModelPatch{ModelID: in.model.ID, Span: in.span(call)}
 	if in.graphql != nil {
-		patch.Subscriptions = in.graphql.Subscriptions
-		patch.DeleteSnapshot = in.graphql.DeleteSnapshot
-		patch.EventPayloadName = in.graphql.EventPayloadName
-		patch.EventPayloadNameSpan = in.graphql.EventPayloadNameSpan
+		patch = *in.graphql
+		patch.Span = in.span(call)
 	}
+	return &patch
+}
+
+func (in *interpreter) evalGraphQLOptions(options []ast.Expr, patch *graphqlcontract.ModelPatch) {
 	seen := map[string]bool{}
-	for _, expression := range call.Args {
+	for _, expression := range options {
 		option, ok := unparen(expression).(*ast.CallExpr)
 		if !ok {
 			in.errorAt("P5_GRAPHQL_OPTION", "GraphQL options must be direct constructor calls", expression)
@@ -681,7 +699,6 @@ func (in *interpreter) evalGraphQL(call *ast.CallExpr) {
 			in.errorAt("P5_GRAPHQL_OPTION", "call is not a recognized GraphQL option constructor", expression)
 		}
 	}
-	in.graphql = &patch
 }
 
 func graphqlOperation(name string) (ir.Operation, bool) {

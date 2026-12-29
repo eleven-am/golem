@@ -28,6 +28,7 @@ type Result struct {
 	ModelDocumentation  []schema.ModelDocumentation `json:"-"`
 	EnumDocumentation   []schema.EnumDocumentation  `json:"-"`
 	Descriptions        []ir.Description            `json:"-"`
+	MCPModels           []methods.ModelMCPExposure  `json:"-"`
 	Compilation         *ir.CompilationIR           `json:"compilation,omitempty"`
 	ModelFingerprint    ir.Fingerprint              `json:"modelFingerprint,omitempty"`
 	ContractFingerprint ir.Fingerprint              `json:"contractFingerprint,omitempty"`

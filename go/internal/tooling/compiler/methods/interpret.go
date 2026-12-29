@@ -46,6 +46,8 @@ type interpreter struct {
 	diagnostics     []ir.Diagnostic
 	graphql         *graphqlcontract.ModelPatch
 	graphqlDeclared bool
+	exposeDeclared  bool
+	mcpExposure     *ModelMCPExposure
 	analytics       *analyticscontract.ModelPatch
 	computed        []graphqlextension.ComputedDeclaration
 	extensions      []ir.ProviderExtensionIR
@@ -157,6 +159,9 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		if entry.graphql != nil {
 			result.GraphQLModels = append(result.GraphQLModels, *entry.graphql)
 		}
+		if entry.mcpExposure != nil {
+			result.MCPModels = append(result.MCPModels, *entry.mcpExposure)
+		}
 		if entry.analytics != nil {
 			result.AnalyticsModels = append(result.AnalyticsModels, *entry.analytics)
 		}
@@ -231,7 +236,7 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 	if function, ok := scope.Lookup("FactTemplate").(*types.Func); ok {
 		result.functions[function] = "FactTemplate"
 	}
-	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "GraphQLNestedWrites", "Subscriptions", "DeleteSnapshot", "EventPayloadName", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
+	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "Expose", "ExposeGraphQL", "MCP", "MCPOperations", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "GraphQLNestedWrites", "Subscriptions", "DeleteSnapshot", "EventPayloadName", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
 		if fn, ok := scope.Lookup(name).(*types.Func); ok {
 			result.functions[fn] = name
 		}
@@ -263,7 +268,7 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 			}
 		}
 	}
-	for _, name := range []string{"SQLite", "PostgreSQL", "Stored", "Virtual", "NoAction", "Restrict", "Cascade", "SetNull", "SetDefault", "Int16ToInt32", "Int16ToInt64", "Int32ToInt64", "Int64ToString", "FoldDiacritics", "FoldNone", "RankBM25", "GraphQLFindOne", "GraphQLFindMany", "GraphQLCreate", "GraphQLUpdate", "GraphQLUpsert", "GraphQLDelete", "GraphQLUpdateMany", "GraphQLDeleteMany", "GraphQLAggregate", "GraphQLGroupBy", "GraphQLRelationGroupBy", "NestedNone", "NestedConnect", "NestedWrite"} {
+	for _, name := range []string{"SQLite", "PostgreSQL", "Stored", "Virtual", "NoAction", "Restrict", "Cascade", "SetNull", "SetDefault", "Int16ToInt32", "Int16ToInt64", "Int32ToInt64", "Int64ToString", "FoldDiacritics", "FoldNone", "RankBM25", "GraphQLFindOne", "GraphQLFindMany", "GraphQLCreate", "GraphQLUpdate", "GraphQLUpsert", "GraphQLDelete", "GraphQLUpdateMany", "GraphQLDeleteMany", "GraphQLAggregate", "GraphQLGroupBy", "GraphQLRelationGroupBy", "MCPFindOne", "MCPFindMany", "MCPCreate", "MCPUpdate", "MCPUpsert", "MCPDelete", "MCPUpdateMany", "MCPDeleteMany", "MCPAggregate", "MCPGroupBy", "MCPRelationGroupBy", "NestedNone", "NestedConnect", "NestedWrite"} {
 		if object := scope.Lookup(name); object != nil {
 			result.constants[object] = name
 		}

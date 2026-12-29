@@ -102,6 +102,13 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, graphqlcontract.Normalize(&resolved.Compilation, interpreted.GraphQLModels)...)
 	}
+	if len(interpreted.MCPModels) != 0 && !hasErrors(diagnostics) && !raw.Root.WithoutGraphQL {
+		mcpModels := make(map[ir.ModelID]bool, len(interpreted.MCPModels))
+		for _, model := range interpreted.MCPModels {
+			mcpModels[model.ModelID] = true
+		}
+		diagnostics = append(diagnostics, resolve.ValidateMCPOnlyRelations(raw, resolved.Compilation, mcpModels)...)
+	}
 	if !hasErrors(diagnostics) {
 		var nestedDiagnostics []ir.Diagnostic
 		nestedWriteSources, nestedDiagnostics = resolve.NestedWrites(raw, &resolved.Compilation, modelNestedWriteLevels(interpreted.GraphQLModels))
@@ -145,6 +152,7 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 	result := finishWithMetadata(raw, resolved.Compilation, diagnostics, nestedWriteSources, specs, modulePath, moduleDir)
 	if result.Compilation != nil {
 		result.Descriptions = interpreted.Descriptions
+		result.MCPModels = interpreted.MCPModels
 	}
 	return result, nil
 }

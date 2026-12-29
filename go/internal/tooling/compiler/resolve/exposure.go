@@ -63,3 +63,48 @@ func resolveBaseModes(field ir.RawFieldDecl) ([]ir.FieldMode, []ir.Diagnostic) {
 	}
 	return modes, nil
 }
+
+// ValidateMCPOnlyRelations rejects public relation fields that would expose a
+// private model. Field-level visibility matches the public schema builder.
+func ValidateMCPOnlyRelations(raw ir.RawDeclIR, compilation ir.CompilationIR, mcpModels map[ir.ModelID]bool) []ir.Diagnostic {
+	private := map[ir.ModelID]bool{}
+	contracts := make(map[ir.ModelID]ir.ModelContractIR, len(compilation.Contract.Models))
+	for _, contract := range compilation.Contract.Models {
+		contracts[contract.ModelID] = contract
+		if mcpModels[contract.ModelID] && !contract.Exposed {
+			private[contract.ModelID] = true
+		}
+	}
+	if len(private) == 0 {
+		return nil
+	}
+	relations := make(map[ir.RelationID]ir.RelationIR, len(compilation.Model.Relations))
+	for _, relation := range compilation.Model.Relations {
+		relations[relation.ID] = relation
+	}
+	declared := declaredFieldAttributes(raw)
+	var diagnostics []ir.Diagnostic
+	for _, model := range compilation.Model.Models {
+		contract := contracts[model.ID]
+		if !contract.Exposed {
+			continue
+		}
+		fields := make(map[ir.FieldID]ir.FieldContractIR, len(contract.Fields))
+		for _, field := range contract.Fields {
+			fields[field.FieldID] = field
+		}
+		for _, field := range model.Fields {
+			if field.Relation == nil {
+				continue
+			}
+			target := relationTarget(field, relations)
+			fieldContract := fields[field.ID]
+			if !private[target] || ir.ModesGraphQLHidden(fieldContract.Modes) {
+				continue
+			}
+			declaration := declared[model.Go.PackagePath+"\x00"+model.Go.Name+"\x00"+field.GoName]
+			diagnostics = append(diagnostics, errorf("P14_MCP_ONLY_RELATION", declaration.Span, "public relation %s.%s targets private MCP model %s", contract.GraphQLName, fieldContract.GraphQLName, contracts[target].GraphQLName))
+		}
+	}
+	return diagnostics
+}

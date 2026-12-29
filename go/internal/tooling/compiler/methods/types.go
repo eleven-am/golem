@@ -53,6 +53,14 @@ type RelationOptionDeclaration struct {
 	Span          ir.SourceSpan
 }
 
+// ModelMCPExposure holds the normalized model selection for a future MCP
+// catalog. It stays outside the persisted model and the public contract.
+type ModelMCPExposure struct {
+	ModelID    ir.ModelID
+	Operations []ir.Operation
+	Span       ir.SourceSpan
+}
+
 type Result struct {
 	Descriptions          []ir.Description
 	ExtensionReceivers    []ir.GoNamedTypeIR
@@ -60,6 +68,7 @@ type Result struct {
 	RelationOptions       []RelationOptionDeclaration
 	OptimisticConcurrency []compilerconcurrency.Declaration
 	GraphQLModels         []graphqlcontract.ModelPatch
+	MCPModels             []ModelMCPExposure
 	GraphQLComputed       []graphqlextension.ComputedDeclaration
 	GraphQLCustom         []graphqlextension.CustomOperationDeclaration
 	GraphQLTypes          []ir.GraphQLTypeDefinitionIR

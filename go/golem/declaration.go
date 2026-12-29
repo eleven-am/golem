@@ -410,6 +410,8 @@ func ScopedReads[M any]() ModelOption[M] { return modelOption[M]{} }
 type GraphQLOption struct{ _ graphqlOptionMarker }
 type graphqlOptionMarker struct{}
 
+func (GraphQLOption) transportOption() {}
+
 // GraphQL customizes model M's generated GraphQL contract. Each option may
 // appear once, GraphQL may be declared once per model, and it cannot be inside
 // ForProvider. A model without it gets the default roots, root names and page
