@@ -19,9 +19,12 @@ func graphQLRegistrationKey(named *types.Named, kind ir.GraphQLTypeKind) string 
 	return string(kind) + "\x00" + named.Obj().Pkg().Path() + "\x00" + named.Obj().Name()
 }
 
-func (in *interpreter) collectGraphQLTypes(declaration *ast.FuncDecl, parameter *types.Var) []ir.GraphQLTypeDefinitionIR {
-	in.objectTypes = make(map[string]ir.GraphQLTypeIR)
+func (in *interpreter) collectGraphQLTypes(declaration *ast.FuncDecl, parameter *types.Var, inherited []ir.GraphQLTypeDefinitionIR, private bool) []ir.GraphQLTypeDefinitionIR {
+	in.objectTypes = goObjectTypes(inherited)
 	names := make(map[string]bool)
+	for _, definition := range inherited {
+		names[definition.Name] = true
+	}
 	var registrations []graphQLRegistration
 	for _, statement := range declaration.Body.List {
 		expression, ok := statement.(*ast.ExprStmt)
@@ -45,7 +48,7 @@ func (in *interpreter) collectGraphQLTypes(declaration *ast.FuncDecl, parameter 
 		case *ast.IndexExpr:
 			typeExpression = function.Index
 		case *ast.IndexListExpr:
-			if len(function.Indices) == 1 {
+			if len(function.Indices) == 1 || len(function.Indices) == 2 {
 				typeExpression = function.Indices[0]
 			}
 		}
@@ -162,12 +165,34 @@ func (in *interpreter) collectGraphQLTypes(declaration *ast.FuncDecl, parameter 
 		}
 	}
 	sort.Slice(definitions, func(i, j int) bool { return definitions[i].Name < definitions[j].Name })
+	if private && len(definitions) == 0 {
+		return definitions
+	}
 	contract := in.config.Compilation.Contract
-	contract.GraphQLTypes = definitions
+	contract.GraphQLTypes = append(append([]ir.GraphQLTypeDefinitionIR(nil), inherited...), definitions...)
+	if private {
+		// MCP model rows may reference models hidden from public GraphQL.
+		// This view is used only to validate private type definitions.
+		contract.Models = append([]ir.ModelContractIR(nil), contract.Models...)
+		for index := range contract.Models {
+			contract.Models[index].Exposed = true
+		}
+	}
 	if err := ir.ValidateGraphQLTypeDefinitions(contract); err != nil {
 		in.errorAt("P5_OBJECT_DEFINITION", err.Error(), declaration)
 	}
 	return definitions
+}
+
+func goObjectTypes(definitions []ir.GraphQLTypeDefinitionIR) map[string]ir.GraphQLTypeIR {
+	objects := make(map[string]ir.GraphQLTypeIR, len(definitions))
+	for _, definition := range definitions {
+		if !definition.Page {
+			key := string(definition.Kind) + "\x00" + definition.Go.PackagePath + "\x00" + definition.Go.Name
+			objects[key] = ir.GraphQLTypeIR{Kind: definition.Kind, Name: definition.Name}
+		}
+	}
+	return objects
 }
 
 func (in *interpreter) graphQLInputOneOf(call *ast.CallExpr) bool {

@@ -128,16 +128,18 @@ func analyze(ctx context.Context, request Request) (*Analysis, error) {
 		templateABI = manifest.TemplateABIVersion
 	}
 	var graphqlSchema *graphqlschema.Document
-	var documentationDiagnostics []ir.Diagnostic
+	documentationDiagnostics := graphqlschema.ValidateDescriptions(compile.MCPDescriptions(compiled, compilation))
 	if compiled.GraphQL {
 		document, err := graphqlschema.Build(compilation)
 		if err != nil {
 			return nil, fmt.Errorf("emit GraphQL schema: %w", err)
 		}
-		document, documentationDiagnostics, err = graphqlschema.Describe(document, compile.GraphQLDescriptions(compiled, compilation))
+		document, publicDiagnostics, err := graphqlschema.Describe(document, compile.GraphQLDescriptions(compiled, compilation))
 		if err != nil {
 			return nil, fmt.Errorf("render GraphQL descriptions: %w", err)
 		}
+		documentationDiagnostics = append(publicDiagnostics, documentationDiagnostics...)
+		ir.SortDiagnostics(documentationDiagnostics)
 		graphqlSchema = &document
 		if request.GraphQLExecutables == nil {
 			request.GraphQLExecutables = &graphqlcodegen.ExecutableCache{}

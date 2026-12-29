@@ -20,6 +20,8 @@ type operationsResult struct {
 	tx           []TxOperationDeclaration
 	graphql      []graphqlextension.CustomOperationDeclaration
 	mcp          []MCPCustomOperation
+	mcpTypes     []ir.GraphQLTypeDefinitionIR
+	mcpTypeDocs  []ir.Description
 	descriptions []ir.Description
 	diagnostics  []ir.Diagnostic
 }
@@ -49,13 +51,6 @@ func interpretOperations(config Config, loaded loaded, documentation map[types.O
 	}
 	vocab, diagnostics := buildVocabulary(pkg, config.GolemImportPath)
 	entry := &interpreter{config: config, pkg: pkg, vocab: vocab, documentation: documentation, scopeIndex: &scopeIndex{model: config.Compilation.Model, manifest: loaded.overlay.Manifest}}
-	entry.objectTypes = make(map[string]ir.GraphQLTypeIR)
-	for _, definition := range definitions {
-		if !definition.Page {
-			key := string(definition.Kind) + "\x00" + definition.Go.PackagePath + "\x00" + definition.Go.Name
-			entry.objectTypes[key] = ir.GraphQLTypeIR{Kind: definition.Kind, Name: definition.Name}
-		}
-	}
 	if len(declarations) != 1 {
 		for _, declaration := range declarations {
 			entry.errorAt("P11_OPERATION_DEFINE_DUPLICATE", "schema package has multiple DefineOperations declarations", declaration)
@@ -80,6 +75,10 @@ func interpretOperations(config Config, loaded loaded, documentation map[types.O
 		return result
 	}
 	parameter := signature.Params().At(0)
+	result.mcpTypes = entry.collectGraphQLTypes(declaration, parameter, definitions, true)
+	result.mcpTypeDocs = entry.descriptions
+	entry.descriptions = nil
+	publicObjects := goObjectTypes(definitions)
 	names := map[string]bool{}
 	functions := map[*types.Func]bool{}
 	for _, statement := range declaration.Body.List {
@@ -99,9 +98,10 @@ func interpretOperations(config Config, loaded loaded, documentation map[types.O
 				result.tx = append(result.tx, operation)
 			}
 		case "Query":
-			entry.evalOperationTransports(call, parameter, ir.CustomOperationQuery, definitions, &result)
+			entry.evalOperationTransports(call, parameter, ir.CustomOperationQuery, definitions, publicObjects, &result)
 		case "Mutation":
-			entry.evalOperationTransports(call, parameter, ir.CustomOperationMutation, definitions, &result)
+			entry.evalOperationTransports(call, parameter, ir.CustomOperationMutation, definitions, publicObjects, &result)
+		case "Input", "Output":
 		default:
 			entry.errorAt("P11_OPERATION_DEFINE_CALL", "schema DefineOperations accepts only direct golem.TxOperation, Query or Mutation calls", expressionStatement)
 		}

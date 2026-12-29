@@ -30,6 +30,8 @@ type Result struct {
 	Descriptions        []ir.Description             `json:"-"`
 	MCPModels           []ModelMCPExposure           `json:"-"`
 	MCPCustom           []methods.MCPCustomOperation `json:"-"`
+	MCPTypes            []ir.GraphQLTypeDefinitionIR `json:"-"`
+	MCPTypeDescriptions []ir.Description             `json:"-"`
 	Compilation         *ir.CompilationIR            `json:"compilation,omitempty"`
 	ModelFingerprint    ir.Fingerprint               `json:"modelFingerprint,omitempty"`
 	ContractFingerprint ir.Fingerprint               `json:"contractFingerprint,omitempty"`

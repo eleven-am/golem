@@ -18,7 +18,7 @@ type MCPCustomOperation struct {
 	Span         ir.SourceSpan
 }
 
-func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *types.Var, kind ir.CustomOperationKind, definitions []ir.GraphQLTypeDefinitionIR, result *operationsResult) {
+func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *types.Var, kind ir.CustomOperationKind, definitions []ir.GraphQLTypeDefinitionIR, publicObjects map[string]ir.GraphQLTypeIR, result *operationsResult) {
 	if len(call.Args) < 3 || !in.isParameter(call.Args[0], parameter) {
 		in.errorAt("P5_CUSTOM_ARITY", "custom operation requires the operations destination, name, and resolver", call)
 		return
@@ -70,6 +70,11 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 				return
 			}
 		}
+	}
+	if public != nil {
+		privateObjects := in.objectTypes
+		in.objectTypes = publicObjects
+		defer func() { in.objectTypes = privateObjects }()
 	}
 	descriptionStart := len(in.descriptions)
 	declaration, valid := in.evalCustomOperation(call, parameter, kind, definitions, options, namespace)

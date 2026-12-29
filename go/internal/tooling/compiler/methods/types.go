@@ -71,6 +71,8 @@ type Result struct {
 	GraphQLModels         []graphqlcontract.ModelPatch
 	MCPModels             []ModelMCPExposure
 	MCPCustom             []MCPCustomOperation
+	MCPTypes              []ir.GraphQLTypeDefinitionIR
+	MCPTypeDescriptions   []ir.Description
 	GraphQLComputed       []graphqlextension.ComputedDeclaration
 	GraphQLCustom         []graphqlextension.CustomOperationDeclaration
 	GraphQLTypes          []ir.GraphQLTypeDefinitionIR

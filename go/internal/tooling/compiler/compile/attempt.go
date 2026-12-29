@@ -160,6 +160,8 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 		result.Descriptions = interpreted.Descriptions
 		result.MCPModels = mcpModels
 		result.MCPCustom = interpreted.MCPCustom
+		result.MCPTypes = interpreted.MCPTypes
+		result.MCPTypeDescriptions = interpreted.MCPTypeDescriptions
 	}
 	return result, nil
 }

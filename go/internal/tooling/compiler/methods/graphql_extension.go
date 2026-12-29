@@ -124,7 +124,7 @@ func interpretGraphQLSchema(config Config, loaded loaded, documentation map[type
 		return nil, nil, nil, append(diagnostics, entry.diagnostics...)
 	}
 	parameter := signature.Params().At(0)
-	definitions := entry.collectGraphQLTypes(declaration, parameter)
+	definitions := entry.collectGraphQLTypes(declaration, parameter, nil, false)
 	var result []graphqlextension.CustomOperationDeclaration
 	for _, statement := range declaration.Body.List {
 		expressionStatement, ok := statement.(*ast.ExprStmt)

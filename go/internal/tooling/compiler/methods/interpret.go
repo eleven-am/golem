@@ -98,7 +98,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 	}
 	// Named transport registrations are shared by schema roots and model
 	// computed declarations, regardless of source or model traversal order.
-	objectTypes := make(map[string]ir.GraphQLTypeIR)
+	objectTypes := goObjectTypes(nil)
 	var receiverDiagnostics []ir.Diagnostic
 	config.extensionReceivers, receiverDiagnostics = collectExtensionReceivers(config, loaded)
 	result.Diagnostics = append(result.Diagnostics, receiverDiagnostics...)
@@ -118,6 +118,8 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		operations := interpretOperations(config, loaded, documentation, definitions)
 		result.TxOperations = operations.tx
 		result.MCPCustom = operations.mcp
+		result.MCPTypes = operations.mcpTypes
+		result.MCPTypeDescriptions = operations.mcpTypeDocs
 		result.GraphQLCustom = append(result.GraphQLCustom, operations.graphql...)
 		result.Descriptions = append(result.Descriptions, operations.descriptions...)
 		result.Diagnostics = append(result.Diagnostics, operations.diagnostics...)
@@ -125,13 +127,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		result.GraphQLCustom = append(result.GraphQLCustom, custom...)
 		result.GraphQLTypes = definitions
 		result.Diagnostics = append(result.Diagnostics, customDiagnostics...)
-		for _, definition := range definitions {
-			if definition.Page {
-				continue
-			}
-			key := string(definition.Kind) + "\x00" + definition.Go.PackagePath + "\x00" + definition.Go.Name
-			objectTypes[key] = ir.GraphQLTypeIR{Kind: definition.Kind, Name: definition.Name}
-		}
+		objectTypes = goObjectTypes(definitions)
 	}
 	models := append([]ir.ModelDeclIR(nil), config.Compilation.Model.Models...)
 	scopes := &scopeIndex{model: config.Compilation.Model, manifest: loaded.overlay.Manifest}

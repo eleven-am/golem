@@ -28,12 +28,16 @@ type graphqlSchemaMarker struct{}
 
 // Output explicitly publishes a named Go struct as a GraphQL output type.
 // Registrations are interpreted statically before resolver signatures.
+// Registration in DefineOperations makes the type available only to MCP.
 // Scalar members are resolver-owned disclosures. Embedded Row members are
 // reloaded under caller authorization; ObjectRowGate can also gate their siblings.
-func Output[T any](_ *GraphQLSchema, _ string, _ ...GraphQLObjectOption) {}
+func Output[T any, Destination customOperationDestination](_ Destination, _ string, _ ...GraphQLObjectOption) {
+}
 
-// Input explicitly publishes a named Go struct as a GraphQL input type.
-func Input[T any](_ *GraphQLSchema, _ string, _ ...GraphQLInputOption) {}
+// Input registers a named Go struct as a GraphQL input type. In
+// DefineOperations the registration is private to MCP.
+func Input[T any, Destination customOperationDestination](_ Destination, _ string, _ ...GraphQLInputOption) {
+}
 
 // GraphQLInputOption is sealed to static input-object declarations.
 type GraphQLInputOption interface{ graphqlInputOption() }

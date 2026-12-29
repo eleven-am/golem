@@ -35,16 +35,9 @@ func Describe(document Document, descriptions []ir.Description) (Document, []ir.
 	reported := map[ir.SourceSpan]bool{}
 	add := func(path descriptionPath, offset int, generated string) {
 		doc, exists := metadata[path]
-		if exists && doc.GoName != "" && !meaningfulDescription(doc) {
+		if finding := missingDescription(doc); exists && finding != nil {
 			if !reported[doc.Span] {
-				name := path.typ
-				if path.field != "" {
-					name += "." + path.field
-				}
-				if path.arg != "" {
-					name += "(" + path.arg + ")"
-				}
-				diagnostics = append(diagnostics, ir.NewError("P5_SCHEMA_DESCRIPTION", fmt.Sprintf("%s needs a Go doc comment describing %s", name, doc.GoName), doc.Span))
+				diagnostics = append(diagnostics, *finding)
 				reported[doc.Span] = true
 			}
 			return
@@ -85,6 +78,36 @@ func Describe(document Document, descriptions []ir.Description) (Document, []ir.
 	document.SDL = rendered.String()
 	ir.SortDiagnostics(diagnostics)
 	return document, diagnostics, nil
+}
+
+// ValidateDescriptions reports missing documentation for an already selected
+// set of source declarations. Describe uses the same diagnostic for public SDL.
+func ValidateDescriptions(descriptions []ir.Description) []ir.Diagnostic {
+	var diagnostics []ir.Diagnostic
+	reported := make(map[ir.SourceSpan]bool)
+	for _, doc := range descriptions {
+		if finding := missingDescription(doc); finding != nil && !reported[doc.Span] {
+			diagnostics = append(diagnostics, *finding)
+			reported[doc.Span] = true
+		}
+	}
+	ir.SortDiagnostics(diagnostics)
+	return diagnostics
+}
+
+func missingDescription(doc ir.Description) *ir.Diagnostic {
+	if doc.GoName == "" || meaningfulDescription(doc) {
+		return nil
+	}
+	name := doc.Type
+	if doc.Field != "" {
+		name += "." + doc.Field
+	}
+	if doc.Argument != "" {
+		name += "(" + doc.Argument + ")"
+	}
+	finding := ir.NewError("P5_SCHEMA_DESCRIPTION", fmt.Sprintf("%s needs a Go doc comment describing %s", name, doc.GoName), doc.Span)
+	return &finding
 }
 
 func meaningfulDescription(doc ir.Description) bool {
