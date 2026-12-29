@@ -704,11 +704,20 @@ const EventSchemaFormatVersion uint16 = 1
 // outside EventSchemaShapeIR so transport-only renames cannot alter its digest.
 type EventContractIR struct {
 	PayloadTypeName    string             `json:"payloadTypeName"`
+	GoPayloadTypeName  string             `json:"goPayloadTypeName,omitempty"`
 	IdentityTypeName   string             `json:"identityTypeName,omitempty"`
 	MetadataFields     []string           `json:"metadataFields"`
 	DeleteSnapshotFull bool               `json:"deleteSnapshotFull"`
 	Schema             EventSchemaShapeIR `json:"schema"`
 	SchemaFingerprint  Fingerprint        `json:"schemaFingerprint"`
+}
+
+// GoEventPayloadName returns the generated Go type name for a subscribed model.
+func (m ModelContractIR) GoEventPayloadName(goModelName string) string {
+	if m.Event != nil && m.Event.GoPayloadTypeName != "" {
+		return m.Event.GoPayloadTypeName
+	}
+	return goModelName + "Event"
 }
 
 // EventSchemaShapeIR is the provider-neutral, GraphQL-independent schema for

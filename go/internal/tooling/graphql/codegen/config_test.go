@@ -404,7 +404,7 @@ func TestGeneratedGraphQLBindsTypedEventsAndNativeSubscriptionResolver(t *testin
 		}
 		contract.Subscriptions = true
 		contract.Roots.Events = "postEvents"
-		contract.Event = &ir.EventContractIR{PayloadTypeName: "PostEvent", Schema: shape, SchemaFingerprint: fingerprint}
+		contract.Event = &ir.EventContractIR{PayloadTypeName: "PostChange", GoPayloadTypeName: "PostChange", Schema: shape, SchemaFingerprint: fingerprint}
 	}
 	document, err := graphqlschema.Build(*compiled.Compilation)
 	if err != nil {
@@ -418,8 +418,11 @@ func TestGeneratedGraphQLBindsTypedEventsAndNativeSubscriptionResolver(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(document.SDL, "postEvents(where: PostWhereInput): PostChange!") {
+		t.Fatalf("renamed subscription payload missing from SDL:\n%s", document.SDL)
+	}
 	adapter := string(result.Source)
-	for _, required := range []string{"WebSocketInit", "golemgraphql.SubscriptionRecheck[P]", "SubscriptionRecheck: config.SubscriptionRecheck", "Shutdown(ctx context.Context)", "SubscribeFrozenEvents", "CallerFrozenReadEvents", "AdaptGeneratedEventStream", "NewGeneratedEvent", `Kind: "subscription", Field: "postEvents"`} {
+	for _, required := range []string{"func(event PostChange)", "WebSocketInit", "golemgraphql.SubscriptionRecheck[P]", "SubscriptionRecheck: config.SubscriptionRecheck", "Shutdown(ctx context.Context)", "SubscribeFrozenEvents", "CallerFrozenReadEvents", "AdaptGeneratedEventStream", "NewGeneratedEvent", `Kind: "subscription", Field: "postEvents"`} {
 		if !strings.Contains(adapter, required) {
 			t.Errorf("generated P7 adapter missing %q", required)
 		}

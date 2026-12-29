@@ -660,7 +660,7 @@ func renderEventBindings(compilation *ir.CompilationIR, qualify func(string, str
 		for _, field := range model.Fields {
 			fields[field.ID] = field
 		}
-		binding := eventBinding{descriptor: prefix + "GolemGenerated" + model.Go.Name + "Descriptor", eventType: prefix + model.Go.Name + "Event"}
+		binding := eventBinding{descriptor: prefix + "GolemGenerated" + model.Go.Name + "Descriptor", eventType: prefix + contract.GoEventPayloadName(model.Go.Name)}
 		if len(model.PrimaryKey.Fields) == 1 {
 			binding.identity = []string{"identity"}
 		} else {

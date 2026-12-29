@@ -11,6 +11,29 @@ func TestFreshGeneratedEventPreservesEnumPrimaryKey(t *testing.T) {
 	}, enumKeyEventConsumer)
 }
 
+func TestFreshRenamedEventDeliversThroughGeneratedCaller(t *testing.T) {
+	runGeneratedDTOConsumer(t, "objecttypes", func(string) string {
+		schema := strings.Replace(enumKeyEventSchema, "golem.Subscriptions[Capability]()", `golem.Subscriptions[Capability](golem.EventPayloadName[Capability]("CapabilityChange"))`, 1)
+		schema = strings.Replace(schema, "golem.Model[Capability](schema)", "golem.Model[Capability](schema)\n\tgolem.Model[CapabilityEvent](schema)", 1)
+		return strings.ReplaceAll(schema+collisionEventModel, "§", "`")
+	}, strings.Replace(enumKeyEventConsumer, "identity := event.ID()", "var _ app.CapabilityChange = event\n\tidentity := event.ID()", 1))
+}
+
+const collisionEventModel = `
+type CapabilityEvent struct {
+	_ struct{} §golem:"model;id=events.CapabilityEvent;table=capability_events"§
+	ID golem.UUID §db:"id" golem:"pk"§
+}
+
+func (CapabilityEvent) GolemModel() golem.ModelSpec[CapabilityEvent] {
+	return golem.DefineModel(golem.GraphQL[CapabilityEvent](golem.GraphQLPlural("capabilityEntries")))
+}
+
+func (CapabilityEvent) DefinePolicy(rules *golem.Rules[CapabilityEvent], _ Actor) {
+	rules.CanRead(golem.All[CapabilityEvent]())
+}
+`
+
 const enumKeyEventSchema = `package app
 
 import "github.com/eleven-am/golem/go/golem"

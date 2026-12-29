@@ -760,7 +760,7 @@ func (app *App[P, A]) semanticJobTarget(payload semanticJob) error {
 }
 
 // startSemanticJobs refuses an application that declares a semantic index
-// without a durable queue. A changed embedding-space fingerprint receives one
+// without a durable queue. An index with pending work receives one
 // deduplicated drain; full owner-table reconciliation remains opt-in.
 func (app *App[P, A]) startSemanticJobs(ctx context.Context) error {
 	references := app.semantic.IndexRefs()
@@ -770,17 +770,17 @@ func (app *App[P, A]) startSemanticJobs(ctx context.Context) error {
 	if app.queueStore == nil {
 		return fmt.Errorf("P9_SEMANTIC_CONFIG: a semantic index requires the durable job queue; set Config.Queue")
 	}
-	changes, err := app.semantic.MarkSpaceChanges(ctx)
+	pending, err := app.semantic.RecoverPending(ctx)
 	if err != nil {
 		return err
 	}
-	changed := make(map[string]bool, len(changes))
-	for _, reference := range changes {
-		changed[string(reference.Model)+"\x00"+reference.Name] = true
+	needsDrain := make(map[semanticruntime.IndexRef]bool, len(pending))
+	for _, reference := range pending {
+		needsDrain[reference] = true
 	}
 	for _, reference := range references {
 		payload := semanticJob{Model: string(reference.Model), Index: reference.Name}
-		if changed[string(reference.Model)+"\x00"+reference.Name] {
+		if needsDrain[reference] {
 			if _, err := app.enqueueSemanticJob(ctx, nil, app.semanticDrain, payload, semanticJobKey(semanticDrainJobType, payload)); err != nil {
 				return err
 			}

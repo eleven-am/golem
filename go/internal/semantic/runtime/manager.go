@@ -152,38 +152,55 @@ func (manager *Manager) IndexRefs() []IndexRef {
 	return result
 }
 
-// MarkSpaceChanges invalidates stored vectors whose embedding contract no
-// longer matches the configured space and returns the indexes that need work.
-func (manager *Manager) MarkSpaceChanges(ctx context.Context) ([]IndexRef, error) {
+// RecoverPending invalidates stored vectors from an obsolete embedding space
+// and returns the indexes with durable work to drain. A restart can pick up
+// pending records even when their original drain no longer exists.
+func (manager *Manager) RecoverPending(ctx context.Context) ([]IndexRef, error) {
 	if manager == nil || ctx == nil {
 		return nil, fmt.Errorf("P9_SEMANTIC_RUNTIME: context and manager are required")
 	}
-	changed := make([]IndexRef, 0, len(manager.indexes))
+	pending := make([]IndexRef, 0, len(manager.indexes))
 	for _, index := range manager.indexes {
-		fingerprint := hex.EncodeToString(index.SpaceFingerprint[:])
+		if err := manager.markSpaceChange(ctx, index); err != nil {
+			return nil, err
+		}
 		var exists bool
-		query := "SELECT EXISTS(SELECT 1 FROM " + manager.hidden(index, "_state") + " WHERE " + manager.quote("space_fingerprint") + "<>" + manager.placeholder(1) + ")"
-		if err := manager.database.GetContext(ctx, &exists, query, fingerprint); err != nil {
-			return nil, fmt.Errorf("P9_SEMANTIC_REFRESH: space invalidation check failed")
+		status := manager.quote("status")
+		query := "SELECT EXISTS(SELECT 1 FROM " + manager.hidden(index, "_state") +
+			" WHERE " + status + "<>'ready' AND " + status + "<>'failed')"
+		if err := manager.database.GetContext(ctx, &exists, query); err != nil {
+			return nil, fmt.Errorf("P9_SEMANTIC_REFRESH: pending work check failed")
 		}
-		if !exists {
-			continue
+		if exists {
+			pending = append(pending, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name})
 		}
-		assignments := manager.quote("status") + "='pending'," +
-			manager.quote("attempt_count") + "=0," +
-			manager.quote("error_code") + "=NULL," +
-			manager.quote("updated_at") + "=" + manager.quote("updated_at") + "+1"
-		if manager.tracksStrikes(index) {
-			assignments += "," + manager.quote("ambiguous_strikes") + "=0"
-		}
-		statement := "UPDATE " + manager.hidden(index, "_state") + " SET " + assignments +
-			" WHERE " + manager.quote("space_fingerprint") + "<>" + manager.placeholder(1)
-		if _, err := manager.database.ExecContext(ctx, statement, fingerprint); err != nil {
-			return nil, fmt.Errorf("P9_SEMANTIC_REFRESH: space invalidation failed")
-		}
-		changed = append(changed, IndexRef{Model: index.Descriptor.ModelID, Name: index.Descriptor.Name})
 	}
-	return changed, nil
+	return pending, nil
+}
+
+func (manager *Manager) markSpaceChange(ctx context.Context, index Index) error {
+	fingerprint := hex.EncodeToString(index.SpaceFingerprint[:])
+	var exists bool
+	query := "SELECT EXISTS(SELECT 1 FROM " + manager.hidden(index, "_state") + " WHERE " + manager.quote("space_fingerprint") + "<>" + manager.placeholder(1) + ")"
+	if err := manager.database.GetContext(ctx, &exists, query, fingerprint); err != nil {
+		return fmt.Errorf("P9_SEMANTIC_REFRESH: space invalidation check failed")
+	}
+	if !exists {
+		return nil
+	}
+	assignments := manager.quote("status") + "='pending'," +
+		manager.quote("attempt_count") + "=0," +
+		manager.quote("error_code") + "=NULL," +
+		manager.quote("updated_at") + "=" + manager.quote("updated_at") + "+1"
+	if manager.tracksStrikes(index) {
+		assignments += "," + manager.quote("ambiguous_strikes") + "=0"
+	}
+	statement := "UPDATE " + manager.hidden(index, "_state") + " SET " + assignments +
+		" WHERE " + manager.quote("space_fingerprint") + "<>" + manager.placeholder(1)
+	if _, err := manager.database.ExecContext(ctx, statement, fingerprint); err != nil {
+		return fmt.Errorf("P9_SEMANTIC_REFRESH: space invalidation failed")
+	}
+	return nil
 }
 
 func (manager *Manager) RefreshAll(ctx context.Context) error {

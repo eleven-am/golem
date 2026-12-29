@@ -306,6 +306,73 @@ func TestContractRejectsKeylessCollidingAndUncapturableModels(t *testing.T) {
 	}
 }
 
+func TestCalendarEventPayloadCollisionAndOverride(t *testing.T) {
+	const calendarID ir.ModelID = "11111111111111111111111111111111"
+	const eventID ir.ModelID = "22222222222222222222222222222222"
+	const fieldID ir.FieldID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	enabled := true
+	span := ir.SourceSpan{RelativeFile: "schema.go", StartLine: 30}
+	makeCompilation := func(reverse bool) ir.CompilationIR {
+		calendar := ir.ModelDeclIR{
+			ID: calendarID, Go: ir.GoNamedTypeIR{Name: "Calendar", PackagePath: "test"},
+			Fields:     []ir.FieldIR{{ID: fieldID, Kind: ir.FieldScalar, Scalar: &ir.ScalarFieldIR{Type: ir.LogicalTypeIR{Kind: ir.TypeUUID}}}},
+			PrimaryKey: &ir.KeyIR{ID: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Kind: ir.KeyPrimary, Fields: []ir.FieldID{fieldID}},
+		}
+		calendarEvent := ir.ModelDeclIR{ID: eventID, Go: ir.GoNamedTypeIR{Name: "CalendarEvent", PackagePath: "test"}}
+		models := []ir.ModelDeclIR{calendar, calendarEvent}
+		contracts := []ir.ModelContractIR{
+			{ModelID: calendarID, GraphQLName: "Calendar", Exposed: true, Fields: []ir.FieldContractIR{{FieldID: fieldID, GraphQLName: "id"}}},
+			{ModelID: eventID, GraphQLName: "CalendarEvent", GraphQLPlural: "CalendarEntries", Exposed: true},
+		}
+		if reverse {
+			models[0], models[1] = models[1], models[0]
+			contracts[0], contracts[1] = contracts[1], contracts[0]
+		}
+		return ir.CompilationIR{Model: ir.ModelIR{Models: models}, Contract: ir.ContractIR{Models: contracts}}
+	}
+	for _, reverse := range []bool{false, true} {
+		value := makeCompilation(reverse)
+		patch := ModelPatch{ModelID: calendarID, Subscriptions: &enabled}
+		diagnostics := Normalize(&value, []ModelPatch{patch})
+		if len(diagnostics) != 1 || diagnostics[0].Code != "P7_EVENT_TYPE_COLLISION" || !strings.Contains(diagnostics[0].Message, "CalendarEvent") {
+			t.Fatalf("reverse=%t collision diagnostics=%#v", reverse, diagnostics)
+		}
+		calendar := value.Contract.Models[0]
+		if reverse {
+			calendar = value.Contract.Models[1]
+		}
+		original := calendar.Event
+		value = makeCompilation(reverse)
+		name := "CalendarChange"
+		patch.EventPayloadName, patch.EventPayloadNameSpan = &name, span
+		if diagnostics := Normalize(&value, []ModelPatch{patch}); len(diagnostics) != 0 {
+			t.Fatalf("reverse=%t override diagnostics=%#v", reverse, diagnostics)
+		}
+		calendar = value.Contract.Models[0]
+		if reverse {
+			calendar = value.Contract.Models[1]
+		}
+		event := calendar.Event
+		if event.PayloadTypeName != name || calendar.GoEventPayloadName("Calendar") != name || calendar.Roots.Events != "calendarEvents" || event.IdentityTypeName != original.IdentityTypeName || event.SchemaFingerprint != original.SchemaFingerprint {
+			t.Fatalf("override changed unexpected subscription metadata: %#v", calendar)
+		}
+	}
+
+	for _, name := range []string{"", "calendarEvent", "Calendar-Change", "Événement", "__Calendar", "String", "CalendarEvent"} {
+		t.Run(name, func(t *testing.T) {
+			value := makeCompilation(false)
+			diagnostics := Normalize(&value, []ModelPatch{{ModelID: calendarID, Subscriptions: &enabled, EventPayloadName: &name, EventPayloadNameSpan: span}})
+			want := "P7_EVENT_PAYLOAD_NAME"
+			if name == "CalendarEvent" {
+				want = "P7_EVENT_TYPE_COLLISION"
+			}
+			if len(diagnostics) != 1 || diagnostics[0].Code != want || diagnostics[0].Primary != span {
+				t.Fatalf("diagnostics=%#v, want %s at %#v", diagnostics, want, span)
+			}
+		})
+	}
+}
+
 func TestEventSchemaDigestIgnoresGraphQLOnlyChangesButTracksLogicalEventShape(t *testing.T) {
 	id := ir.FieldID("10000000000000000000000000000001")
 	modelID := ir.ModelID("10000000000000000000000000000010")

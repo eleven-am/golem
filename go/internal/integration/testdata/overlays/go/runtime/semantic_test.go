@@ -439,6 +439,30 @@ func TestSemanticStartupDoesNotScheduleFullScansByDefault(t *testing.T) {
 	}
 }
 
+func TestSemanticStartupRecoversPendingDrain(t *testing.T) {
+	ctx := context.Background()
+	fixture := newSemanticJobFixture(t, nil)
+	if _, err := fixture.database.Exec(`UPDATE "` + semanticJobStateTable + `" SET status='failed'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.app.startSemanticJobs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := fixture.jobs(t, semanticDrainJobType); got != 0 {
+		t.Fatalf("startup with only failed rows scheduled %d drains", got)
+	}
+
+	fixture.mark(t, "a")
+	for range 2 {
+		if err := fixture.app.startSemanticJobs(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := fixture.jobs(t, semanticDrainJobType); got != 1 {
+		t.Fatalf("startup with pending work scheduled %d drains, want 1", got)
+	}
+}
+
 func TestSemanticStartupInvalidatesRowsFromAnotherEmbeddingSpace(t *testing.T) {
 	fixture := newSemanticJobFixture(t, nil)
 	if _, err := fixture.database.Exec(`UPDATE "` + semanticJobStateTable + `" SET space_fingerprint='old',status='ready',attempt_count=4,error_code='old',ambiguous_strikes=3`); err != nil {

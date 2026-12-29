@@ -2788,6 +2788,19 @@ Each subscriber's process judges each event against that subscriber's policy
 when the event arrives. A model hidden from GraphQL with `GraphQLHidden()` may
 have events too; GraphQL still never exposes it.
 
+If the generated event payload name collides with another type, choose an
+explicit name in the subscription declaration.
+
+```go
+golem.Subscriptions[Calendar](golem.EventPayloadName[Calendar]("CalendarChange"))
+```
+
+This changes the public GraphQL object type and the generated Go stream
+payload type. Regenerate clients that use the old type. The subscription
+root, event identity and durable event schema stay the same. If a generated
+read root also shares the subscription root's name, rename the read root
+with `golem.GraphQLRoots`.
+
 In a fixture, start the publisher and call
 `application.WaitForEventDelivery(ctx)` after committing the writes under
 test. Give the context a deadline. The wait covers the outstanding
@@ -6440,10 +6453,10 @@ path and nothing else. Rows changed by raw SQL, a restore, or another writer
 are never noticed. Set an interval, between one minute and 24 hours, if
 anything writes to your database that is not golem.
 
-Startup checks the private state table for vectors from another embedding-space
-fingerprint. Only when it finds one does it mark those rows pending and enqueue
-a deduplicated drain; an unchanged startup remains read-only. This is distinct
-from the optional full owner-table reconcile.
+Startup marks vectors from a previous embedding-space fingerprint pending.
+It schedules a deduplicated drain for indexes with pending work, including
+work recorded before a restart. Rows quarantined under the current embedding
+configuration stay quarantined. Startup does not scan the owner table.
 
 If you add a semantic index to a model whose rows already exist, there are no
 state rows for startup's fingerprint check to find. Run

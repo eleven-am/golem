@@ -24,6 +24,9 @@ const (
 
 func TestGeneratedArtifactsByteIdenticalAcrossShuffleAndRepeat(t *testing.T) {
 	request := eventRequest(t, "example.test/models", t.TempDir())
+	post := &request.Compilation.Contract.Models[0]
+	post.GraphQLName = "Article"
+	post.Event.PayloadTypeName = "ArticleEvent"
 	first, err := Emit(request)
 	if err != nil {
 		t.Fatal(err)

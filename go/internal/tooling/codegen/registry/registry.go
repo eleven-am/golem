@@ -541,7 +541,7 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 		emitSemanticClientMethods(source, "Caller", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, embeddingAlias, descriptor, semantic[model.ID])
 		emitFullTextClientMethods(source, "Caller", model.Go.Name, modelType, contextAlias, golemAlias, runtimeAlias, descriptor, fulltext[model.ID])
 		if contract.Subscriptions {
-			eventType := model.Go.Name + "Event"
+			eventType := contract.GoEventPayloadName(model.Go.Name)
 			if alias := aliases[model.Go.PackagePath]; alias != "" {
 				eventType = alias + "." + eventType
 			}

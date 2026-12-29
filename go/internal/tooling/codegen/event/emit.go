@@ -129,7 +129,7 @@ func emitPackage(spec modelcodegen.PackageSpec, models []ir.ModelDeclIR, contrac
 			}
 			inputName = enumLocalPrefix + "Input"
 		}
-		payloadName := model.Go.Name + "Event"
+		payloadName := contract.GoEventPayloadName(model.Go.Name)
 		identityName := model.Go.Name + "EventIdentity"
 		if len(identityFields) == 1 {
 			fmt.Fprintf(&body, "type %s = %s\n\n", identityName, identityTypes[0])
