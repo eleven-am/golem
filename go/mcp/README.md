@@ -22,3 +22,21 @@ respectively. The adapter tests exercise the SDK's Streamable HTTP transport
 for MCP protocol revisions 2025-03-26, 2025-06-18, 2025-11-25 and 2026-07-28.
 The Golem core pin is v0.13.1. See `THIRD_PARTY_NOTICES` for direct dependency
 licenses.
+
+A `denied` result always has an empty receipt. These are the possible codes
+for that state. “Safe” means sending the same request with the same key
+cannot repeat a committed effect. It does not imply the request will succeed.
+
+| Code | Retry the same request with the same key |
+| --- | --- |
+| `FORBIDDEN`, `UNAUTHENTICATED`, `NOT_FOUND` | No |
+| `BAD_REQUEST`, `BAD_USER_INPUT`, `GRAPHQL_PARSE_FAILED`, `GRAPHQL_VALIDATION_FAILED` | No |
+| `INPUT_LIMIT_EXCEEDED`, `LIMIT_EXCEEDED`, `QUERY_LIMIT_EXCEEDED` | No |
+| `CONFLICT` | No. Check the key, request scope or expected state |
+| `DEADLINE_EXCEEDED`, `MCP_WRITE_NOT_APPLIED` | Yes. No commit occurred |
+
+A provider or hook failure with a confirmed rollback, including a serialization
+conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the
+receipt and does not replay previous data. A fresh commit whose result could
+not be returned uses `COMMITTED_RESULT_UNAVAILABLE`. Use the application's
+status tool for `pending` or `unknown`.

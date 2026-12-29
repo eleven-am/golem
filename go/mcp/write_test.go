@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -47,9 +48,13 @@ func writeTestConfig(backend *testWriteBackend) Config[string] {
 }
 
 func TestStreamableHTTPWriteRequiresAvailabilityEligibilityAndKey(t *testing.T) {
-	backend := &testWriteBackend{available: true, runWrite: func(_ context.Context, principal, name, key string, args map[string]any) graphql.MCPWriteResult {
+	var backend *testWriteBackend
+	backend = &testWriteBackend{available: true, runWrite: func(_ context.Context, principal, name, key string, args map[string]any) graphql.MCPWriteResult {
 		if principal != "writer" || name != "write_note" || key != "client-key" || args["id"] != json.Number("9007199254740993") {
 			t.Errorf("unexpected write binding")
+		}
+		if backend.calls.Load() == 3 {
+			return graphql.MCPWriteResult{State: graphql.MCPWriteCommitted, Receipt: "receipt-1", Replayed: true}
 		}
 		return graphql.MCPWriteResult{State: graphql.MCPWriteCommitted, Receipt: "receipt-1", Response: graphql.Response{Data: map[string]any{"id": args["id"]}}}
 	}}
@@ -77,6 +82,11 @@ func TestStreamableHTTPWriteRequiresAvailabilityEligibilityAndKey(t *testing.T) 
 
 	withoutKey := config
 	withoutKey.WriteKeys = nil
+	missingArgument := config
+	missingArgument.WriteKeys = map[string]WriteKeySource{"write_note": {Location: WriteKeyArgument, Field: "unknownField"}}
+	if _, err := New(missingArgument); err == nil || !strings.Contains(err.Error(), "registered write key argument") {
+		t.Fatalf("undeclared key argument was admitted: %v", err)
+	}
 	withoutBackend := config
 	withoutBackend.Backend = &backend.testBackend
 	unavailable := config
@@ -145,6 +155,14 @@ func TestStreamableHTTPWriteRequiresAvailabilityEligibilityAndKey(t *testing.T) 
 	if err != nil || result.IsError || backend.calls.Load() != 2 {
 		t.Fatalf("registered argument key was refused: %+v, %v", result, err)
 	}
+	replayed, err := fromArgument.CallTool(ctx, call)
+	if err != nil || replayed.IsError || replayed.StructuredContent != nil || backend.calls.Load() != 3 {
+		t.Fatalf("receipt replay = %+v, %v", replayed, err)
+	}
+	meta, _ = json.Marshal(replayed.Meta["golem"])
+	if string(meta) != `{"receipt":"receipt-1","state":"committed"}` {
+		t.Fatalf("receipt replay lost its state: %s", meta)
+	}
 }
 
 func TestWriteResultsPreserveDurableStateWithoutReturningUnvalidatedData(t *testing.T) {
@@ -163,6 +181,7 @@ func TestWriteResultsPreserveDurableStateWithoutReturningUnvalidatedData(t *test
 		{name: "expired unknown", state: graphql.MCPWriteUnknown, cancel: true, wantCode: "MCP_WRITE_UNKNOWN"},
 		{name: "pending", state: graphql.MCPWritePending, response: graphql.Response{Data: map[string]any{"id": 1}}, wantCode: "MCP_WRITE_PENDING"},
 		{name: "denied", state: graphql.MCPWriteDenied, response: graphql.Response{Errors: []graphql.Error{{Message: "private details", Extensions: map[string]any{"code": "FORBIDDEN"}}}}, wantCode: "FORBIDDEN"},
+		{name: "rolled back", state: graphql.MCPWriteDenied, response: graphql.Response{Errors: []graphql.Error{{Message: "private details", Extensions: map[string]any{"code": "INTERNAL_SERVER_ERROR"}}}}, wantCode: "MCP_WRITE_NOT_APPLIED"},
 		{name: "unrecognized", state: "private state", wantCode: "MCP_WRITE_UNKNOWN", wantState: graphql.MCPWriteUnknown},
 	}
 	for _, test := range tests {
@@ -186,11 +205,52 @@ func TestWriteResultsPreserveDurableStateWithoutReturningUnvalidatedData(t *test
 			if state == "" {
 				state = test.state
 			}
+			receipt := "status-reference"
+			if state == graphql.MCPWriteDenied {
+				receipt = ""
+			}
 			meta := result.Meta["golem"].(map[string]string)
 			if !result.IsError || result.StructuredContent != nil || backend.calls.Load() != 1 ||
-				meta["state"] != string(state) || meta["code"] != test.wantCode || meta["receipt"] != "status-reference" ||
+				meta["state"] != string(state) || meta["code"] != test.wantCode || meta["receipt"] != receipt ||
 				strings.Contains(result.Content[0].(*sdk.TextContent).Text, "private") {
 				t.Fatalf("unexpected outcome: %+v", result)
+			}
+		})
+	}
+}
+
+func TestDeniedWriteCodesAndEmptyReceipt(t *testing.T) {
+	allowed := []string{
+		"FORBIDDEN", "UNAUTHENTICATED", "NOT_FOUND", "CONFLICT", "BAD_REQUEST", "BAD_USER_INPUT",
+		"GRAPHQL_PARSE_FAILED", "GRAPHQL_VALIDATION_FAILED", "INPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED",
+		"QUERY_LIMIT_EXCEEDED", "DEADLINE_EXCEEDED", "MCP_WRITE_NOT_APPLIED",
+	}
+	for _, code := range append(allowed, "", "INTERNAL_SERVER_ERROR", "SERVICE_UNAVAILABLE", "private-unknown-code") {
+		t.Run(code, func(t *testing.T) {
+			backend := &testWriteBackend{available: true, runWrite: func(context.Context, string, string, string, map[string]any) graphql.MCPWriteResult {
+				result := graphql.MCPWriteResult{State: graphql.MCPWriteDenied, Receipt: "provisional"}
+				if code != "" {
+					result.Response.Errors = []graphql.Error{{Extensions: map[string]any{"code": code}}}
+				}
+				return result
+			}}
+			config := writeTestConfig(backend)
+			tools, err := readCatalog(backend.MCPCatalog(), config.WriteKeys)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := executeWrite(t.Context(), config, backend, "writer", tools[0], &sdk.CallToolParamsRaw{
+				Meta: sdk.Meta{"appKey": "client-key"}, Arguments: json.RawMessage(`{"id":1}`),
+			})
+			meta := result.Meta["golem"].(map[string]string)
+			want := "MCP_WRITE_NOT_APPLIED"
+			if code == "" {
+				want = "FORBIDDEN"
+			} else if slices.Contains(allowed, code) {
+				want = code
+			}
+			if !result.IsError || meta["state"] != "denied" || meta["receipt"] != "" || meta["code"] != want || !slices.Contains(allowed, meta["code"]) {
+				t.Fatalf("denied result outside the public contract: %+v", result)
 			}
 		})
 	}

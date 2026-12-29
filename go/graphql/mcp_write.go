@@ -46,6 +46,7 @@ type MCPWriteClaim struct {
 type MCPWriteResult struct {
 	State    MCPWriteState
 	Receipt  string
+	Replayed bool
 	Response Response
 }
 
@@ -56,7 +57,9 @@ type MCPWriteBoundary[P any] func(context.Context, P, CallerExecution, MCPWriteA
 // MCPWriteHooks are application-owned consent and receipt operations. Claim
 // atomically reserves the key and consumes consent inside the supplied
 // transaction. Record stores a reference to the durable effect on the same
-// transaction. Neither hook performs an external effect.
+// transaction. The claim is unique per principal, tool and key. A change to
+// the operation, catalog or arguments for an existing key is a conflict.
+// Neither hook performs an external effect.
 type MCPWriteHooks[P, Tx any] struct {
 	Claim  func(context.Context, P, Tx, MCPWriteAttempt) (MCPWriteClaim, error)
 	Record func(context.Context, P, Tx, MCPWriteAttempt, string) error
@@ -79,9 +82,11 @@ func runMCPWrite[P, Tx any](ctx context.Context, principal P, caller CallerExecu
 	outerReport := commitreport.From(ctx)
 	txContext, report := commitreport.Install(ctx)
 	result := MCPWriteResult{State: MCPWriteDenied}
+	var claimError error
 	err := transaction(txContext, caller, func(ctx context.Context, tx Tx, scoped CallerExecution) error {
 		claim, err := hooks.Claim(ctx, principal, tx, attempt)
 		if err != nil {
+			claimError = err
 			return err
 		}
 		if !claim.Execute {
@@ -92,7 +97,7 @@ func runMCPWrite[P, Tx any](ctx context.Context, principal P, caller CallerExecu
 				if strings.TrimSpace(claim.Receipt) == "" {
 					return fmt.Errorf("MCP write claim requires a receipt reference")
 				}
-				result = MCPWriteResult{State: claim.State, Receipt: claim.Receipt}
+				result = MCPWriteResult{State: claim.State, Receipt: claim.Receipt, Replayed: claim.State == MCPWriteCommitted}
 			default:
 				return fmt.Errorf("MCP write claim has an invalid state")
 			}
@@ -119,15 +124,16 @@ func runMCPWrite[P, Tx any](ctx context.Context, principal P, caller CallerExecu
 		outerReport.Unknown()
 		return MCPWriteResult{State: MCPWriteUnknown, Receipt: result.Receipt}
 	}
-	if err == errMCPWriteStopped {
+	if errors.Is(err, errMCPWriteStopped) {
 		if result.State == MCPWriteDenied {
 			result.Receipt = ""
 		}
 		return result
 	}
-	return MCPWriteResult{State: MCPWriteDenied, Response: Response{Errors: []Error{
-		PresentError(ctx, err, nil, nil),
-	}}}
+	if claimError != nil && errors.Is(err, claimError) {
+		return MCPWriteResult{State: MCPWriteDenied, Response: Response{Errors: []Error{PresentError(ctx, claimError, nil, nil)}}}
+	}
+	return mcpWriteRefusal("MCP_WRITE_NOT_APPLIED", "MCP write was not applied")
 }
 
 func mcpWriteCanCommit(response Response) bool {
@@ -166,10 +172,10 @@ func (runtime *MCPRuntime[P]) MCPWriteAvailable(name string) bool {
 // ExecuteMCPWrite runs a fixed mutation only through the app's write boundary.
 // An absent or uncertain receipt can be checked through the application.
 func (runtime *MCPRuntime[P]) ExecuteMCPWrite(ctx context.Context, principal P, name, key string, variables map[string]any) MCPWriteResult {
-	entry, ok := runtime.writes[name]
-	if !ok || runtime.writeBoundary == nil {
+	if !runtime.MCPWriteAvailable(name) {
 		return mcpWriteRefusal("NOT_FOUND", "MCP write tool is unavailable")
 	}
+	entry := runtime.writes[name]
 	if ctx == nil || strings.TrimSpace(key) == "" || len(key) > 1024 {
 		return mcpWriteRefusal("BAD_USER_INPUT", "MCP write requires an idempotency key")
 	}
@@ -187,7 +193,32 @@ func (runtime *MCPRuntime[P]) ExecuteMCPWrite(ctx context.Context, principal P, 
 		result.State = MCPWriteDenied
 	}
 	result.Response = response
+	if result.State == MCPWriteDenied {
+		result.Receipt = ""
+		code := MCPWriteDeniedCode(response.Errors)
+		if len(response.Errors) != 1 || response.Errors[0].Extensions["code"] != code {
+			result.Response = mcpWriteRefusal(code, "MCP write was not applied").Response
+		}
+	}
 	return result
+}
+
+// MCPWriteDeniedCode selects a stable public code for a definitively unapplied
+// write. Uncertain results have a separate state and must use status lookup.
+func MCPWriteDeniedCode(failures []Error) string {
+	if len(failures) == 0 {
+		return "FORBIDDEN"
+	}
+	if len(failures) == 1 {
+		code, _ := failures[0].Extensions["code"].(string)
+		switch code {
+		case "FORBIDDEN", "UNAUTHENTICATED", "NOT_FOUND", "CONFLICT", "BAD_REQUEST", "BAD_USER_INPUT",
+			"GRAPHQL_PARSE_FAILED", "GRAPHQL_VALIDATION_FAILED", "INPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED",
+			"QUERY_LIMIT_EXCEEDED", "DEADLINE_EXCEEDED", "MCP_WRITE_NOT_APPLIED":
+			return code
+		}
+	}
+	return "MCP_WRITE_NOT_APPLIED"
 }
 
 func mcpWriteRefusal(code, message string) MCPWriteResult {

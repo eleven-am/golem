@@ -6,7 +6,25 @@ import (
 	"testing"
 
 	"github.com/eleven-am/golem/go/golem"
+	"github.com/eleven-am/golem/go/internal/commitreport"
 )
+
+func TestMCPCommitAttemptRemainsUnknownWhenContextEnds(t *testing.T) {
+	pending, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ctx, report := commitreport.Install(pending)
+	commitFailure := errors.New("connection ended during commit")
+	commit := reportUnknownCommit(ctx, func() error {
+		cancel()
+		return commitFailure
+	}, nil)
+	if err := commit(); !errors.Is(err, commitFailure) {
+		t.Fatalf("commit error = %v", err)
+	}
+	if state, ok := report.State(); !ok || state != "UNKNOWN" {
+		t.Fatalf("ended context lost the unknown commit: %q, %t", state, ok)
+	}
+}
 
 func TestCallerMutationTransactionSharesBoundCallerAndCustomDispatch(t *testing.T) {
 	fixture := newMutationResultFixture(t)

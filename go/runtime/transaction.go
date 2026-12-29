@@ -80,23 +80,22 @@ func WithCallerMutationTransaction[P, A any](ctx context.Context, caller *Caller
 	}
 	isolation := mutationTransactionDefaultIsolation(caller.app.provider, caller.app.registry)
 	return callerTransactionAttemptWithContext(ctx, caller, func(ctx context.Context, tx *CallerTx[P, A]) error {
-		tx.caller.executor.holdResolverGrants = true
 		ctx, finish, err := tx.caller.executor.beginCall(ctx)
 		if err != nil {
 			return err
 		}
 		defer finish()
 		return callback(CallerOperationContext(ctx, tx.caller), tx, tx.caller)
-	}, isolation)
+	}, isolation, true)
 }
 
 func callerTransactionAttempt[P, A any](ctx context.Context, caller *Caller[P, A], callback func(*CallerTx[P, A]) error, isolation golem.IsolationLevel) error {
 	return callerTransactionAttemptWithContext(ctx, caller, func(_ context.Context, tx *CallerTx[P, A]) error {
 		return callback(tx)
-	}, isolation)
+	}, isolation, false)
 }
 
-func callerTransactionAttemptWithContext[P, A any](ctx context.Context, caller *Caller[P, A], callback func(context.Context, *CallerTx[P, A]) error, isolation golem.IsolationLevel) (err error) {
+func callerTransactionAttemptWithContext[P, A any](ctx context.Context, caller *Caller[P, A], callback func(context.Context, *CallerTx[P, A]) error, isolation golem.IsolationLevel, holdResolverGrants bool) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -115,6 +114,7 @@ func callerTransactionAttemptWithContext[P, A any](ctx context.Context, caller *
 	binding.observation = observation
 	binding.observer = deferredObserver
 	binding.operationWrites = &operationWriteLog{}
+	binding.holdResolverGrants = holdResolverGrants
 	if err := binding.enableMutation(mutationConfig(caller.app, caller.executor)); err != nil {
 		binding.close()
 		return rollbackTransaction(transaction, err)

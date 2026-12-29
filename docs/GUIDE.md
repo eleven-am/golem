@@ -2068,6 +2068,24 @@ the receipt. After an unknown outcome, use status lookup and keep the same
 key. An absent receipt alone does not establish that it is safe to repeat
 the write.
 
+A `denied` result always has an empty receipt. These are the possible codes
+for that state. “Safe” means sending the same request with the same key
+cannot repeat a committed effect. It does not imply the request will succeed.
+
+| Code | Retry the same request with the same key |
+| --- | --- |
+| `FORBIDDEN`, `UNAUTHENTICATED`, `NOT_FOUND` | No |
+| `BAD_REQUEST`, `BAD_USER_INPUT`, `GRAPHQL_PARSE_FAILED`, `GRAPHQL_VALIDATION_FAILED` | No |
+| `INPUT_LIMIT_EXCEEDED`, `LIMIT_EXCEEDED`, `QUERY_LIMIT_EXCEEDED` | No |
+| `CONFLICT` | No. Check the key, request scope or expected state |
+| `DEADLINE_EXCEEDED`, `MCP_WRITE_NOT_APPLIED` | Yes. No commit occurred |
+
+A provider or hook failure with a confirmed rollback, including a serialization
+conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the
+receipt and does not replay previous data. A fresh commit whose result could
+not be returned uses `COMMITTED_RESULT_UNAVAILABLE`. Use the application's
+status tool for `pending` or `unknown`.
+
 An application action that saves a file or calls an external service can
 record a durable intent in the transaction and perform the external work
 after commit. The application owns that work, its idempotency and its status.

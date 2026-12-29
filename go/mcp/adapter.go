@@ -185,6 +185,9 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 		if err != nil {
 			return nil, fmt.Errorf("invalid input schema for MCP tool %q: %w", entry.Name, err)
 		}
+		if write && keySource.Location == WriteKeyArgument && input.Schema().Properties[keySource.Field] == nil {
+			return nil, fmt.Errorf("registered write key argument %q is absent from MCP tool %q", keySource.Field, entry.Name)
+		}
 		output, err := resolveSchema(entry.OutputSchema, false)
 		if err != nil {
 			return nil, fmt.Errorf("invalid output schema for MCP tool %q: %w", entry.Name, err)
@@ -273,6 +276,10 @@ func executeWrite[P any](ctx context.Context, config Config[P], writes WriteBack
 	var code, message string
 	switch outcome.State {
 	case graphql.MCPWriteCommitted:
+		if outcome.Replayed && outcome.Receipt != "" {
+			result := &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "This write already committed. No previous result data was replayed."}}}
+			return writeMetadata(result, outcome.State, outcome.Receipt, "")
+		}
 		if ctx.Err() == nil && len(outcome.Response.Errors) == 0 && outcome.Response.Data != nil {
 			if result := toolOutput(tool, outcome.Response, config.MaxResponseBytes); result != nil {
 				return writeMetadata(result, outcome.State, outcome.Receipt, "")
@@ -282,9 +289,11 @@ func executeWrite[P any](ctx context.Context, config Config[P], writes WriteBack
 	case graphql.MCPWritePending:
 		code, message = "MCP_WRITE_PENDING", "MCP write is pending"
 	case graphql.MCPWriteDenied:
-		code, message = publicErrorCode(outcome.Response.Errors), "MCP write was denied"
+		code, message = graphql.MCPWriteDeniedCode(outcome.Response.Errors), "MCP write was not applied"
 		if len(outcome.Response.Errors) == 0 {
-			code = "FORBIDDEN"
+			code, message = "FORBIDDEN", "MCP write consent was denied"
+		} else if code == "FORBIDDEN" || code == "UNAUTHENTICATED" {
+			message = "MCP write was denied"
 		} else if len(outcome.Response.Errors) == 1 && outcome.Response.Errors[0].Extensions["code"] == "CONFLICT" {
 			code, message = "CONFLICT", "MCP write conflicts with existing state"
 		}
@@ -310,6 +319,9 @@ func (source WriteKeySource) read(arguments, metadata map[string]any) (string, b
 }
 
 func writeMetadata(result *sdk.CallToolResult, state graphql.MCPWriteState, receipt, code string) *sdk.CallToolResult {
+	if state == graphql.MCPWriteDenied {
+		receipt = ""
+	}
 	metadata := map[string]string{"state": string(state), "receipt": receipt}
 	if code != "" {
 		metadata["code"] = code

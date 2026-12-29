@@ -125,6 +125,8 @@ import (
 	"github.com/eleven-am/golem/go/provider/sqlite"
 )
 
+type cancelBeforeCommit struct{}
+
 func TestGeneratedMCPWrites(t *testing.T) {
 	ctx := t.Context()
 	db, err := sqlite.Open(ctx, sqlite.Config{DataSourceName: os.Getenv("GOLEM_OBJECT_DB")})
@@ -220,6 +222,9 @@ func TestGeneratedMCPWrites(t *testing.T) {
 				}
 				_, err = app.SystemEscape(tx).Consents.Update(ctx, app.Consents.ByID.Value(attempt.IdempotencyKey),
 					app.Consents.Update(app.Consents.State.Set("recorded")))
+				if cancel, ok := ctx.Value(cancelBeforeCommit{}).(context.CancelFunc); ok && err == nil {
+					cancel()
+				}
 				if err == nil && attempt.IdempotencyKey == "rollback" && failRecord {
 					return errors.New("receipt callback failed")
 				}
@@ -338,6 +343,28 @@ func TestGeneratedMCPWrites(t *testing.T) {
 	}
 	if fresh != 1 || records.Load() != 5 {
 		t.Fatalf("concurrent calls produced %d fresh results and %d total receipt writes", fresh, records.Load())
+	}
+
+	seed("cancel", "create_note", "cancelled")
+	pending, cancel := context.WithCancel(ctx)
+	defer cancel()
+	pending = context.WithValue(pending, cancelBeforeCommit{}, context.CancelFunc(cancel))
+	cancelled := backend.ExecuteMCPWrite(pending, "alice", "create_note", "cancel", map[string]any{"data": map[string]any{"id": "cancelled"}})
+	check(cancelled, gql.MCPWriteDenied, "")
+	if len(cancelled.Response.Errors) != 1 || cancelled.Response.Errors[0].Extensions["code"] != "MCP_WRITE_NOT_APPLIED" {
+		t.Fatalf("cancellation did not report known rollback: %+v", cancelled)
+	}
+	if records.Load() != 6 {
+		t.Fatal("cancellation did not reach the record-and-commit boundary")
+	}
+	if err := db.UnsafeSQLX().GetContext(ctx, &state, "SELECT state FROM write_consents WHERE id = 'cancel'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.UnsafeSQLX().GetContext(ctx, &rows, "SELECT count(*) FROM notes WHERE id = 'cancelled'"); err != nil {
+		t.Fatal(err)
+	}
+	if state != "approved" || rows != 0 {
+		t.Fatalf("cancellation between recording and commit retained state=%q rows=%d", state, rows)
 	}
 }
 `

@@ -2,10 +2,16 @@ package graphql
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/eleven-am/golem/go/internal/commitreport"
+	"github.com/vektah/gqlparser/v2"
+	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/vektah/gqlparser/v2/validator"
 )
 
 func TestMCPWriteBoundaryReportsDurability(t *testing.T) {
@@ -41,7 +47,7 @@ func TestMCPWriteBoundaryReportsDurability(t *testing.T) {
 			}
 			boundary, err := NewMCPWriteBoundary(hooks, func(ctx context.Context, caller CallerExecution, run func(context.Context, int, CallerExecution) error) error {
 				if err := run(ctx, 1, caller); err != nil {
-					return err
+					return fmt.Errorf("transaction rolled back: %w", err)
 				}
 				if test.ambiguous {
 					commitreport.From(ctx).Unknown()
@@ -67,6 +73,9 @@ func TestMCPWriteBoundaryReportsDurability(t *testing.T) {
 			if result.State != test.want || invocations != test.invocations || records != test.records {
 				t.Fatalf("outcome=%+v invocations=%d receipts=%d", result, invocations, records)
 			}
+			if result.Replayed != (test.claim.State == MCPWriteCommitted) {
+				t.Fatalf("unexpected replay signal: %+v", result)
+			}
 			if test.want == MCPWriteDenied && result.Receipt != "" {
 				t.Fatalf("refusal leaked rolled-back receipt %q", result.Receipt)
 			}
@@ -83,5 +92,28 @@ func TestMCPWriteBoundaryReportsDurability(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMCPWriteArgumentsUseCoercedNumbersWithoutLosingBigInt(t *testing.T) {
+	schema := gqlparser.MustLoadSchema(&ast.Source{Input: "scalar BigInt\ntype Query { remaining: Float }\ntype Mutation { spend(id: BigInt!, amount: Float!): Float }"})
+	query := gqlparser.MustLoadQuery(schema, "mutation Apply($id: BigInt!, $amount: Float!) { spend(id: $id, amount: $amount) }")
+	var got []string
+	for _, test := range []struct{ id, amount string }{{"9007199254740992", "1"}, {"9007199254740992", "1.0"}, {"9007199254740993", "1.0"}} {
+		variables, err := validator.VariableValues(schema, query.Operations[0], map[string]any{"id": json.Number(test.id), "amount": json.Number(test.amount)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dispatch := mcpWriteDispatch{
+			run: func(_ context.Context, _ CallerExecution, attempt MCPWriteAttempt, _ func(context.Context, CallerExecution) Response) MCPWriteResult {
+				got = append(got, string(attempt.Arguments))
+				return MCPWriteResult{State: MCPWriteDenied}
+			},
+		}
+		dispatch.execute(t.Context(), nil, Operation{Variables: variables}, nil)
+	}
+	want := []string{`{"amount":1,"id":9007199254740992}`, `{"amount":1,"id":9007199254740992}`, `{"amount":1,"id":9007199254740993}`}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("normalized write arguments=%s, want %s", got, want)
 	}
 }
