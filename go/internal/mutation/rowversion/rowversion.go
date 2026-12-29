@@ -49,7 +49,6 @@ func Bind(provider policyir.Provider, registry *schema.Registry, model schema.Mo
 	return &value, next, nil
 }
 
-func AdvanceSQL(provider policyir.Provider, dialect policysql.Dialect, fieldType policyir.TypeRef) string {
-	projected := policysql.ProjectColumn(provider, fieldType, dialect.Quote(AdvanceColumn()))
-	return Advance(projected + " AS " + dialect.Quote("golem_c0"))
+func AdvanceSQL(dialect policysql.Dialect) string {
+	return Advance(dialect.Quote(AdvanceColumn()) + " AS " + dialect.Quote("golem_c0"))
 }

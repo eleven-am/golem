@@ -3,12 +3,16 @@ package runtime
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"sort"
 	"testing"
 
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
+	"github.com/eleven-am/golem/go/internal/physical"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
+	semanticcontract "github.com/eleven-am/golem/go/internal/semantic/contract"
+	semanticstorage "github.com/eleven-am/golem/go/internal/semantic/storage"
 
 	"github.com/eleven-am/golem/go/internal/integration/testproviders"
 	"github.com/jmoiron/sqlx"
@@ -153,6 +157,30 @@ func TestEmptyBytesKeysReadCorrectlyThroughSemanticReconcileAndSearch(t *testing
 	if embedder.count() != 2 {
 		t.Fatalf("semantic reconcile embedded %d records, want 2", embedder.count())
 	}
+
+	var stateTable string
+	for _, extension := range schema.SQLite.Extensions {
+		if extension.Kind != semanticcontract.IndexKind {
+			continue
+		}
+		index, err := semanticstorage.Decode(extension)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stateTable = physical.QuoteIdentifier(physical.PhysicalName(string(index.Storage) + "_state"))
+	}
+	if stateTable == "" {
+		t.Fatal("semantic state table missing from fixture")
+	}
+	var recordKeys []string
+	if err := database.SelectContext(ctx, &recordKeys, "SELECT record_key FROM "+stateTable+" ORDER BY record_key"); err != nil {
+		t.Fatal(err)
+	}
+	wantKeys := []string{"golem-semantic-key:v1|2:x:|9:s:5:alice", "golem-semantic-key:v1|4:x:01|9:s:5:alice"}
+	if !slices.Equal(recordKeys, wantKeys) {
+		t.Fatalf("semantic record keys=%q, want existing v1 keys %q", recordKeys, wantKeys)
+	}
+
 	results, err := SystemSearch(ctx, reader.fixture.app.System(), reader.posts, schematest.SemanticIndexName, "alice", 10)
 	if err != nil {
 		t.Fatalf("semantic search over an empty bytes key: %v", err)

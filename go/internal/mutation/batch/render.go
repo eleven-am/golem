@@ -159,11 +159,10 @@ func (context renderContext) advanceVersion() ([]Statement, error) {
 	if context.version == nil || !rowversion.Advances(context.provider) {
 		return nil, nil
 	}
-	field, ok := context.resolver.Field(context.provider, context.modelID(), *context.version)
-	if !ok {
+	if _, ok := context.resolver.Field(context.provider, context.modelID(), *context.version); !ok {
 		return nil, fail(CodeSchema, context.modelID(), *context.version, "row version field has no physical descriptor", nil)
 	}
-	text := rowversion.AdvanceSQL(context.provider, context.dialect, field.Type)
+	text := rowversion.AdvanceSQL(context.dialect)
 	return []Statement{{role: StampVersion, text: text, columns: []ResultColumn{{field: *context.version, alias: "golem_c0"}}, cardinality: ExactlyCapturedRows, expected: 1}}, nil
 }
 
@@ -222,7 +221,7 @@ func (context renderContext) projectColumns(ids []golem.FieldID, qualified bool)
 		if qualified {
 			expression = context.qualified(field.Column)
 		}
-		fields = append(fields, policysql.ProjectColumn(context.provider, field.Type, expression)+" AS "+context.dialect.Quote(physical.PhysicalName(alias)))
+		fields = append(fields, expression+" AS "+context.dialect.Quote(physical.PhysicalName(alias)))
 		columns = append(columns, ResultColumn{field: fieldID, alias: alias})
 	}
 	if len(fields) == 0 {

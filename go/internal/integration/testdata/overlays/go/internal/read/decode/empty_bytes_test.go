@@ -40,14 +40,13 @@ func TestEmptyBytesStayNonNilThroughDecodeRawValuesAndThePublicRow(t *testing.T)
 	}
 }
 
-func TestBytesSlotDecodesHexProjectedAndRawValues(t *testing.T) {
+func TestBytesSlotDecodesRawValues(t *testing.T) {
 	for _, test := range []struct {
 		source any
 		want   []byte
 		null   bool
 	}{
-		{source: "", want: []byte{}},
-		{source: "00FF10", want: []byte{0, 255, 16}},
+		{source: []byte(nil), want: []byte{}},
 		{source: []byte{}, want: []byte{}},
 		{source: []byte{7}, want: []byte{7}},
 		{source: nil, null: true},
@@ -62,7 +61,7 @@ func TestBytesSlotDecodesHexProjectedAndRawValues(t *testing.T) {
 			t.Fatalf("scan %#v = %#v present=%t", test.source, got, present)
 		}
 	}
-	if err := (&slot{kind: slotBytes}).destination().(interface{ Scan(any) error }).Scan("zz"); err == nil {
-		t.Fatal("non-hexadecimal projected bytes were accepted")
+	if err := (&slot{kind: slotBytes}).destination().(interface{ Scan(any) error }).Scan("00FF10"); err == nil {
+		t.Fatal("a text value was accepted as bytes")
 	}
 }

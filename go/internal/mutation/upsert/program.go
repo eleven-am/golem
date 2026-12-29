@@ -354,7 +354,7 @@ func primarySelection(registry *schema.Registry, resolver policysql.Resolver, pr
 		if !found {
 			return "", nil, fail(CodeSchema, "upsert primary-key field has no physical descriptor", nil)
 		}
-		columns[index] = policysql.ProjectColumn(provider, field.Type, dialect.Quote(alias)+"."+dialect.Quote(field.Column))
+		columns[index] = dialect.Quote(alias) + "." + dialect.Quote(field.Column)
 		fields[index] = policyir.FieldID(public)
 	}
 	return strings.Join(columns, ", "), fields, nil

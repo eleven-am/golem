@@ -169,11 +169,10 @@ func (context renderContext) advanceVersionStatement() ([]Statement, error) {
 	if !rowversion.Advances(context.provider) {
 		return nil, nil
 	}
-	field, ok := context.resolver.Field(context.provider, context.node.ModelID(), *context.version)
-	if !ok {
+	if _, ok := context.resolver.Field(context.provider, context.node.ModelID(), *context.version); !ok {
 		return nil, fail(CodeSchema, context.node.ModelID(), *context.version, "row version field has no physical descriptor", nil)
 	}
-	text := rowversion.AdvanceSQL(context.provider, context.dialect, field.Type)
+	text := rowversion.AdvanceSQL(context.dialect)
 	return []Statement{{role: StampVersion, text: text, columns: []ResultColumn{{field: *context.version, alias: "golem_c0"}}, cardinality: ExactlyOneRow}}, nil
 }
 
@@ -192,9 +191,7 @@ func (context renderContext) stampCreatedVersionStatement(source uint32) ([]Stat
 	if err != nil {
 		return nil, err
 	}
-	field, _ := context.resolver.Field(context.provider, context.node.ModelID(), *context.version)
-	projected := policysql.ProjectColumn(context.provider, field.Type, column)
-	returning := " RETURNING " + projected + " AS " + context.dialect.Quote("golem_c0")
+	returning := " RETURNING " + column + " AS " + context.dialect.Quote("golem_c0")
 	columns := []ResultColumn{{field: *context.version, alias: "golem_c0"}}
 	if len(context.registry.PolicyCaptureFields(golem.ModelID(context.node.ModelID()))) != 0 {
 		// Unlike the provider clock advance, this stamp mutates the created row.
@@ -788,7 +785,7 @@ func (context renderContext) returning(fields []policyir.FieldID) (string, []Res
 			return "", nil, fail(CodeSchema, context.node.ModelID(), fieldID, "returning field has no physical descriptor", nil)
 		}
 		alias := fmt.Sprintf("golem_c%d", index)
-		items[index] = policysql.ProjectColumn(context.provider, field.Type, context.dialect.Quote(field.Column)) + " AS " + context.dialect.Quote(physical.PhysicalName(alias))
+		items[index] = context.dialect.Quote(field.Column) + " AS " + context.dialect.Quote(physical.PhysicalName(alias))
 		columns[index] = ResultColumn{field: fieldID, alias: alias}
 	}
 	return " RETURNING " + strings.Join(items, ", "), columns, nil
@@ -803,7 +800,7 @@ func (context renderContext) selectFields(fields []policyir.FieldID) (string, []
 			return "", nil, fail(CodeSchema, context.node.ModelID(), fieldID, "selected image field has no physical descriptor", nil)
 		}
 		alias := fmt.Sprintf("golem_c%d", index)
-		items[index] = policysql.ProjectColumn(context.provider, field.Type, context.qualified(field.Column)) + " AS " + context.dialect.Quote(physical.PhysicalName(alias))
+		items[index] = context.qualified(field.Column) + " AS " + context.dialect.Quote(physical.PhysicalName(alias))
 		columns[index] = ResultColumn{field: fieldID, alias: alias}
 	}
 	return strings.Join(items, ", "), columns, nil

@@ -357,7 +357,7 @@ func selectAll(registry *schema.Registry, resolver policysql.Resolver, dialect p
 		if alias != "" {
 			column = dialect.Quote(alias) + "." + column
 		}
-		selects[index] = policysql.ProjectColumn(provider, field.Type, column) + " AS " + dialect.Quote(physical.PhysicalName(name))
+		selects[index] = column + " AS " + dialect.Quote(physical.PhysicalName(name))
 		columns[index] = RelationSQLColumn{field: fieldID, alias: name}
 	}
 	if len(selects) == 0 {
