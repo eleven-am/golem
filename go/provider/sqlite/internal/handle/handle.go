@@ -34,6 +34,7 @@ type sqliteSession struct {
 	maintenanceCancel    context.CancelFunc
 	maintenanceDone      chan struct{}
 	maintenanceObserver  atomic.Pointer[maintenanceObserver]
+	writerAdmission      writeAdmission
 }
 
 type maintenanceObserver struct{ observer observe.Observer }
@@ -44,6 +45,11 @@ func sqliteState(database *Database) *sqliteSession {
 	}
 	state, _ := database.Backend().(*sqliteSession)
 	return state
+}
+
+// AcquireMutationWriter admits one supported outer runtime transaction.
+func (state *sqliteSession) AcquireMutationWriter(ctx context.Context) (func(), error) {
+	return state.writerAdmission.acquire(ctx)
 }
 
 func (state *sqliteSession) AttachMaintenanceObserver(observer observe.Observer) {

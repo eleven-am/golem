@@ -47,6 +47,14 @@ type executionBinding struct {
 	locks               *rowlock.Ledger
 	releaseMu           sync.Mutex
 	releases            []func()
+	releaseWriter       func()
+}
+
+func (binding *executionBinding) releaseMutationWriter() {
+	if release := binding.releaseWriter; release != nil {
+		binding.releaseWriter = nil
+		release()
+	}
 }
 
 func (binding *executionBinding) releaseAfterTransaction(release func()) {

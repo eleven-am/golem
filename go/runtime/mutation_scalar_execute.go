@@ -56,10 +56,11 @@ func executeScalarMutationProgramWithObservers(ctx context.Context, database *sq
 	if planErr != nil {
 		return scalarMutationExecution{}, planErr
 	}
-	transactionBinding, beginErr := beginMutationTransaction(ctx, database, plan)
+	transactionBinding, beginErr := beginAdmittedMutationTransaction(ctx, database, plan, config.faults)
 	if beginErr != nil {
 		return scalarMutationExecution{}, scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(beginErr, config.faults), 0, 0, "transaction could not begin", beginErr)
 	}
+	defer transactionBinding.releaseMutationWriter()
 	transaction := transactionBinding.transaction
 	defer undoOnPanic(func() { _ = transaction.Rollback() })
 

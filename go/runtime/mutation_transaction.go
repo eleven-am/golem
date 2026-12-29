@@ -8,6 +8,7 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	"github.com/eleven-am/golem/go/internal/policy/schema"
+	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -53,10 +54,53 @@ func resolveMutationTransactionPlan(provider policyir.Provider, isolation golem.
 	return plan, nil
 }
 
+// beginAdmittedMutationTransaction uses the verified SQLite session's writer
+// admission when available. Calls using an existing transaction bypass begin.
+func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, plan mutationTransactionPlan, backend providerfault.Classifier) (*executionBinding, error) {
+	if ctx == nil || database == nil || !plan.valid {
+		return nil, fmt.Errorf("P4_RUNTIME_TRANSACTION: context, database, and resolved transaction plan are required")
+	}
+	admission, ok := backend.(interface {
+		AcquireMutationWriter(context.Context) (func(), error)
+	})
+	if !ok {
+		return beginMutationTransaction(ctx, database, plan)
+	}
+	release, err := admission.AcquireMutationWriter(ctx)
+	if err != nil {
+		return nil, err
+	}
+	connection, err := database.Connx(ctx)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	binding, err := beginMutationTransactionOn(ctx, database, plan, connection.BeginTxx)
+	if err != nil {
+		_ = connection.Close()
+		release()
+		return nil, err
+	}
+	binding.releaseWriter = func() {
+		// Close waits for the connection's transaction to finish, including
+		// a rollback started by database/sql because the context ended.
+		_ = connection.Close()
+		release()
+	}
+	return binding, nil
+}
+
 // beginMutationTransaction is the only issuer of a PostgreSQL history
 // snapshot certificate. The binding is created only after the driver accepts
 // the resolved isolation. Retry and commit ownership stay with each caller.
 func beginMutationTransaction(ctx context.Context, database *sqlx.DB, plan mutationTransactionPlan) (*executionBinding, error) {
+	if database == nil {
+		return nil, fmt.Errorf("P4_RUNTIME_TRANSACTION: context, database, and resolved transaction plan are required")
+	}
+	return beginMutationTransactionOn(ctx, database, plan, database.BeginTxx)
+}
+
+func beginMutationTransactionOn(ctx context.Context, database *sqlx.DB, plan mutationTransactionPlan, begin func(context.Context, *sql.TxOptions) (*sqlx.Tx, error)) (*executionBinding, error) {
 	if ctx == nil || database == nil || !plan.valid {
 		return nil, fmt.Errorf("P4_RUNTIME_TRANSACTION: context, database, and resolved transaction plan are required")
 	}
@@ -65,7 +109,7 @@ func beginMutationTransaction(ctx context.Context, database *sqlx.DB, plan mutat
 		copy := plan.options
 		options = &copy
 	}
-	transaction, err := database.BeginTxx(ctx, options)
+	transaction, err := begin(ctx, options)
 	if err != nil {
 		return nil, err
 	}
