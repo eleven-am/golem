@@ -25,18 +25,19 @@ type Config struct {
 }
 
 type Result struct {
-	ModelDocumentation  []schema.ModelDocumentation `json:"-"`
-	EnumDocumentation   []schema.EnumDocumentation  `json:"-"`
-	Descriptions        []ir.Description            `json:"-"`
-	MCPModels           []ModelMCPExposure          `json:"-"`
-	Compilation         *ir.CompilationIR           `json:"compilation,omitempty"`
-	ModelFingerprint    ir.Fingerprint              `json:"modelFingerprint,omitempty"`
-	ContractFingerprint ir.Fingerprint              `json:"contractFingerprint,omitempty"`
-	Packages            []modelcodegen.PackageSpec  `json:"-"`
-	ModulePath          string                      `json:"-"`
-	ModuleDir           string                      `json:"-"`
-	GraphQL             bool                        `json:"-"`
-	Diagnostics         []ir.Diagnostic             `json:"diagnostics"`
+	ModelDocumentation  []schema.ModelDocumentation  `json:"-"`
+	EnumDocumentation   []schema.EnumDocumentation   `json:"-"`
+	Descriptions        []ir.Description             `json:"-"`
+	MCPModels           []ModelMCPExposure           `json:"-"`
+	MCPCustom           []methods.MCPCustomOperation `json:"-"`
+	Compilation         *ir.CompilationIR            `json:"compilation,omitempty"`
+	ModelFingerprint    ir.Fingerprint               `json:"modelFingerprint,omitempty"`
+	ContractFingerprint ir.Fingerprint               `json:"contractFingerprint,omitempty"`
+	Packages            []modelcodegen.PackageSpec   `json:"-"`
+	ModulePath          string                       `json:"-"`
+	ModuleDir           string                       `json:"-"`
+	GraphQL             bool                         `json:"-"`
+	Diagnostics         []ir.Diagnostic              `json:"diagnostics"`
 	// NestedWriteSources records which declaration decided each relation
 	// field's nested write level; set only on a successful compile.
 	NestedWriteSources map[ir.FieldID]resolve.LevelSource `json:"-"`

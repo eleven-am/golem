@@ -12,14 +12,17 @@ func Expose[M any](_ ...TransportOption) ModelOption[M] { return modelOption[M]{
 type exposeGraphQLOption struct{}
 
 func (exposeGraphQLOption) transportOption() {}
+func (exposeGraphQLOption) customOption()    {}
 
 // ExposeGraphQL opts into the default GraphQL model operations. Use
-// GraphQLOperations instead to declare the exact operation list.
+// GraphQLOperations instead to declare the exact model operation list. Pass
+// ExposeGraphQL to Query or Mutation in DefineOperations to expose that root.
 func ExposeGraphQL() exposeGraphQLOption { return exposeGraphQLOption{} }
 
 type mcpExposure struct{}
 
 func (mcpExposure) transportOption() {}
+func (mcpExposure) customOption()    {}
 
 // MCPOption is an option nested inside MCP.
 type MCPOption interface{ mcpOption() }
@@ -30,7 +33,8 @@ func (mcpOption) mcpOption() {}
 
 // MCP selects MCP exposure for a model. Its operation list defaults to the
 // supported operations selected by GraphQLOperations, or to get, list, create
-// and update when ExposeGraphQL selects the GraphQL defaults.
+// and update when ExposeGraphQL selects the GraphQL defaults. On Query and
+// Mutation in DefineOperations, MCP accepts an optional name and description.
 func MCP(_ ...any) mcpExposure { return mcpExposure{} }
 
 // MCPOperation identifies a generated model operation eligible for MCP.

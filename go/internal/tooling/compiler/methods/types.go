@@ -70,6 +70,7 @@ type Result struct {
 	OptimisticConcurrency []compilerconcurrency.Declaration
 	GraphQLModels         []graphqlcontract.ModelPatch
 	MCPModels             []ModelMCPExposure
+	MCPCustom             []MCPCustomOperation
 	GraphQLComputed       []graphqlextension.ComputedDeclaration
 	GraphQLCustom         []graphqlextension.CustomOperationDeclaration
 	GraphQLTypes          []ir.GraphQLTypeDefinitionIR

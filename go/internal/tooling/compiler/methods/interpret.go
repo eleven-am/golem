@@ -115,6 +115,12 @@ func interpret(ctx context.Context, config Config) (result Result) {
 	if !typeErrored {
 		documentation = indexDocumentation(loaded)
 		custom, definitions, descriptions, customDiagnostics := interpretGraphQLSchema(config, loaded, documentation)
+		operations := interpretOperations(config, loaded, documentation, definitions)
+		result.TxOperations = operations.tx
+		result.MCPCustom = operations.mcp
+		result.GraphQLCustom = append(result.GraphQLCustom, operations.graphql...)
+		result.Descriptions = append(result.Descriptions, operations.descriptions...)
+		result.Diagnostics = append(result.Diagnostics, operations.diagnostics...)
 		result.Descriptions = append(result.Descriptions, descriptions...)
 		result.GraphQLCustom = append(result.GraphQLCustom, custom...)
 		result.GraphQLTypes = definitions
@@ -172,11 +178,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		result.FactTemplates = append(result.FactTemplates, entry.factTemplates...)
 		result.Diagnostics = append(result.Diagnostics, entry.diagnostics...)
 	}
-	if !typeErrored {
-		operations, operationDiagnostics := interpretOperations(config, loaded)
-		result.TxOperations = append(result.TxOperations, operations...)
-		result.Diagnostics = append(result.Diagnostics, operationDiagnostics...)
-	}
+
 	sort.Slice(result.Advanced, func(i, j int) bool { return result.Advanced[i].ModelID < result.Advanced[j].ModelID })
 	sort.Slice(result.RelationOptions, func(i, j int) bool {
 		if result.RelationOptions[i].ModelID != result.RelationOptions[j].ModelID {

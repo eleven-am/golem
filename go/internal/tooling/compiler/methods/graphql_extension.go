@@ -155,7 +155,7 @@ func interpretGraphQLSchema(config Config, loaded loaded, documentation map[type
 			entry.errorAt("P5_CUSTOM_DEFINE_CALL", "schema DefineGraphQL accepts only direct golem.Output, golem.Input, golem.Query, golem.PageQuery or golem.Mutation calls", call)
 			continue
 		}
-		if operation, valid := entry.evalCustomOperation(call, parameter, kind, definitions); valid {
+		if operation, valid := entry.evalCustomOperation(call, parameter, kind, definitions, nil, "graphql-custom"); valid {
 			result = append(result, operation)
 		}
 	}
@@ -266,10 +266,13 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 	}})
 }
 
-func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.Var, kind ir.CustomOperationKind, definitions []ir.GraphQLTypeDefinitionIR) (graphqlextension.CustomOperationDeclaration, bool) {
+func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.Var, kind ir.CustomOperationKind, definitions []ir.GraphQLTypeDefinitionIR, options []ast.Expr, namespace string) (graphqlextension.CustomOperationDeclaration, bool) {
 	if len(call.Args) < 3 || !in.isParameter(call.Args[0], parameter) {
 		in.errorAt("P5_CUSTOM_ARITY", "custom operation requires the schema destination, name, and resolver", call)
 		return graphqlextension.CustomOperationDeclaration{}, false
+	}
+	if options == nil {
+		options = call.Args[3:]
 	}
 	name, valid := in.constString(call.Args[1])
 	if !valid {
@@ -297,7 +300,7 @@ func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.
 		in.errorAt("P5_CUSTOM_RESULT_TYPE", "custom resolver result is not a registered scalar, enum, model row, or list", call.Args[2])
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}
-	maxima, declared, valid := in.customMaxima(call.Args[3:])
+	maxima, declared, valid := in.customMaxima(options)
 	if !valid {
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}
@@ -316,7 +319,7 @@ func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.
 		in.diagnostics = append(in.diagnostics, missing...)
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}
-	identity, diagnostic := in.config.IDRegistry.Register(ir.ObjectExtension, ir.OwnedIdentity(string(in.config.Compilation.Model.Schema.ID), "graphql-custom\x00"+string(kind)+"\x00"+name), in.span(call))
+	identity, diagnostic := in.config.IDRegistry.Register(ir.ObjectExtension, ir.OwnedIdentity(string(in.config.Compilation.Model.Schema.ID), namespace+"\x00"+string(kind)+"\x00"+name), in.span(call))
 	if diagnostic != nil {
 		in.diagnostics = append(in.diagnostics, *diagnostic)
 		return graphqlextension.CustomOperationDeclaration{}, false
@@ -325,7 +328,7 @@ func (in *interpreter) evalCustomOperation(call *ast.CallExpr, parameter *types.
 		ExtensionID: ir.ExtensionIDFrom(identity), Operation: kind, Name: name, Arguments: arguments, Result: result,
 		Resolver: callable, Capability: ir.CustomOperationCallerOnly,
 	}
-	pending, valid := in.customInvalidations(call.Args[3:], &operation, signature.Params().At(2).Type(), definitions)
+	pending, valid := in.customInvalidations(options, &operation, signature.Params().At(2).Type(), definitions)
 	if !valid {
 		return graphqlextension.CustomOperationDeclaration{}, false
 	}

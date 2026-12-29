@@ -159,6 +159,7 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 	if result.Compilation != nil {
 		result.Descriptions = interpreted.Descriptions
 		result.MCPModels = mcpModels
+		result.MCPCustom = interpreted.MCPCustom
 	}
 	return result, nil
 }
