@@ -17,6 +17,7 @@ func (exposeGraphQLOption) customOption()    {}
 // ExposeGraphQL opts into the default GraphQL model operations. Use
 // GraphQLOperations instead to declare the exact model operation list. Pass
 // ExposeGraphQL to Query or Mutation in DefineOperations to expose that root.
+// The compiler marker implements TransportOption and CustomOption.
 func ExposeGraphQL() exposeGraphQLOption { return exposeGraphQLOption{} }
 
 type mcpExposure struct{}
@@ -35,9 +36,11 @@ func (mcpOption) mcpOption() {}
 // supported operations selected by GraphQLOperations, or to get, list, create
 // and update when ExposeGraphQL selects the GraphQL defaults. On Query and
 // Mutation in DefineOperations, MCP accepts an optional name and description.
+// The compiler marker implements TransportOption and CustomOption.
 func MCP(_ ...any) mcpExposure { return mcpExposure{} }
 
 // MCPOperation identifies a generated model operation eligible for MCP.
+// GroupBy and RelationGroupBy correspond to their GraphQL analytics operations.
 type MCPOperation string
 
 const (
@@ -66,6 +69,7 @@ func (mcpSelectionOption) customOption() {}
 // them for one operation inside MCPConfigure. On an MCP custom operation,
 // it selects the fields of a model in the result. Related rows require an
 // explicit selection on the generated relation handle.
+// The compiler marker implements MCPOption and CustomOption.
 func MCPSelect[M any](_ ...Selection[M]) mcpSelectionOption { return mcpSelectionOption{} }
 
 // MCPInput limits the scalar data fields offered by generated write tools.

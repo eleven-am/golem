@@ -35,7 +35,10 @@ type MCPWriteAttempt struct {
 }
 
 // MCPWriteClaim is an application decision about a key and its consent record.
-// Execute is true only for the transaction that owns an authorized new claim.
+// For an authorized new claim, set Execute true, leave State empty, and supply
+// a receipt. For an existing pending, committed, or unknown claim, leave Execute
+// false and supply its state and receipt. For a refusal, leave Execute false,
+// set State to MCPWriteDenied, and leave Receipt empty.
 type MCPWriteClaim struct {
 	Execute bool
 	State   MCPWriteState

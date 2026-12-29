@@ -40,7 +40,8 @@ type MCPRuntime[P any] struct {
 }
 
 // NewMCPRuntime binds an immutable catalog to the application's existing
-// public and private execution paths. Writes require an app-owned boundary.
+// public and private execution paths. Supply one non-nil app-owned boundary
+// to enable writes. More than one boundary returns an error.
 func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private *Server[P], writes ...MCPWriteBoundary[P]) (*MCPRuntime[P], error) {
 	if len(writes) > 1 {
 		return nil, fmt.Errorf("MCP runtime accepts one write boundary")

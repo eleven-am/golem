@@ -70,6 +70,7 @@ func CallerTransaction[P, A any](ctx context.Context, caller *Caller[P, A], call
 
 // WithCallerMutationTransaction runs one generated mutation adapter attempt.
 // The supplied transaction, caller, and context are valid only in callback.
+// Application code opens caller transactions through CallerTransaction.
 func WithCallerMutationTransaction[P, A any](ctx context.Context, caller *Caller[P, A], callback func(context.Context, *CallerTx[P, A], *Caller[P, A]) error) error {
 	if caller == nil || caller.app == nil || caller.policies == nil || caller.execution == 0 ||
 		caller.executor == nil || caller.executor.scoped {

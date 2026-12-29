@@ -3,10 +3,13 @@ package methods
 import (
 	"go/ast"
 	"go/types"
+	"regexp"
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 )
+
+var mcpDocumentOperationName = regexp.MustCompile(`^[_A-Za-z][_0-9A-Za-z]*$`)
 
 // MCPDocumentDeclaration records an explicitly reviewed GraphQL operation.
 type MCPDocumentDeclaration struct {
@@ -24,6 +27,10 @@ func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var,
 	operation, operationConstant := in.constString(call.Args[2])
 	if !pathConstant || !operationConstant || strings.TrimSpace(path) == "" || strings.TrimSpace(operation) == "" {
 		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument requires a constant nonempty file path and operation name", call)
+		return MCPDocumentDeclaration{}, false
+	}
+	if !mcpDocumentOperationName.MatchString(operation) {
+		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument expects a GraphQL operation name after the file path", call.Args[2])
 		return MCPDocumentDeclaration{}, false
 	}
 	key := [2]string{path, operation}

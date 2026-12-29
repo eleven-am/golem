@@ -16,6 +16,13 @@ func (executor *fixedToolTestExecutor) Execute(_ context.Context, principal stri
 
 func (*fixedToolTestExecutor) ListBounds() ListBounds { return ListBounds{} }
 
+func TestMCPRuntimeRejectsMultipleWriteBoundaries(t *testing.T) {
+	runtime, err := NewMCPRuntime[string](nil, nil, nil, nil, nil, nil)
+	if runtime != nil || err == nil || err.Error() != "MCP runtime accepts one write boundary" {
+		t.Fatalf("runtime=%v error=%v, want the duplicate-boundary error", runtime, err)
+	}
+}
+
 func TestMCPRuntimeDispatchesFixedQueriesOnly(t *testing.T) {
 	newServer := func() (*Server[string], *fixedToolTestExecutor) {
 		t.Helper()

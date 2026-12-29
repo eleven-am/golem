@@ -8421,10 +8421,10 @@ enable MCP. Combining both on one model fails generation. Use
 `DefineOperations` for custom operations whose transports you declare
 explicitly.
 
-`Query`, `Mutation`, `Input` and `Output` now infer their destination type
-from the declaration block. If you store one of these declarations as a Go
-function value and inference needs help, supply `*golem.GraphQLSchema` or
-`*golem.Operations` as its destination type argument.
+`Query`, `Mutation`, `Input` and `Output` have new generic signatures. Direct
+calls infer the destination type from the declaration block. When a function
+value or an explicit instantiation uses the old signature, specialize the
+destination as `*golem.GraphQLSchema` or `*golem.Operations`.
 
 Applications that expose tools generate `zz_golem_mcp.catalog.json` beside
 the schema. Commit the catalog with the generated files. Review each new

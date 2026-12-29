@@ -32,6 +32,7 @@ func DefineOperations(operations *golem.Operations) {
 func TestMCPDocumentRegistrationRejectsInvalidDeclarations(t *testing.T) {
 	for _, test := range []struct{ name, source, code string }{
 		{"nonconstant path", `golem.MCPDocument(operations, operationPath, "OperatorHealth")`, "P14_MCP_DOCUMENT_REGISTRATION"},
+		{"swapped path and name", `golem.MCPDocument(operations, "OperatorHealth", "tools/current.graphql")`, "P14_MCP_DOCUMENT_REGISTRATION"},
 		{"duplicate", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth")
 golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth")`, "P14_MCP_DOCUMENT_DUPLICATE"},
 	} {
