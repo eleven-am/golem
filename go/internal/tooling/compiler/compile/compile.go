@@ -25,14 +25,15 @@ type Config struct {
 }
 
 type Result struct {
-	Compilation         *ir.CompilationIR          `json:"compilation,omitempty"`
-	ModelFingerprint    ir.Fingerprint             `json:"modelFingerprint,omitempty"`
-	ContractFingerprint ir.Fingerprint             `json:"contractFingerprint,omitempty"`
-	Packages            []modelcodegen.PackageSpec `json:"-"`
-	ModulePath          string                     `json:"-"`
-	ModuleDir           string                     `json:"-"`
-	GraphQL             bool                       `json:"-"`
-	Diagnostics         []ir.Diagnostic            `json:"diagnostics"`
+	ModelDocumentation  []schema.ModelDocumentation `json:"-"`
+	Compilation         *ir.CompilationIR           `json:"compilation,omitempty"`
+	ModelFingerprint    ir.Fingerprint              `json:"modelFingerprint,omitempty"`
+	ContractFingerprint ir.Fingerprint              `json:"contractFingerprint,omitempty"`
+	Packages            []modelcodegen.PackageSpec  `json:"-"`
+	ModulePath          string                      `json:"-"`
+	ModuleDir           string                      `json:"-"`
+	GraphQL             bool                        `json:"-"`
+	Diagnostics         []ir.Diagnostic             `json:"diagnostics"`
 	// NestedWriteSources records which declaration decided each relation
 	// field's nested write level; set only on a successful compile.
 	NestedWriteSources map[ir.FieldID]resolve.LevelSource `json:"-"`
@@ -59,7 +60,11 @@ func Compile(ctx context.Context, config Config) Result {
 	if len(renameDiagnostics) != 0 {
 		return Result{Diagnostics: renameDiagnostics}
 	}
-	return compileWithMethods(ctx, prepared, extracted.Packages, config.Dir)
+	compiled := compileWithMethods(ctx, prepared, extracted.Packages, config.Dir)
+	if compiled.Compilation != nil {
+		compiled.ModelDocumentation = extracted.ModelDocumentation
+	}
+	return compiled
 }
 
 const surfaceAttempts = 2
