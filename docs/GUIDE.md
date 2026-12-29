@@ -8383,6 +8383,16 @@ relationships, enum types and values, computed fields, custom operations,
 their arguments and registered input and output types. Compiler-owned
 declarations do not require application comments.
 
+### MCP write outcomes in v0.14
+
+The adapter exposes four write outcomes: `denied`, `pending`, `committed`
+and `unknown`. A `denied` response always has an empty receipt. A confirmed
+rollback uses a retry-safe error code within `denied`, while a consent or
+validation refusal requires application or caller action. Use the
+[write error code table](#application-mcp-write-tools) to decide whether
+to send the same request with the same key. Resolve an uncertain outcome
+through the application's status tool.
+
 ### go/v0.13.1
 
 A patch release: errors keep their cause. Upgrade the core, selected provider,
