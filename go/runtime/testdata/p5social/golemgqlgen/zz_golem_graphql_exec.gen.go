@@ -1606,172 +1606,172 @@ func newExecutionContext(
 var sources = []*ast.Source{
 	{Name: "../zz_golem_graphql.schema.graphqls", Input: `directive @oneOf on INPUT_OBJECT
 
-scalar BigInt
+"A signed integer represented as a string in results." scalar BigInt
 
-scalar UUID
+"A universally unique identifier." scalar UUID
 
-enum SortOrder { asc desc }
+"The direction in which a field is sorted." enum SortOrder { "Sort from the lowest value to the highest." asc "Sort from the highest value to the lowest." desc }
 
-enum QueryMode { sensitive insensitive }
+"Controls whether text comparisons consider letter case." enum QueryMode { "Compare text with case sensitivity." sensitive "Compare text without case sensitivity." insensitive }
 
-input BigIntAnalyticsFilter { equals: BigInt not: BigInt lt: BigInt lte: BigInt gt: BigInt gte: BigInt isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input BigIntAnalyticsFilter { "Matches the supplied value exactly." equals: BigInt "Excludes the supplied value." not: BigInt "Matches values less than the supplied value." lt: BigInt "Matches values less than or equal to the supplied value." lte: BigInt "Matches values greater than the supplied value." gt: BigInt "Matches values greater than or equal to the supplied value." gte: BigInt "Checks whether the value is null." isNull: Boolean }
 
-input StringFilter { equals: String not: String in: [String!] notIn: [String!] lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode }
+"Restricts results by comparing a field value." input StringFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches a value present in the supplied list." in: [String!] "Matches a value absent from the supplied list." notIn: [String!] "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode }
 
-input StringAnalyticsFilter { equals: String not: String lt: String lte: String gt: String gte: String contains: String startsWith: String endsWith: String mode: QueryMode isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input StringAnalyticsFilter { "Matches the supplied value exactly." equals: String "Excludes the supplied value." not: String "Matches values less than the supplied value." lt: String "Matches values less than or equal to the supplied value." lte: String "Matches values greater than the supplied value." gt: String "Matches values greater than or equal to the supplied value." gte: String "Matches text containing the supplied substring." contains: String "Matches text beginning with the supplied prefix." startsWith: String "Matches text ending with the supplied suffix." endsWith: String "Controls whether text comparisons consider letter case." mode: QueryMode "Checks whether the value is null." isNull: Boolean }
 
-input StringUpdateOperationsInput @oneOf { set: String }
+"Selects one operation to apply to the existing field value." input StringUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: String }
 
-input UUIDFilter { equals: UUID not: UUID in: [UUID!] notIn: [UUID!] }
+"Restricts results by comparing a field value." input UUIDFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Matches a value present in the supplied list." in: [UUID!] "Matches a value absent from the supplied list." notIn: [UUID!] }
 
-input NullableUUIDFilter { equals: UUID not: UUID in: [UUID!] notIn: [UUID!] isNull: Boolean }
+"Restricts results by comparing a field value." input NullableUUIDFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Matches a value present in the supplied list." in: [UUID!] "Matches a value absent from the supplied list." notIn: [UUID!] "Checks whether the value is null." isNull: Boolean }
 
-input UUIDAnalyticsFilter { equals: UUID not: UUID isNull: Boolean }
+"Restricts results by comparison with an aggregate value." input UUIDAnalyticsFilter { "Matches the supplied value exactly." equals: UUID "Excludes the supplied value." not: UUID "Checks whether the value is null." isNull: Boolean }
 
-input UUIDUpdateOperationsInput @oneOf { set: UUID }
+"Selects one operation to apply to the existing field value." input UUIDUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: UUID }
 
-input NullableUUIDUpdateOperationsInput @oneOf { set: UUID setNull: Boolean }
+"Selects one operation to apply to the existing field value." input NullableUUIDUpdateOperationsInput @oneOf { "Replaces the current value with the supplied value." set: UUID "Sets the current value to null." setNull: Boolean }
 
-type Comment {
-  id: UUID
-  postID: UUID
-  authorID: UUID
-  parentID: UUID
-  body: String
-  post: Post
-  author: User
-  replyTo: Comment
-  replies(where: CommentWhereInput, orderBy: [CommentOrderByInput!], cursor: CommentWhereUniqueInput, distinct: [CommentScalarField!], skip: Int, take: Int = 50): [Comment!]
-  _count: CommentCountOutput
+"Comment is a discussion message on a post that may reply to another comment." type Comment {
+  "ID identifies the discussion message." id: UUID
+  "PostID identifies the post under discussion." postID: UUID
+  "AuthorID identifies the user who wrote the comment." authorID: UUID
+  "ParentID identifies the comment being answered, if this is a reply." parentID: UUID
+  "Body contains the text of the comment." body: String
+  "Post is the feed entry under discussion." post: Post
+  "Author is the profile that wrote the comment." author: User
+  "ReplyTo links to the parent comment when this message is a reply." replyTo: Comment
+  "Replies lists messages that directly answer this comment." replies("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
+  "Counts the visible records in each selected relation." _count: CommentCountOutput
 }
 
-type CommentCountOutput {
-  replies(where: CommentWhereInput): Int
+"Counts of related records visible to the caller." type CommentCountOutput {
+  "Counts related records visible to the caller." replies("Restricts the records considered by the operation." where: CommentWhereInput): Int
 }
 
-input CommentWhereInput {
-  all: Boolean
-  AND: [CommentWhereInput!]
-  OR: [CommentWhereInput!]
-  NOT: [CommentWhereInput!]
-  id: UUIDFilter
-  postID: UUIDFilter
-  authorID: UUIDFilter
-  parentID: NullableUUIDFilter
-  body: StringFilter
-  post: PostRelationFilter
-  author: UserRelationFilter
-  replyTo: CommentRelationFilter
-  replies: CommentListRelationFilter
+"Restricts records using field predicates and logical combinations." input CommentWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [CommentWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [CommentWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [CommentWhereInput!]
+  "ID identifies the discussion message." id: UUIDFilter
+  "PostID identifies the post under discussion." postID: UUIDFilter
+  "AuthorID identifies the user who wrote the comment." authorID: UUIDFilter
+  "ParentID identifies the comment being answered, if this is a reply." parentID: NullableUUIDFilter
+  "Body contains the text of the comment." body: StringFilter
+  "Post is the feed entry under discussion." post: PostRelationFilter
+  "Author is the profile that wrote the comment." author: UserRelationFilter
+  "ReplyTo links to the parent comment when this message is a reply." replyTo: CommentRelationFilter
+  "Replies lists messages that directly answer this comment." replies: CommentListRelationFilter
 }
 
-input CommentOrderByInput {
-  id: SortOrder
-  postID: SortOrder
-  authorID: SortOrder
-  parentID: SortOrder
-  body: SortOrder
+"Specifies fields and directions for ordering results." input CommentOrderByInput {
+  "ID identifies the discussion message." id: SortOrder
+  "PostID identifies the post under discussion." postID: SortOrder
+  "AuthorID identifies the user who wrote the comment." authorID: SortOrder
+  "ParentID identifies the comment being answered, if this is a reply." parentID: SortOrder
+  "Body contains the text of the comment." body: SortOrder
 }
 
 enum CommentScalarField {
-  id
-  postID
-  authorID
-  parentID
-  body
+  "ID identifies the discussion message." id
+  "PostID identifies the post under discussion." postID
+  "AuthorID identifies the user who wrote the comment." authorID
+  "ParentID identifies the comment being answered, if this is a reply." parentID
+  "Body contains the text of the comment." body
 }
 
-input CommentWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input CommentWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-input CommentCreateInput {
-  id: UUID!
-  body: String!
-  post: CommentPostCreateRelationInput!
-  author: CommentAuthorCreateRelationInput!
-  replyTo: CommentReplyToCreateRelationInput
-  replies: CommentRepliesCreateRelationInput
+"Supplies client-owned values for a new record." input CommentCreateInput {
+  "ID identifies the discussion message." id: UUID!
+  "Body contains the text of the comment." body: String!
+  "Post is the feed entry under discussion." post: CommentPostCreateRelationInput!
+  "Author is the profile that wrote the comment." author: CommentAuthorCreateRelationInput!
+  "ReplyTo links to the parent comment when this message is a reply." replyTo: CommentReplyToCreateRelationInput
+  "Replies lists messages that directly answer this comment." replies: CommentRepliesCreateRelationInput
 }
 
-input CommentUpdateInput {
-  id: UUIDUpdateOperationsInput
-  body: StringUpdateOperationsInput
-  post: CommentPostUpdateRelationInput
-  author: CommentAuthorUpdateRelationInput
-  replyTo: CommentReplyToUpdateRelationInput
-  replies: CommentRepliesUpdateRelationInput
+"Specifies field and relation changes to a record." input CommentUpdateInput {
+  "ID identifies the discussion message." id: UUIDUpdateOperationsInput
+  "Body contains the text of the comment." body: StringUpdateOperationsInput
+  "Post is the feed entry under discussion." post: CommentPostUpdateRelationInput
+  "Author is the profile that wrote the comment." author: CommentAuthorUpdateRelationInput
+  "ReplyTo links to the parent comment when this message is a reply." replyTo: CommentReplyToUpdateRelationInput
+  "Replies lists messages that directly answer this comment." replies: CommentRepliesUpdateRelationInput
 }
 
-input CommentUpdateManyInput {
-  id: UUIDUpdateOperationsInput
-  postID: UUIDUpdateOperationsInput
-  authorID: UUIDUpdateOperationsInput
-  parentID: NullableUUIDUpdateOperationsInput
-  body: StringUpdateOperationsInput
+"Specifies field changes to apply to all matching records." input CommentUpdateManyInput {
+  "ID identifies the discussion message." id: UUIDUpdateOperationsInput
+  "PostID identifies the post under discussion." postID: UUIDUpdateOperationsInput
+  "AuthorID identifies the user who wrote the comment." authorID: UUIDUpdateOperationsInput
+  "ParentID identifies the comment being answered, if this is a reply." parentID: NullableUUIDUpdateOperationsInput
+  "Body contains the text of the comment." body: StringUpdateOperationsInput
 }
 
-input CommentPostCreateRelationInput @oneOf {
-  create: PostCreateWithoutCommentsInput
-  connect: PostWhereUniqueInput
-  connectOrCreate: PostConnectOrCreateWithoutCommentsInput
+"Specifies how to link or create related records along with a new record." input CommentPostCreateRelationInput @oneOf {
+  "Creates and links new related records." create: PostCreateWithoutCommentsInput
+  "Links existing related records selected by unique key." connect: PostWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: PostConnectOrCreateWithoutCommentsInput
 }
 
 input PostConnectOrCreateWithoutCommentsInput { where: PostWhereUniqueInput! create: PostCreateWithoutCommentsInput! }
 
-input CommentPostUpdateRelationInput {
-  create: PostCreateWithoutCommentsInput
-  connect: PostWhereUniqueInput
-  connectOrCreate: PostConnectOrCreateWithoutCommentsInput
-  update: PostUpdateWithoutCommentsInput
-  upsert: PostUpsertWithoutCommentsInput
+"Specifies changes to related records and their links." input CommentPostUpdateRelationInput {
+  "Creates and links new related records." create: PostCreateWithoutCommentsInput
+  "Links existing related records selected by unique key." connect: PostWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: PostConnectOrCreateWithoutCommentsInput
+  "Changes fields on selected related records." update: PostUpdateWithoutCommentsInput
+  "Updates a matching related record or creates a new one." upsert: PostUpsertWithoutCommentsInput
 }
 
 input PostUpsertWithoutCommentsInput { create: PostCreateWithoutCommentsInput! update: PostUpdateWithoutCommentsInput! }
 
-input CommentAuthorCreateRelationInput @oneOf {
-  create: UserCreateWithoutCommentsInput
-  connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutCommentsInput
+"Specifies how to link or create related records along with a new record." input CommentAuthorCreateRelationInput @oneOf {
+  "Creates and links new related records." create: UserCreateWithoutCommentsInput
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: UserConnectOrCreateWithoutCommentsInput
 }
 
 input UserConnectOrCreateWithoutCommentsInput { where: UserWhereUniqueInput! create: UserCreateWithoutCommentsInput! }
 
-input CommentAuthorUpdateRelationInput {
-  create: UserCreateWithoutCommentsInput
-  connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutCommentsInput
-  update: UserUpdateWithoutCommentsInput
-  upsert: UserUpsertWithoutCommentsInput
+"Specifies changes to related records and their links." input CommentAuthorUpdateRelationInput {
+  "Creates and links new related records." create: UserCreateWithoutCommentsInput
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: UserConnectOrCreateWithoutCommentsInput
+  "Changes fields on selected related records." update: UserUpdateWithoutCommentsInput
+  "Updates a matching related record or creates a new one." upsert: UserUpsertWithoutCommentsInput
 }
 
 input UserUpsertWithoutCommentsInput { create: UserCreateWithoutCommentsInput! update: UserUpdateWithoutCommentsInput! }
 
-input CommentReplyToCreateRelationInput @oneOf {
-  create: CommentCreateWithoutRepliesInput
-  connect: CommentWhereUniqueInput
-  connectOrCreate: CommentConnectOrCreateWithoutRepliesInput
+"Specifies how to link or create related records along with a new record." input CommentReplyToCreateRelationInput @oneOf {
+  "Creates and links new related records." create: CommentCreateWithoutRepliesInput
+  "Links existing related records selected by unique key." connect: CommentWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: CommentConnectOrCreateWithoutRepliesInput
 }
 
 input CommentConnectOrCreateWithoutRepliesInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutRepliesInput! }
 
-input CommentReplyToUpdateRelationInput {
-  create: CommentCreateWithoutRepliesInput
-  connect: CommentWhereUniqueInput
-  connectOrCreate: CommentConnectOrCreateWithoutRepliesInput
-  update: CommentUpdateWithoutRepliesInput
-  upsert: CommentUpsertWithoutRepliesInput
-  disconnect: Boolean
-  delete: Boolean
+"Specifies changes to related records and their links." input CommentReplyToUpdateRelationInput {
+  "Creates and links new related records." create: CommentCreateWithoutRepliesInput
+  "Links existing related records selected by unique key." connect: CommentWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: CommentConnectOrCreateWithoutRepliesInput
+  "Changes fields on selected related records." update: CommentUpdateWithoutRepliesInput
+  "Updates a matching related record or creates a new one." upsert: CommentUpsertWithoutRepliesInput
+  "Removes links to related records without deleting them." disconnect: Boolean
+  "Deletes selected related records." delete: Boolean
 }
 
 input CommentUpsertWithoutRepliesInput { create: CommentCreateWithoutRepliesInput! update: CommentUpdateWithoutRepliesInput! }
 
-input CommentRepliesCreateRelationInput {
-  create: [CommentCreateWithoutReplyToInput!]
-  createMany: [CommentCreateWithoutReplyToInput!]
-  connect: [CommentWhereUniqueInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutReplyToInput!]
+"Specifies how to link or create related records along with a new record." input CommentRepliesCreateRelationInput {
+  "Creates and links new related records." create: [CommentCreateWithoutReplyToInput!]
+  "Creates and links multiple related records." createMany: [CommentCreateWithoutReplyToInput!]
+  "Links existing related records selected by unique key." connect: [CommentWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutReplyToInput!]
 }
 
 input CommentConnectOrCreateWithoutReplyToInput {
@@ -1779,18 +1779,18 @@ input CommentConnectOrCreateWithoutReplyToInput {
   create: CommentCreateWithoutReplyToInput!
 }
 
-input CommentRepliesUpdateRelationInput {
-  create: [CommentCreateWithoutReplyToInput!]
-  createMany: [CommentCreateWithoutReplyToInput!]
-  connect: [CommentWhereUniqueInput!]
-  disconnect: [CommentWhereUniqueInput!]
-  set: [CommentWhereUniqueInput!]
-  delete: [CommentWhereUniqueInput!]
-  deleteMany: [CommentWhereInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutReplyToInput!]
-  update: [CommentUpdateWithWhereWithoutReplyToInput!]
-  updateMany: [CommentUpdateManyWithWhereWithoutReplyToInput!]
-  upsert: [CommentUpsertWithWhereWithoutReplyToInput!]
+"Specifies changes to related records and their links." input CommentRepliesUpdateRelationInput {
+  "Creates and links new related records." create: [CommentCreateWithoutReplyToInput!]
+  "Creates and links multiple related records." createMany: [CommentCreateWithoutReplyToInput!]
+  "Links existing related records selected by unique key." connect: [CommentWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [CommentWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [CommentWhereUniqueInput!]
+  "Deletes selected related records." delete: [CommentWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [CommentWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutReplyToInput!]
+  "Changes fields on selected related records." update: [CommentUpdateWithWhereWithoutReplyToInput!]
+  "Changes fields on related records that match a predicate." updateMany: [CommentUpdateManyWithWhereWithoutReplyToInput!]
+  "Updates a matching related record or creates a new one." upsert: [CommentUpsertWithWhereWithoutReplyToInput!]
 }
 
 input CommentUpdateWithWhereWithoutReplyToInput { where: CommentWhereUniqueInput! data: CommentUpdateWithoutReplyToInput! }
@@ -1799,183 +1799,183 @@ input CommentUpdateManyWithWhereWithoutReplyToInput { where: CommentWhereInput! 
 
 input CommentUpsertWithWhereWithoutReplyToInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutReplyToInput! update: CommentUpdateWithoutReplyToInput! }
 
-type Friendship {
-  userID: UUID
-  friendID: UUID
-  user: User
-  friend: User
+"Friendship is a directed connection from one social profile to another." type Friendship {
+  "UserID identifies the profile at the origin of the connection." userID: UUID
+  "FriendID identifies the profile at the destination of the connection." friendID: UUID
+  "User is the profile at the origin of the friendship." user: User
+  "Friend is the profile at the destination of the friendship." friend: User
 }
 
-input FriendshipWhereInput {
-  all: Boolean
-  AND: [FriendshipWhereInput!]
-  OR: [FriendshipWhereInput!]
-  NOT: [FriendshipWhereInput!]
-  userID: UUIDFilter
-  friendID: UUIDFilter
-  user: UserRelationFilter
-  friend: UserRelationFilter
+"Restricts records using field predicates and logical combinations." input FriendshipWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [FriendshipWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [FriendshipWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [FriendshipWhereInput!]
+  "UserID identifies the profile at the origin of the connection." userID: UUIDFilter
+  "FriendID identifies the profile at the destination of the connection." friendID: UUIDFilter
+  "User is the profile at the origin of the friendship." user: UserRelationFilter
+  "Friend is the profile at the destination of the friendship." friend: UserRelationFilter
 }
 
-input FriendshipOrderByInput {
-  userID: SortOrder
-  friendID: SortOrder
+"Specifies fields and directions for ordering results." input FriendshipOrderByInput {
+  "UserID identifies the profile at the origin of the connection." userID: SortOrder
+  "FriendID identifies the profile at the destination of the connection." friendID: SortOrder
 }
 
 enum FriendshipScalarField {
-  userID
-  friendID
+  "UserID identifies the profile at the origin of the connection." userID
+  "FriendID identifies the profile at the destination of the connection." friendID
 }
 
-input FriendshipWhereUniqueInput @oneOf {
-  UserID_FriendID: FriendshipUserID_FriendIDCompoundUniqueInput
+"Selects a single record by one unique key." input FriendshipWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." UserID_FriendID: FriendshipUserID_FriendIDCompoundUniqueInput
 }
 
-input FriendshipUserID_FriendIDCompoundUniqueInput {
-  userID: UUID!
-  friendID: UUID!
+"Identifies a record using all fields of a compound unique key." input FriendshipUserID_FriendIDCompoundUniqueInput {
+  "Specifies this field's value in the compound key." userID: UUID!
+  "Specifies this field's value in the compound key." friendID: UUID!
 }
 
-input FriendshipCreateInput {
-  user: FriendshipUserCreateRelationInput!
-  friend: FriendshipFriendCreateRelationInput!
+"Supplies client-owned values for a new record." input FriendshipCreateInput {
+  "User is the profile at the origin of the friendship." user: FriendshipUserCreateRelationInput!
+  "Friend is the profile at the destination of the friendship." friend: FriendshipFriendCreateRelationInput!
 }
 
-input FriendshipUpdateInput {
-  user: FriendshipUserUpdateRelationInput
-  friend: FriendshipFriendUpdateRelationInput
+"Specifies field and relation changes to a record." input FriendshipUpdateInput {
+  "User is the profile at the origin of the friendship." user: FriendshipUserUpdateRelationInput
+  "Friend is the profile at the destination of the friendship." friend: FriendshipFriendUpdateRelationInput
 }
 
-input FriendshipUpdateManyInput {
-  userID: UUIDUpdateOperationsInput
-  friendID: UUIDUpdateOperationsInput
+"Specifies field changes to apply to all matching records." input FriendshipUpdateManyInput {
+  "UserID identifies the profile at the origin of the connection." userID: UUIDUpdateOperationsInput
+  "FriendID identifies the profile at the destination of the connection." friendID: UUIDUpdateOperationsInput
 }
 
-input FriendshipUserCreateRelationInput @oneOf {
-  create: UserCreateWithoutFriendshipsFromInput
-  connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutFriendshipsFromInput
+"Specifies how to link or create related records along with a new record." input FriendshipUserCreateRelationInput @oneOf {
+  "Creates and links new related records." create: UserCreateWithoutFriendshipsFromInput
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: UserConnectOrCreateWithoutFriendshipsFromInput
 }
 
 input UserConnectOrCreateWithoutFriendshipsFromInput { where: UserWhereUniqueInput! create: UserCreateWithoutFriendshipsFromInput! }
 
-input FriendshipUserUpdateRelationInput {
-  create: UserCreateWithoutFriendshipsFromInput
-  connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutFriendshipsFromInput
-  update: UserUpdateWithoutFriendshipsFromInput
-  upsert: UserUpsertWithoutFriendshipsFromInput
+"Specifies changes to related records and their links." input FriendshipUserUpdateRelationInput {
+  "Creates and links new related records." create: UserCreateWithoutFriendshipsFromInput
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: UserConnectOrCreateWithoutFriendshipsFromInput
+  "Changes fields on selected related records." update: UserUpdateWithoutFriendshipsFromInput
+  "Updates a matching related record or creates a new one." upsert: UserUpsertWithoutFriendshipsFromInput
 }
 
 input UserUpsertWithoutFriendshipsFromInput { create: UserCreateWithoutFriendshipsFromInput! update: UserUpdateWithoutFriendshipsFromInput! }
 
-input FriendshipFriendCreateRelationInput @oneOf {
-  create: UserCreateWithoutFriendshipsToInput
-  connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutFriendshipsToInput
+"Specifies how to link or create related records along with a new record." input FriendshipFriendCreateRelationInput @oneOf {
+  "Creates and links new related records." create: UserCreateWithoutFriendshipsToInput
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: UserConnectOrCreateWithoutFriendshipsToInput
 }
 
 input UserConnectOrCreateWithoutFriendshipsToInput { where: UserWhereUniqueInput! create: UserCreateWithoutFriendshipsToInput! }
 
-input FriendshipFriendUpdateRelationInput {
-  create: UserCreateWithoutFriendshipsToInput
-  connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutFriendshipsToInput
-  update: UserUpdateWithoutFriendshipsToInput
-  upsert: UserUpsertWithoutFriendshipsToInput
+"Specifies changes to related records and their links." input FriendshipFriendUpdateRelationInput {
+  "Creates and links new related records." create: UserCreateWithoutFriendshipsToInput
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: UserConnectOrCreateWithoutFriendshipsToInput
+  "Changes fields on selected related records." update: UserUpdateWithoutFriendshipsToInput
+  "Updates a matching related record or creates a new one." upsert: UserUpsertWithoutFriendshipsToInput
 }
 
 input UserUpsertWithoutFriendshipsToInput { create: UserCreateWithoutFriendshipsToInput! update: UserUpdateWithoutFriendshipsToInput! }
 
-type Post {
-  id: UUID
-  authorID: UUID
-  title: String
-  author: User
-  comments(where: CommentWhereInput, orderBy: [CommentOrderByInput!], cursor: CommentWhereUniqueInput, distinct: [CommentScalarField!], skip: Int, take: Int = 50): [Comment!]
-  postTags(where: PostTagWhereInput, orderBy: [PostTagOrderByInput!], cursor: PostTagWhereUniqueInput, distinct: [PostTagScalarField!], skip: Int, take: Int = 50): [PostTag!]
-  _count: PostCountOutput
+"Post is a feed entry that can receive comments and be associated with topic tags." type Post {
+  "ID identifies the feed entry." id: UUID
+  "AuthorID identifies the user who wrote the post." authorID: UUID
+  "Title is the heading displayed for the post." title: String
+  "Author is the profile that wrote the post." author: User
+  "Comments lists comments attached to the post." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
+  "PostTags lists the links between the post and its topic tags." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Starts from the supplied unique record selector." cursor: PostTagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostTagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [PostTag!]
+  "Counts the visible records in each selected relation." _count: PostCountOutput
 }
 
-type PostCountOutput {
-  comments(where: CommentWhereInput): Int
-  postTags(where: PostTagWhereInput): Int
+"Counts of related records visible to the caller." type PostCountOutput {
+  "Counts related records visible to the caller." comments("Restricts the records considered by the operation." where: CommentWhereInput): Int
+  "Counts related records visible to the caller." postTags("Restricts the records considered by the operation." where: PostTagWhereInput): Int
 }
 
-input PostWhereInput {
-  all: Boolean
-  AND: [PostWhereInput!]
-  OR: [PostWhereInput!]
-  NOT: [PostWhereInput!]
-  id: UUIDFilter
-  authorID: UUIDFilter
-  title: StringFilter
-  author: UserRelationFilter
-  comments: CommentListRelationFilter
-  postTags: PostTagListRelationFilter
+"Restricts records using field predicates and logical combinations." input PostWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [PostWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [PostWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [PostWhereInput!]
+  "ID identifies the feed entry." id: UUIDFilter
+  "AuthorID identifies the user who wrote the post." authorID: UUIDFilter
+  "Title is the heading displayed for the post." title: StringFilter
+  "Author is the profile that wrote the post." author: UserRelationFilter
+  "Comments lists comments attached to the post." comments: CommentListRelationFilter
+  "PostTags lists the links between the post and its topic tags." postTags: PostTagListRelationFilter
 }
 
-input PostOrderByInput {
-  id: SortOrder
-  authorID: SortOrder
-  title: SortOrder
+"Specifies fields and directions for ordering results." input PostOrderByInput {
+  "ID identifies the feed entry." id: SortOrder
+  "AuthorID identifies the user who wrote the post." authorID: SortOrder
+  "Title is the heading displayed for the post." title: SortOrder
 }
 
 enum PostScalarField {
-  id
-  authorID
-  title
+  "ID identifies the feed entry." id
+  "AuthorID identifies the user who wrote the post." authorID
+  "Title is the heading displayed for the post." title
 }
 
-input PostWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input PostWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-input PostCreateInput {
-  id: UUID!
-  title: String!
-  author: PostAuthorCreateRelationInput!
-  comments: PostCommentsCreateRelationInput
-  postTags: PostPostTagsCreateRelationInput
+"Supplies client-owned values for a new record." input PostCreateInput {
+  "ID identifies the feed entry." id: UUID!
+  "Title is the heading displayed for the post." title: String!
+  "Author is the profile that wrote the post." author: PostAuthorCreateRelationInput!
+  "Comments lists comments attached to the post." comments: PostCommentsCreateRelationInput
+  "PostTags lists the links between the post and its topic tags." postTags: PostPostTagsCreateRelationInput
 }
 
-input PostUpdateInput {
-  id: UUIDUpdateOperationsInput
-  title: StringUpdateOperationsInput
-  author: PostAuthorUpdateRelationInput
-  comments: PostCommentsUpdateRelationInput
-  postTags: PostPostTagsUpdateRelationInput
+"Specifies field and relation changes to a record." input PostUpdateInput {
+  "ID identifies the feed entry." id: UUIDUpdateOperationsInput
+  "Title is the heading displayed for the post." title: StringUpdateOperationsInput
+  "Author is the profile that wrote the post." author: PostAuthorUpdateRelationInput
+  "Comments lists comments attached to the post." comments: PostCommentsUpdateRelationInput
+  "PostTags lists the links between the post and its topic tags." postTags: PostPostTagsUpdateRelationInput
 }
 
-input PostUpdateManyInput {
-  id: UUIDUpdateOperationsInput
-  authorID: UUIDUpdateOperationsInput
-  title: StringUpdateOperationsInput
+"Specifies field changes to apply to all matching records." input PostUpdateManyInput {
+  "ID identifies the feed entry." id: UUIDUpdateOperationsInput
+  "AuthorID identifies the user who wrote the post." authorID: UUIDUpdateOperationsInput
+  "Title is the heading displayed for the post." title: StringUpdateOperationsInput
 }
 
-input PostAuthorCreateRelationInput @oneOf {
-  create: UserCreateWithoutPostsInput
-  connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutPostsInput
+"Specifies how to link or create related records along with a new record." input PostAuthorCreateRelationInput @oneOf {
+  "Creates and links new related records." create: UserCreateWithoutPostsInput
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: UserConnectOrCreateWithoutPostsInput
 }
 
 input UserConnectOrCreateWithoutPostsInput { where: UserWhereUniqueInput! create: UserCreateWithoutPostsInput! }
 
-input PostAuthorUpdateRelationInput {
-  create: UserCreateWithoutPostsInput
-  connect: UserWhereUniqueInput
-  connectOrCreate: UserConnectOrCreateWithoutPostsInput
-  update: UserUpdateWithoutPostsInput
-  upsert: UserUpsertWithoutPostsInput
+"Specifies changes to related records and their links." input PostAuthorUpdateRelationInput {
+  "Creates and links new related records." create: UserCreateWithoutPostsInput
+  "Links existing related records selected by unique key." connect: UserWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: UserConnectOrCreateWithoutPostsInput
+  "Changes fields on selected related records." update: UserUpdateWithoutPostsInput
+  "Updates a matching related record or creates a new one." upsert: UserUpsertWithoutPostsInput
 }
 
 input UserUpsertWithoutPostsInput { create: UserCreateWithoutPostsInput! update: UserUpdateWithoutPostsInput! }
 
-input PostCommentsCreateRelationInput {
-  create: [CommentCreateWithoutPostInput!]
-  createMany: [CommentCreateWithoutPostInput!]
-  connect: [CommentWhereUniqueInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
+"Specifies how to link or create related records along with a new record." input PostCommentsCreateRelationInput {
+  "Creates and links new related records." create: [CommentCreateWithoutPostInput!]
+  "Creates and links multiple related records." createMany: [CommentCreateWithoutPostInput!]
+  "Links existing related records selected by unique key." connect: [CommentWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
 }
 
 input CommentConnectOrCreateWithoutPostInput {
@@ -1983,18 +1983,18 @@ input CommentConnectOrCreateWithoutPostInput {
   create: CommentCreateWithoutPostInput!
 }
 
-input PostCommentsUpdateRelationInput {
-  create: [CommentCreateWithoutPostInput!]
-  createMany: [CommentCreateWithoutPostInput!]
-  connect: [CommentWhereUniqueInput!]
-  disconnect: [CommentWhereUniqueInput!]
-  set: [CommentWhereUniqueInput!]
-  delete: [CommentWhereUniqueInput!]
-  deleteMany: [CommentWhereInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
-  update: [CommentUpdateWithWhereWithoutPostInput!]
-  updateMany: [CommentUpdateManyWithWhereWithoutPostInput!]
-  upsert: [CommentUpsertWithWhereWithoutPostInput!]
+"Specifies changes to related records and their links." input PostCommentsUpdateRelationInput {
+  "Creates and links new related records." create: [CommentCreateWithoutPostInput!]
+  "Creates and links multiple related records." createMany: [CommentCreateWithoutPostInput!]
+  "Links existing related records selected by unique key." connect: [CommentWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [CommentWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [CommentWhereUniqueInput!]
+  "Deletes selected related records." delete: [CommentWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [CommentWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
+  "Changes fields on selected related records." update: [CommentUpdateWithWhereWithoutPostInput!]
+  "Changes fields on related records that match a predicate." updateMany: [CommentUpdateManyWithWhereWithoutPostInput!]
+  "Updates a matching related record or creates a new one." upsert: [CommentUpsertWithWhereWithoutPostInput!]
 }
 
 input CommentUpdateWithWhereWithoutPostInput { where: CommentWhereUniqueInput! data: CommentUpdateWithoutPostInput! }
@@ -2003,11 +2003,11 @@ input CommentUpdateManyWithWhereWithoutPostInput { where: CommentWhereInput! dat
 
 input CommentUpsertWithWhereWithoutPostInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutPostInput! update: CommentUpdateWithoutPostInput! }
 
-input PostPostTagsCreateRelationInput {
-  create: [PostTagCreateWithoutPostInput!]
-  createMany: [PostTagCreateWithoutPostInput!]
-  connect: [PostTagWhereUniqueInput!]
-  connectOrCreate: [PostTagConnectOrCreateWithoutPostInput!]
+"Specifies how to link or create related records along with a new record." input PostPostTagsCreateRelationInput {
+  "Creates and links new related records." create: [PostTagCreateWithoutPostInput!]
+  "Creates and links multiple related records." createMany: [PostTagCreateWithoutPostInput!]
+  "Links existing related records selected by unique key." connect: [PostTagWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [PostTagConnectOrCreateWithoutPostInput!]
 }
 
 input PostTagConnectOrCreateWithoutPostInput {
@@ -2015,18 +2015,18 @@ input PostTagConnectOrCreateWithoutPostInput {
   create: PostTagCreateWithoutPostInput!
 }
 
-input PostPostTagsUpdateRelationInput {
-  create: [PostTagCreateWithoutPostInput!]
-  createMany: [PostTagCreateWithoutPostInput!]
-  connect: [PostTagWhereUniqueInput!]
-  disconnect: [PostTagWhereUniqueInput!]
-  set: [PostTagWhereUniqueInput!]
-  delete: [PostTagWhereUniqueInput!]
-  deleteMany: [PostTagWhereInput!]
-  connectOrCreate: [PostTagConnectOrCreateWithoutPostInput!]
-  update: [PostTagUpdateWithWhereWithoutPostInput!]
-  updateMany: [PostTagUpdateManyWithWhereWithoutPostInput!]
-  upsert: [PostTagUpsertWithWhereWithoutPostInput!]
+"Specifies changes to related records and their links." input PostPostTagsUpdateRelationInput {
+  "Creates and links new related records." create: [PostTagCreateWithoutPostInput!]
+  "Creates and links multiple related records." createMany: [PostTagCreateWithoutPostInput!]
+  "Links existing related records selected by unique key." connect: [PostTagWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [PostTagWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [PostTagWhereUniqueInput!]
+  "Deletes selected related records." delete: [PostTagWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [PostTagWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [PostTagConnectOrCreateWithoutPostInput!]
+  "Changes fields on selected related records." update: [PostTagUpdateWithWhereWithoutPostInput!]
+  "Changes fields on related records that match a predicate." updateMany: [PostTagUpdateManyWithWhereWithoutPostInput!]
+  "Updates a matching related record or creates a new one." upsert: [PostTagUpsertWithWhereWithoutPostInput!]
 }
 
 input PostTagUpdateWithWhereWithoutPostInput { where: PostTagWhereUniqueInput! data: PostTagUpdateWithoutPostInput! }
@@ -2047,10 +2047,10 @@ input PostCountAggregateHavingInput {
   title: BigIntAnalyticsFilter
 }
 
-input PostCountAggregateOrderByInput {
-  authorID: SortOrder
-  id: SortOrder
-  title: SortOrder
+"Specifies fields and directions for ordering results." input PostCountAggregateOrderByInput {
+  "Sets the ordering direction for this field." authorID: SortOrder
+  "Sets the ordering direction for this field." id: SortOrder
+  "Sets the ordering direction for this field." title: SortOrder
 }
 
 type PostMinAggregate {
@@ -2061,8 +2061,8 @@ input PostMinAggregateHavingInput {
   title: StringAnalyticsFilter
 }
 
-input PostMinAggregateOrderByInput {
-  title: SortOrder
+"Specifies fields and directions for ordering results." input PostMinAggregateOrderByInput {
+  "Sets the ordering direction for this field." title: SortOrder
 }
 
 type PostMaxAggregate {
@@ -2073,8 +2073,8 @@ input PostMaxAggregateHavingInput {
   title: StringAnalyticsFilter
 }
 
-input PostMaxAggregateOrderByInput {
-  title: SortOrder
+"Specifies fields and directions for ordering results." input PostMaxAggregateOrderByInput {
+  "Sets the ordering direction for this field." title: SortOrder
 }
 
 type PostAggregate {
@@ -2102,10 +2102,10 @@ input PostGroupKeyHavingInput {
   title: StringAnalyticsFilter
 }
 
-input PostGroupKeyOrderByInput {
-  authorID: SortOrder
-  id: SortOrder
-  title: SortOrder
+"Specifies fields and directions for ordering results." input PostGroupKeyOrderByInput {
+  "Sets the ordering direction for this field." authorID: SortOrder
+  "Sets the ordering direction for this field." id: SortOrder
+  "Sets the ordering direction for this field." title: SortOrder
 }
 
 type PostGroup {
@@ -2127,9 +2127,9 @@ input PostGroupHavingInput {
   max: PostMaxAggregateHavingInput
 }
 
-input PostGroupOrderByInput {
+"Specifies fields and directions for ordering results." input PostGroupOrderByInput {
   key: PostGroupKeyOrderByInput
-  count: SortOrder
+  "Sets the ordering direction for this field." count: SortOrder
   countFields: PostCountAggregateOrderByInput
   min: PostMinAggregateOrderByInput
   max: PostMaxAggregateOrderByInput
@@ -2156,11 +2156,11 @@ input PostRelationGroupKeyHavingInput {
   title: StringAnalyticsFilter
 }
 
-input PostRelationGroupKeyOrderByInput {
-  authorID: SortOrder
-  authorName: SortOrder
-  id: SortOrder
-  title: SortOrder
+"Specifies fields and directions for ordering results." input PostRelationGroupKeyOrderByInput {
+  "Sets the ordering direction for this field." authorID: SortOrder
+  "Sets the ordering direction for this field." authorName: SortOrder
+  "Sets the ordering direction for this field." id: SortOrder
+  "Sets the ordering direction for this field." title: SortOrder
 }
 
 type PostRelationGroup {
@@ -2182,160 +2182,160 @@ input PostRelationGroupHavingInput {
   max: PostMaxAggregateHavingInput
 }
 
-input PostRelationGroupOrderByInput {
+"Specifies fields and directions for ordering results." input PostRelationGroupOrderByInput {
   key: PostRelationGroupKeyOrderByInput
-  count: SortOrder
+  "Sets the ordering direction for this field." count: SortOrder
   countFields: PostCountAggregateOrderByInput
   min: PostMinAggregateOrderByInput
   max: PostMaxAggregateOrderByInput
 }
 
-type PostTag {
-  postID: UUID
-  tagName: String
-  post: Post
-  tag: Tag
+"PostTag associates a post with a topic tag by its unique name." type PostTag {
+  "PostID identifies the tagged feed entry." postID: UUID
+  "TagName is the unique name of the attached topic." tagName: String
+  "Post is the feed entry associated with this tag." post: Post
+  "Tag is the topic attached to the post." tag: Tag
 }
 
-input PostTagWhereInput {
-  all: Boolean
-  AND: [PostTagWhereInput!]
-  OR: [PostTagWhereInput!]
-  NOT: [PostTagWhereInput!]
-  postID: UUIDFilter
-  tagName: StringFilter
-  post: PostRelationFilter
-  tag: TagRelationFilter
+"Restricts records using field predicates and logical combinations." input PostTagWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [PostTagWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [PostTagWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [PostTagWhereInput!]
+  "PostID identifies the tagged feed entry." postID: UUIDFilter
+  "TagName is the unique name of the attached topic." tagName: StringFilter
+  "Post is the feed entry associated with this tag." post: PostRelationFilter
+  "Tag is the topic attached to the post." tag: TagRelationFilter
 }
 
-input PostTagOrderByInput {
-  postID: SortOrder
-  tagName: SortOrder
+"Specifies fields and directions for ordering results." input PostTagOrderByInput {
+  "PostID identifies the tagged feed entry." postID: SortOrder
+  "TagName is the unique name of the attached topic." tagName: SortOrder
 }
 
 enum PostTagScalarField {
-  postID
-  tagName
+  "PostID identifies the tagged feed entry." postID
+  "TagName is the unique name of the attached topic." tagName
 }
 
-input PostTagWhereUniqueInput @oneOf {
-  PostID_TagName: PostTagPostID_TagNameCompoundUniqueInput
+"Selects a single record by one unique key." input PostTagWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." PostID_TagName: PostTagPostID_TagNameCompoundUniqueInput
 }
 
-input PostTagPostID_TagNameCompoundUniqueInput {
-  postID: UUID!
-  tagName: String!
+"Identifies a record using all fields of a compound unique key." input PostTagPostID_TagNameCompoundUniqueInput {
+  "Specifies this field's value in the compound key." postID: UUID!
+  "Specifies this field's value in the compound key." tagName: String!
 }
 
-input PostTagCreateInput {
-  post: PostTagPostCreateRelationInput!
-  tag: PostTagTagCreateRelationInput!
+"Supplies client-owned values for a new record." input PostTagCreateInput {
+  "Post is the feed entry associated with this tag." post: PostTagPostCreateRelationInput!
+  "Tag is the topic attached to the post." tag: PostTagTagCreateRelationInput!
 }
 
-input PostTagUpdateInput {
-  post: PostTagPostUpdateRelationInput
-  tag: PostTagTagUpdateRelationInput
+"Specifies field and relation changes to a record." input PostTagUpdateInput {
+  "Post is the feed entry associated with this tag." post: PostTagPostUpdateRelationInput
+  "Tag is the topic attached to the post." tag: PostTagTagUpdateRelationInput
 }
 
-input PostTagUpdateManyInput {
-  postID: UUIDUpdateOperationsInput
-  tagName: StringUpdateOperationsInput
+"Specifies field changes to apply to all matching records." input PostTagUpdateManyInput {
+  "PostID identifies the tagged feed entry." postID: UUIDUpdateOperationsInput
+  "TagName is the unique name of the attached topic." tagName: StringUpdateOperationsInput
 }
 
-input PostTagPostCreateRelationInput @oneOf {
-  create: PostCreateWithoutPostTagsInput
-  connect: PostWhereUniqueInput
-  connectOrCreate: PostConnectOrCreateWithoutPostTagsInput
+"Specifies how to link or create related records along with a new record." input PostTagPostCreateRelationInput @oneOf {
+  "Creates and links new related records." create: PostCreateWithoutPostTagsInput
+  "Links existing related records selected by unique key." connect: PostWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: PostConnectOrCreateWithoutPostTagsInput
 }
 
 input PostConnectOrCreateWithoutPostTagsInput { where: PostWhereUniqueInput! create: PostCreateWithoutPostTagsInput! }
 
-input PostTagPostUpdateRelationInput {
-  create: PostCreateWithoutPostTagsInput
-  connect: PostWhereUniqueInput
-  connectOrCreate: PostConnectOrCreateWithoutPostTagsInput
-  update: PostUpdateWithoutPostTagsInput
-  upsert: PostUpsertWithoutPostTagsInput
+"Specifies changes to related records and their links." input PostTagPostUpdateRelationInput {
+  "Creates and links new related records." create: PostCreateWithoutPostTagsInput
+  "Links existing related records selected by unique key." connect: PostWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: PostConnectOrCreateWithoutPostTagsInput
+  "Changes fields on selected related records." update: PostUpdateWithoutPostTagsInput
+  "Updates a matching related record or creates a new one." upsert: PostUpsertWithoutPostTagsInput
 }
 
 input PostUpsertWithoutPostTagsInput { create: PostCreateWithoutPostTagsInput! update: PostUpdateWithoutPostTagsInput! }
 
-input PostTagTagCreateRelationInput @oneOf {
-  create: TagCreateWithoutPostTagsInput
-  connect: TagWhereUniqueInput
-  connectOrCreate: TagConnectOrCreateWithoutPostTagsInput
+"Specifies how to link or create related records along with a new record." input PostTagTagCreateRelationInput @oneOf {
+  "Creates and links new related records." create: TagCreateWithoutPostTagsInput
+  "Links existing related records selected by unique key." connect: TagWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: TagConnectOrCreateWithoutPostTagsInput
 }
 
 input TagConnectOrCreateWithoutPostTagsInput { where: TagWhereUniqueInput! create: TagCreateWithoutPostTagsInput! }
 
-input PostTagTagUpdateRelationInput {
-  create: TagCreateWithoutPostTagsInput
-  connect: TagWhereUniqueInput
-  connectOrCreate: TagConnectOrCreateWithoutPostTagsInput
-  update: TagUpdateWithoutPostTagsInput
-  upsert: TagUpsertWithoutPostTagsInput
+"Specifies changes to related records and their links." input PostTagTagUpdateRelationInput {
+  "Creates and links new related records." create: TagCreateWithoutPostTagsInput
+  "Links existing related records selected by unique key." connect: TagWhereUniqueInput
+  "Links a matching record or creates and links a new one." connectOrCreate: TagConnectOrCreateWithoutPostTagsInput
+  "Changes fields on selected related records." update: TagUpdateWithoutPostTagsInput
+  "Updates a matching related record or creates a new one." upsert: TagUpsertWithoutPostTagsInput
 }
 
 input TagUpsertWithoutPostTagsInput { create: TagCreateWithoutPostTagsInput! update: TagUpdateWithoutPostTagsInput! }
 
-type Tag {
-  id: UUID
-  name: String
-  postTags(where: PostTagWhereInput, orderBy: [PostTagOrderByInput!], cursor: PostTagWhereUniqueInput, distinct: [PostTagScalarField!], skip: Int, take: Int = 50): [PostTag!]
-  _count: TagCountOutput
+"Tag names a topic that can be associated with posts." type Tag {
+  "ID identifies the topic tag." id: UUID
+  "Name is the unique topic label used to attach the tag to a post." name: String
+  "PostTags lists post links that use this topic label." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Starts from the supplied unique record selector." cursor: PostTagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostTagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [PostTag!]
+  "Counts the visible records in each selected relation." _count: TagCountOutput
 }
 
-type TagCountOutput {
-  postTags(where: PostTagWhereInput): Int
+"Counts of related records visible to the caller." type TagCountOutput {
+  "Counts related records visible to the caller." postTags("Restricts the records considered by the operation." where: PostTagWhereInput): Int
 }
 
-input TagWhereInput {
-  all: Boolean
-  AND: [TagWhereInput!]
-  OR: [TagWhereInput!]
-  NOT: [TagWhereInput!]
-  id: UUIDFilter
-  name: StringFilter
-  postTags: PostTagListRelationFilter
+"Restricts records using field predicates and logical combinations." input TagWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [TagWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [TagWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [TagWhereInput!]
+  "ID identifies the topic tag." id: UUIDFilter
+  "Name is the unique topic label used to attach the tag to a post." name: StringFilter
+  "PostTags lists post links that use this topic label." postTags: PostTagListRelationFilter
 }
 
-input TagOrderByInput {
-  id: SortOrder
-  name: SortOrder
+"Specifies fields and directions for ordering results." input TagOrderByInput {
+  "ID identifies the topic tag." id: SortOrder
+  "Name is the unique topic label used to attach the tag to a post." name: SortOrder
 }
 
 enum TagScalarField {
-  id
-  name
+  "ID identifies the topic tag." id
+  "Name is the unique topic label used to attach the tag to a post." name
 }
 
-input TagWhereUniqueInput @oneOf {
-  ID: UUID
-  Name: String
+"Selects a single record by one unique key." input TagWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
+  "Selects a record using this unique key." Name: String
 }
 
-input TagCreateInput {
-  id: UUID!
-  name: String!
-  postTags: TagPostTagsCreateRelationInput
+"Supplies client-owned values for a new record." input TagCreateInput {
+  "ID identifies the topic tag." id: UUID!
+  "Name is the unique topic label used to attach the tag to a post." name: String!
+  "PostTags lists post links that use this topic label." postTags: TagPostTagsCreateRelationInput
 }
 
-input TagUpdateInput {
-  id: UUIDUpdateOperationsInput
-  name: StringUpdateOperationsInput
-  postTags: TagPostTagsUpdateRelationInput
+"Specifies field and relation changes to a record." input TagUpdateInput {
+  "ID identifies the topic tag." id: UUIDUpdateOperationsInput
+  "Name is the unique topic label used to attach the tag to a post." name: StringUpdateOperationsInput
+  "PostTags lists post links that use this topic label." postTags: TagPostTagsUpdateRelationInput
 }
 
-input TagUpdateManyInput {
-  id: UUIDUpdateOperationsInput
-  name: StringUpdateOperationsInput
+"Specifies field changes to apply to all matching records." input TagUpdateManyInput {
+  "ID identifies the topic tag." id: UUIDUpdateOperationsInput
+  "Name is the unique topic label used to attach the tag to a post." name: StringUpdateOperationsInput
 }
 
-input TagPostTagsCreateRelationInput {
-  create: [PostTagCreateWithoutTagInput!]
-  createMany: [PostTagCreateWithoutTagInput!]
-  connect: [PostTagWhereUniqueInput!]
-  connectOrCreate: [PostTagConnectOrCreateWithoutTagInput!]
+"Specifies how to link or create related records along with a new record." input TagPostTagsCreateRelationInput {
+  "Creates and links new related records." create: [PostTagCreateWithoutTagInput!]
+  "Creates and links multiple related records." createMany: [PostTagCreateWithoutTagInput!]
+  "Links existing related records selected by unique key." connect: [PostTagWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [PostTagConnectOrCreateWithoutTagInput!]
 }
 
 input PostTagConnectOrCreateWithoutTagInput {
@@ -2343,18 +2343,18 @@ input PostTagConnectOrCreateWithoutTagInput {
   create: PostTagCreateWithoutTagInput!
 }
 
-input TagPostTagsUpdateRelationInput {
-  create: [PostTagCreateWithoutTagInput!]
-  createMany: [PostTagCreateWithoutTagInput!]
-  connect: [PostTagWhereUniqueInput!]
-  disconnect: [PostTagWhereUniqueInput!]
-  set: [PostTagWhereUniqueInput!]
-  delete: [PostTagWhereUniqueInput!]
-  deleteMany: [PostTagWhereInput!]
-  connectOrCreate: [PostTagConnectOrCreateWithoutTagInput!]
-  update: [PostTagUpdateWithWhereWithoutTagInput!]
-  updateMany: [PostTagUpdateManyWithWhereWithoutTagInput!]
-  upsert: [PostTagUpsertWithWhereWithoutTagInput!]
+"Specifies changes to related records and their links." input TagPostTagsUpdateRelationInput {
+  "Creates and links new related records." create: [PostTagCreateWithoutTagInput!]
+  "Creates and links multiple related records." createMany: [PostTagCreateWithoutTagInput!]
+  "Links existing related records selected by unique key." connect: [PostTagWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [PostTagWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [PostTagWhereUniqueInput!]
+  "Deletes selected related records." delete: [PostTagWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [PostTagWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [PostTagConnectOrCreateWithoutTagInput!]
+  "Changes fields on selected related records." update: [PostTagUpdateWithWhereWithoutTagInput!]
+  "Changes fields on related records that match a predicate." updateMany: [PostTagUpdateManyWithWhereWithoutTagInput!]
+  "Updates a matching related record or creates a new one." upsert: [PostTagUpsertWithWhereWithoutTagInput!]
 }
 
 input PostTagUpdateWithWhereWithoutTagInput { where: PostTagWhereUniqueInput! data: PostTagUpdateWithoutTagInput! }
@@ -2363,78 +2363,78 @@ input PostTagUpdateManyWithWhereWithoutTagInput { where: PostTagWhereInput! data
 
 input PostTagUpsertWithWhereWithoutTagInput { where: PostTagWhereUniqueInput! create: PostTagCreateWithoutTagInput! update: PostTagUpdateWithoutTagInput! }
 
-type User {
-  id: UUID
-  name: String
-  posts(where: PostWhereInput, orderBy: [PostOrderByInput!], cursor: PostWhereUniqueInput, distinct: [PostScalarField!], skip: Int, take: Int = 50): [Post!]
-  comments(where: CommentWhereInput, orderBy: [CommentOrderByInput!], cursor: CommentWhereUniqueInput, distinct: [CommentScalarField!], skip: Int, take: Int = 50): [Comment!]
-  friendshipsFrom(where: FriendshipWhereInput, orderBy: [FriendshipOrderByInput!], cursor: FriendshipWhereUniqueInput, distinct: [FriendshipScalarField!], skip: Int, take: Int = 50): [Friendship!]
-  friendshipsTo(where: FriendshipWhereInput, orderBy: [FriendshipOrderByInput!], cursor: FriendshipWhereUniqueInput, distinct: [FriendshipScalarField!], skip: Int, take: Int = 50): [Friendship!]
-  _count: UserCountOutput
+"User is a social profile that can author posts and comments and participate in friendships." type User {
+  "ID identifies the social profile." id: UUID
+  "Name is the display name of the profile." name: String
+  "Posts lists entries authored by this user." posts("Restricts the records considered by the operation." where: PostWhereInput, "Specifies the ordering of matching records." orderBy: [PostOrderByInput!], "Starts from the supplied unique record selector." cursor: PostWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Post!]
+  "Comments lists comments authored by this user." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
+  "FriendshipsFrom lists directed friendships that originate at this user." friendshipsFrom("Restricts the records considered by the operation." where: FriendshipWhereInput, "Specifies the ordering of matching records." orderBy: [FriendshipOrderByInput!], "Starts from the supplied unique record selector." cursor: FriendshipWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [FriendshipScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Friendship!]
+  "FriendshipsTo lists directed friendships that name this user as their destination." friendshipsTo("Restricts the records considered by the operation." where: FriendshipWhereInput, "Specifies the ordering of matching records." orderBy: [FriendshipOrderByInput!], "Starts from the supplied unique record selector." cursor: FriendshipWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [FriendshipScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Friendship!]
+  "Counts the visible records in each selected relation." _count: UserCountOutput
 }
 
-type UserCountOutput {
-  posts(where: PostWhereInput): Int
-  comments(where: CommentWhereInput): Int
-  friendshipsFrom(where: FriendshipWhereInput): Int
-  friendshipsTo(where: FriendshipWhereInput): Int
+"Counts of related records visible to the caller." type UserCountOutput {
+  "Counts related records visible to the caller." posts("Restricts the records considered by the operation." where: PostWhereInput): Int
+  "Counts related records visible to the caller." comments("Restricts the records considered by the operation." where: CommentWhereInput): Int
+  "Counts related records visible to the caller." friendshipsFrom("Restricts the records considered by the operation." where: FriendshipWhereInput): Int
+  "Counts related records visible to the caller." friendshipsTo("Restricts the records considered by the operation." where: FriendshipWhereInput): Int
 }
 
-input UserWhereInput {
-  all: Boolean
-  AND: [UserWhereInput!]
-  OR: [UserWhereInput!]
-  NOT: [UserWhereInput!]
-  id: UUIDFilter
-  name: StringFilter
-  posts: PostListRelationFilter
-  comments: CommentListRelationFilter
-  friendshipsFrom: FriendshipListRelationFilter
-  friendshipsTo: FriendshipListRelationFilter
+"Restricts records using field predicates and logical combinations." input UserWhereInput {
+  "Matches all records visible to the caller." all: Boolean
+  "Matches records that satisfy every listed predicate." AND: [UserWhereInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [UserWhereInput!]
+  "Excludes records that satisfy any listed predicate." NOT: [UserWhereInput!]
+  "ID identifies the social profile." id: UUIDFilter
+  "Name is the display name of the profile." name: StringFilter
+  "Posts lists entries authored by this user." posts: PostListRelationFilter
+  "Comments lists comments authored by this user." comments: CommentListRelationFilter
+  "FriendshipsFrom lists directed friendships that originate at this user." friendshipsFrom: FriendshipListRelationFilter
+  "FriendshipsTo lists directed friendships that name this user as their destination." friendshipsTo: FriendshipListRelationFilter
 }
 
-input UserOrderByInput {
-  id: SortOrder
-  name: SortOrder
+"Specifies fields and directions for ordering results." input UserOrderByInput {
+  "ID identifies the social profile." id: SortOrder
+  "Name is the display name of the profile." name: SortOrder
 }
 
 enum UserScalarField {
-  id
-  name
+  "ID identifies the social profile." id
+  "Name is the display name of the profile." name
 }
 
-input UserWhereUniqueInput @oneOf {
-  ID: UUID
+"Selects a single record by one unique key." input UserWhereUniqueInput @oneOf {
+  "Selects a record using this unique key." ID: UUID
 }
 
-input UserCreateInput {
-  id: UUID!
-  name: String!
-  posts: UserPostsCreateRelationInput
-  comments: UserCommentsCreateRelationInput
-  friendshipsFrom: UserFriendshipsFromCreateRelationInput
-  friendshipsTo: UserFriendshipsToCreateRelationInput
+"Supplies client-owned values for a new record." input UserCreateInput {
+  "ID identifies the social profile." id: UUID!
+  "Name is the display name of the profile." name: String!
+  "Posts lists entries authored by this user." posts: UserPostsCreateRelationInput
+  "Comments lists comments authored by this user." comments: UserCommentsCreateRelationInput
+  "FriendshipsFrom lists directed friendships that originate at this user." friendshipsFrom: UserFriendshipsFromCreateRelationInput
+  "FriendshipsTo lists directed friendships that name this user as their destination." friendshipsTo: UserFriendshipsToCreateRelationInput
 }
 
-input UserUpdateInput {
-  id: UUIDUpdateOperationsInput
-  name: StringUpdateOperationsInput
-  posts: UserPostsUpdateRelationInput
-  comments: UserCommentsUpdateRelationInput
-  friendshipsFrom: UserFriendshipsFromUpdateRelationInput
-  friendshipsTo: UserFriendshipsToUpdateRelationInput
+"Specifies field and relation changes to a record." input UserUpdateInput {
+  "ID identifies the social profile." id: UUIDUpdateOperationsInput
+  "Name is the display name of the profile." name: StringUpdateOperationsInput
+  "Posts lists entries authored by this user." posts: UserPostsUpdateRelationInput
+  "Comments lists comments authored by this user." comments: UserCommentsUpdateRelationInput
+  "FriendshipsFrom lists directed friendships that originate at this user." friendshipsFrom: UserFriendshipsFromUpdateRelationInput
+  "FriendshipsTo lists directed friendships that name this user as their destination." friendshipsTo: UserFriendshipsToUpdateRelationInput
 }
 
-input UserUpdateManyInput {
-  id: UUIDUpdateOperationsInput
-  name: StringUpdateOperationsInput
+"Specifies field changes to apply to all matching records." input UserUpdateManyInput {
+  "ID identifies the social profile." id: UUIDUpdateOperationsInput
+  "Name is the display name of the profile." name: StringUpdateOperationsInput
 }
 
-input UserPostsCreateRelationInput {
-  create: [PostCreateWithoutAuthorInput!]
-  createMany: [PostCreateWithoutAuthorInput!]
-  connect: [PostWhereUniqueInput!]
-  connectOrCreate: [PostConnectOrCreateWithoutAuthorInput!]
+"Specifies how to link or create related records along with a new record." input UserPostsCreateRelationInput {
+  "Creates and links new related records." create: [PostCreateWithoutAuthorInput!]
+  "Creates and links multiple related records." createMany: [PostCreateWithoutAuthorInput!]
+  "Links existing related records selected by unique key." connect: [PostWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [PostConnectOrCreateWithoutAuthorInput!]
 }
 
 input PostConnectOrCreateWithoutAuthorInput {
@@ -2442,18 +2442,18 @@ input PostConnectOrCreateWithoutAuthorInput {
   create: PostCreateWithoutAuthorInput!
 }
 
-input UserPostsUpdateRelationInput {
-  create: [PostCreateWithoutAuthorInput!]
-  createMany: [PostCreateWithoutAuthorInput!]
-  connect: [PostWhereUniqueInput!]
-  disconnect: [PostWhereUniqueInput!]
-  set: [PostWhereUniqueInput!]
-  delete: [PostWhereUniqueInput!]
-  deleteMany: [PostWhereInput!]
-  connectOrCreate: [PostConnectOrCreateWithoutAuthorInput!]
-  update: [PostUpdateWithWhereWithoutAuthorInput!]
-  updateMany: [PostUpdateManyWithWhereWithoutAuthorInput!]
-  upsert: [PostUpsertWithWhereWithoutAuthorInput!]
+"Specifies changes to related records and their links." input UserPostsUpdateRelationInput {
+  "Creates and links new related records." create: [PostCreateWithoutAuthorInput!]
+  "Creates and links multiple related records." createMany: [PostCreateWithoutAuthorInput!]
+  "Links existing related records selected by unique key." connect: [PostWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [PostWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [PostWhereUniqueInput!]
+  "Deletes selected related records." delete: [PostWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [PostWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [PostConnectOrCreateWithoutAuthorInput!]
+  "Changes fields on selected related records." update: [PostUpdateWithWhereWithoutAuthorInput!]
+  "Changes fields on related records that match a predicate." updateMany: [PostUpdateManyWithWhereWithoutAuthorInput!]
+  "Updates a matching related record or creates a new one." upsert: [PostUpsertWithWhereWithoutAuthorInput!]
 }
 
 input PostUpdateWithWhereWithoutAuthorInput { where: PostWhereUniqueInput! data: PostUpdateWithoutAuthorInput! }
@@ -2462,11 +2462,11 @@ input PostUpdateManyWithWhereWithoutAuthorInput { where: PostWhereInput! data: P
 
 input PostUpsertWithWhereWithoutAuthorInput { where: PostWhereUniqueInput! create: PostCreateWithoutAuthorInput! update: PostUpdateWithoutAuthorInput! }
 
-input UserCommentsCreateRelationInput {
-  create: [CommentCreateWithoutAuthorInput!]
-  createMany: [CommentCreateWithoutAuthorInput!]
-  connect: [CommentWhereUniqueInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutAuthorInput!]
+"Specifies how to link or create related records along with a new record." input UserCommentsCreateRelationInput {
+  "Creates and links new related records." create: [CommentCreateWithoutAuthorInput!]
+  "Creates and links multiple related records." createMany: [CommentCreateWithoutAuthorInput!]
+  "Links existing related records selected by unique key." connect: [CommentWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutAuthorInput!]
 }
 
 input CommentConnectOrCreateWithoutAuthorInput {
@@ -2474,18 +2474,18 @@ input CommentConnectOrCreateWithoutAuthorInput {
   create: CommentCreateWithoutAuthorInput!
 }
 
-input UserCommentsUpdateRelationInput {
-  create: [CommentCreateWithoutAuthorInput!]
-  createMany: [CommentCreateWithoutAuthorInput!]
-  connect: [CommentWhereUniqueInput!]
-  disconnect: [CommentWhereUniqueInput!]
-  set: [CommentWhereUniqueInput!]
-  delete: [CommentWhereUniqueInput!]
-  deleteMany: [CommentWhereInput!]
-  connectOrCreate: [CommentConnectOrCreateWithoutAuthorInput!]
-  update: [CommentUpdateWithWhereWithoutAuthorInput!]
-  updateMany: [CommentUpdateManyWithWhereWithoutAuthorInput!]
-  upsert: [CommentUpsertWithWhereWithoutAuthorInput!]
+"Specifies changes to related records and their links." input UserCommentsUpdateRelationInput {
+  "Creates and links new related records." create: [CommentCreateWithoutAuthorInput!]
+  "Creates and links multiple related records." createMany: [CommentCreateWithoutAuthorInput!]
+  "Links existing related records selected by unique key." connect: [CommentWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [CommentWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [CommentWhereUniqueInput!]
+  "Deletes selected related records." delete: [CommentWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [CommentWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutAuthorInput!]
+  "Changes fields on selected related records." update: [CommentUpdateWithWhereWithoutAuthorInput!]
+  "Changes fields on related records that match a predicate." updateMany: [CommentUpdateManyWithWhereWithoutAuthorInput!]
+  "Updates a matching related record or creates a new one." upsert: [CommentUpsertWithWhereWithoutAuthorInput!]
 }
 
 input CommentUpdateWithWhereWithoutAuthorInput { where: CommentWhereUniqueInput! data: CommentUpdateWithoutAuthorInput! }
@@ -2494,11 +2494,11 @@ input CommentUpdateManyWithWhereWithoutAuthorInput { where: CommentWhereInput! d
 
 input CommentUpsertWithWhereWithoutAuthorInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutAuthorInput! update: CommentUpdateWithoutAuthorInput! }
 
-input UserFriendshipsFromCreateRelationInput {
-  create: [FriendshipCreateWithoutUserInput!]
-  createMany: [FriendshipCreateWithoutUserInput!]
-  connect: [FriendshipWhereUniqueInput!]
-  connectOrCreate: [FriendshipConnectOrCreateWithoutUserInput!]
+"Specifies how to link or create related records along with a new record." input UserFriendshipsFromCreateRelationInput {
+  "Creates and links new related records." create: [FriendshipCreateWithoutUserInput!]
+  "Creates and links multiple related records." createMany: [FriendshipCreateWithoutUserInput!]
+  "Links existing related records selected by unique key." connect: [FriendshipWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [FriendshipConnectOrCreateWithoutUserInput!]
 }
 
 input FriendshipConnectOrCreateWithoutUserInput {
@@ -2506,18 +2506,18 @@ input FriendshipConnectOrCreateWithoutUserInput {
   create: FriendshipCreateWithoutUserInput!
 }
 
-input UserFriendshipsFromUpdateRelationInput {
-  create: [FriendshipCreateWithoutUserInput!]
-  createMany: [FriendshipCreateWithoutUserInput!]
-  connect: [FriendshipWhereUniqueInput!]
-  disconnect: [FriendshipWhereUniqueInput!]
-  set: [FriendshipWhereUniqueInput!]
-  delete: [FriendshipWhereUniqueInput!]
-  deleteMany: [FriendshipWhereInput!]
-  connectOrCreate: [FriendshipConnectOrCreateWithoutUserInput!]
-  update: [FriendshipUpdateWithWhereWithoutUserInput!]
-  updateMany: [FriendshipUpdateManyWithWhereWithoutUserInput!]
-  upsert: [FriendshipUpsertWithWhereWithoutUserInput!]
+"Specifies changes to related records and their links." input UserFriendshipsFromUpdateRelationInput {
+  "Creates and links new related records." create: [FriendshipCreateWithoutUserInput!]
+  "Creates and links multiple related records." createMany: [FriendshipCreateWithoutUserInput!]
+  "Links existing related records selected by unique key." connect: [FriendshipWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [FriendshipWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [FriendshipWhereUniqueInput!]
+  "Deletes selected related records." delete: [FriendshipWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [FriendshipWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [FriendshipConnectOrCreateWithoutUserInput!]
+  "Changes fields on selected related records." update: [FriendshipUpdateWithWhereWithoutUserInput!]
+  "Changes fields on related records that match a predicate." updateMany: [FriendshipUpdateManyWithWhereWithoutUserInput!]
+  "Updates a matching related record or creates a new one." upsert: [FriendshipUpsertWithWhereWithoutUserInput!]
 }
 
 input FriendshipUpdateWithWhereWithoutUserInput { where: FriendshipWhereUniqueInput! data: FriendshipUpdateWithoutUserInput! }
@@ -2526,11 +2526,11 @@ input FriendshipUpdateManyWithWhereWithoutUserInput { where: FriendshipWhereInpu
 
 input FriendshipUpsertWithWhereWithoutUserInput { where: FriendshipWhereUniqueInput! create: FriendshipCreateWithoutUserInput! update: FriendshipUpdateWithoutUserInput! }
 
-input UserFriendshipsToCreateRelationInput {
-  create: [FriendshipCreateWithoutFriendInput!]
-  createMany: [FriendshipCreateWithoutFriendInput!]
-  connect: [FriendshipWhereUniqueInput!]
-  connectOrCreate: [FriendshipConnectOrCreateWithoutFriendInput!]
+"Specifies how to link or create related records along with a new record." input UserFriendshipsToCreateRelationInput {
+  "Creates and links new related records." create: [FriendshipCreateWithoutFriendInput!]
+  "Creates and links multiple related records." createMany: [FriendshipCreateWithoutFriendInput!]
+  "Links existing related records selected by unique key." connect: [FriendshipWhereUniqueInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [FriendshipConnectOrCreateWithoutFriendInput!]
 }
 
 input FriendshipConnectOrCreateWithoutFriendInput {
@@ -2538,18 +2538,18 @@ input FriendshipConnectOrCreateWithoutFriendInput {
   create: FriendshipCreateWithoutFriendInput!
 }
 
-input UserFriendshipsToUpdateRelationInput {
-  create: [FriendshipCreateWithoutFriendInput!]
-  createMany: [FriendshipCreateWithoutFriendInput!]
-  connect: [FriendshipWhereUniqueInput!]
-  disconnect: [FriendshipWhereUniqueInput!]
-  set: [FriendshipWhereUniqueInput!]
-  delete: [FriendshipWhereUniqueInput!]
-  deleteMany: [FriendshipWhereInput!]
-  connectOrCreate: [FriendshipConnectOrCreateWithoutFriendInput!]
-  update: [FriendshipUpdateWithWhereWithoutFriendInput!]
-  updateMany: [FriendshipUpdateManyWithWhereWithoutFriendInput!]
-  upsert: [FriendshipUpsertWithWhereWithoutFriendInput!]
+"Specifies changes to related records and their links." input UserFriendshipsToUpdateRelationInput {
+  "Creates and links new related records." create: [FriendshipCreateWithoutFriendInput!]
+  "Creates and links multiple related records." createMany: [FriendshipCreateWithoutFriendInput!]
+  "Links existing related records selected by unique key." connect: [FriendshipWhereUniqueInput!]
+  "Removes links to related records without deleting them." disconnect: [FriendshipWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [FriendshipWhereUniqueInput!]
+  "Deletes selected related records." delete: [FriendshipWhereUniqueInput!]
+  "Deletes related records that match a predicate." deleteMany: [FriendshipWhereInput!]
+  "Links a matching record or creates and links a new one." connectOrCreate: [FriendshipConnectOrCreateWithoutFriendInput!]
+  "Changes fields on selected related records." update: [FriendshipUpdateWithWhereWithoutFriendInput!]
+  "Changes fields on related records that match a predicate." updateMany: [FriendshipUpdateManyWithWhereWithoutFriendInput!]
+  "Updates a matching related record or creates a new one." upsert: [FriendshipUpsertWithWhereWithoutFriendInput!]
 }
 
 input FriendshipUpdateWithWhereWithoutFriendInput { where: FriendshipWhereUniqueInput! data: FriendshipUpdateWithoutFriendInput! }
@@ -2770,109 +2770,109 @@ input UserUpdateWithoutPostsInput {
   friendshipsTo: UserFriendshipsToUpdateRelationInput
 }
 
-input CommentListRelationFilter {
-  some: CommentWhereInput
-  every: CommentWhereInput
-  none: CommentWhereInput
+"Restricts records based on which related records match a predicate." input CommentListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: CommentWhereInput
+  "Matches records whose related records all satisfy the predicate." every: CommentWhereInput
+  "Matches records with no related record satisfying the predicate." none: CommentWhereInput
 }
 
-input CommentRelationFilter {
-  is: CommentWhereInput
-  isNot: CommentWhereInput
+"Restricts records based on whether a single related record matches a predicate." input CommentRelationFilter {
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: CommentWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: CommentWhereInput
 }
 
-input FriendshipListRelationFilter {
-  some: FriendshipWhereInput
-  every: FriendshipWhereInput
-  none: FriendshipWhereInput
+"Restricts records based on which related records match a predicate." input FriendshipListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: FriendshipWhereInput
+  "Matches records whose related records all satisfy the predicate." every: FriendshipWhereInput
+  "Matches records with no related record satisfying the predicate." none: FriendshipWhereInput
 }
 
-input PostListRelationFilter {
-  some: PostWhereInput
-  every: PostWhereInput
-  none: PostWhereInput
+"Restricts records based on which related records match a predicate." input PostListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: PostWhereInput
+  "Matches records whose related records all satisfy the predicate." every: PostWhereInput
+  "Matches records with no related record satisfying the predicate." none: PostWhereInput
 }
 
-input PostRelationFilter {
-  is: PostWhereInput
-  isNot: PostWhereInput
+"Restricts records based on whether a single related record matches a predicate." input PostRelationFilter {
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: PostWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: PostWhereInput
 }
 
-input PostTagListRelationFilter {
-  some: PostTagWhereInput
-  every: PostTagWhereInput
-  none: PostTagWhereInput
+"Restricts records based on which related records match a predicate." input PostTagListRelationFilter {
+  "Matches records with at least one related record satisfying the predicate." some: PostTagWhereInput
+  "Matches records whose related records all satisfy the predicate." every: PostTagWhereInput
+  "Matches records with no related record satisfying the predicate." none: PostTagWhereInput
 }
 
-input TagRelationFilter {
-  is: TagWhereInput
-  isNot: TagWhereInput
+"Restricts records based on whether a single related record matches a predicate." input TagRelationFilter {
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: TagWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: TagWhereInput
 }
 
-input UserRelationFilter {
-  is: UserWhereInput
-  isNot: UserWhereInput
+"Restricts records based on whether a single related record matches a predicate." input UserRelationFilter {
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: UserWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: UserWhereInput
 }
 
-type Query {
-  comment(where: CommentWhereUniqueInput!): Comment
-  comments(where: CommentWhereInput, orderBy: [CommentOrderByInput!], cursor: CommentWhereUniqueInput, distinct: [CommentScalarField!], skip: Int, take: Int = 50): [Comment!]!
-  friendship(where: FriendshipWhereUniqueInput!): Friendship
-  friendships(where: FriendshipWhereInput, orderBy: [FriendshipOrderByInput!], cursor: FriendshipWhereUniqueInput, distinct: [FriendshipScalarField!], skip: Int, take: Int = 50): [Friendship!]!
-  post(where: PostWhereUniqueInput!): Post
-  posts(where: PostWhereInput, orderBy: [PostOrderByInput!], cursor: PostWhereUniqueInput, distinct: [PostScalarField!], skip: Int, take: Int = 50): [Post!]!
-  aggregatePosts(where: PostWhereInput): PostAggregate!
-  groupByPosts(by: [PostGroupField!]!, where: PostWhereInput, having: PostGroupHavingInput, orderBy: [PostGroupOrderByInput!], skip: Int, take: Int): [PostGroup!]!
-  relationGroupByPosts(by: [PostRelationGroupField!]!, where: PostWhereInput, having: PostRelationGroupHavingInput, orderBy: [PostRelationGroupOrderByInput!], skip: Int, take: Int): [PostRelationGroup!]!
-  postTag(where: PostTagWhereUniqueInput!): PostTag
-  postTags(where: PostTagWhereInput, orderBy: [PostTagOrderByInput!], cursor: PostTagWhereUniqueInput, distinct: [PostTagScalarField!], skip: Int, take: Int = 50): [PostTag!]!
-  tag(where: TagWhereUniqueInput!): Tag
-  tags(where: TagWhereInput, orderBy: [TagOrderByInput!], cursor: TagWhereUniqueInput, distinct: [TagScalarField!], skip: Int, take: Int = 50): [Tag!]!
-  user(where: UserWhereUniqueInput!): User
-  users(where: UserWhereInput, orderBy: [UserOrderByInput!], cursor: UserWhereUniqueInput, distinct: [UserScalarField!], skip: Int, take: Int = 50): [User!]!
+"Read records and run application queries." type Query {
+  "Find a Comment by a unique selector." comment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!): Comment
+  "List matching Comment records visible to the caller." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]!
+  "Find a Friendship by a unique selector." friendship("Restricts the records considered by the operation." where: FriendshipWhereUniqueInput!): Friendship
+  "List matching Friendship records visible to the caller." friendships("Restricts the records considered by the operation." where: FriendshipWhereInput, "Specifies the ordering of matching records." orderBy: [FriendshipOrderByInput!], "Starts from the supplied unique record selector." cursor: FriendshipWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [FriendshipScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Friendship!]!
+  "Find a Post by a unique selector." post("Restricts the records considered by the operation." where: PostWhereUniqueInput!): Post
+  "List matching Post records visible to the caller." posts("Restricts the records considered by the operation." where: PostWhereInput, "Specifies the ordering of matching records." orderBy: [PostOrderByInput!], "Starts from the supplied unique record selector." cursor: PostWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Post!]!
+  "Summarize matching Post records." aggregatePosts("Restricts the records considered by the operation." where: PostWhereInput): PostAggregate!
+  "Summarize groups of matching Post records by local fields." groupByPosts("Selects the fields used to form groups." by: [PostGroupField!]!, "Restricts the records considered by the operation." where: PostWhereInput, "Restricts the groups returned by the operation." having: PostGroupHavingInput, "Specifies the ordering of matching records." orderBy: [PostGroupOrderByInput!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int): [PostGroup!]!
+  "Summarize groups of matching Post records using relation fields." relationGroupByPosts("Selects the fields used to form groups." by: [PostRelationGroupField!]!, "Restricts the records considered by the operation." where: PostWhereInput, "Restricts the groups returned by the operation." having: PostRelationGroupHavingInput, "Specifies the ordering of matching records." orderBy: [PostRelationGroupOrderByInput!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int): [PostRelationGroup!]!
+  "Find a PostTag by a unique selector." postTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!): PostTag
+  "List matching PostTag records visible to the caller." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Starts from the supplied unique record selector." cursor: PostTagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostTagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [PostTag!]!
+  "Find a Tag by a unique selector." tag("Restricts the records considered by the operation." where: TagWhereUniqueInput!): Tag
+  "List matching Tag records visible to the caller." tags("Restricts the records considered by the operation." where: TagWhereInput, "Specifies the ordering of matching records." orderBy: [TagOrderByInput!], "Starts from the supplied unique record selector." cursor: TagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [TagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Tag!]!
+  "Find a User by a unique selector." user("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User
+  "List matching User records visible to the caller." users("Restricts the records considered by the operation." where: UserWhereInput, "Specifies the ordering of matching records." orderBy: [UserOrderByInput!], "Starts from the supplied unique record selector." cursor: UserWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [UserScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [User!]!
 }
 
-type Mutation {
-  createComment(data: CommentCreateInput!): Comment!
-  updateComment(where: CommentWhereUniqueInput!, data: CommentUpdateInput!): Comment!
-  upsertComment(where: CommentWhereUniqueInput!, create: CommentCreateInput!, update: CommentUpdateInput!): Comment!
-  deleteComment(where: CommentWhereUniqueInput!): Comment!
-  updateManyComments(where: CommentWhereInput!, data: CommentUpdateManyInput!): BatchPayload!
-  deleteManyComments(where: CommentWhereInput!): BatchPayload!
-  createFriendship(data: FriendshipCreateInput!): Friendship!
-  updateFriendship(where: FriendshipWhereUniqueInput!, data: FriendshipUpdateInput!): Friendship!
-  upsertFriendship(where: FriendshipWhereUniqueInput!, create: FriendshipCreateInput!, update: FriendshipUpdateInput!): Friendship!
-  deleteFriendship(where: FriendshipWhereUniqueInput!): Friendship!
-  updateManyFriendships(where: FriendshipWhereInput!, data: FriendshipUpdateManyInput!): BatchPayload!
-  deleteManyFriendships(where: FriendshipWhereInput!): BatchPayload!
-  createPost(data: PostCreateInput!): Post!
-  updatePost(where: PostWhereUniqueInput!, data: PostUpdateInput!): Post!
-  upsertPost(where: PostWhereUniqueInput!, create: PostCreateInput!, update: PostUpdateInput!): Post!
-  deletePost(where: PostWhereUniqueInput!): Post!
-  updateManyPosts(where: PostWhereInput!, data: PostUpdateManyInput!): BatchPayload!
-  deleteManyPosts(where: PostWhereInput!): BatchPayload!
-  createPostTag(data: PostTagCreateInput!): PostTag!
-  updatePostTag(where: PostTagWhereUniqueInput!, data: PostTagUpdateInput!): PostTag!
-  upsertPostTag(where: PostTagWhereUniqueInput!, create: PostTagCreateInput!, update: PostTagUpdateInput!): PostTag!
-  deletePostTag(where: PostTagWhereUniqueInput!): PostTag!
-  updateManyPostTags(where: PostTagWhereInput!, data: PostTagUpdateManyInput!): BatchPayload!
-  deleteManyPostTags(where: PostTagWhereInput!): BatchPayload!
-  createTag(data: TagCreateInput!): Tag!
-  updateTag(where: TagWhereUniqueInput!, data: TagUpdateInput!): Tag!
-  upsertTag(where: TagWhereUniqueInput!, create: TagCreateInput!, update: TagUpdateInput!): Tag!
-  deleteTag(where: TagWhereUniqueInput!): Tag!
-  updateManyTags(where: TagWhereInput!, data: TagUpdateManyInput!): BatchPayload!
-  deleteManyTags(where: TagWhereInput!): BatchPayload!
-  createUser(data: UserCreateInput!): User!
-  updateUser(where: UserWhereUniqueInput!, data: UserUpdateInput!): User!
-  upsertUser(where: UserWhereUniqueInput!, create: UserCreateInput!, update: UserUpdateInput!): User!
-  deleteUser(where: UserWhereUniqueInput!): User!
-  updateManyUsers(where: UserWhereInput!, data: UserUpdateManyInput!): BatchPayload!
-  deleteManyUsers(where: UserWhereInput!): BatchPayload!
+"Write records and run application mutations." type Mutation {
+  "Create a Comment record." createComment("Supplies the values to write." data: CommentCreateInput!): Comment!
+  "Update a Comment record selected by a unique key." updateComment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!, "Supplies the values to write." data: CommentUpdateInput!): Comment!
+  "Update a selected Comment record or create it if it is absent." upsertComment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: CommentCreateInput!, "Supplies changes when a matching record exists." update: CommentUpdateInput!): Comment!
+  "Delete a Comment record selected by a unique key." deleteComment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!): Comment!
+  "Update matching Comment records." updateManyComments("Restricts the records considered by the operation." where: CommentWhereInput!, "Supplies the values to write." data: CommentUpdateManyInput!): BatchPayload!
+  "Delete matching Comment records." deleteManyComments("Restricts the records considered by the operation." where: CommentWhereInput!): BatchPayload!
+  "Create a Friendship record." createFriendship("Supplies the values to write." data: FriendshipCreateInput!): Friendship!
+  "Update a Friendship record selected by a unique key." updateFriendship("Restricts the records considered by the operation." where: FriendshipWhereUniqueInput!, "Supplies the values to write." data: FriendshipUpdateInput!): Friendship!
+  "Update a selected Friendship record or create it if it is absent." upsertFriendship("Restricts the records considered by the operation." where: FriendshipWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: FriendshipCreateInput!, "Supplies changes when a matching record exists." update: FriendshipUpdateInput!): Friendship!
+  "Delete a Friendship record selected by a unique key." deleteFriendship("Restricts the records considered by the operation." where: FriendshipWhereUniqueInput!): Friendship!
+  "Update matching Friendship records." updateManyFriendships("Restricts the records considered by the operation." where: FriendshipWhereInput!, "Supplies the values to write." data: FriendshipUpdateManyInput!): BatchPayload!
+  "Delete matching Friendship records." deleteManyFriendships("Restricts the records considered by the operation." where: FriendshipWhereInput!): BatchPayload!
+  "Create a Post record." createPost("Supplies the values to write." data: PostCreateInput!): Post!
+  "Update a Post record selected by a unique key." updatePost("Restricts the records considered by the operation." where: PostWhereUniqueInput!, "Supplies the values to write." data: PostUpdateInput!): Post!
+  "Update a selected Post record or create it if it is absent." upsertPost("Restricts the records considered by the operation." where: PostWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: PostCreateInput!, "Supplies changes when a matching record exists." update: PostUpdateInput!): Post!
+  "Delete a Post record selected by a unique key." deletePost("Restricts the records considered by the operation." where: PostWhereUniqueInput!): Post!
+  "Update matching Post records." updateManyPosts("Restricts the records considered by the operation." where: PostWhereInput!, "Supplies the values to write." data: PostUpdateManyInput!): BatchPayload!
+  "Delete matching Post records." deleteManyPosts("Restricts the records considered by the operation." where: PostWhereInput!): BatchPayload!
+  "Create a PostTag record." createPostTag("Supplies the values to write." data: PostTagCreateInput!): PostTag!
+  "Update a PostTag record selected by a unique key." updatePostTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!, "Supplies the values to write." data: PostTagUpdateInput!): PostTag!
+  "Update a selected PostTag record or create it if it is absent." upsertPostTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: PostTagCreateInput!, "Supplies changes when a matching record exists." update: PostTagUpdateInput!): PostTag!
+  "Delete a PostTag record selected by a unique key." deletePostTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!): PostTag!
+  "Update matching PostTag records." updateManyPostTags("Restricts the records considered by the operation." where: PostTagWhereInput!, "Supplies the values to write." data: PostTagUpdateManyInput!): BatchPayload!
+  "Delete matching PostTag records." deleteManyPostTags("Restricts the records considered by the operation." where: PostTagWhereInput!): BatchPayload!
+  "Create a Tag record." createTag("Supplies the values to write." data: TagCreateInput!): Tag!
+  "Update a Tag record selected by a unique key." updateTag("Restricts the records considered by the operation." where: TagWhereUniqueInput!, "Supplies the values to write." data: TagUpdateInput!): Tag!
+  "Update a selected Tag record or create it if it is absent." upsertTag("Restricts the records considered by the operation." where: TagWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: TagCreateInput!, "Supplies changes when a matching record exists." update: TagUpdateInput!): Tag!
+  "Delete a Tag record selected by a unique key." deleteTag("Restricts the records considered by the operation." where: TagWhereUniqueInput!): Tag!
+  "Update matching Tag records." updateManyTags("Restricts the records considered by the operation." where: TagWhereInput!, "Supplies the values to write." data: TagUpdateManyInput!): BatchPayload!
+  "Delete matching Tag records." deleteManyTags("Restricts the records considered by the operation." where: TagWhereInput!): BatchPayload!
+  "Create a User record." createUser("Supplies the values to write." data: UserCreateInput!): User!
+  "Update a User record selected by a unique key." updateUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, "Supplies the values to write." data: UserUpdateInput!): User!
+  "Update a selected User record or create it if it is absent." upsertUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!, "Supplies values for a new record when no matching record exists." create: UserCreateInput!, "Supplies changes when a matching record exists." update: UserUpdateInput!): User!
+  "Delete a User record selected by a unique key." deleteUser("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User!
+  "Update matching User records." updateManyUsers("Restricts the records considered by the operation." where: UserWhereInput!, "Supplies the values to write." data: UserUpdateManyInput!): BatchPayload!
+  "Delete matching User records." deleteManyUsers("Restricts the records considered by the operation." where: UserWhereInput!): BatchPayload!
 }
 
-type BatchPayload {
-  count: Int!
+"The number of records affected by a batch mutation." type BatchPayload {
+  "The number of records affected by the completed mutation." count: Int!
 }
 `, BuiltIn: false},
 }

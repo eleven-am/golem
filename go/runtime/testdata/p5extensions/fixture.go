@@ -16,13 +16,18 @@ type Principal struct {
 
 type Actor struct{ ID string }
 
+// User is a profile owned by an account, with a display name and a counter.
 type User struct {
 	_ struct{} `golem:"model;id=p5extensions.User;table=users;graphql=User"`
 
-	ID      golem.UUID `db:"id" golem:"id=p5extensions.User.ID;pk"`
-	Owner   string     `db:"owner" golem:"type=varchar(80)"`
-	Name    string     `db:"name" golem:"type=varchar(120)"`
-	Counter int32      `db:"counter" golem:"default=0"`
+	// ID identifies the profile and keys batched greetings.
+	ID golem.UUID `db:"id" golem:"id=p5extensions.User.ID;pk"`
+	// Owner identifies the account authorized to access and modify the profile.
+	Owner string `db:"owner" golem:"type=varchar(80)"`
+	// Name is the profile display name, subject to field visibility rules.
+	Name string `db:"name" golem:"type=varchar(120)"`
+	// Counter records the current count used to produce the profile’s counter steps.
+	Counter int32 `db:"counter" golem:"default=0"`
 }
 
 func DefineSchema(schema *golem.Schema) {
@@ -48,6 +53,7 @@ func (User) DefinePolicy(rules *golem.Rules[User], actor Actor) {
 type NoArgs struct{}
 
 type GreetingArgs struct {
+	// Prefix is the text to place before the name or user identifier in the greeting.
 	Prefix string `golem:"graphql=prefix"`
 }
 
@@ -57,6 +63,7 @@ func (User) DefineGraphQL(graphql *golem.GraphQLModel[User]) {
 	golem.BatchedComputedFieldWithCacheKey(graphql, "batchGreeting", golem.GraphQLString().NonNull(), Users.ID, LoadGreetings, GreetingCacheKey, 2, golem.Requires(Users.Name))
 }
 
+// Greeting prefixes the visible profile name and uses a masked label when the caller cannot read the name.
 func (User) Greeting(_ context.Context, row golem.Row[User], arguments GreetingArgs) (string, error) {
 	name, present := golem.Value(row, Users.Name).Get()
 	if !present {
@@ -65,6 +72,7 @@ func (User) Greeting(_ context.Context, row golem.Row[User], arguments GreetingA
 	return arguments.Prefix + ":" + name, nil
 }
 
+// CounterSteps returns integers from one through the visible counter, subject to the field’s declared list limit.
 func (User) CounterSteps(_ context.Context, row golem.Row[User], _ NoArgs) ([]int32, error) {
 	counter, _ := golem.Value(row, Users.Counter).Get()
 	steps := make([]int32, 0, counter)
@@ -74,6 +82,7 @@ func (User) CounterSteps(_ context.Context, row golem.Row[User], _ NoArgs) ([]in
 	return steps, nil
 }
 
+// LoadGreetings returns a prefixed greeting for each requested user identifier.
 func LoadGreetings(ctx context.Context, keys []golem.UUID, arguments GreetingArgs) (map[golem.UUID]string, error) {
 	probeLock.Lock()
 	probeState.BatchSizes = append(probeState.BatchSizes, len(keys))
@@ -99,14 +108,19 @@ func LoadGreetings(ctx context.Context, keys []golem.UUID, arguments GreetingArg
 func GreetingCacheKey(value golem.UUID) (string, error) { return value.String(), nil }
 
 type SearchUsersArgs struct {
+	// Where restricts the profiles returned by the search.
 	Where golem.Predicate[User] `golem:"graphql=where"`
 }
 
 type TransactionalUserArgs struct {
-	ID    golem.UUID `golem:"graphql=id"`
-	Owner string     `golem:"graphql=owner"`
-	Name  string     `golem:"graphql=name"`
-	Fail  bool       `golem:"graphql=fail"`
+	// ID identifies the new profile.
+	ID golem.UUID `golem:"graphql=id"`
+	// Owner identifies the account that will own the new profile.
+	Owner string `golem:"graphql=owner"`
+	// Name supplies the display name to store on the new profile.
+	Name string `golem:"graphql=name"`
+	// Fail requests a rollback after the profile is created inside the transaction.
+	Fail bool `golem:"graphql=fail"`
 }
 
 func DefineGraphQL(graphql *golem.GraphQLSchema) {
@@ -114,6 +128,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Mutation(graphql, "transactionalUser", TransactionalUser)
 }
 
+// SearchUsers returns up to ten matching profiles the caller can read, ordered by user identifier.
 func SearchUsers(ctx context.Context, caller *Caller[Principal], arguments SearchUsersArgs) ([]golem.Row[User], error) {
 	recordCustomCaller(caller)
 	return caller.Users.FindMany(ctx,
@@ -124,6 +139,7 @@ func SearchUsers(ctx context.Context, caller *Caller[Principal], arguments Searc
 	)
 }
 
+// TransactionalUser creates a profile in a transaction and can roll it back at the caller’s request.
 func TransactionalUser(ctx context.Context, caller *Caller[Principal], arguments TransactionalUserArgs) (golem.Row[User], error) {
 	recordCustomCaller(caller)
 	probeLock.Lock()

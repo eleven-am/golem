@@ -10,100 +10,169 @@ import (
 	"strconv"
 )
 
+// Restricts results by comparing a field value.
 type IntFilter struct {
-	Equals *int  `json:"equals,omitempty"`
-	Not    *int  `json:"not,omitempty"`
-	In     []int `json:"in,omitempty"`
-	NotIn  []int `json:"notIn,omitempty"`
-	Lt     *int  `json:"lt,omitempty"`
-	Lte    *int  `json:"lte,omitempty"`
-	Gt     *int  `json:"gt,omitempty"`
-	Gte    *int  `json:"gte,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *int `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *int `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []int `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []int `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *int `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *int `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *int `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *int `json:"gte,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type IntUpdateOperationsInput struct {
-	Set       *int `json:"set,omitempty"`
+	// Replaces the current value with the supplied value.
+	Set *int `json:"set,omitempty"`
+	// Adds the supplied amount to the current value.
 	Increment *int `json:"increment,omitempty"`
+	// Subtracts the supplied amount from the current value.
 	Decrement *int `json:"decrement,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type StringFilter struct {
-	Equals     *string    `json:"equals,omitempty"`
-	Not        *string    `json:"not,omitempty"`
-	In         []string   `json:"in,omitempty"`
-	NotIn      []string   `json:"notIn,omitempty"`
-	Lt         *string    `json:"lt,omitempty"`
-	Lte        *string    `json:"lte,omitempty"`
-	Gt         *string    `json:"gt,omitempty"`
-	Gte        *string    `json:"gte,omitempty"`
-	Contains   *string    `json:"contains,omitempty"`
-	StartsWith *string    `json:"startsWith,omitempty"`
-	EndsWith   *string    `json:"endsWith,omitempty"`
-	Mode       *QueryMode `json:"mode,omitempty"`
+	// Matches the supplied value exactly.
+	Equals *string `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not *string `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []string `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []string `json:"notIn,omitempty"`
+	// Matches values less than the supplied value.
+	Lt *string `json:"lt,omitempty"`
+	// Matches values less than or equal to the supplied value.
+	Lte *string `json:"lte,omitempty"`
+	// Matches values greater than the supplied value.
+	Gt *string `json:"gt,omitempty"`
+	// Matches values greater than or equal to the supplied value.
+	Gte *string `json:"gte,omitempty"`
+	// Matches text containing the supplied substring.
+	Contains *string `json:"contains,omitempty"`
+	// Matches text beginning with the supplied prefix.
+	StartsWith *string `json:"startsWith,omitempty"`
+	// Matches text ending with the supplied suffix.
+	EndsWith *string `json:"endsWith,omitempty"`
+	// Controls whether text comparisons consider letter case.
+	Mode *QueryMode `json:"mode,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type StringUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set *string `json:"set,omitempty"`
 }
 
+// Restricts results by comparing a field value.
 type UUIDFilter struct {
-	Equals any   `json:"equals,omitempty"`
-	Not    any   `json:"not,omitempty"`
-	In     []any `json:"in,omitempty"`
-	NotIn  []any `json:"notIn,omitempty"`
+	// Matches the supplied value exactly.
+	Equals any `json:"equals,omitempty"`
+	// Excludes the supplied value.
+	Not any `json:"not,omitempty"`
+	// Matches a value present in the supplied list.
+	In []any `json:"in,omitempty"`
+	// Matches a value absent from the supplied list.
+	NotIn []any `json:"notIn,omitempty"`
 }
 
+// Selects one operation to apply to the existing field value.
 type UUIDUpdateOperationsInput struct {
+	// Replaces the current value with the supplied value.
 	Set any `json:"set,omitempty"`
 }
 
+// Supplies client-owned values for a new record.
 type UserCreateInput struct {
-	ID      any    `json:"id"`
-	Owner   string `json:"owner"`
-	Name    string `json:"name"`
-	Counter *int   `json:"counter,omitempty"`
+	// ID identifies the profile and keys batched greetings.
+	ID any `json:"id"`
+	// Owner identifies the account authorized to access and modify the profile.
+	Owner string `json:"owner"`
+	// Name is the profile display name, subject to field visibility rules.
+	Name string `json:"name"`
+	// Counter records the current count used to produce the profile’s counter steps.
+	Counter *int `json:"counter,omitempty"`
 }
 
+// Specifies fields and directions for ordering results.
 type UserOrderByInput struct {
-	ID      *SortOrder `json:"id,omitempty"`
-	Owner   *SortOrder `json:"owner,omitempty"`
-	Name    *SortOrder `json:"name,omitempty"`
+	// ID identifies the profile and keys batched greetings.
+	ID *SortOrder `json:"id,omitempty"`
+	// Owner identifies the account authorized to access and modify the profile.
+	Owner *SortOrder `json:"owner,omitempty"`
+	// Name is the profile display name, subject to field visibility rules.
+	Name *SortOrder `json:"name,omitempty"`
+	// Counter records the current count used to produce the profile’s counter steps.
 	Counter *SortOrder `json:"counter,omitempty"`
 }
 
+// Specifies field and relation changes to a record.
 type UserUpdateInput struct {
-	ID      *UUIDUpdateOperationsInput   `json:"id,omitempty"`
-	Owner   *StringUpdateOperationsInput `json:"owner,omitempty"`
-	Name    *StringUpdateOperationsInput `json:"name,omitempty"`
-	Counter *IntUpdateOperationsInput    `json:"counter,omitempty"`
+	// ID identifies the profile and keys batched greetings.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Owner identifies the account authorized to access and modify the profile.
+	Owner *StringUpdateOperationsInput `json:"owner,omitempty"`
+	// Name is the profile display name, subject to field visibility rules.
+	Name *StringUpdateOperationsInput `json:"name,omitempty"`
+	// Counter records the current count used to produce the profile’s counter steps.
+	Counter *IntUpdateOperationsInput `json:"counter,omitempty"`
 }
 
+// Specifies field changes to apply to all matching records.
 type UserUpdateManyInput struct {
-	ID      *UUIDUpdateOperationsInput   `json:"id,omitempty"`
-	Owner   *StringUpdateOperationsInput `json:"owner,omitempty"`
-	Name    *StringUpdateOperationsInput `json:"name,omitempty"`
-	Counter *IntUpdateOperationsInput    `json:"counter,omitempty"`
+	// ID identifies the profile and keys batched greetings.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Owner identifies the account authorized to access and modify the profile.
+	Owner *StringUpdateOperationsInput `json:"owner,omitempty"`
+	// Name is the profile display name, subject to field visibility rules.
+	Name *StringUpdateOperationsInput `json:"name,omitempty"`
+	// Counter records the current count used to produce the profile’s counter steps.
+	Counter *IntUpdateOperationsInput `json:"counter,omitempty"`
 }
 
+// Restricts records using field predicates and logical combinations.
 type UserWhereInput struct {
-	All     *bool             `json:"all,omitempty"`
-	And     []*UserWhereInput `json:"AND,omitempty"`
-	Or      []*UserWhereInput `json:"OR,omitempty"`
-	Not     []*UserWhereInput `json:"NOT,omitempty"`
-	ID      *UUIDFilter       `json:"id,omitempty"`
-	Owner   *StringFilter     `json:"owner,omitempty"`
-	Name    *StringFilter     `json:"name,omitempty"`
-	Counter *IntFilter        `json:"counter,omitempty"`
+	// Matches all records visible to the caller.
+	All *bool `json:"all,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*UserWhereInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*UserWhereInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not []*UserWhereInput `json:"NOT,omitempty"`
+	// ID identifies the profile and keys batched greetings.
+	ID *UUIDFilter `json:"id,omitempty"`
+	// Owner identifies the account authorized to access and modify the profile.
+	Owner *StringFilter `json:"owner,omitempty"`
+	// Name is the profile display name, subject to field visibility rules.
+	Name *StringFilter `json:"name,omitempty"`
+	// Counter records the current count used to produce the profile’s counter steps.
+	Counter *IntFilter `json:"counter,omitempty"`
 }
 
+// Selects a single record by one unique key.
 type UserWhereUniqueInput struct {
+	// Selects a record using this unique key.
 	ID any `json:"ID,omitempty"`
 }
 
+// Controls whether text comparisons consider letter case.
 type QueryMode string
 
 const (
-	QueryModeSensitive   QueryMode = "sensitive"
+	// Compare text with case sensitivity.
+	QueryModeSensitive QueryMode = "sensitive"
+	// Compare text without case sensitivity.
 	QueryModeInsensitive QueryMode = "insensitive"
 )
 
@@ -155,10 +224,13 @@ func (e QueryMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// The direction in which a field is sorted.
 type SortOrder string
 
 const (
-	SortOrderAsc  SortOrder = "asc"
+	// Sort from the lowest value to the highest.
+	SortOrderAsc SortOrder = "asc"
+	// Sort from the highest value to the lowest.
 	SortOrderDesc SortOrder = "desc"
 )
 
@@ -213,9 +285,13 @@ func (e SortOrder) MarshalJSON() ([]byte, error) {
 type UserScalarField string
 
 const (
-	UserScalarFieldID      UserScalarField = "id"
-	UserScalarFieldOwner   UserScalarField = "owner"
-	UserScalarFieldName    UserScalarField = "name"
+	// ID identifies the profile and keys batched greetings.
+	UserScalarFieldID UserScalarField = "id"
+	// Owner identifies the account authorized to access and modify the profile.
+	UserScalarFieldOwner UserScalarField = "owner"
+	// Name is the profile display name, subject to field visibility rules.
+	UserScalarFieldName UserScalarField = "name"
+	// Counter records the current count used to produce the profile’s counter steps.
 	UserScalarFieldCounter UserScalarField = "counter"
 )
 

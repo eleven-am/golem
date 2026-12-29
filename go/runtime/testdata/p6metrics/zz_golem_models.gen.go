@@ -970,6 +970,11 @@ func (golemGeneratedMetricFields) Cursor(selector golem.UniqueSelectorValue[Metr
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedMetricFields) All() golem.AllColumns[Metric] {
+	return golem.GeneratedAllColumns[Metric](fields.ID, fields.Flag, fields.Small, fields.Integer, fields.Big, fields.Float, fields.Double, fields.Amount, fields.Label, fields.Reference, fields.Day, fields.Clock, fields.OccurredAt, fields.State, fields.OptionalBig, fields.OptionalAmount, fields.OptionalLabel, fields.OptionalDay, fields.OptionalClock, fields.OptionalInstant, fields.CategoryID)
+}
+
 func (golemGeneratedMetricFields) Select(fields ...golem.Selection[Metric]) golem.Projection[Metric] {
 	return golem.Select(fields...)
 }
@@ -1376,6 +1381,11 @@ func (golemGeneratedCategoryFields) Distinct(fields ...golem.Column[Category]) g
 
 func (golemGeneratedCategoryFields) Cursor(selector golem.UniqueSelectorValue[Category]) golem.ReadOption[Category] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedCategoryFields) All() golem.AllColumns[Category] {
+	return golem.GeneratedAllColumns[Category](fields.ID, fields.Name, fields.ParentID)
 }
 
 func (golemGeneratedCategoryFields) Select(fields ...golem.Selection[Category]) golem.Projection[Category] {

@@ -201,6 +201,11 @@ func (golemGeneratedUserFields) Cursor(selector golem.UniqueSelectorValue[User])
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedUserFields) All() golem.AllColumns[User] {
+	return golem.GeneratedAllColumns[User](fields.ID, fields.Owner, fields.Name, fields.Counter)
+}
+
 func (golemGeneratedUserFields) Select(fields ...golem.Selection[User]) golem.Projection[User] {
 	return golem.Select(fields...)
 }

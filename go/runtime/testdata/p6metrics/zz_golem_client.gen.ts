@@ -2,6 +2,9 @@
 export const golemClientManifest = {
   "contract": "91ba40ce64cc0e5529a8178515fa61276b54003c2d7380a8336fbbf14cd0e383",
   "models": {
+    /**
+     * Category is a named grouping for measurements that can belong to a larger category.
+     */
     "Category": {
       "primaryKey": [
         "id"
@@ -31,6 +34,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Metric is a measurement record with values and dimensions used for counts, aggregates, and grouping.
+     */
     "Metric": {
       "primaryKey": [
         "id"
@@ -50,6 +56,9 @@ export const golemClientManifest = {
     }
   },
   "roots": {
+    /**
+     * Summarize matching Metric records.
+     */
     "aggregateMetrics": {
       "kind": "generated",
       "models": [
@@ -58,6 +67,9 @@ export const golemClientManifest = {
       "shape": "aggregate",
       "nullable": false
     },
+    /**
+     * Create a Category record.
+     */
     "createCategory": {
       "mutationScope": {
         "kind": "models",
@@ -73,6 +85,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a Metric record.
+     */
     "createMetric": {
       "mutationScope": {
         "kind": "models",
@@ -88,6 +103,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Summarize groups of matching Metric records by local fields.
+     */
     "groupByMetrics": {
       "kind": "generated",
       "models": [

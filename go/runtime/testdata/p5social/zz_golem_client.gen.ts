@@ -2,6 +2,9 @@
 export const golemClientManifest = {
   "contract": "e7b60080c6a68ea5320b27818aeeb0a32947e5e1e44c16f298278906d41b8f36",
   "models": {
+    /**
+     * Comment is a discussion message on a post that may reply to another comment.
+     */
     "Comment": {
       "primaryKey": [
         "id"
@@ -37,6 +40,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Friendship is a directed connection from one social profile to another.
+     */
     "Friendship": {
       "primaryKey": [
         "userID",
@@ -61,6 +67,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Post is a feed entry that can receive comments and be associated with topic tags.
+     */
     "Post": {
       "primaryKey": [
         "id"
@@ -90,6 +99,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * PostTag associates a post with a topic tag by its unique name.
+     */
     "PostTag": {
       "primaryKey": [
         "postID",
@@ -114,6 +126,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * Tag names a topic that can be associated with posts.
+     */
     "Tag": {
       "primaryKey": [
         "id"
@@ -131,6 +146,9 @@ export const golemClientManifest = {
       },
       "computed": {}
     },
+    /**
+     * User is a social profile that can author posts and comments and participate in friendships.
+     */
     "User": {
       "primaryKey": [
         "id"
@@ -168,6 +186,9 @@ export const golemClientManifest = {
     }
   },
   "roots": {
+    /**
+     * Summarize matching Post records.
+     */
     "aggregatePosts": {
       "kind": "generated",
       "models": [
@@ -176,6 +197,9 @@ export const golemClientManifest = {
       "shape": "aggregate",
       "nullable": false
     },
+    /**
+     * Find a Comment by a unique selector.
+     */
     "comment": {
       "kind": "generated",
       "models": [
@@ -184,6 +208,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching Comment records visible to the caller.
+     */
     "comments": {
       "kind": "generated",
       "models": [
@@ -192,6 +219,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Create a Comment record.
+     */
     "createComment": {
       "mutationScope": {
         "kind": "models",
@@ -211,6 +241,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a Friendship record.
+     */
     "createFriendship": {
       "mutationScope": {
         "kind": "models",
@@ -230,6 +263,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a Post record.
+     */
     "createPost": {
       "mutationScope": {
         "kind": "models",
@@ -249,6 +285,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a PostTag record.
+     */
     "createPostTag": {
       "mutationScope": {
         "kind": "models",
@@ -268,6 +307,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a Tag record.
+     */
     "createTag": {
       "mutationScope": {
         "kind": "models",
@@ -287,6 +329,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Create a User record.
+     */
     "createUser": {
       "mutationScope": {
         "kind": "models",
@@ -306,6 +351,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Delete a Comment record selected by a unique key.
+     */
     "deleteComment": {
       "mutationScope": {
         "kind": "models",
@@ -325,6 +373,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete a Friendship record selected by a unique key.
+     */
     "deleteFriendship": {
       "mutationScope": {
         "kind": "models",
@@ -344,6 +395,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete matching Comment records.
+     */
     "deleteManyComments": {
       "mutationScope": {
         "kind": "models",
@@ -363,6 +417,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching Friendship records.
+     */
     "deleteManyFriendships": {
       "mutationScope": {
         "kind": "models",
@@ -382,6 +439,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching PostTag records.
+     */
     "deleteManyPostTags": {
       "mutationScope": {
         "kind": "models",
@@ -401,6 +461,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching Post records.
+     */
     "deleteManyPosts": {
       "mutationScope": {
         "kind": "models",
@@ -420,6 +483,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching Tag records.
+     */
     "deleteManyTags": {
       "mutationScope": {
         "kind": "models",
@@ -439,6 +505,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete matching User records.
+     */
     "deleteManyUsers": {
       "mutationScope": {
         "kind": "models",
@@ -458,6 +527,9 @@ export const golemClientManifest = {
       "shape": "deleteMany",
       "nullable": false
     },
+    /**
+     * Delete a Post record selected by a unique key.
+     */
     "deletePost": {
       "mutationScope": {
         "kind": "models",
@@ -477,6 +549,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete a PostTag record selected by a unique key.
+     */
     "deletePostTag": {
       "mutationScope": {
         "kind": "models",
@@ -496,6 +571,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete a Tag record selected by a unique key.
+     */
     "deleteTag": {
       "mutationScope": {
         "kind": "models",
@@ -515,6 +593,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Delete a User record selected by a unique key.
+     */
     "deleteUser": {
       "mutationScope": {
         "kind": "models",
@@ -534,6 +615,9 @@ export const golemClientManifest = {
       "shape": "deletedRow",
       "nullable": false
     },
+    /**
+     * Find a Friendship by a unique selector.
+     */
     "friendship": {
       "kind": "generated",
       "models": [
@@ -542,6 +626,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching Friendship records visible to the caller.
+     */
     "friendships": {
       "kind": "generated",
       "models": [
@@ -550,6 +637,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Summarize groups of matching Post records by local fields.
+     */
     "groupByPosts": {
       "kind": "generated",
       "models": [
@@ -558,6 +648,9 @@ export const golemClientManifest = {
       "shape": "groupBy",
       "nullable": false
     },
+    /**
+     * Find a Post by a unique selector.
+     */
     "post": {
       "kind": "generated",
       "models": [
@@ -566,6 +659,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * Find a PostTag by a unique selector.
+     */
     "postTag": {
       "kind": "generated",
       "models": [
@@ -574,6 +670,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching PostTag records visible to the caller.
+     */
     "postTags": {
       "kind": "generated",
       "models": [
@@ -582,6 +681,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * List matching Post records visible to the caller.
+     */
     "posts": {
       "kind": "generated",
       "models": [
@@ -590,6 +692,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Summarize groups of matching Post records using relation fields.
+     */
     "relationGroupByPosts": {
       "kind": "generated",
       "models": [
@@ -599,6 +704,9 @@ export const golemClientManifest = {
       "shape": "groupBy",
       "nullable": false
     },
+    /**
+     * Find a Tag by a unique selector.
+     */
     "tag": {
       "kind": "generated",
       "models": [
@@ -607,6 +715,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching Tag records visible to the caller.
+     */
     "tags": {
       "kind": "generated",
       "models": [
@@ -615,6 +726,9 @@ export const golemClientManifest = {
       "shape": "rows",
       "nullable": false
     },
+    /**
+     * Update a Comment record selected by a unique key.
+     */
     "updateComment": {
       "mutationScope": {
         "kind": "models",
@@ -634,6 +748,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a Friendship record selected by a unique key.
+     */
     "updateFriendship": {
       "mutationScope": {
         "kind": "models",
@@ -653,6 +770,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update matching Comment records.
+     */
     "updateManyComments": {
       "mutationScope": {
         "kind": "models",
@@ -672,6 +792,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching Friendship records.
+     */
     "updateManyFriendships": {
       "mutationScope": {
         "kind": "models",
@@ -691,6 +814,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching PostTag records.
+     */
     "updateManyPostTags": {
       "mutationScope": {
         "kind": "models",
@@ -710,6 +836,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching Post records.
+     */
     "updateManyPosts": {
       "mutationScope": {
         "kind": "models",
@@ -729,6 +858,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching Tag records.
+     */
     "updateManyTags": {
       "mutationScope": {
         "kind": "models",
@@ -748,6 +880,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update matching User records.
+     */
     "updateManyUsers": {
       "mutationScope": {
         "kind": "models",
@@ -767,6 +902,9 @@ export const golemClientManifest = {
       "shape": "updateMany",
       "nullable": false
     },
+    /**
+     * Update a Post record selected by a unique key.
+     */
     "updatePost": {
       "mutationScope": {
         "kind": "models",
@@ -786,6 +924,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a PostTag record selected by a unique key.
+     */
     "updatePostTag": {
       "mutationScope": {
         "kind": "models",
@@ -805,6 +946,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a Tag record selected by a unique key.
+     */
     "updateTag": {
       "mutationScope": {
         "kind": "models",
@@ -824,6 +968,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a User record selected by a unique key.
+     */
     "updateUser": {
       "mutationScope": {
         "kind": "models",
@@ -843,6 +990,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected Comment record or create it if it is absent.
+     */
     "upsertComment": {
       "mutationScope": {
         "kind": "models",
@@ -862,6 +1012,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected Friendship record or create it if it is absent.
+     */
     "upsertFriendship": {
       "mutationScope": {
         "kind": "models",
@@ -881,6 +1034,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected Post record or create it if it is absent.
+     */
     "upsertPost": {
       "mutationScope": {
         "kind": "models",
@@ -900,6 +1056,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected PostTag record or create it if it is absent.
+     */
     "upsertPostTag": {
       "mutationScope": {
         "kind": "models",
@@ -919,6 +1078,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected Tag record or create it if it is absent.
+     */
     "upsertTag": {
       "mutationScope": {
         "kind": "models",
@@ -938,6 +1100,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Update a selected User record or create it if it is absent.
+     */
     "upsertUser": {
       "mutationScope": {
         "kind": "models",
@@ -957,6 +1122,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": false
     },
+    /**
+     * Find a User by a unique selector.
+     */
     "user": {
       "kind": "generated",
       "models": [
@@ -965,6 +1133,9 @@ export const golemClientManifest = {
       "shape": "row",
       "nullable": true
     },
+    /**
+     * List matching User records visible to the caller.
+     */
     "users": {
       "kind": "generated",
       "models": [
