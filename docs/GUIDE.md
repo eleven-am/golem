@@ -6552,6 +6552,17 @@ state rows for startup's fingerprint check to find. Run
 `RefreshSemanticIndexes` once after deploying that schema change, or configure
 `SemanticReconcileInterval`, to create the initial vectors.
 
+Call the generated application's `SemanticIndexProgress(ctx, modelID, indexName)`
+to read aggregate tracked counts. Ready, Pending and Failed describe the current
+embedding space. Outdated counts tracked rows from other embedding spaces.
+An untracked source row has no shadow state, so zero Pending does not mean
+backfill is complete. These counts do not disclose indexed text or record IDs.
+
+After an interrupted backfill, run `RefreshSemanticIndexes` again to continue.
+The refresh rescans the owner table and skips already committed embeddings
+whose source and embedding fingerprints still match. Startup alone schedules
+durable pending work and does not discover untracked backfill rows.
+
 <a id="semantic-when-the-provider-fails"></a>
 
 ### When the provider fails

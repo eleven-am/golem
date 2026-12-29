@@ -42,6 +42,7 @@ type Manager struct {
 	refreshLocks       map[string]*sync.Mutex
 	livenessSpent      map[string]map[string]bool
 	livenessCursor     map[string]string
+	acquireWriter      func(context.Context) (func(), error)
 	reviewedGeneration string
 }
 
@@ -94,19 +95,19 @@ type Rank struct {
 }
 
 func NewManager(database *sqlx.DB, provider ir.Provider, schema physical.PhysicalSchema, inventory Inventory, observers ...observe.Observer) (*Manager, error) {
-	return newManager(database, provider, schema, inventory, "", observers...)
+	return newManager(database, provider, schema, inventory, "", nil, observers...)
 }
 
 // NewReviewedSQLiteManager creates a manager with the immutable generation
 // admitted by reviewed runtime startup.
-func NewReviewedSQLiteManager(database *sqlx.DB, schema physical.PhysicalSchema, inventory Inventory, head string, observers ...observe.Observer) (*Manager, error) {
+func NewReviewedSQLiteManager(database *sqlx.DB, schema physical.PhysicalSchema, inventory Inventory, head string, acquireWriter func(context.Context) (func(), error), observers ...observe.Observer) (*Manager, error) {
 	if head == "" {
 		return nil, fmt.Errorf("P9_SEMANTIC_GENERATION: reviewed chain head is required")
 	}
-	return newManager(database, ir.SQLite, schema, inventory, head, observers...)
+	return newManager(database, ir.SQLite, schema, inventory, head, acquireWriter, observers...)
 }
 
-func newManager(database *sqlx.DB, provider ir.Provider, schema physical.PhysicalSchema, inventory Inventory, head string, observers ...observe.Observer) (*Manager, error) {
+func newManager(database *sqlx.DB, provider ir.Provider, schema physical.PhysicalSchema, inventory Inventory, head string, acquireWriter func(context.Context) (func(), error), observers ...observe.Observer) (*Manager, error) {
 	if database == nil || provider != ir.SQLite && provider != ir.PostgreSQL {
 		return nil, fmt.Errorf("P9_SEMANTIC_RUNTIME: database and provider are required")
 	}
@@ -132,7 +133,7 @@ func newManager(database *sqlx.DB, provider ir.Provider, schema physical.Physica
 			index.projection = hex.EncodeToString(digest[:])
 		}
 	}
-	return &Manager{database: database, provider: provider, schema: schema, indexes: indexes, observer: observer, refreshLocks: make(map[string]*sync.Mutex), reviewedGeneration: head}, nil
+	return &Manager{database: database, provider: provider, schema: schema, indexes: indexes, observer: observer, refreshLocks: make(map[string]*sync.Mutex), reviewedGeneration: head, acquireWriter: acquireWriter}, nil
 }
 
 // DrainJobType and ReconcileJobType name the durable job types Golem registers
@@ -2147,11 +2148,11 @@ func (manager *Manager) storeBatch(ctx context.Context, index Index, fingerprint
 	if len(records) != len(vectors) {
 		return fmt.Errorf("semantic record and vector counts differ")
 	}
-	transaction, err := manager.database.BeginTxx(ctx, &sql.TxOptions{})
+	transaction, release, err := manager.beginStateWrite(ctx)
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
+	defer release()
 	if err := manager.requireGeneration(ctx, transaction); err != nil {
 		return err
 	}
@@ -2301,11 +2302,11 @@ func (manager *Manager) deleteRecords(ctx context.Context, index Index, records 
 	if len(records) == 0 {
 		return nil
 	}
-	transaction, err := manager.database.BeginTxx(ctx, &sql.TxOptions{})
+	transaction, release, err := manager.beginStateWrite(ctx)
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
+	defer release()
 	if err := manager.requireGeneration(ctx, transaction); err != nil {
 		return err
 	}

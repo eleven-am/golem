@@ -57,11 +57,11 @@ func (manager *Manager) execStateWrite(ctx context.Context, statement string, ar
 		_, err := manager.database.ExecContext(ctx, statement, arguments...)
 		return err
 	}
-	transaction, err := manager.database.BeginTxx(ctx, nil)
+	transaction, release, err := manager.beginStateWrite(ctx)
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
+	defer release()
 	if err := manager.requireGeneration(ctx, transaction); err != nil {
 		return err
 	}
@@ -71,9 +71,41 @@ func (manager *Manager) execStateWrite(ctx context.Context, statement string, ar
 	return transaction.Commit()
 }
 
+// beginStateWrite owns standalone state writes. Ambient mutation marks already
+// use the caller's transaction and must not reacquire its writer admission.
+func (manager *Manager) beginStateWrite(ctx context.Context) (*sqlx.Tx, func(), error) {
+	if manager.acquireWriter == nil {
+		transaction, err := manager.database.BeginTxx(ctx, nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		return transaction, func() { _ = transaction.Rollback() }, nil
+	}
+	release, err := manager.acquireWriter(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	connection, err := manager.database.Connx(ctx)
+	if err != nil {
+		release()
+		return nil, nil, err
+	}
+	transaction, err := connection.BeginTxx(ctx, nil)
+	if err != nil {
+		_ = connection.Close()
+		release()
+		return nil, nil, err
+	}
+	return transaction, func() {
+		_ = transaction.Rollback()
+		_ = connection.Close()
+		release()
+	}, nil
+}
+
 // Preserve the explicit reopen signal without changing existing provider diagnostics.
 func semanticWriteError(err error, message string) error {
-	if errors.Is(err, ErrStaleGeneration) {
+	if errors.Is(err, ErrStaleGeneration) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
 	return fmt.Errorf("%s", message)
