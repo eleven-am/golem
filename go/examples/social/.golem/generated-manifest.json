@@ -185,7 +185,7 @@
     {
       "path": "social/zz_golem_client.gen.ts",
       "kind": "client_manifest_ts",
-      "contentSha256": "c5abe285a0f1aefe0b980a2adeb7039fbda3da9e7698c3e025da3b5905b14f37",
+      "contentSha256": "126b6298d1ade4d4ab73d30fd7e326cafccd32bcb235eb8e1579560bea2023c6",
       "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
       "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
       "generatorVersion": "p1-v1",
