@@ -1181,18 +1181,15 @@ func (boundary *systemNestedBoundary[P, A]) BeginNested(ctx context.Context) (mu
 			}}, nil
 	}
 	if boundary.app.provider == policyir.ProviderSQLite {
-		connection, err := boundary.app.database.Connx(ctx)
+		connection, releaseWriter, err := beginAdmittedSQLiteImmediate(ctx, boundary.app.database, boundary.app.backend)
 		if err != nil {
-			return nil, err
-		}
-		if _, err := connection.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
-			_ = connection.Close()
 			return nil, err
 		}
 		binding := scopedExecution(boundary.app.database, connection)
 		if err := binding.enableMutation(mutationConfig(boundary.app, boundary.source)); err != nil {
 			_, _ = connection.ExecContext(ctx, "ROLLBACK")
 			_ = connection.Close()
+			releaseWriter()
 			return nil, err
 		}
 		queryer, err := binding.queryerFor(boundary.app.database)
@@ -1200,6 +1197,7 @@ func (boundary *systemNestedBoundary[P, A]) BeginNested(ctx context.Context) (mu
 			binding.close()
 			_ = execMutationCleanup(ctx, connection, "ROLLBACK")
 			_ = connection.Close()
+			releaseWriter()
 			return nil, err
 		}
 		admitted, endOperation, err := binding.beginCall(ctx)
@@ -1207,6 +1205,7 @@ func (boundary *systemNestedBoundary[P, A]) BeginNested(ctx context.Context) (mu
 			binding.close()
 			_ = execMutationCleanup(ctx, connection, "ROLLBACK")
 			_ = connection.Close()
+			releaseWriter()
 			return nil, err
 		}
 		release := sync.OnceFunc(endOperation)
@@ -1216,17 +1215,22 @@ func (boundary *systemNestedBoundary[P, A]) BeginNested(ctx context.Context) (mu
 				if err := flushMutationBinding(ctx, connection, binding); err != nil {
 					return err
 				}
-				return commitSQLiteImmediate(ctx, connection, func() {
-					commitMutationBinding(ctx, binding)
-					binding.close()
-				}, boundary.app.backend)
+				if err := commitSQLiteImmediate(ctx, connection, nil, boundary.app.backend); err != nil {
+					return err
+				}
+				releaseWriter()
+				commitMutationBinding(ctx, binding)
+				binding.close()
+				return nil
 			},
 			rollback: func(ctx context.Context) error {
 				release()
-				_, err := connection.ExecContext(ctx, "ROLLBACK")
+				err := execMutationCleanup(ctx, connection, "ROLLBACK")
 				binding.discardMutation()
 				binding.close()
-				return errors.Join(err, connection.Close())
+				closeErr := connection.Close()
+				releaseWriter()
+				return errors.Join(err, closeErr)
 			}}, nil
 	}
 	plan, err := planMutationTransaction(boundary.app.provider, boundary.app.registry, mutationTransactionDefaultIsolation(boundary.app.provider, boundary.app.registry))

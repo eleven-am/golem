@@ -367,7 +367,7 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 	if ctx == nil || app == nil || binding == nil {
 		return 0, golem.RuntimeOperationError(golem.CodeBadUserInput, batchOperationName(program.Operation()), programModel(program), golem.FieldID{}, "batch execution is unavailable", nil)
 	}
-	scope, err := beginBatchExecution(ctx, app.database, app.provider, binding, program.TransactionRequirement(), app.registry)
+	scope, err := beginBatchExecution(ctx, app.database, app.provider, binding, program.TransactionRequirement(), app.registry, app.backend)
 	if err != nil {
 		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
@@ -701,7 +701,7 @@ func (failure *batchCardinalityError) Error() string {
 	return fmt.Sprintf("batch role %d returned %d rows; expected %d", failure.role, failure.got, failure.want)
 }
 
-func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policyir.Provider, binding *executionBinding, requirement mutationbatch.TransactionRequirement, registry *schema.Registry) (batchExecutionScope, error) {
+func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policyir.Provider, binding *executionBinding, requirement mutationbatch.TransactionRequirement, registry *schema.Registry, backend providerfault.Classifier) (batchExecutionScope, error) {
 	if database == nil || binding == nil {
 		return batchExecutionScope{}, fmt.Errorf("batch database and execution binding are required")
 	}
@@ -777,12 +777,8 @@ func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policy
 		if requirement != mutationbatch.SQLiteImmediateTransaction {
 			return batchExecutionScope{}, fmt.Errorf("SQLite batch has the wrong transaction requirement")
 		}
-		connection, err := database.Connx(ctx)
+		connection, releaseWriter, err := beginAdmittedSQLiteImmediate(ctx, database, backend)
 		if err != nil {
-			return batchExecutionScope{}, err
-		}
-		if _, err := connection.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
-			_ = connection.Close()
 			return batchExecutionScope{}, err
 		}
 		active := scopedExecution(database, connection)
@@ -791,6 +787,7 @@ func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policy
 			active.close()
 			_ = execMutationCleanup(ctx, connection, "ROLLBACK")
 			_ = connection.Close()
+			releaseWriter()
 			return batchExecutionScope{}, err
 		}
 		return batchExecutionScope{
@@ -798,12 +795,18 @@ func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policy
 			execer:  connection,
 			binding: active,
 			finish: func(ctx context.Context) error {
-				return commitSQLiteImmediate(ctx, connection, active.close, active.mutation.faults)
+				if err := commitSQLiteImmediate(ctx, connection, nil, active.mutation.faults); err != nil {
+					return err
+				}
+				releaseWriter()
+				active.close()
+				return nil
 			},
 			abort: func() error {
 				defer active.close()
 				rollbackErr := execMutationCleanup(ctx, connection, "ROLLBACK")
 				closeErr := connection.Close()
+				releaseWriter()
 				return errors.Join(rollbackErr, closeErr)
 			},
 		}, nil

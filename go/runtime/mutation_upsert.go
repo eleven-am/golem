@@ -390,12 +390,8 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 		if requirement != mutationsql.SQLiteImmediateTransaction {
 			return nil, fmt.Errorf("SQLite upsert has the wrong transaction requirement")
 		}
-		connection, err := backend.database.Connx(ctx)
+		connection, releaseWriter, err := beginAdmittedSQLiteImmediate(ctx, backend.database, backend.Classifier)
 		if err != nil {
-			return nil, err
-		}
-		if _, err := connection.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
-			_ = connection.Close()
 			return nil, err
 		}
 		binding := scopedExecution(backend.database, connection)
@@ -403,6 +399,7 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 			_ = execMutationCleanup(ctx, connection, "ROLLBACK")
 			binding.close()
 			_ = connection.Close()
+			releaseWriter()
 			return nil, err
 		}
 		queryer, err := binding.queryerFor(backend.database)
@@ -410,6 +407,7 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 			binding.close()
 			_ = execMutationCleanup(ctx, connection, "ROLLBACK")
 			_ = connection.Close()
+			releaseWriter()
 			return nil, err
 		}
 		admitted, endOperation, err := binding.beginCall(ctx)
@@ -417,6 +415,7 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 			binding.close()
 			_ = execMutationCleanup(ctx, connection, "ROLLBACK")
 			_ = connection.Close()
+			releaseWriter()
 			return nil, err
 		}
 		release := sync.OnceFunc(endOperation)
@@ -433,11 +432,12 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 					binding.discardMutation()
 					return err
 				}
-				commitMutationBinding(ctx, binding)
-				binding.close()
 				// The database commit is already durable. A connection-close error
 				// must not turn committed success into a retry or an operation error.
 				_ = connection.Close()
+				releaseWriter()
+				commitMutationBinding(ctx, binding)
+				binding.close()
 				return nil
 			},
 			func() error {
@@ -446,6 +446,7 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 				binding.discardMutation()
 				binding.close()
 				closeErr := connection.Close()
+				releaseWriter()
 				return errors.Join(rollbackErr, closeErr)
 			},
 		))), nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sync"
 
 	"github.com/eleven-am/golem/go/golem"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
@@ -90,6 +91,28 @@ func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, pl
 		release()
 	}
 	return binding, nil
+}
+
+func beginAdmittedSQLiteImmediate(ctx context.Context, database *sqlx.DB, backend providerfault.Classifier) (*sqlx.Conn, func(), error) {
+	release := func() {}
+	if admission, ok := backend.(mutationWriterAdmission); ok {
+		var err error
+		release, err = admission.AcquireMutationWriter(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	connection, err := database.Connx(ctx)
+	if err != nil {
+		release()
+		return nil, nil, err
+	}
+	if _, err := connection.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		_ = connection.Close()
+		release()
+		return nil, nil, err
+	}
+	return connection, sync.OnceFunc(release), nil
 }
 
 // beginMutationTransaction is the only issuer of a PostgreSQL history

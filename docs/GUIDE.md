@@ -7116,6 +7116,21 @@ a 5-second busy timeout, immediate transactions, and a single open/idle
 connection. It is explicit rather than filesystem-detected. Named in-memory
 databases and caller overrides of provider-owned pragmas remain rejected.
 
+<a id="sqlite-writer-admission"></a>
+
+### Writer admission
+
+SQLite allows one writer at a time. Golem orders supported writes on a shared
+SQLite handle before they borrow a pooled connection. Writers wait in arrival
+order and can cancel while waiting. Reads can continue on available
+connections. Operations inside a Golem transaction use its admitted writer
+and keep that admission until the outer transaction finishes.
+
+The order applies to one open handle. Raw `UnsafeSQLX` calls, separate handles
+and other processes compete through SQLite's locking and busy handling. A
+long-lived writer on another handle can still delay a Golem write after
+admission.
+
 <a id="sqlite-write-ahead-logging-on-a-network-filesystem"></a>
 
 ### Write-ahead logging on a network filesystem
