@@ -180,7 +180,7 @@ func (caller *%sCaller[P]) golemMCPWriteTransaction(ctx context.Context, run fun
 	body.WriteString("\tpublicBundle := GolemGeneratedSchemaBundle()\n")
 	body.WriteString("\tconfig.ContractFingerprint = publicBundle.Contract().Fingerprint()\n")
 	body.WriteString("\tconfig.Observer, config.Provider, config.EventLimits = app.observer, app.provider, app.runtime.EventLimits()\n")
-	body.WriteString("\tconfig.ExecutableSchema, config.Introspection, config.Bundle = nil, false, golem.SchemaBundle{}\n")
+	body.WriteString("\tconfig.ExecutableSchema, config.Introspection = nil, false\n")
 	if name == "Private" {
 		contract, err := ir.CanonicalContract(view.Compilation.Contract)
 		if err != nil {
@@ -202,7 +202,7 @@ func (caller *%sCaller[P]) golemMCPWriteTransaction(ctx context.Context, run fun
 		writeGraphQLBindingSetup(body, computed, custom)
 		fmt.Fprintf(body, "\treturn golemgraphql.NewGeneratedMCPServer(%q, privateContract, config, golemgraphql.GeneratedExecutorConfig[P]{\n", view.SDL)
 	} else {
-		body.WriteString("\tbundle := publicBundle\n")
+		body.WriteString("\tbundle := publicBundle\n\tconfig.Bundle = bundle\n")
 		writeGraphQLBindingSetup(body, computed, custom)
 		body.WriteString("\texecutor, err := golemgraphql.NewGeneratedExecutor(golemgraphql.GeneratedExecutorConfig[P]{\n")
 	}

@@ -10,6 +10,7 @@ import (
 func TestGeneratedMCPReadUsesPrivateBindingsAndFieldPolicies(t *testing.T) {
 	runGeneratedDTOConsumerArtifacts(t, "objecttypes", func(string) string {
 		source := strings.ReplaceAll(mcpVisibilitySchema, "§", "`")
+		source = strings.Replace(source, "func DefineSchema(schema *golem.Schema) {", "func DefineSchema(schema *golem.Schema) {\n\tgolem.WithDataIncarnation(schema)", 1)
 		source = strings.Replace(source, "type Actor struct{}", "type Actor struct{ RowDenied, FieldDenied bool }", 1)
 		source += "\ntype EnterResolver struct{}\ntype InternalFailure struct{}\n"
 		source = strings.Replace(source, "// ID identifies the private record.\n\tID int64 `db:\"id\" golem:\"pk\"`",
@@ -85,6 +86,7 @@ func TestMCPGeneratedPrivateRead(t *testing.T) {
 		},
 	})
 	if err != nil { t.Fatal(err) }
+	if !application.DataIncarnation().Valid() { t.Fatal("MCP fixture has no admitted data identity") }
 	var diagnostics []string
 	config := gql.Config[string]{
 		ReportInternalError: func(_ context.Context, err error) { diagnostics = append(diagnostics, err.Error()) },
