@@ -178,9 +178,9 @@ type CommentPostUpdateRelationInput struct {
 
 // Restricts records based on whether a single related record matches a predicate.
 type CommentRelationFilter struct {
-	// Matches records whose related record satisfies the predicate.
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
 	Is *CommentWhereInput `json:"is,omitempty"`
-	// Matches records whose related record does not satisfy the predicate.
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *CommentWhereInput `json:"isNot,omitempty"`
 }
 
@@ -543,7 +543,7 @@ type PostCommentsUpdateRelationInput struct {
 	Connect []*CommentWhereUniqueInput `json:"connect,omitempty"`
 	// Removes links to related records without deleting them.
 	Disconnect []*CommentWhereUniqueInput `json:"disconnect,omitempty"`
-	// Replaces the current set of related records.
+	// Replaces the current set of links to related records.
 	Set []*CommentWhereUniqueInput `json:"set,omitempty"`
 	// Deletes selected related records.
 	Delete []*CommentWhereUniqueInput `json:"delete,omitempty"`
@@ -739,9 +739,9 @@ type PostOrderByInput struct {
 
 // Restricts records based on whether a single related record matches a predicate.
 type PostRelationFilter struct {
-	// Matches records whose related record satisfies the predicate.
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
 	Is *PostWhereInput `json:"is,omitempty"`
-	// Matches records whose related record does not satisfy the predicate.
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *PostWhereInput `json:"isNot,omitempty"`
 }
 
@@ -1133,9 +1133,9 @@ type TagOrderByInput struct {
 
 // Restricts records based on whether a single related record matches a predicate.
 type TagRelationFilter struct {
-	// Matches records whose related record satisfies the predicate.
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
 	Is *TagWhereInput `json:"is,omitempty"`
-	// Matches records whose related record does not satisfy the predicate.
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *TagWhereInput `json:"isNot,omitempty"`
 }
 
@@ -1259,9 +1259,9 @@ type UserOrderByInput struct {
 
 // Restricts records based on whether a single related record matches a predicate.
 type UserRelationFilter struct {
-	// Matches records whose related record satisfies the predicate.
+	// Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.
 	Is *UserWhereInput `json:"is,omitempty"`
-	// Matches records whose related record does not satisfy the predicate.
+	// Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.
 	IsNot *UserWhereInput `json:"isNot,omitempty"`
 }
 

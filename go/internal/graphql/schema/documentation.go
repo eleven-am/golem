@@ -130,6 +130,8 @@ func generatedFieldDescription(definition *ast.Definition, field *ast.FieldDefin
 		return "The number of records affected by the completed mutation."
 	case definition.Kind == ast.Object && strings.HasSuffix(definition.Name, "CountOutput"):
 		return "Counts related records visible to the caller."
+	case definition.Kind == ast.Object && field.Name == "_count" && strings.HasSuffix(field.Type.Name(), "CountOutput"):
+		return "Counts the visible records in each selected relation."
 	case definition.Kind != ast.InputObject:
 		return ""
 	case strings.HasSuffix(definition.Name, "CompoundUniqueInput"):
@@ -230,8 +232,8 @@ var generatedFilterDescriptions = map[string]string{
 	"arrayStartsWith":  "Matches a JSON array beginning with the supplied value.",
 	"arrayEndsWith":    "Matches a JSON array ending with the supplied value.",
 	"path":             "Selects a nested JSON value before comparison.",
-	"is":               "Matches records whose related record satisfies the predicate.",
-	"isNot":            "Matches records whose related record does not satisfy the predicate.",
+	"is":               "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record.",
+	"isNot":            "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record.",
 	"some":             "Matches records with at least one related record satisfying the predicate.",
 	"every":            "Matches records whose related records all satisfy the predicate.",
 	"none":             "Matches records with no related record satisfying the predicate.",
@@ -243,7 +245,7 @@ var generatedRelationWriteDescriptions = map[string]string{
 	"createMany":      "Creates and links multiple related records.",
 	"connectOrCreate": "Links a matching record or creates and links a new one.",
 	"disconnect":      "Removes links to related records without deleting them.",
-	"set":             "Replaces the current set of related records.",
+	"set":             "Replaces the current set of links to related records.",
 	"update":          "Changes fields on selected related records.",
 	"updateMany":      "Changes fields on related records that match a predicate.",
 	"upsert":          "Updates a matching related record or creates a new one.",

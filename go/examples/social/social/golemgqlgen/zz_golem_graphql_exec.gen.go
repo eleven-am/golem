@@ -2148,7 +2148,7 @@ var sources = []*ast.Source{
   "Parent is the comment this reply addresses." parent: Comment
   "Replies are the direct replies to this comment." replies("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
   _version: String!
-  _count: CommentCountOutput
+  "Counts the visible records in each selected relation." _count: CommentCountOutput
 }
 
 "Counts of related records visible to the caller." type CommentCountOutput {
@@ -2268,7 +2268,7 @@ enum CommentScalarField {
   _version: String!
   "LoadPostDisplayCodes returns prefixed identifiers for the selected posts." displayCode("Prefix is prepended to the post ID in the display code." prefix: String!): String!
   "Excerpt returns the first part of the readable post body." excerpt("Maximum limits the returned excerpt length in runes." maximum: Int!): String
-  _count: PostCountOutput
+  "Counts the visible records in each selected relation." _count: PostCountOutput
 }
 
 "Counts of related records visible to the caller." type PostCountOutput {
@@ -2423,7 +2423,7 @@ input CommentConnectOrCreateWithoutPostInput {
   "Creates and links multiple related records." createMany: [CommentCreateWithoutPostInput!]
   "Links existing related records selected by unique key." connect: [CommentWhereUniqueInput!]
   "Removes links to related records without deleting them." disconnect: [CommentWhereUniqueInput!]
-  "Replaces the current set of related records." set: [CommentWhereUniqueInput!]
+  "Replaces the current set of links to related records." set: [CommentWhereUniqueInput!]
   "Deletes selected related records." delete: [CommentWhereUniqueInput!]
   "Deletes related records that match a predicate." deleteMany: [CommentWhereInput!]
   "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
@@ -2731,7 +2731,7 @@ enum PostTagScalarField {
   "ID identifies the tag." id: UUID
   "Name is the unique topic label." name: String
   "PostTags links this tag to the posts that use it." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Starts from the supplied unique record selector." cursor: PostTagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostTagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [PostTag!]
-  _count: TagCountOutput
+  "Counts the visible records in each selected relation." _count: TagCountOutput
 }
 
 "Counts of related records visible to the caller." type TagCountOutput {
@@ -2785,7 +2785,7 @@ enum TagScalarField {
   "CreatedAt records when the account was created." createdAt: DateTime
   "Posts are the posts written by this user." posts("Restricts the records considered by the operation." where: PostWhereInput, "Specifies the ordering of matching records." orderBy: [PostOrderByInput!], "Starts from the supplied unique record selector." cursor: PostWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Post!]
   "Comments are the comments written by this user." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
-  _count: UserCountOutput
+  "Counts the visible records in each selected relation." _count: UserCountOutput
 }
 
 "Counts of related records visible to the caller." type UserCountOutput {
@@ -2911,8 +2911,8 @@ input CommentUpdateWithoutPostInput {
 }
 
 "Restricts records based on whether a single related record matches a predicate." input CommentRelationFilter {
-  "Matches records whose related record satisfies the predicate." is: CommentWhereInput
-  "Matches records whose related record does not satisfy the predicate." isNot: CommentWhereInput
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: CommentWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: CommentWhereInput
 }
 
 "Restricts records based on which related records match a predicate." input PostListRelationFilter {
@@ -2922,8 +2922,8 @@ input CommentUpdateWithoutPostInput {
 }
 
 "Restricts records based on whether a single related record matches a predicate." input PostRelationFilter {
-  "Matches records whose related record satisfies the predicate." is: PostWhereInput
-  "Matches records whose related record does not satisfy the predicate." isNot: PostWhereInput
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: PostWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: PostWhereInput
 }
 
 "Restricts records based on which related records match a predicate." input PostTagListRelationFilter {
@@ -2933,13 +2933,13 @@ input CommentUpdateWithoutPostInput {
 }
 
 "Restricts records based on whether a single related record matches a predicate." input TagRelationFilter {
-  "Matches records whose related record satisfies the predicate." is: TagWhereInput
-  "Matches records whose related record does not satisfy the predicate." isNot: TagWhereInput
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: TagWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: TagWhereInput
 }
 
 "Restricts records based on whether a single related record matches a predicate." input UserRelationFilter {
-  "Matches records whose related record satisfies the predicate." is: UserWhereInput
-  "Matches records whose related record does not satisfy the predicate." isNot: UserWhereInput
+  "Matches records with a visible related record satisfying the predicate. Use null to match records with no visible related record." is: UserWhereInput
+  "Matches records without a visible related record satisfying the predicate. Use null to require a visible related record." isNot: UserWhereInput
 }
 
 "Read records and run application queries." type Query {

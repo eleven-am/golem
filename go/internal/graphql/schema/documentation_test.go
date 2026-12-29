@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
@@ -103,7 +104,8 @@ input AuthorWhereUniqueInput @oneOf { key: AuthorEmail_AccountCompoundUniqueInpu
 input PostAuthorsCreateRelationInput { connect: [AuthorWhereUniqueInput!] }
 input PostAuthorsUpdateRelationInput { disconnect: [AuthorWhereUniqueInput!] }
 type PostCountOutput { authors: Int }
-type Query { find: Boolean }
+type Post { _count: PostCountOutput }
+type Query { find: Post }
 `
 	document, diagnostics, err := Describe(Document{SDL: input}, nil)
 	if err != nil || len(diagnostics) != 0 {
@@ -115,10 +117,10 @@ type Query { find: Boolean }
 	}
 	for _, name := range []string{
 		"AuthorRelationFilter", "AuthorListRelationFilter", "AuthorEmail_AccountCompoundUniqueInput",
-		"AuthorWhereUniqueInput", "PostAuthorsCreateRelationInput", "PostAuthorsUpdateRelationInput", "PostCountOutput",
+		"AuthorWhereUniqueInput", "PostAuthorsCreateRelationInput", "PostAuthorsUpdateRelationInput", "PostCountOutput", "Post",
 	} {
 		definition := graph.Types[name]
-		if definition.Description == "" {
+		if name != "Post" && definition.Description == "" {
 			t.Errorf("%s is missing a description", name)
 		}
 		for _, field := range definition.Fields {
@@ -126,5 +128,10 @@ type Query { find: Boolean }
 				t.Errorf("%s.%s is missing a description", name, field.Name)
 			}
 		}
+	}
+	filter := graph.Types["AuthorRelationFilter"].Fields
+	if !strings.Contains(filter.ForName("is").Description, "null to match records with no visible related record") ||
+		!strings.Contains(filter.ForName("isNot").Description, "null to require a visible related record") {
+		t.Fatal("relation descriptions must explain the difference between null and a predicate")
 	}
 }
