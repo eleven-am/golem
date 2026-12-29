@@ -17,7 +17,7 @@ func TestSQLiteStandaloneImmediateMutationsWaitBeforePoolCheckout(t *testing.T) 
 		f := newMutationResultFixture(t)
 		caller := mustMutationResultCaller(t, f)
 		gate := &sqliteImmediateAdmissionFixture{Operations: f.app.backend, writer: make(chan struct{}, 1)}
-		f.app.backend = gate
+		f.app.writerAdmission = gate
 		assertSQLiteImmediateWait(t, f.app.database, gate, func(ctx context.Context) error {
 			_, err := CallerUpdateMany(ctx, caller, f.postDescriptor, f.title.Eq("missing"), f.updateManyTitle("updated"))
 			return err
@@ -26,7 +26,7 @@ func TestSQLiteStandaloneImmediateMutationsWaitBeforePoolCheckout(t *testing.T) 
 	t.Run("upsert", func(t *testing.T) {
 		f := newMutationResultFixture(t)
 		gate := &sqliteImmediateAdmissionFixture{Operations: f.app.backend, writer: make(chan struct{}, 1)}
-		f.app.backend = gate
+		f.app.writerAdmission = gate
 		assertSQLiteImmediateWait(t, f.app.database, gate, func(ctx context.Context) error {
 			_, err := SystemUpsert(ctx, f.app.System(), f.postDescriptor, f.target(70),
 				f.createPost(70, golem.UUID{15: 1}, "created"), f.updateTitle("updated"))
@@ -36,7 +36,7 @@ func TestSQLiteStandaloneImmediateMutationsWaitBeforePoolCheckout(t *testing.T) 
 	t.Run("nested", func(t *testing.T) {
 		f := newGraphMutationFixture(t, schematest.NewSubscribedGraph(t), golem.ModelID{})
 		gate := &sqliteImmediateAdmissionFixture{Operations: f.app.backend, writer: make(chan struct{}, 1)}
-		f.app.backend = gate
+		f.app.writerAdmission = gate
 		assertSQLiteImmediateWait(t, f.app.database, gate, func(ctx context.Context) error {
 			_, err := SystemCreate(ctx, f.app.System(), f.userDescriptor, f.deepCreate(1, 2, 3))
 			return err

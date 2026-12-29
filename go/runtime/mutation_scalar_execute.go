@@ -56,7 +56,7 @@ func executeScalarMutationProgramWithObservers(ctx context.Context, database *sq
 	if planErr != nil {
 		return scalarMutationExecution{}, planErr
 	}
-	transactionBinding, beginErr := beginAdmittedMutationTransaction(ctx, database, plan, config.faults)
+	transactionBinding, beginErr := beginAdmittedMutationTransaction(ctx, database, plan, config.writerAdmission)
 	if beginErr != nil {
 		return scalarMutationExecution{}, scalarMutationError(program.Operation(), scalarMutationProviderFailureKind(beginErr, config.faults), 0, 0, "transaction could not begin", beginErr)
 	}

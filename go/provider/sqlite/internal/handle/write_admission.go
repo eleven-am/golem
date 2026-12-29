@@ -23,7 +23,7 @@ func (admission *writeAdmission) acquire(ctx context.Context) (func(), error) {
 	if !admission.held {
 		admission.held = true
 		admission.mu.Unlock()
-		return admission.release, nil
+		return sync.OnceFunc(admission.release), nil
 	}
 	ready := make(chan struct{})
 	waiter := admission.waiters.PushBack(ready)
@@ -41,7 +41,7 @@ func (admission *writeAdmission) acquire(ctx context.Context) (func(), error) {
 			admission.advance()
 			return nil, err
 		}
-		return admission.release, nil
+		return sync.OnceFunc(admission.release), nil
 	default:
 		admission.waiters.Remove(waiter)
 		return nil, ctx.Err()

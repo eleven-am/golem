@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 
 	"strings"
 
@@ -26,14 +27,15 @@ type cdcOutboxExecer interface {
 }
 
 type cdcOutboxRecorder struct {
-	faults    providerfault.Classifier
-	registry  *schema.Registry
-	history   mutationfact.HistoricalSchemaResolver
-	database  *sqlx.DB
-	provider  policyir.Provider
-	namespace string
-	limits    normalizedMutationLimits
-	scan      func(interface{ Scan(...any) error }) (int, mutationfact.OutboxRow, error)
+	faults          providerfault.Classifier
+	writerAdmission providerhandle.MutationWriterAdmission
+	registry        *schema.Registry
+	history         mutationfact.HistoricalSchemaResolver
+	database        *sqlx.DB
+	provider        policyir.Provider
+	namespace       string
+	limits          normalizedMutationLimits
+	scan            func(interface{ Scan(...any) error }) (int, mutationfact.OutboxRow, error)
 }
 
 func (app *App[P, A]) cdcOutboxRecorder() (*cdcOutboxRecorder, error) {
@@ -44,7 +46,7 @@ func (app *App[P, A]) cdcOutboxRecorder() (*cdcOutboxRecorder, error) {
 	if app.provider != policyir.ProviderSQLite && app.provider != policyir.ProviderPostgreSQL {
 		return nil, fmt.Errorf("P7_CDC_RECORD_CONFIG: provider is unsupported")
 	}
-	return &cdcOutboxRecorder{faults: app.backend, registry: app.registry, history: app.eventSchemas, database: app.database, provider: app.provider, namespace: string(namespace), limits: app.mutationLimits, scan: app.scanOutboxFact}, nil
+	return &cdcOutboxRecorder{faults: app.backend, writerAdmission: app.writerAdmission, registry: app.registry, history: app.eventSchemas, database: app.database, provider: app.provider, namespace: string(namespace), limits: app.mutationLimits, scan: app.scanOutboxFact}, nil
 }
 
 func (recorder *cdcOutboxRecorder) RecordCDC(ctx context.Context, causation golem.CausationID, changes []eventcdc.Change, build func([]eventcdc.Stamp) ([]mutationfact.OutboxRow, error)) error {
@@ -223,8 +225,8 @@ func (recorder *cdcOutboxRecorder) within(ctx context.Context, run func(cdcOutbo
 		}
 		return transaction.Commit()
 	}
-	if admission, ok := recorder.faults.(mutationWriterAdmission); ok {
-		release, err := admission.AcquireMutationWriter(ctx)
+	if recorder.writerAdmission != nil {
+		_, release, err := providerhandle.AcquireScopedMutationWriter(ctx, recorder.database, recorder.writerAdmission)
 		if err != nil {
 			return fmt.Errorf("P7_CDC_RECORD: admit writer: %w", err)
 		}

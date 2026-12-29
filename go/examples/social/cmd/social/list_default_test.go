@@ -3,8 +3,10 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"testing"
+
+	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/vektah/gqlparser/v2/parser"
 )
 
 func TestRelationListDefaultMatchesAdvertisedDefault(t *testing.T) {
@@ -12,22 +14,28 @@ func TestRelationListDefaultMatchesAdvertisedDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	typeLine := regexp.MustCompile(`(?m)^type (\w+) \{$`)
-	listLine := regexp.MustCompile(`(?m)^  (\w+)\(.*take: Int = (\d+)\): \[(\w+)!\]!?$`)
+	document, err := parser.ParseSchema(&ast.Source{Name: "zz_golem_graphql.schema.graphqls", Input: string(source)})
+	if err != nil {
+		t.Fatal(err)
+	}
 	rootDefaults := map[string]string{}
 	type relation struct{ owner, field, element, advertised string }
 	var relations []relation
-	owner := ""
-	for _, line := range regexp.MustCompile(`\n`).Split(string(source), -1) {
-		if matched := typeLine.FindStringSubmatch(line); matched != nil {
-			owner = matched[1]
+	for _, owner := range document.Definitions {
+		if owner.Kind != ast.Object {
 			continue
 		}
-		if matched := listLine.FindStringSubmatch(line); matched != nil {
-			if owner == "Query" {
-				rootDefaults[matched[3]] = matched[2]
+		for _, field := range owner.Fields {
+			take := field.Arguments.ForName("take")
+			element := field.Type.Elem
+			if take == nil || take.Type.NamedType != "Int" || take.DefaultValue == nil ||
+				take.DefaultValue.Kind != ast.IntValue || element == nil || !element.NonNull || element.NamedType == "" {
+				continue
+			}
+			if owner.Name == "Query" {
+				rootDefaults[element.NamedType] = take.DefaultValue.Raw
 			} else {
-				relations = append(relations, relation{owner, matched[1], matched[3], matched[2]})
+				relations = append(relations, relation{owner.Name, field.Name, element.NamedType, take.DefaultValue.Raw})
 			}
 		}
 	}

@@ -41,6 +41,8 @@ type sqliteSession struct {
 	writerAdmission      writeAdmission
 }
 
+var _ providerhandle.MutationWriterAdmission = (*sqliteSession)(nil)
+
 type maintenanceObserver struct{ observer observe.Observer }
 
 func sqliteState(database *Database) *sqliteSession {
@@ -53,6 +55,9 @@ func sqliteState(database *Database) *sqliteSession {
 
 // AcquireMutationWriter admits one supported outer runtime transaction.
 func (state *sqliteSession) AcquireMutationWriter(ctx context.Context) (func(), error) {
+	if err := providerhandle.RefuseMutationWriterReentry(ctx, state.database); err != nil {
+		return nil, err
+	}
 	return state.writerAdmission.acquire(ctx)
 }
 

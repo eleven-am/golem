@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 
 	"github.com/eleven-am/golem/go/events"
 	"github.com/eleven-am/golem/go/golem"
@@ -48,6 +49,7 @@ type executionBinding struct {
 	releaseMu           sync.Mutex
 	releases            []func()
 	releaseWriter       func()
+	writerLease         *providerhandle.MutationWriterLease
 }
 
 func (binding *executionBinding) releaseMutationWriter() {
@@ -98,6 +100,7 @@ type executionMutationConfig struct {
 	dependencyEvidence bool
 	dependencyWriter   [16]byte
 	faults             providerfault.Classifier
+	writerAdmission    providerhandle.MutationWriterAdmission
 	enabled            bool
 	provider           policyir.Provider
 	registry           *schema.Registry
@@ -294,7 +297,7 @@ func mutationConfig[P, A any](app *App[P, A], execution *executionBinding) execu
 	namespace, _ := app.registry.PhysicalSystemNamespace(publicProvider)
 	return executionMutationConfig{
 		dependencyEvidence: app.eventDependencyEvidence, dependencyWriter: app.dependencyWriter,
-		faults: app.backend, enabled: true, provider: app.provider, limits: app.mutationLimits,
+		faults: app.backend, writerAdmission: app.writerAdmission, enabled: true, provider: app.provider, limits: app.mutationLimits,
 		registry: app.registry, eventSchemas: app.eventSchemas,
 		afterCommitError: app.afterCommitError, invalidate: execution.invalidateExecution,
 		outboxNamespace: string(namespace), flushSemantic: app.flushSemanticMarks,

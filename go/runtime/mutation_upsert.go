@@ -390,64 +390,49 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 		if requirement != mutationsql.SQLiteImmediateTransaction {
 			return nil, fmt.Errorf("SQLite upsert has the wrong transaction requirement")
 		}
-		connection, releaseWriter, err := beginAdmittedSQLiteImmediate(ctx, backend.database, backend.Classifier)
+		immediate, err := beginAdmittedSQLiteImmediate(ctx, backend.database, backend.mutation.writerAdmission)
 		if err != nil {
 			return nil, err
 		}
-		binding := scopedExecution(backend.database, connection)
+		binding := immediate.binding
 		if err := binding.enableMutation(backend.mutation); err != nil {
-			_ = execMutationCleanup(ctx, connection, "ROLLBACK")
+			_ = immediate.rollback(ctx)
 			binding.close()
-			_ = connection.Close()
-			releaseWriter()
 			return nil, err
 		}
 		queryer, err := binding.queryerFor(backend.database)
 		if err != nil {
 			binding.close()
-			_ = execMutationCleanup(ctx, connection, "ROLLBACK")
-			_ = connection.Close()
-			releaseWriter()
+			_ = immediate.rollback(ctx)
 			return nil, err
 		}
 		admitted, endOperation, err := binding.beginCall(ctx)
 		if err != nil {
 			binding.close()
-			_ = execMutationCleanup(ctx, connection, "ROLLBACK")
-			_ = connection.Close()
-			releaseWriter()
+			_ = immediate.rollback(ctx)
 			return nil, err
 		}
 		release := sync.OnceFunc(endOperation)
 		return applyUpsertAttemptFinishFault(ctx, ordinal, withUpsertAdmission(innermostHeldWrite(admitted), backend.newAttempt(queryer, binding,
 			func(ctx context.Context) error {
 				defer release()
-				if err := flushMutationBinding(ctx, connection, binding); err != nil {
+				if err := flushMutationBinding(ctx, immediate.connection, binding); err != nil {
 					return err
 				}
-				if err := commitWithinOperation(ctx, func() error {
-					_, err := connection.ExecContext(ctx, "COMMIT")
-					return err
-				}, backend.Classifier); err != nil {
+				if err := immediate.commit(ctx, backend.Classifier); err != nil {
 					binding.discardMutation()
 					return err
 				}
-				// The database commit is already durable. A connection-close error
-				// must not turn committed success into a retry or an operation error.
-				_ = connection.Close()
-				releaseWriter()
 				commitMutationBinding(ctx, binding)
 				binding.close()
 				return nil
 			},
 			func() error {
 				release()
-				rollbackErr := execMutationCleanup(ctx, connection, "ROLLBACK")
+				rollbackErr := immediate.rollback(ctx)
 				binding.discardMutation()
 				binding.close()
-				closeErr := connection.Close()
-				releaseWriter()
-				return errors.Join(rollbackErr, closeErr)
+				return rollbackErr
 			},
 		))), nil
 	default:

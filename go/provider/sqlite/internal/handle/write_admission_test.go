@@ -65,11 +65,47 @@ func TestWriterAdmissionPreservesArrivalOrderAcrossCancellation(t *testing.T) {
 	queue(4, 3, ctx)
 
 	release()
-	for _, writer := range []int{1, 3, 4} {
+	writers := []int{1, 3, 4}
+	for index, writer := range writers {
 		result := next()
 		if result.writer != writer || result.err != nil || result.release == nil {
 			t.Fatalf("want writer %d, got %+v", writer, result)
 		}
+		release()
+		admission.mu.Lock()
+		queued := admission.waiters.Len()
+		held := admission.held
+		admission.mu.Unlock()
+		if !held || queued != len(writers)-index-1 {
+			t.Fatalf("duplicate release for previous grant while writer %d holds the slot: held=%t, queued=%d", writer, held, queued)
+		}
 		result.release()
+		release = result.release
+	}
+}
+
+func TestWriterAdmissionReleaseIsIdempotent(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var admission writeAdmission
+
+	first, err := admission.acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first()
+
+	second, err := admission.acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second()
+
+	first()
+	admission.mu.Lock()
+	held := admission.held
+	admission.mu.Unlock()
+	if !held {
+		t.Fatal("duplicate release cleared the next writer's slot")
 	}
 }

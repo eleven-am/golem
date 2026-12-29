@@ -4,12 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"sync"
 
 	"github.com/eleven-am/golem/go/golem"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	"github.com/eleven-am/golem/go/internal/policy/schema"
-	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
+	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -55,21 +54,16 @@ func resolveMutationTransactionPlan(provider policyir.Provider, isolation golem.
 	return plan, nil
 }
 
-type mutationWriterAdmission interface {
-	AcquireMutationWriter(context.Context) (func(), error)
-}
-
 // beginAdmittedMutationTransaction uses the verified SQLite session's writer
 // admission when available. Calls using an existing transaction bypass begin.
-func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, plan mutationTransactionPlan, backend providerfault.Classifier) (*executionBinding, error) {
+func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, plan mutationTransactionPlan, admission providerhandle.MutationWriterAdmission) (*executionBinding, error) {
 	if ctx == nil || database == nil || !plan.valid {
 		return nil, fmt.Errorf("P4_RUNTIME_TRANSACTION: context, database, and resolved transaction plan are required")
 	}
-	admission, ok := backend.(mutationWriterAdmission)
-	if !ok {
+	if admission == nil {
 		return beginMutationTransaction(ctx, database, plan)
 	}
-	release, err := admission.AcquireMutationWriter(ctx)
+	lease, release, err := providerhandle.AcquireScopedMutationWriter(ctx, database, admission)
 	if err != nil {
 		return nil, err
 	}
@@ -84,6 +78,7 @@ func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, pl
 		release()
 		return nil, err
 	}
+	binding.writerLease = lease
 	binding.releaseWriter = func() {
 		// Close waits for the connection's transaction to finish, including
 		// a rollback started by database/sql because the context ended.
@@ -93,26 +88,24 @@ func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, pl
 	return binding, nil
 }
 
-func beginAdmittedSQLiteImmediate(ctx context.Context, database *sqlx.DB, backend providerfault.Classifier) (*sqlx.Conn, func(), error) {
-	release := func() {}
-	if admission, ok := backend.(mutationWriterAdmission); ok {
-		var err error
-		release, err = admission.AcquireMutationWriter(ctx)
-		if err != nil {
-			return nil, nil, err
-		}
+func beginAdmittedSQLiteImmediate(ctx context.Context, database *sqlx.DB, admission providerhandle.MutationWriterAdmission) (*sqliteImmediateMutation, error) {
+	lease, release, err := providerhandle.AcquireScopedMutationWriter(ctx, database, admission)
+	if err != nil {
+		return nil, err
 	}
 	connection, err := database.Connx(ctx)
 	if err != nil {
 		release()
-		return nil, nil, err
+		return nil, err
 	}
 	if _, err := connection.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		_ = connection.Close()
 		release()
-		return nil, nil, err
+		return nil, err
 	}
-	return connection, sync.OnceFunc(release), nil
+	binding := scopedExecution(database, connection)
+	binding.writerLease = lease
+	return &sqliteImmediateMutation{connection: connection, binding: binding, releaseWriter: release}, nil
 }
 
 // beginMutationTransaction is the only issuer of a PostgreSQL history

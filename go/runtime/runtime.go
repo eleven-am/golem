@@ -204,6 +204,7 @@ type App[P, A any] struct {
 	dataIncarnation           golem.DataIncarnation
 	databaseHandle            *providerapi.Database
 	backend                   providerhandle.Operations
+	writerAdmission           providerhandle.MutationWriterAdmission
 	database                  *sqlx.DB
 	provider                  policyir.Provider
 	registry                  *schema.Registry
@@ -327,6 +328,10 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 	backend := (*providerhandle.Database)(databaseHandle).Backend()
 	if backend == nil {
 		return nil, fmt.Errorf("P3_RUNTIME_PROVIDER: database handle has no provider operations")
+	}
+	writerAdmission, _ := backend.(providerhandle.MutationWriterAdmission)
+	if databaseHandle.Provider() == golem.SQLite && writerAdmission == nil && !(*providerhandle.Database)(databaseHandle).IsUnverifiedForTest() {
+		return nil, fmt.Errorf("P3_RUNTIME_PROVIDER: verified SQLite session requires writer admission")
 	}
 	pool := databaseHandle.Pool()
 	if pool.MaximumOpen() < 1 || pool.MaximumIdle() < 1 || pool.MaximumIdle() > pool.MaximumOpen() {
@@ -456,10 +461,8 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 	if providerIdentity == golem.SQLite && migrationStartup != nil && len(migrationStartup.manifest.Entries) != 0 {
 		entries := migrationStartup.manifest.Entries
 		var acquireWriter func(context.Context) (func(), error)
-		if owner, ok := backend.(interface {
-			AcquireMutationWriter(context.Context) (func(), error)
-		}); ok {
-			acquireWriter = owner.AcquireMutationWriter
+		if writerAdmission != nil {
+			acquireWriter = writerAdmission.AcquireMutationWriter
 		}
 		semanticManager, err = semanticruntime.NewReviewedSQLiteManager(database, expected, semanticInventory, string(entries[len(entries)-1].ChainHash), acquireWriter, config.Observer)
 	} else {
@@ -491,7 +494,7 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 		}
 		pages.incarnation = incarnation.String()
 	}
-	app := &App[P, A]{extensionBindings: config.ExtensionBindings, backend: backend, databaseHandle: databaseHandle, database: database, provider: provider, registry: registry, providers: providers, capabilities: proof, bindings: config.Bindings, descriptors: config.Descriptors, resolvePrincipal: config.ResolvePrincipal, snapshotActor: config.SnapshotActor, policyCache: cache, policyCacheKey: config.PolicyCacheKey, readLimits: readLimits, mutationLimits: mutationLimits, analyticsLimits: analyticsLimits, eventRegistry: config.EventRegistry, eventFactories: config.EventFactories, eventLimits: eventLimits, eventTransport: config.EventTransport, observer: config.Observer, eventSchemas: eventSchemas, eventProvider: providerIdentity, snapshotPrincipal: config.SnapshotPrincipal, subscriptionPrincipalKey: config.SubscriptionPrincipalKey, eventHubs: make(map[golem.ModelID]*subscription.ModelHub[any]), afterCommitError: config.AfterCommitError, auditPrincipal: config.AuditPrincipal, reportScopedQuery: config.ReportScopedQuery, semantic: semanticManager, fulltext: fullTextManager, reviewedUnmanaged: expected.Unmanaged}
+	app := &App[P, A]{extensionBindings: config.ExtensionBindings, backend: backend, writerAdmission: writerAdmission, databaseHandle: databaseHandle, database: database, provider: provider, registry: registry, providers: providers, capabilities: proof, bindings: config.Bindings, descriptors: config.Descriptors, resolvePrincipal: config.ResolvePrincipal, snapshotActor: config.SnapshotActor, policyCache: cache, policyCacheKey: config.PolicyCacheKey, readLimits: readLimits, mutationLimits: mutationLimits, analyticsLimits: analyticsLimits, eventRegistry: config.EventRegistry, eventFactories: config.EventFactories, eventLimits: eventLimits, eventTransport: config.EventTransport, observer: config.Observer, eventSchemas: eventSchemas, eventProvider: providerIdentity, snapshotPrincipal: config.SnapshotPrincipal, subscriptionPrincipalKey: config.SubscriptionPrincipalKey, eventHubs: make(map[golem.ModelID]*subscription.ModelHub[any]), afterCommitError: config.AfterCommitError, auditPrincipal: config.AuditPrincipal, reportScopedQuery: config.ReportScopedQuery, semantic: semanticManager, fulltext: fullTextManager, reviewedUnmanaged: expected.Unmanaged}
 	app.eventObserver = adaptEventObserver(config.Observer, providerIdentity)
 	app.eventDependencyEvidence = config.EventDependencyEvidence
 	if app.eventDependencyEvidence && mutationHistoryWriterVersion != mutationfact.FormatVersion {
@@ -530,6 +533,9 @@ func (app *App[P, A]) RefreshSemanticIndexes(ctx context.Context) error {
 	if app == nil || app.semantic == nil || ctx == nil {
 		return fmt.Errorf("P9_SEMANTIC_RUNTIME: application and context are required")
 	}
+	if err := providerhandle.RefuseMutationWriterReentry(ctx, app.database); err != nil {
+		return err
+	}
 	return app.semantic.RefreshAll(ctx)
 }
 
@@ -539,6 +545,9 @@ func (app *App[P, A]) RefreshSemanticIndexes(ctx context.Context) error {
 func (app *App[P, A]) RefreshSemanticIndex(ctx context.Context, model golem.ModelID, name string) error {
 	if app == nil || app.semantic == nil || ctx == nil {
 		return fmt.Errorf("P9_SEMANTIC_RUNTIME: application and context are required")
+	}
+	if err := providerhandle.RefuseMutationWriterReentry(ctx, app.database); err != nil {
+		return err
 	}
 	return app.semantic.Refresh(ctx, semanticIndexModel(model), name)
 }

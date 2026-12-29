@@ -7151,10 +7151,15 @@ order and can cancel while waiting. Reads can continue on available
 connections. Operations inside a Golem transaction use its admitted writer
 and keep that admission until the outer transaction finishes.
 
-The order applies to one open handle. Raw `UnsafeSQLX` calls, separate handles
-and other processes compete through SQLite's locking and busy handling. A
-long-lived writer on another handle can still delay a Golem write after
-admission.
+Inline hooks and MCP write callbacks must write through their transaction-bound
+handles. With the supplied context, a standalone write to the same pool is
+refused while that transaction owns admission. Use the supplied context
+throughout the callback. After-commit hooks can start a new write.
+
+The order applies to one open handle in one process. Raw `UnsafeSQLX` calls,
+separate handles and other processes still compete through SQLite locking,
+immediate transactions and the configured busy timeout. A long-lived writer
+on another handle can delay a Golem write after admission.
 
 <a id="sqlite-write-ahead-logging-on-a-network-filesystem"></a>
 
