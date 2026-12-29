@@ -23,16 +23,23 @@ import "github.com/eleven-am/golem/go/golem"
 
 type Actor struct{ ID int64 }
 
+// User owns posts in the nested write test.
 type User struct {
 	_     struct{} ` + "`golem:\"model;id=nested.User;table=users\"`" + `
+	// ID identifies the author.
 	ID    int64    ` + "`db:\"id\" golem:\"id=nested.User.ID;pk\"`" + `
+	// Posts are the entries written by the author.
 	Posts []Post   ` + "`db:\"-\" golem:\"id=nested.User.Posts;relation=has_many;fields=id;references=author_id\"`" + `
 }
 
+// Post is an authored entry.
 type Post struct {
 	_        struct{} ` + "`golem:\"model;id=nested.Post;table=posts\"`" + `
+	// ID identifies the entry.
 	ID       int64    ` + "`db:\"id\" golem:\"id=nested.Post.ID;pk\"`" + `
+	// AuthorID identifies the user who wrote the post.
 	AuthorID int64    ` + "`db:\"author_id\" golem:\"id=nested.Post.AuthorID\"`" + `
+	// Author is the user who wrote the post.
 	Author   *User    ` + "`db:\"-\" golem:\"id=nested.Post.Author;relation=belongs_to;fields=author_id;references=id\"`" + `
 }
 

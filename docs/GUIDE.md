@@ -478,24 +478,35 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Author represents a writer in the notes application.
 type Author struct {
 	_ struct{} `golem:"model;id=example.notes.Author;table=authors;graphql=Author"`
 	_ struct{} `golem:"unique=uq_authors_handle(handle)"`
 
+	// ID identifies the author.
 	ID     golem.UUID `db:"id" golem:"id=example.notes.Author.ID;pk;default=uuid"`
+	// Handle is the author’s unique public name.
 	Handle string     `db:"handle" golem:"type=varchar(40)"`
+	// Notes are the notes written by the author.
 	Notes  []Note     `db:"-" golem:"relation=has_many;fields=id;references=author_id"`
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 	_ struct{} `golem:"index=idx_notes_author(author_id,id)"`
 
+	// ID identifies the note.
 	ID        golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// AuthorID identifies the author of the note.
 	AuthorID  golem.UUID `db:"author_id" golem:"id=example.notes.Note.AuthorID"`
+	// Title is the note heading.
 	Title     string     `db:"title" golem:"type=varchar(200)"`
+	// Published reports whether the note is published.
 	Published bool       `db:"published"`
+	// CreatedAt records when the note was written.
 	CreatedAt time.Time  `db:"created_at" golem:"default=now;readonly"`
+	// Author is the person who wrote the note.
 	Author    *Author    `db:"-" golem:"relation=belongs_to;fields=author_id;references=id"`
 }
 
@@ -2776,6 +2787,19 @@ committed facts and publishes them through the configured `EventTransport`.
 Each subscriber's process judges each event against that subscriber's policy
 when the event arrives. A model hidden from GraphQL with `GraphQLHidden()` may
 have events too; GraphQL still never exposes it.
+
+In a fixture, start the publisher and call
+`application.WaitForEventDelivery(ctx)` after committing the writes under
+test. Give the context a deadline. The wait covers the outstanding
+causations visible in its initial database snapshot. Later writes do not
+extend the wait. Success means the outbox acknowledged publication to the
+transport. A subscriber can still need to process the delivered events.
+
+Use `errors.As` with `*events.DeliveryWaitError` to distinguish a blocked or
+retired causation. Inspect its ID and failure code through that error and
+the application’s event operator. Cancellation returns the context error.
+If an outstanding causation disappears before the waiter observes its
+acknowledgement, the wait reports that delivery state is unavailable.
 
 A caller subscribes through the generated client:
 
@@ -5284,12 +5308,17 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Status tracks the outcome of an export request.
 type Status string
 
 const (
+	// StatusQueued means the export is waiting or running.
 	StatusQueued    Status = "queued"
+	// StatusSucceeded means the export completed.
 	StatusSucceeded Status = "succeeded"
+	// StatusFailed means the worker could not finish the export.
 	StatusFailed    Status = "failed"
+	// StatusCanceled means the export was canceled.
 	StatusCanceled  Status = "canceled"
 )
 
@@ -5302,15 +5331,23 @@ func (Status) GolemEnum() golem.EnumSpec[Status] {
 	)
 }
 
+// Export records a durable request and its eventual result.
 type Export struct {
 	_ struct{} `golem:"model;id=example.durable.Export;table=exports;graphql=Export"`
 
+	// ID identifies the export request.
 	ID              string     `db:"id" golem:"id=example.durable.Export.ID;pk;type=varchar(64)"`
+	// OwnerID identifies the caller who requested the export.
 	OwnerID         golem.UUID `db:"owner_id"`
+	// JobID identifies the durable job that performs the export.
 	JobID           string     `db:"job_id" golem:"type=varchar(64)"`
+	// Status reports the current export outcome.
 	Status          Status     `db:"status" golem:"default=queued"`
+	// CancelRequested reports whether cancellation was requested.
 	CancelRequested bool       `db:"cancel_requested" golem:"default=false"`
+	// ErrorCode reports the failure code when export fails.
 	ErrorCode       string     `db:"error_code" golem:"type=varchar(64)"`
+	// Result contains the result when export succeeds.
 	Result          string     `db:"result" golem:"type=varchar(200)"`
 }
 
@@ -5364,11 +5401,14 @@ type ExportPayload struct {
 var ExportJob queue.Type[ExportPayload]
 
 type RequestExportArgs struct {
+	// ID identifies the export to create.
 	ID   string `golem:"graphql=id"`
+	// Fail requests a simulated worker failure in this example.
 	Fail bool   `golem:"graphql=fail"`
 }
 
 type CancelExportArgs struct {
+	// ID identifies the export to cancel.
 	ID string `golem:"graphql=id"`
 }
 
@@ -5377,6 +5417,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Mutation(graphql, "cancelExport", CancelExport)
 }
 
+// RequestExport records an export and enqueues its job in one transaction.
 func RequestExport(ctx context.Context, caller *Caller[Principal], args RequestExportArgs) (golem.Row[Export], error) {
 	pending, err := ExportJob.New(ExportPayload{ID: args.ID, Fail: args.Fail}, queue.Dedupe("export:"+args.ID))
 	if err != nil {
@@ -5439,6 +5480,7 @@ func MarkExportFailed(ctx context.Context, tx *SystemTx[Principal], failure queu
 	return err
 }
 
+// CancelExport requests cancellation of an existing export.
 func CancelExport(ctx context.Context, caller *Caller[Principal], args CancelExportArgs) (golem.Row[Export], error) {
 	var handle golem.Row[Export]
 	err := caller.Transaction(ctx, func(tx *CallerTx[Principal]) error {
@@ -5634,10 +5676,13 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 
+	// ID identifies the note.
 	ID    golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// Title is the note heading.
 	Title string     `db:"title" golem:"type=varchar(200)"`
 }
 
@@ -6033,11 +6078,15 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 
+	// ID identifies the note.
 	ID    golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// Title is the note heading.
 	Title string     `db:"title" golem:"type=varchar(200)"`
+	// Body contains the full note text.
 	Body  string     `db:"body" golem:"type=varchar(2000)"`
 }
 
@@ -6541,11 +6590,15 @@ type Actor struct {
 	Authenticated bool
 }
 
+// Note is an entry in the application notebook.
 type Note struct {
 	_ struct{} `golem:"model;id=example.notes.Note;table=notes;graphql=Note"`
 
+	// ID identifies the note.
 	ID    golem.UUID `db:"id" golem:"id=example.notes.Note.ID;pk;default=uuid"`
+	// Title is the note heading.
 	Title string     `db:"title" golem:"type=varchar(200)"`
+	// Body contains the full note text.
 	Body  string     `db:"body" golem:"type=varchar(2000)"`
 }
 
@@ -8170,6 +8223,20 @@ reads it from client input, and that is part of the contract.
 ## Upgrading Go applications
 
 Read the release boundary below before upgrading. Use matching CLI and library builds, review migrations, regenerate Go/GraphQL/client bindings, and deploy the generated manifest with the client. Stop incompatible workers before queue storage changes; drain an outbox before changing its wire format.
+
+### Explicit projections with All and Except
+
+A generated model's `All()` selects its readable scalar and enum fields.
+Relations and computed fields require explicit selections. Use `Except` to
+remove fields from the selection. For example, a post can include a full
+author projection with the author’s email excluded.
+
+```go
+Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
+```
+
+The selection still runs through the caller’s read policy and field masks.
+Review wildcard selections when adding fields to a model.
 
 ### Preparing for mandatory schema descriptions
 

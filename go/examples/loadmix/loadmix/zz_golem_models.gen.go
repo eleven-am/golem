@@ -379,6 +379,11 @@ func (golemGeneratedReadingSessionFields) Cursor(selector golem.UniqueSelectorVa
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedReadingSessionFields) All() golem.AllColumns[ReadingSession] {
+	return golem.GeneratedAllColumns[ReadingSession](fields.ID, fields.ArticleID, fields.StartedAt, fields.EndedAt, fields.DurationSec, fields.ProgressStart, fields.ProgressEnd, fields.SessionType)
+}
+
 func (golemGeneratedReadingSessionFields) Select(fields ...golem.Selection[ReadingSession]) golem.Projection[ReadingSession] {
 	return golem.Select(fields...)
 }
@@ -715,6 +720,11 @@ func (golemGeneratedUserFields) Distinct(fields ...golem.Column[User]) golem.Rea
 
 func (golemGeneratedUserFields) Cursor(selector golem.UniqueSelectorValue[User]) golem.ReadOption[User] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedUserFields) All() golem.AllColumns[User] {
+	return golem.GeneratedAllColumns[User](fields.ID, fields.Email, fields.Name, fields.CreatedAt)
 }
 
 func (golemGeneratedUserFields) Select(fields ...golem.Selection[User]) golem.Projection[User] {
@@ -2320,6 +2330,11 @@ func (golemGeneratedArticleFields) Cursor(selector golem.UniqueSelectorValue[Art
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedArticleFields) All() golem.AllColumns[Article] {
+	return golem.GeneratedAllColumns[Article](fields.ID, fields.SourceType, fields.URL, fields.Title, fields.Author, fields.SiteName, fields.PublishedDate, fields.MarkdownContent, fields.PlainTextContent, fields.ScreenshotPath, fields.CoverImagePath, fields.HeroImageURL, fields.OriginalLanguage, fields.Summary, fields.SuggestedPreamble, fields.RoleplayCharacter, fields.RoleplayUserCharacter, fields.RoleplayScene, fields.WordCount, fields.ReadingTimeMinutes, fields.ContentHash, fields.Status, fields.ExtractError, fields.ScreenshotStatus, fields.AnalysisStatus, fields.PreambleStatus, fields.EmbeddingStatus, fields.AudioStatus, fields.AudioFilePath, fields.AudioVoiceUsed, fields.AudioError, fields.AudioProgress, fields.LastReadAt, fields.ReadingProgress, fields.IsArchived, fields.Preference, fields.CreatedAt, fields.UpdatedAt, fields.UserID, fields.GolemVersion)
+}
+
 func (golemGeneratedArticleFields) Select(fields ...golem.Selection[Article]) golem.Projection[Article] {
 	return golem.Select(fields...)
 }
@@ -2767,6 +2782,11 @@ func (golemGeneratedChatMessageFields) Distinct(fields ...golem.Column[ChatMessa
 
 func (golemGeneratedChatMessageFields) Cursor(selector golem.UniqueSelectorValue[ChatMessage]) golem.ReadOption[ChatMessage] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedChatMessageFields) All() golem.AllColumns[ChatMessage] {
+	return golem.GeneratedAllColumns[ChatMessage](fields.ID, fields.Role, fields.Content, fields.Status, fields.Error, fields.CompletedAt, fields.ThreadID, fields.CreatedAt, fields.GolemVersion)
 }
 
 func (golemGeneratedChatMessageFields) Select(fields ...golem.Selection[ChatMessage]) golem.Projection[ChatMessage] {
@@ -3363,6 +3383,11 @@ func (golemGeneratedArticleAudioFields) Cursor(selector golem.UniqueSelectorValu
 	return golem.Cursor(selector)
 }
 
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedArticleAudioFields) All() golem.AllColumns[ArticleAudio] {
+	return golem.GeneratedAllColumns[ArticleAudio](fields.ID, fields.GenerationStatus, fields.SourceContentHash, fields.Voice, fields.TTSModel, fields.ContentType, fields.StoragePath, fields.SpecificationVersion, fields.GenerationError, fields.GeneratedAt, fields.CreatedAt, fields.UpdatedAt, fields.UserID, fields.ArticleID, fields.GolemVersion)
+}
+
 func (golemGeneratedArticleAudioFields) Select(fields ...golem.Selection[ArticleAudio]) golem.Projection[ArticleAudio] {
 	return golem.Select(fields...)
 }
@@ -3755,6 +3780,11 @@ func (golemGeneratedChatThreadFields) Distinct(fields ...golem.Column[ChatThread
 
 func (golemGeneratedChatThreadFields) Cursor(selector golem.UniqueSelectorValue[ChatThread]) golem.ReadOption[ChatThread] {
 	return golem.Cursor(selector)
+}
+
+// All selects readable scalar and enum columns without following relations.
+func (fields golemGeneratedChatThreadFields) All() golem.AllColumns[ChatThread] {
+	return golem.GeneratedAllColumns[ChatThread](fields.ID, fields.Preamble, fields.ArticleID, fields.UserID, fields.CreatedAt, fields.GolemVersion)
 }
 
 func (golemGeneratedChatThreadFields) Select(fields ...golem.Selection[ChatThread]) golem.Projection[ChatThread] {

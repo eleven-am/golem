@@ -128,7 +128,7 @@ func emitPackage(spec PackageSpec, models []ir.ModelDeclIR, modelByID map[ir.Mod
 		namespaces[namespace] = model.ID
 		members := map[string]string{
 			"Where": "read method", "OrderBy": "read method", "Take": "read method",
-			"Skip": "read method", "Distinct": "read method", "Cursor": "read method", "Select": "read method", "Include": "read method", "Omit": "read method",
+			"Skip": "read method", "Distinct": "read method", "Cursor": "read method", "Select": "read method", "All": "read method", "Include": "read method", "Omit": "read method",
 			"Create": "mutation input method", "Update": "mutation input method",
 			"CountAll": "analytics method", "Aggregate": "analytics method", "AggregateWhere": "analytics method", "AggregateSelect": "analytics method",
 			"GroupBy": "analytics method", "GroupDimensions": "analytics method", "GroupMeasures": "analytics method", "GroupWhere": "analytics method",
@@ -307,6 +307,7 @@ func emitPackage(spec PackageSpec, models []ir.ModelDeclIR, modelByID map[ir.Mod
 		fmt.Fprintf(&body, "\treturn golem.Distinct(fields...)\n}\n\n")
 		fmt.Fprintf(&body, "func (%s) Cursor(selector golem.UniqueSelectorValue[%s]) golem.ReadOption[%s] {\n", typeName, model.Go.Name, model.Go.Name)
 		fmt.Fprintf(&body, "\treturn golem.Cursor(selector)\n}\n\n")
+		emitAllSelection(&body, model, contract, typeName)
 		fmt.Fprintf(&body, "func (%s) Select(fields ...golem.Selection[%s]) golem.Projection[%s] {\n", typeName, model.Go.Name, model.Go.Name)
 		fmt.Fprintf(&body, "\treturn golem.Select(fields...)\n}\n\n")
 		fmt.Fprintf(&body, "func (%s) Include(relations ...golem.RelationInclusion[%s]) golem.Projection[%s] {\n", typeName, model.Go.Name, model.Go.Name)
@@ -505,6 +506,18 @@ func fieldModes(field ir.FieldID, contract ir.ModelContractIR) map[ir.FieldMode]
 		result[mode] = true
 	}
 	return result
+}
+
+func emitAllSelection(out *bytes.Buffer, model ir.ModelDeclIR, contract ir.ModelContractIR, typeName string) {
+	var columns []string
+	for _, field := range orderedFields(model.Fields) {
+		if (field.Kind == ir.FieldScalar || field.Kind == ir.FieldEnum) && ir.ModesGraphQLReadable(fieldContractOf(field.ID, contract).Modes) {
+			columns = append(columns, "fields."+field.GoName)
+		}
+	}
+	fmt.Fprintf(out, "// All selects readable scalar and enum columns without following relations.\n")
+	fmt.Fprintf(out, "func (fields %s) All() golem.AllColumns[%s] {\n", typeName, model.Go.Name)
+	fmt.Fprintf(out, "\treturn golem.GeneratedAllColumns[%s](%s)\n}\n\n", model.Go.Name, strings.Join(columns, ", "))
 }
 
 func fieldIsHidden(field ir.FieldID, contract ir.ModelContractIR) bool {

@@ -62,7 +62,7 @@
     {
       "path": "loadmix/zz_golem_models.gen.go",
       "kind": "model_go",
-      "contentSha256": "f89d096cce136c97f607d351d83a91b03ed43a93f5710d56883651359fada624",
+      "contentSha256": "851fdfb394ba32c1e8f7399caa0b918bfb38f61a3a69735b2ffc8594ab96c089",
       "modelFingerprint": "b7326869ab7604c4bfc429a0c043f78ac267fa30ca1a284883d78417c21f466d",
       "generationDigest": "33be9a8be2b35d0401225e13ea2a21d54103fee24f54b4b15e6d1ef9d4d556e9",
       "generatorVersion": "p1-v1",

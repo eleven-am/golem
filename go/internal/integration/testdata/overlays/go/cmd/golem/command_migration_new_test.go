@@ -51,7 +51,7 @@ func TestMigrationNewIncrementalApplyAndAlreadyCurrent(t *testing.T) {
 	}
 	schema = bytes.Replace(schema,
 		[]byte("\tID int64 `db:\"id\" golem:\"id=social.User.ID;pk\"`"),
-		[]byte("\tID int64 `db:\"id\" golem:\"id=social.User.ID;pk\"`\n\tEmail *string `db:\"email\" golem:\"id=social.User.Email\"`"), 1)
+		[]byte("\tID int64 `db:\"id\" golem:\"id=social.User.ID;pk\"`\n\t// Email is the account contact address.\n\tEmail *string `db:\"email\" golem:\"id=social.User.Email\"`"), 1)
 	if err := os.WriteFile(schemaPath, schema, 0o644); err != nil {
 		t.Fatal(err)
 	}

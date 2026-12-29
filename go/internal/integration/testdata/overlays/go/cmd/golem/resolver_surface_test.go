@@ -27,13 +27,18 @@ type Principal struct {
 	Authenticated bool
 }
 
+// Author represents a writer in the notes application.
 type Author struct {
 	_ struct{} ` + "`golem:\"model;id=example.notes.Author;table=authors;graphql=Author\"`" + `
 	_ struct{} ` + "`golem:\"unique=uq_authors_handle(handle)\"`" + `
 
+	// ID identifies the author.
 	ID      golem.UUID ` + "`db:\"id\" golem:\"id=example.notes.Author.ID;pk;default=uuid\"`" + `
+	// Handle is the author’s unique public name.
 	Handle  string     ` + "`db:\"handle\" golem:\"type=varchar(40)\"`" + `
+	// Version advances with updates to the author.
 	Version int64      ` + "`db:\"version\"`" + `
+	// Notes are the notes written by the author.
 	Notes   []Note     ` + "`db:\"-\" golem:\"relation=has_many;fields=id;references=author_id\"`" + `
 }
 
@@ -41,18 +46,28 @@ func (Author) GolemModel() golem.ModelSpec[Author] {
 	return golem.DefineModel(golem.OptimisticConcurrency(Authors.Version))
 }
 
+// Note is an authored entry in the notes application.
 type Note struct {
 	_ struct{} ` + "`golem:\"model;id=example.notes.Note;table=notes;graphql=Note\"`" + `
 	_ struct{} ` + "`golem:\"unique=uq_notes_slug(slug)\"`" + `
 
+	// ID identifies the note.
 	ID        golem.UUID ` + "`db:\"id\" golem:\"id=example.notes.Note.ID;pk;default=uuid\"`" + `
+	// AuthorID identifies the author of the note.
 	AuthorID  golem.UUID ` + "`db:\"author_id\"`" + `
+	// Slug is the note address segment.
 	Slug      string     ` + "`db:\"slug\" golem:\"type=varchar(80)\"`" + `
+	// Title is the note heading.
 	Title     string     ` + "`db:\"title\" golem:\"type=varchar(200)\"`" + `
+	// Body contains the full note text.
 	Body      string     ` + "`db:\"body\" golem:\"type=varchar(2000)\"`" + `
+	// Views counts views of the note.
 	Views     int64      ` + "`db:\"views\" golem:\"default=0\"`" + `
+	// TagCount counts tags on the note.
 	TagCount  int32      ` + "`db:\"tag_count\" golem:\"default=0;system\"`" + `
+	// CreatedAt records when the note was written.
 	CreatedAt time.Time  ` + "`db:\"created_at\" golem:\"default=now;readonly\"`" + `
+	// Author is the person who wrote the note.
 	Author    *Author    ` + "`db:\"-\" golem:\"relation=belongs_to;fields=author_id;references=id\"`" + `
 }
 
@@ -110,10 +125,12 @@ const resolverSurfaceArguments = `package notes
 import "github.com/eleven-am/golem/go/golem"
 
 type TermArgs struct {
+	// Term supplies the text used by the fixture operation.
 	Term string ` + "`golem:\"graphql=term\"`" + `
 }
 
 type NoteArgs struct {
+	// ID identifies the selected note.
 	ID golem.UUID ` + "`golem:\"graphql=id\"`" + `
 }
 `
@@ -131,6 +148,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Query(graphql, "noteViews", NoteViews)
 }
 
+// NoteViews returns the selected note’s view count.
 func NoteViews(ctx context.Context, caller *Caller[Principal], arguments NoteArgs) (int64, error) {
 	row, err := caller.Notes.FindUnique(ctx, Notes.ByID.Value(arguments.ID))
 	if err != nil {
@@ -159,6 +177,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Mutation(graphql, "touchNotes", TouchNotes)
 }
 
+// TouchNotes increments the tag count for notes with a matching title.
 func TouchNotes(ctx context.Context, caller *Caller[Principal], arguments TermArgs) (int64, error) {
 	var _ golem.Scope[Note] = Notes.Scope()
 	var _ golem.RelationGroupRequest[Note] = Notes.RelationGroupBy(Notes.RelationGroupDimensions(Notes.AuthorHandle))
@@ -187,6 +206,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Query(graphql, "relatedCount", RelatedCount)
 }
 
+// RelatedCount counts the bounded semantic search results.
 func RelatedCount(ctx context.Context, caller *Caller[Principal], arguments TermArgs) (int64, error) {
 	results, err := caller.Notes.SearchRelated(ctx, arguments.Term, 3)
 	if err != nil {
@@ -209,6 +229,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Query(graphql, "textCount", TextCount)
 }
 
+// TextCount counts results from the two full-text projections.
 func TextCount(ctx context.Context, caller *Caller[Principal], arguments TermArgs) (int64, error) {
 	results, err := caller.Notes.TextSearchContent(ctx, arguments.Term, 10)
 	if err != nil {
@@ -233,6 +254,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Query(graphql, "eventReady", EventReady)
 }
 
+// EventReady checks the event surface and returns the input’s byte length.
 func EventReady(ctx context.Context, caller *Caller[Principal], arguments TermArgs) (int64, error) {
 	var subscribe func(context.Context, ...golem.EventOption[Note]) (golem.EventStream[NoteEvent], error) = caller.Notes.Events
 	var identity NoteEventIdentity
@@ -262,6 +284,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Query(graphql, "noteTotal", NoteTotal)
 }
 
+// NoteTotal returns the total from the installed fixture system.
 func NoteTotal(ctx context.Context, caller *Caller[Principal], arguments TermArgs) (int64, error) {
 	var _ func(context.Context, Config[Principal]) (*App[Principal], error) = Open[Principal]
 	return CountNotes(ctx, trusted)
@@ -442,6 +465,7 @@ func DefineGraphQL(graphql *golem.GraphQLSchema) {
 	golem.Query(graphql, "noteCount", NoteCount)
 }
 
+// NoteCount reports how many notes the caller can read.
 func NoteCount(ctx context.Context, caller *Caller[Principal], arguments TermArgs) (int64, error) {
 	return caller.Notes.Count(ctx)
 }
