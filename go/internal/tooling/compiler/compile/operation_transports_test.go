@@ -27,9 +27,9 @@ func TestCustomOperationTransportsKeepPrivateMutationOutOfPublicContract(t *test
 	const legacy = `func DefineGraphQL(schema *golem.GraphQLSchema) {
 	golem.Query(schema, "operatorHealth", OperatorHealth)
 }`
-	const operations = `func DefineOperations(operations *golem.Operations) {
-	golem.Query(operations, "operatorHealth", OperatorHealth, golem.ExposeGraphQL(), golem.MCP())
-	golem.Mutation(operations, "exportPDF", ExportPDF, golem.MCP("export_receipt", "Render one receipt as PDF"))
+	operations := `func DefineOperations(operations *golem.Operations) {
+	golem.Query(operations, "operatorHealth", OperatorHealth, golem.ExposeGraphQL(), golem.MCP(), ` + fixtureMCPMetadata("Check operator health", true) + `)
+	golem.Mutation(operations, "exportPDF", ExportPDF, golem.MCP("export_receipt", "Render one receipt as PDF"), ` + fixtureMCPMetadata("Export receipt PDF", false) + `)
 }`
 	config := Config{Dir: writeSurfaceRetryFixture(t, customOperationTransportResolvers+legacy), Pattern: "."}
 	baseline := requireExposureCompilation(t, config)
@@ -72,9 +72,9 @@ func TestCustomOperationTransportDiagnostics(t *testing.T) {
 	for _, test := range []struct{ name, declaration, code string }{
 		{"missing", `golem.Query(operations, "operatorHealth", OperatorHealth)`, "P14_CUSTOM_TRANSPORT_REQUIRED"},
 		{"duplicate", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.MCP(), golem.MCP())`, "P14_CUSTOM_TRANSPORT_DUPLICATE"},
-		{"nonconstant override", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.MCP(OperatorHealth))`, "P14_CUSTOM_MCP_OPTIONS"},
-		{"duplicate tool name", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.MCP())
-	golem.Mutation(operations, "exportPDF", ExportPDF, golem.MCP("operator_health"))`, "P14_CUSTOM_MCP_NAME_DUPLICATE"},
+		{"nonconstant override", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.MCP(OperatorHealth), ` + fixtureMCPMetadata("Check operator health", true) + `)`, "P14_CUSTOM_MCP_OPTIONS"},
+		{"duplicate tool name", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.MCP(), ` + fixtureMCPMetadata("Check operator health", true) + `)
+	golem.Mutation(operations, "exportPDF", ExportPDF, golem.MCP("operator_health"), ` + fixtureMCPMetadata("Export receipt PDF", false) + `)`, "P14_CUSTOM_MCP_NAME_DUPLICATE"},
 		{"duplicate legacy root", `golem.Query(operations, "operatorHealth", OperatorHealth, golem.ExposeGraphQL())`, "P1_ID_DUPLICATE"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

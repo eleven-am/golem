@@ -8,13 +8,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/tooling/mcp/projection"
 )
 
-// MCPCustomSelection records an explicit selection for a model in a custom
-// operation's result. The source span identifies the MCPSelect declaration.
-type MCPCustomSelection struct {
-	Model  ir.ModelID
-	Fields []projection.ModelSelection
-	Span   ir.SourceSpan
-}
+type MCPCustomSelection = projection.CustomSelection
 
 func (in *interpreter) evalCustomMCPSelections(calls []*ast.CallExpr) []MCPCustomSelection {
 	var result []MCPCustomSelection
@@ -57,14 +51,7 @@ func (in *interpreter) mcpSelectionModel(call *ast.CallExpr) ir.ModelID {
 	return ""
 }
 
-// MCPCustomResultField selects a registered Go output field at its result path.
-type MCPCustomResultField struct {
-	Owner  ir.GoNamedTypeIR
-	GoName string
-	Fields []MCPCustomResultField
-	Model  *MCPCustomSelection
-	Span   ir.SourceSpan
-}
+type MCPCustomResultField = projection.ResultField
 
 func (in *interpreter) evalMCPResultFields(calls []*ast.CallExpr) []MCPCustomResultField {
 	var fields []MCPCustomResultField

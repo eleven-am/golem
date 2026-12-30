@@ -8439,6 +8439,10 @@ same model and need different selections.
 
 ```go
 golem.Query(operations, "messageParticipants", MessageParticipants, golem.MCP(),
+    golem.MCPMetadata(golem.MCPToolMetadata{
+        Title: "Message participants", ReadOnlyHint: true, DestructiveHint: false,
+        IdempotentHint: true, OpenWorldHint: false,
+    }),
     golem.MCPResultField(func(out Participants) golem.Row[Person] { return out.Author },
         golem.MCPSelect(People.ID, People.Name)),
     golem.MCPResultField(func(out Participants) golem.Row[Person] { return out.Recipient },
@@ -8446,9 +8450,20 @@ golem.Query(operations, "messageParticipants", MessageParticipants, golem.MCP(),
 )
 ```
 
-To select a computed model field, use a registered fixed GraphQL document and
-give the field its declared arguments in that document. `All()` continues to
-select stored scalar and enum fields.
+To select a computed model field in Go, pass a typed computed-field selection
+to `MCPSelect`, for example `golem.MCPComputedField[Message, PreviewArgs]("preview").Select(PreviewArgs{WordLimit: 25})`.
+The field name and argument type must match the registered resolver. The
+compiler freezes the arguments and checks the result selection and list bounds.
+Fixed GraphQL documents can also select computed fields with declared arguments.
+`All()` continues to select stored scalar and enum fields.
+
+Every MCP tool requires a title and all four explicit hints. Include false
+values for hints that do not apply. Add `MCPMetadata` beside `MCP()` for a custom
+operation, inside that operation's `MCPConfigure` for each generated model tool,
+or as the fourth argument to `MCPDocument` for a registered document. Inherited
+model operations each need their own metadata. A GraphQL mutation cannot claim
+`ReadOnlyHint: true`. Hints describe effects for the client. Application policy
+still governs access, consent and retry behavior.
 
 `Query`, `Mutation`, `Input` and `Output` have new generic signatures. Direct
 calls infer the destination type from the declaration block. When a function
@@ -8456,7 +8471,9 @@ value or an explicit instantiation uses the old signature, specialize the
 destination as `*golem.GraphQLSchema` or `*golem.Operations`.
 
 Applications that expose tools generate `zz_golem_mcp.catalog.json` beside
-the schema. Commit the catalog with the generated files. Review each new
+the schema. Regenerate after adding the mandatory metadata to upgrade to
+catalog format 2, then rebuild the application. The adapter rejects v1 catalogs.
+Commit the catalog with the generated files. Review each new
 tool and writable field as a change to the application's tool contract.
 `golem check` reports a stale catalog. Regenerate it after changes to
 declarations or fixed operation documents. When tools or reachable fields are

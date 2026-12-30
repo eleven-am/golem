@@ -21,7 +21,7 @@ func TestRegisteredMCPDocumentBuildsCatalogOutsidePublicFingerprint(t *testing.T
 	}
 	source := strings.Replace(kernelModeSchema, "DECLARATION", "", 1) + `
 func DefineOperations(operations *golem.Operations) {
-	golem.MCPDocument(operations, "tools/list.graphql", "ListNotes")
+	golem.MCPDocument(operations, "tools/list.graphql", "ListNotes", golem.MCPMetadata(golem.MCPToolMetadata{Title: "List notes", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false}))
 }
 `
 	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
@@ -101,12 +101,12 @@ func DefineOperations(operations *golem.Operations) {
 `
 	source := strings.Replace(kernelModeSchema, "DECLARATION", "", 1) + template
 	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer(
-		" EXPOSURE", ", golem.MCP()", "DOCUMENT", "",
+		" EXPOSURE", ", golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: \"Count notes\", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false})", "DOCUMENT", "",
 	).Replace(source))
 	goCatalog := readCatalogFixture(t, ctx, request)
 
 	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer(
-		" EXPOSURE", "", "DOCUMENT", `golem.MCPDocument(operations, "tools/count.graphql", "countNotes")`,
+		" EXPOSURE", "", "DOCUMENT", `golem.MCPDocument(operations, "tools/count.graphql", "countNotes", golem.MCPMetadata(golem.MCPToolMetadata{Title: "Count notes", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false}))`,
 	).Replace(source))
 	writePipelineAcceptanceFile(t, fixture.root, "tools/count.graphql",
 		"# CountNotes returns the number of notes visible to the caller.\nquery countNotes { countNotes }\n")

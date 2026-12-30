@@ -32,7 +32,7 @@ type Query {
 `
 
 func TestCatalogPublishesVariableAndEnumChoiceDescriptions(t *testing.T) {
-	document := Document{SourceName: "tools/article.graphql", OperationName: "Read", Source: `
+	document := Document{Metadata: fixtureToolMetadata("Read article", true), SourceName: "tools/article.graphql", OperationName: "Read", Source: `
 query Read($state: State!, $includeState: Boolean!) {
   article(filter: { state: $state }) { state @include(if: $includeState) }
 }`}
@@ -48,7 +48,7 @@ query Read($state: State!, $includeState: Boolean!) {
 }
 
 func TestCatalogFreezesAnExplicitComputedFieldAndItsArguments(t *testing.T) {
-	document := Document{SourceName: "tools/article_preview.graphql", OperationName: "ReadPreview", Source: `
+	document := Document{Metadata: fixtureToolMetadata("Read article", true), SourceName: "tools/article_preview.graphql", OperationName: "ReadPreview", Source: `
 query ReadPreview($state: State!) {
   article(filter: { state: $state }) { preview(wordLimit: 25) }
 }`}
@@ -75,7 +75,7 @@ func TestCatalogRejectsIncompleteEffectiveDescriptions(t *testing.T) {
 		{"enum choice", "", `"Available to readers."`, `"FIXME"`, "State.PUBLISHED"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			document := Document{SourceName: "tools/article.graphql", OperationName: "Read", Description: test.source,
+			document := Document{Metadata: fixtureToolMetadata("Read article", true), SourceName: "tools/article.graphql", OperationName: "Read", Description: test.source,
 				Source: `query Read($filter: Filter!) { article(filter: $filter) { state } }`}
 			sdl := strings.Replace(documentedSDL, test.old, test.replacement, 1)
 			_, err := BuildDocumentCatalog(sdl, []Document{document}, nil, nil)

@@ -170,7 +170,7 @@ func assertOnlyMCPAppBuilds(t *testing.T, schemaOption string) {
 	fixture := newKernelModeFixture(t)
 	source := strings.Replace(kernelModeSchema, "DECLARATION", schemaOption, 1)
 	source = strings.Replace(source, "golem.GraphQL[Note](golem.GraphQLHookOwned(Notes.Owner))",
-		"golem.Expose[Note](golem.MCP(golem.MCPOperations(golem.MCPFindOne, golem.MCPCreate)))", 1)
+		"golem.Expose[Note](golem.MCP(golem.MCPOperations(golem.MCPFindOne, golem.MCPCreate), golem.MCPConfigure(golem.MCPFindOne, golem.MCPMetadata(golem.MCPToolMetadata{Title: \"Find a note\", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false})), golem.MCPConfigure(golem.MCPCreate, golem.MCPMetadata(golem.MCPToolMetadata{Title: \"Create a note\", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))))", 1)
 	source, _, _ = strings.Cut(source, "func DefineGraphQL")
 	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
 

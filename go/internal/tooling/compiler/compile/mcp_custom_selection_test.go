@@ -8,7 +8,7 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 )
 
-const customNoteSelectionFixture = `
+var customNoteSelectionFixture = `
 type SelectedNoteArgs struct{}
 
 // SelectedNotes returns notes available to the caller.
@@ -17,7 +17,7 @@ func SelectedNotes(context.Context, *Caller[string], SelectedNoteArgs) ([]golem.
 }
 
 func DefineOperations(operations *golem.Operations) {
-	golem.Query(operations, "selectedNotes", SelectedNotes, golem.MaxItems(10), golem.MCP() SELECTION)
+	golem.Query(operations, "selectedNotes", SelectedNotes, golem.MaxItems(10), golem.MCP(), ` + fixtureMCPMetadata("List selected notes", true) + ` SELECTION)
 }
 `
 
@@ -32,7 +32,7 @@ func TestMCPCustomModelResultRequiresTypedSelection(t *testing.T) {
 		t.Fatalf("missing selection diagnostics = %#v", result.Diagnostics)
 	}
 
-	replaceExposureFixtureSource(t, config.Dir, "golem.MCP())", "golem.MCP(), golem.MCPSelect(Notes.All()))")
+	replaceExposureFixtureSource(t, config.Dir, fixtureMCPMetadata("List selected notes", true)+")", fixtureMCPMetadata("List selected notes", true)+", golem.MCPSelect(Notes.All()))")
 	selected := requireExposureCompilation(t, config)
 	if len(selected.MCPCustom) != 1 {
 		t.Fatalf("MCP custom roots = %#v", selected.MCPCustom)
@@ -50,7 +50,7 @@ type NoteResult struct {
 }
 
 func (Note) GolemModel() golem.ModelSpec[Note] {
-	return golem.DefineModel(golem.Expose[Note](golem.MCP(golem.MCPOperations(golem.MCPFindOne))))
+	return golem.DefineModel(golem.Expose[Note](golem.MCP(golem.MCPOperations(golem.MCPFindOne), golem.MCPConfigure(golem.MCPFindOne, `+fixtureMCPMetadata("Find private record", true)+`))))
 }
 
 // SelectedNote returns a private note to the caller.
@@ -60,7 +60,7 @@ func SelectedNote(context.Context, *Caller[string], SelectedNoteArgs) (NoteResul
 
 func DefineOperations(operations *golem.Operations) {
 	golem.Output[NoteResult](operations, "NoteResult")
-	golem.Query(operations, "selectedNote", SelectedNote, golem.MCP(), golem.MCPSelect(Notes.ID))
+	golem.Query(operations, "selectedNote", SelectedNote, golem.MCP(), `+fixtureMCPMetadata("Read selected note", true)+`, golem.MCPSelect(Notes.ID))
 }
 `, "Other")
 	result := requireExposureCompilation(t, config)
@@ -116,7 +116,7 @@ func SelectedNote(context.Context, *Caller[string], SelectedNoteArgs) (NoteResul
 func DefineOperations(operations *golem.Operations) {
 	golem.Output[NoteResult](operations, "NoteResult")
 	golem.Output[NoteDetails](operations, "NoteDetails")
-	golem.Query(operations, "selectedNote", SelectedNote, golem.MCP(),
+	golem.Query(operations, "selectedNote", SelectedNote, golem.MCP(), `+fixtureMCPMetadata("Read selected note", true)+`,
 		golem.MCPResultField(func(o NoteResult) golem.Row[Note] { return o.Primary }, golem.MCPSelect(Notes.ID)),
 		golem.MCPResultField(func(o NoteResult) NoteDetails { return o.Details },
 			golem.MCPResultField(func(o NoteDetails) golem.Row[Note] { return o.Secondary }, golem.MCPSelect(Notes.Title)),

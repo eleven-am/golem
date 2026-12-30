@@ -75,7 +75,10 @@ func (Todo) GolemModel() golem.ModelSpec[Todo] {
 			golem.MCPOperations(golem.MCPFindOne, golem.MCPFindMany, golem.MCPCreate, golem.MCPUpdate),
 			golem.MCPSelect(Todos.ID, Todos.Title),
 			golem.MCPInput(Todos.ID, Todos.Title),
-			golem.MCPConfigure(golem.MCPUpdate, golem.MCPInput(Todos.Title)),
+			golem.MCPConfigure(golem.MCPFindOne, golem.MCPMetadata(golem.MCPToolMetadata{Title: "Get a todo", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false})),
+			golem.MCPConfigure(golem.MCPFindMany, golem.MCPMetadata(golem.MCPToolMetadata{Title: "List todos", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false})),
+			golem.MCPConfigure(golem.MCPCreate, golem.MCPMetadata(golem.MCPToolMetadata{Title: "Create a todo", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false})),
+			golem.MCPConfigure(golem.MCPUpdate, golem.MCPInput(Todos.Title), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Update a todo", ReadOnlyHint: false, DestructiveHint: true, IdempotentHint: false, OpenWorldHint: false})),
 		),
 	))
 }

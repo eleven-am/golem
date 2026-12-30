@@ -12,7 +12,7 @@ input ItemKey { "The unique item identifier." id: ID }
 type Item { "The unique item identifier." id: ID! }
 type Query { "List items." items("Starts at this unique selector." cursor: ItemKey, "Skips matching items." skip: Int, "Limits the result count." take: Int): [Item!]! }`
 	source := ToolSource{
-		Document: Document{SourceName: "generated list", OperationName: "list_items", Source: `query list_items($cursor: ItemKey, $skip: Int, $take: Int! = 10) {
+		Document: Document{Metadata: fixtureToolMetadata("List items", true), SourceName: "generated list", OperationName: "list_items", Source: `query list_items($cursor: ItemKey, $skip: Int, $take: Int! = 10) {
 			items(cursor: $cursor, skip: $skip, take: $take) { id }
 		}`},
 		SDL: sdl, ListBounds: map[string]int{"Query.items": 10}, MaxItems: 10, Private: true,

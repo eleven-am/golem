@@ -8,7 +8,7 @@ import (
 	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 )
 
-const privateNamedOperation = `
+var privateNamedOperation = `
 // ReceiptCriteria identifies the receipt to render.
 type ReceiptCriteria struct {
 	// ReceiptID is the caller-visible receipt identifier.
@@ -46,7 +46,7 @@ func DefineOperations(operations *golem.Operations) {
 	golem.Output[ReceiptPDF](operations, "ReceiptPDF")
 	golem.Output[ReceiptMetadata](operations, "ReceiptMetadata")
 	golem.Input[UnusedInput](operations, "UnusedInput")
-	golem.Mutation(operations, "exportPDF", ExportPDF, golem.MCP("", "Render one receipt as PDF"))
+	golem.Mutation(operations, "exportPDF", ExportPDF, golem.MCP("", "Render one receipt as PDF"), ` + fixtureMCPMetadata("Export receipt PDF", false) + `)
 }
 `
 

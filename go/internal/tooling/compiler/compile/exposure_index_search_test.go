@@ -20,7 +20,7 @@ func TestExplicitGraphQLExposurePreservesIndexSearchOptions(t *testing.T) {
 		{"Searchable", "Searchables", "golem.Expose[Searchable](golem.GraphQLOperations(golem.GraphQLFindMany))", true},
 		{"Suppressed", "Suppresseds", "golem.Expose[Suppressed](golem.GraphQLOperations(golem.GraphQLFindMany), golem.GraphQLWithoutIndexSearch())", false},
 		{"Related", "Relateds", "golem.Expose[Related](golem.GraphQLOperations())", false},
-		{"Private", "Privates", "golem.Expose[Private](golem.MCP(golem.MCPOperations(golem.MCPFindOne)))", false},
+		{"Private", "Privates", `golem.Expose[Private](golem.MCP(golem.MCPOperations(golem.MCPFindOne), golem.MCPConfigure(golem.MCPFindOne, ` + fixtureMCPMetadata("Find private record", true) + `)))`, false},
 	}
 	var declarations, registrations strings.Builder
 	const modelSource = `

@@ -69,7 +69,7 @@ func (Consent) GolemModel() golem.ModelSpec[Consent] {
 func (Note) GolemModel() golem.ModelSpec[Note] {
 	return golem.DefineModel(golem.Expose[Note](
 		golem.GraphQLOperations(golem.GraphQLFindMany),
-		golem.MCP(golem.MCPOperations(golem.MCPCreate), golem.MCPInput(Notes.ID)),
+		golem.MCP(golem.MCPOperations(golem.MCPCreate), golem.MCPInput(Notes.ID), golem.MCPConfigure(golem.MCPCreate, golem.MCPMetadata(golem.MCPToolMetadata{Title: "Create a note", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))),
 	))
 }
 
@@ -102,8 +102,8 @@ func WriteStatus(ctx context.Context, caller *Caller[string], args ReceiptArgs) 
 }
 
 func DefineOperations(operations *golem.Operations) {
-	golem.Mutation(operations, "publishNote", PublishNote, golem.MCP())
-	golem.Query(operations, "writeStatus", WriteStatus, golem.MCP())
+	golem.Mutation(operations, "publishNote", PublishNote, golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Publish note", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))
+	golem.Query(operations, "writeStatus", WriteStatus, golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Check write status", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false}))
 }
 `
 

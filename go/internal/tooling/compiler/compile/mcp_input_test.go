@@ -30,7 +30,7 @@ func TestMCPInputNormalizesWritePhases(t *testing.T) {
 	}
 
 	replaceExposureFixtureSource(t, config.Dir, "golem.MCPInput(Notes.ID, Notes.Title, Notes.Rank),", "")
-	replaceExposureFixtureSource(t, config.Dir, "golem.MCPConfigure(golem.MCPUpdate, golem.MCPInput(Notes.Title)),", "")
+	replaceExposureFixtureSource(t, config.Dir, ", golem.MCPInput(Notes.Title)", "")
 	unrestricted := requireExposureCompilation(t, config)
 	if unrestricted.MCPModels[0].Inputs != nil {
 		t.Fatalf("omitting MCPInput must leave input unrestricted: %#v", unrestricted.MCPModels[0].Inputs)
@@ -67,6 +67,24 @@ func TestMCPInputRejectsUnavailableFieldsAndWiderOverrides(t *testing.T) {
 
 func mcpInputFixture(t *testing.T, options string) Config {
 	t.Helper()
+	for _, op := range []struct {
+		name, title string
+		readOnly    bool
+	}{
+		{"FindOne", "Find note", true},
+		{"Create", "Create note", false},
+		{"Update", "Update note", false},
+		{"UpdateMany", "Update notes", false},
+		{"Upsert", "Upsert note", false},
+	} {
+		call := "golem.MCPConfigure(golem.MCP" + op.name
+		metadata := fixtureMCPMetadata(op.title, op.readOnly)
+		if strings.Contains(options, call+",") {
+			options = strings.Replace(options, call+",", call+", "+metadata+",", 1)
+		} else {
+			options += call + ", " + metadata + "),\n"
+		}
+	}
 	config := modelExposureFixture(t, `
 func (Note) GolemModel() golem.ModelSpec[Note] {
 	return golem.DefineModel(golem.Expose[Note](

@@ -18,5 +18,5 @@ func TxOperation[Operation any](_ *Operations, _ string, _ Operation) {}
 
 // MCPDocument declares a named operation in a checked-in, module-relative
 // GraphQL file as an MCP tool. Use it inside DefineOperations. Pass the file
-// path first and the GraphQL operation name second.
-func MCPDocument(_ *Operations, path, operationName string) {}
+// path, GraphQL operation name, and MCPMetadata after the operations destination.
+func MCPDocument(_ *Operations, path, operationName string, _ mcpMetadataOption) {}

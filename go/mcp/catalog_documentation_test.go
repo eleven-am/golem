@@ -7,9 +7,11 @@ import (
 
 func TestCatalogEnumChoiceDescriptionsUseSupportedSchemaKeywords(t *testing.T) {
 	const source = `{
-	  "formatVersion": 1,
+	  "formatVersion": 2,
 	  "tools": [{
 	    "name": "read_state",
+ "title": "Read State",
+ "annotations": {"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false},
 	    "description": "Returns the requested review state.",
 	    "operation": "query",
 	    "operationDigest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",

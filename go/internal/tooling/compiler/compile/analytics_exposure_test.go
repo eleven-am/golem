@@ -21,7 +21,7 @@ func (Note) GolemModel() golem.ModelSpec[Note] {
 }
 
 func (Private) GolemModel() golem.ModelSpec[Private] {
-	return golem.DefineModel(golem.Expose[Private](golem.MCP(golem.MCPOperations(golem.MCPFindOne))))
+	return golem.DefineModel(golem.Expose[Private](golem.MCP(golem.MCPOperations(golem.MCPFindOne), golem.MCPConfigure(golem.MCPFindOne, `+fixtureMCPMetadata("Find private record", true)+`))))
 }
 `, "Private")
 	const id = "ID int64 `db:\"id\" golem:\"pk\"`"

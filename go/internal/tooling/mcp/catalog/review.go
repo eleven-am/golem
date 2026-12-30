@@ -18,6 +18,7 @@ type Change struct {
 	Tool             string   `json:"tool"`
 	Added            bool     `json:"added,omitempty"`
 	Removed          bool     `json:"removed,omitempty"`
+	MetadataChanged  bool     `json:"metadataChanged,omitempty"`
 	OperationChanged bool     `json:"operationChanged,omitempty"`
 	AddedInputs      []string `json:"addedInputs,omitempty"`
 	AddedOutputs     []string `json:"addedOutputs,omitempty"`
@@ -34,13 +35,13 @@ func (change Change) RequiresAcceptance() bool {
 	return change.Added || change.OperationChanged || change.InputChanged || change.OutputChanged || len(change.AddedInputs)+len(change.AddedOutputs)+len(change.AddedWritable) > 0
 }
 
-// Compare returns a deterministic diff of the reachable catalog paths.
+// Compare returns a deterministic diff of catalog metadata and reachable paths.
 func Compare(previous, prospective []byte) ([]Change, error) {
-	before, err := catalogTools(previous)
+	before, err := catalogTools(previous, true)
 	if err != nil {
 		return nil, fmt.Errorf("read previous MCP catalog: %w", err)
 	}
-	after, err := catalogTools(prospective)
+	after, err := catalogTools(prospective, false)
 	if err != nil {
 		return nil, fmt.Errorf("read prospective MCP catalog: %w", err)
 	}
@@ -52,6 +53,7 @@ func Compare(previous, prospective []byte) ([]Change, error) {
 		oldWritable, writable := fieldSet(old.WritableFields), fieldSet(next.WritableFields)
 		change := Change{
 			Tool: name, Added: !exists,
+			MetadataChanged:  exists && !reflect.DeepEqual(old.ToolMetadata, next.ToolMetadata),
 			OperationChanged: exists && (old.Operation != next.Operation || old.OperationDigest != next.OperationDigest),
 			AddedInputs:      addedPaths(oldInputs, inputs),
 			AddedOutputs:     addedPaths(oldOutputs, outputs),
@@ -62,7 +64,7 @@ func Compare(previous, prospective []byte) ([]Change, error) {
 			InputChanged:     exists && !reflect.DeepEqual(validationShape(old.InputSchema), validationShape(next.InputSchema)),
 			OutputChanged:    exists && !reflect.DeepEqual(validationShape(old.OutputSchema), validationShape(next.OutputSchema)),
 		}
-		if change.RequiresAcceptance() || len(change.RemovedInputs)+len(change.RemovedOutputs)+len(change.RemovedWritable) > 0 {
+		if change.RequiresAcceptance() || change.MetadataChanged || len(change.RemovedInputs)+len(change.RemovedOutputs)+len(change.RemovedWritable) > 0 {
 			changes = append(changes, change)
 		}
 	}
@@ -75,7 +77,7 @@ func Compare(previous, prospective []byte) ([]Change, error) {
 	return changes, nil
 }
 
-func catalogTools(source []byte) (map[string]DocumentCatalogEntry, error) {
+func catalogTools(source []byte, allowV1 bool) (map[string]DocumentCatalogEntry, error) {
 	tools := make(map[string]DocumentCatalogEntry)
 	if source == nil {
 		return tools, nil
@@ -86,7 +88,8 @@ func catalogTools(source []byte) (map[string]DocumentCatalogEntry, error) {
 	if err := decoder.Decode(&decoded); err != nil {
 		return nil, err
 	}
-	if decoder.Decode(new(any)) != io.EOF || decoded.FormatVersion != DocumentCatalogFormatVersion || decoded.Tools == nil {
+	validVersion := decoded.FormatVersion == DocumentCatalogFormatVersion || allowV1 && decoded.FormatVersion == 1
+	if decoder.Decode(new(any)) != io.EOF || !validVersion || decoded.Tools == nil {
 		return nil, fmt.Errorf("invalid or unsupported MCP catalog")
 	}
 	for _, entry := range decoded.Tools {

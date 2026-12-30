@@ -22,7 +22,7 @@ type testWriteBackend struct {
 
 func (backend *testWriteBackend) MCPCatalog() []byte {
 	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	return []byte(`{"formatVersion":1,"tools":[{"name":"write_note","description":"Change a note","operation":"mutation","operationDigest":"` + digest + `",
+	return []byte(`{"formatVersion":2,"tools":[{` + writeNoteMetadata + `,"name":"write_note","description":"Change a note","operation":"mutation","operationDigest":"` + digest + `",
 	"inputSchema":{"type":"object","properties":{"id":{"type":"integer"},"appKey":{"type":"string"}},"required":["id"],"additionalProperties":false},
 	"outputSchema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"],"additionalProperties":false}}]}`)
 }

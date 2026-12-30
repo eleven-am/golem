@@ -16,7 +16,7 @@ const catalogReviewHeader = `{"_golemGenerated":"golem:p1:artifact:v1",`
 func reviewedCatalog(tool string) manifest.Artifact {
 	return manifest.Artifact{
 		Path: catalogReviewPath, Kind: manifest.ArtifactMetadata, GeneratedHeader: catalogReviewHeader,
-		Content: []byte(catalogReviewHeader + "\n" + `"formatVersion":1,"tools":[` + tool + `]}`),
+		Content: []byte(catalogReviewHeader + "\n" + `"formatVersion":2,"tools":[` + tool + `]}`),
 	}
 }
 

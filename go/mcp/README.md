@@ -4,7 +4,11 @@ This optional module serves a generated application's embedded tool catalog
 over Streamable HTTP. Mount the handler returned by `mcp.New` on an
 application endpoint and provide a principal resolver and eligibility rule.
 The adapter authenticates each HTTP request and applies eligibility to both
-listing and invoking a tool. A fixed mutation is available when the backend
+listing and invoking a tool. It accepts format 2 catalogs. Every tool must
+provide a description, a human-readable title, and explicit `readOnlyHint`,
+`destructiveHint`, `idempotentHint` and `openWorldHint` values, including false.
+The hints are sent to clients and application policy governs execution.
+A fixed mutation is available when the backend
 has an application write boundary and the application registers a source in
 `Config.WriteKeys`. Choose a field from validated arguments or call metadata
 for each tool. The adapter rejects conflicting values from both locations.

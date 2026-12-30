@@ -15,6 +15,7 @@ import (
 // contract contains Operation only when DefineOperations selects GraphQL too.
 type MCPCustomOperation struct {
 	Operation    ir.CustomOperationContractIR
+	Metadata     *catalog.ToolMetadata
 	NameOverride string
 	Description  string
 	Descriptions []ir.Description
@@ -29,7 +30,7 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 		return
 	}
 	options := make([]ast.Expr, 0, len(call.Args)-3)
-	var public, mcp *ast.CallExpr
+	var public, mcp, metadataOption *ast.CallExpr
 	var selections, resultFields []*ast.CallExpr
 	for _, expression := range call.Args[3:] {
 		option, ok := unparen(expression).(*ast.CallExpr)
@@ -44,6 +45,12 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 				return
 			}
 			public = option
+		case "MCPMetadata":
+			if metadataOption != nil {
+				in.errorAt("P14_MCP_METADATA", "custom operation declares MCPMetadata more than once", option)
+				return
+			}
+			metadataOption = option
 		case "MCPSelect":
 			selections = append(selections, option)
 		case "MCPResultField":
@@ -70,8 +77,25 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 		in.errorAt("P14_CUSTOM_MCP_SELECT", "MCPResultField requires MCP", resultFields[0])
 		return
 	}
+	if mcp == nil && metadataOption != nil {
+		in.errorAt("P14_MCP_METADATA", "MCPMetadata requires MCP", metadataOption)
+		return
+	}
+	var metadata *catalog.ToolMetadata
 	var name, description string
 	if mcp != nil {
+		if metadataOption == nil {
+			in.errorAt("P14_MCP_METADATA", "custom MCP operation requires MCPMetadata", mcp)
+			return
+		}
+		metadata = in.evalMCPMetadata(metadataOption)
+		if metadata == nil {
+			return
+		}
+		if err := metadata.Validate(kind == ir.CustomOperationMutation); err != nil {
+			in.errorAt("P14_MCP_METADATA", err.Error(), metadataOption)
+			return
+		}
 		var valid bool
 		name, description, valid = in.evalCustomMCP(mcp)
 		if !valid {
@@ -127,7 +151,7 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 			}
 		}
 		result.mcp = append(result.mcp, MCPCustomOperation{
-			Operation: declaration.Operation, NameOverride: name, Description: description,
+			Operation: declaration.Operation, Metadata: metadata, NameOverride: name, Description: description,
 			Descriptions: descriptions, Selections: in.evalCustomMCPSelections(selections),
 			ResultFields: in.evalMCPResultFields(resultFields), Span: declaration.Span,
 		})

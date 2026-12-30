@@ -61,6 +61,7 @@ func normalizeMCPModelExposure(compilation ir.CompilationIR, declarations []meth
 			diagnostics = append(diagnostics, ir.NewError("P14_MCP_INHERITANCE", "MCP has no available public GraphQL operations to inherit", declaration.Span))
 			continue
 		}
+		diagnostics = append(diagnostics, validateMCPModelMetadata(declaration, operations)...)
 		diagnostics = append(diagnostics, validateMCPModelSelections(compilation, contract, declaration, operations)...)
 		inputs, inputDiagnostics := normalizeMCPInputs(compilation.Model, model, contract, declaration, operations)
 		diagnostics = append(diagnostics, inputDiagnostics...)

@@ -18,6 +18,7 @@ const maxModelProjectionFields = 4096
 // selection, or All group. Field and Except use the stable identities carried
 // by generated handles. Take is an optional fixed bound on a to-many relation.
 type ModelSelection struct {
+	Computed *ComputedSelection
 	Field    ir.FieldID
 	Children []ModelSelection
 	All      bool
@@ -35,6 +36,7 @@ func CompileModelProjection(compilation ir.CompilationIR, model ir.ModelID, defa
 		models:    make(map[ir.ModelID]ir.ModelDeclIR, len(compilation.Model.Models)),
 		contracts: make(map[ir.ModelID]ir.ModelContractIR, len(compilation.Contract.Models)),
 		relations: make(map[ir.RelationID]ir.RelationIR, len(compilation.Model.Relations)),
+		objects:   make(map[string]ir.GraphQLTypeDefinitionIR),
 		active:    make(map[ir.RelationID]bool),
 	}
 	for _, model := range compilation.Model.Models {
@@ -45,6 +47,9 @@ func CompileModelProjection(compilation ir.CompilationIR, model ir.ModelID, defa
 	}
 	for _, relation := range compilation.Model.Relations {
 		compiler.relations[relation.ID] = relation
+	}
+	for _, definition := range compilation.Contract.GraphQLTypes {
+		compiler.objects[definition.Name] = definition
 	}
 	path := compiler.contracts[model].GraphQLName
 	if path == "" {
@@ -72,6 +77,7 @@ type projectionExclusions struct {
 }
 
 type modelProjectionCompiler struct {
+	objects   map[string]ir.GraphQLTypeDefinitionIR
 	models    map[ir.ModelID]ir.ModelDeclIR
 	contracts map[ir.ModelID]ir.ModelContractIR
 	relations map[ir.RelationID]ir.RelationIR
@@ -108,7 +114,7 @@ func (compiler *modelProjectionCompiler) object(modelID ir.ModelID, path string,
 		if !selection.All {
 			continue
 		}
-		if allDeclared || selection.Field != "" || selection.Children != nil || selection.Take != nil {
+		if allDeclared || selection.Computed != nil || selection.Field != "" || selection.Children != nil || selection.Take != nil {
 			return nil, nil, fmt.Errorf("MCP selection %s has an invalid or repeated All group", path)
 		}
 		allDeclared = true
@@ -139,6 +145,26 @@ func (compiler *modelProjectionCompiler) object(modelID ir.ModelID, path string,
 			expanded = []ModelSelection{selection}
 		}
 		for _, item := range expanded {
+			if item.Computed != nil {
+				computedPath := path + "." + item.Computed.Name
+				id := ir.FieldID("computed:" + item.Computed.Name)
+				compiler.fields++
+				if selectedID[id] || compiler.fields > maxModelProjectionFields {
+					return nil, nil, fmt.Errorf("MCP selection %s is repeated or exceeds %d fields", computedPath, maxModelProjectionFields)
+				}
+				selectedID[id] = true
+				var childCeiling *projectionExclusions
+				if ceiling != nil {
+					childCeiling = ceiling.children[id]
+				}
+				output, nested, err := compiler.computed(modelID, computedPath, item.Computed, childCeiling, depth)
+				if err != nil {
+					return nil, nil, err
+				}
+				exclusions.children[id] = nested
+				result = append(result, output)
+				continue
+			}
 			field, ok := logical[item.Field]
 			if !ok {
 				return nil, nil, fmt.Errorf("MCP selection %s uses field %q from another or unknown model", path, item.Field)

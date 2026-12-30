@@ -2,7 +2,6 @@ package pipeline
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
@@ -52,7 +51,7 @@ func customToolDocument(tool methods.MCPCustomOperation, compilation ir.Compilat
 		})
 		field.Arguments = append(field.Arguments, &ast.Argument{Name: argument.Name, Value: &ast.Value{Kind: ast.Variable, Raw: argument.Name}})
 	}
-	shape := customProjection{schema: schema, listDimensions: make(map[string][]int)}
+	shape := customProjection{schema: schema, listDimensions: make(map[string][]int), declared: declaredProjectionListDimensions(compilation)}
 	result, diagnostics := compile.ResolveMCPCustomProjection(compilation, tool, nil)
 	if len(diagnostics) != 0 {
 		return catalog.ToolSource{}, fmt.Errorf("%s", diagnostics[0].Message)
@@ -67,13 +66,14 @@ func customToolDocument(tool methods.MCPCustomOperation, compilation ir.Compilat
 		FormatQueryDocument(&ast.QueryDocument{Operations: ast.OperationList{fixed}})
 	return catalog.ToolSource{
 		Document: catalog.Document{
-			SourceName: tool.Span.RelativeFile, Source: query.String(), OperationName: operation.Name,
+			SourceName: tool.Span.RelativeFile, Source: query.String(), OperationName: operation.Name, Metadata: tool.Metadata,
 		},
 		NameOverride: tool.NameOverride, Description: tool.Description, SDL: sdl, ListDimensions: shape.listDimensions, Private: true,
 	}, nil
 }
 
 type customProjection struct {
+	declared       map[string][]int
 	listDimensions map[string][]int
 	schema         *ast.Schema
 }
@@ -130,19 +130,15 @@ func (shape *customProjection) recordModelListBounds(parent string, selections a
 			return fmt.Errorf("missing projected field %s.%s", parent, field.Name)
 		}
 		if definition.Type.Elem != nil {
-			take := field.Arguments.ForName("take")
-			if take == nil || take.Value.Kind != ast.IntValue {
-				return fmt.Errorf("projected field %s.%s requires a fixed list limit", parent, field.Name)
-			}
-			limit, err := strconv.Atoi(take.Value.Raw)
-			if err != nil || limit <= 0 {
-				return fmt.Errorf("projected field %s.%s has an invalid list limit", parent, field.Name)
-			}
 			coordinate := parent + "." + field.Name
-			if existing := shape.listDimensions[coordinate]; len(existing) != 0 {
-				limit = max(limit, existing[0])
+			limits, err := selectedProjectionListDimensions(coordinate, field, shape.declared)
+			if err != nil {
+				return err
 			}
-			shape.listDimensions[coordinate] = []int{limit}
+			if existing := shape.listDimensions[coordinate]; len(existing) != 0 && len(shape.declared[coordinate]) == 0 {
+				limits[0] = max(limits[0], existing[0])
+			}
+			shape.listDimensions[coordinate] = limits
 		}
 		if len(field.SelectionSet) != 0 {
 			if err := shape.recordModelListBounds(definition.Type.Name(), field.SelectionSet); err != nil {

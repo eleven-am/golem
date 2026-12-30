@@ -96,5 +96,5 @@ func MCPResultField[R, F any](_ func(R) F, _ ...mcpResultSelection) mcpResultFie
 func MCPInput[M any](_ ...Column[M]) MCPOption { return mcpOption{} }
 
 // MCPConfigure narrows an operation already selected for MCP. Its options
-// include MCPSelect, MCPInput, and MaxItems. Golem checks these declarations statically.
+// include MCPMetadata, MCPSelect, MCPInput, and MaxItems. Golem checks these declarations statically.
 func MCPConfigure(_ MCPOperation, _ ...any) MCPOption { return mcpOption{} }

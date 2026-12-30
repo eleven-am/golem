@@ -16,10 +16,16 @@ type Mutation { "Mark the supplied article." mark("The stable article identifier
 type Article { "The stable article identifier." id: Int! "The displayed headline." title: String }
 `
 
+func fixtureToolMetadata(title string, readOnly bool) *ToolMetadata {
+	return &ToolMetadata{Title: title, Annotations: ToolAnnotations{
+		ReadOnlyHint: &readOnly, DestructiveHint: new(bool), IdempotentHint: new(bool), OpenWorldHint: new(bool),
+	}}
+}
+
 func TestBuildDocumentCatalogPublishesDeterministicMetadataAndFreezesSelectedWork(t *testing.T) {
 	docs := []Document{
 		{
-			SourceName: "tools/read.graphql", OperationName: "ReadArticle",
+			Metadata: fixtureToolMetadata("Read article", true), SourceName: "tools/read.graphql", OperationName: "ReadArticle",
 			Source: `
 # Read an article and its heading.
 query ReadArticle($id: Int!) { article(id: $id) { ...ArticleLabel } }
@@ -29,7 +35,7 @@ fragment Identifier on Article { id }
 `,
 		},
 		{
-			SourceName: "tools/mark.graphql", OperationName: "MarkArticle", Description: "Mark the supplied article.",
+			Metadata: fixtureToolMetadata("Mark article", false), SourceName: "tools/mark.graphql", OperationName: "MarkArticle", Description: "Mark the supplied article.",
 			Source: `# Superseded comment.
 mutation MarkArticle($id: Int!) { mark(id: $id) { id } }`,
 		},
@@ -55,10 +61,10 @@ mutation MarkArticle($id: Int!) { mark(id: $id) { id } }`,
 		t.Fatalf("unexpected catalog metadata or executions: %+v", metadata)
 	}
 	mark, read := metadata.Tools[0], metadata.Tools[1]
-	if mark.Name != "mark_article" || mark.Operation != "mutation" || mark.Description != docs[1].Description {
+	if mark.Name != "mark_article" || mark.Operation != "mutation" || mark.Description != docs[1].Description || mark.Title != "Mark article" || mark.Annotations.ReadOnlyHint == nil || *mark.Annotations.ReadOnlyHint {
 		t.Errorf("mark tool = %+v", mark)
 	}
-	if read.Name != "read_article" || read.Operation != "query" || read.Description != "Read an article and its heading." {
+	if read.Name != "read_article" || read.Operation != "query" || read.Description != "Read an article and its heading." || read.Title != "Read article" || read.Annotations.OpenWorldHint == nil || *read.Annotations.OpenWorldHint {
 		t.Errorf("read tool = %+v", read)
 	}
 	if !strings.HasPrefix(read.OperationDigest, "sha256:") || read.OperationDigest == mark.OperationDigest || read.InputSchema == nil || read.OutputSchema == nil {
@@ -72,7 +78,7 @@ mutation MarkArticle($id: Int!) { mark(id: $id) { id } }`,
 	if strings.Contains(source, "HiddenOperation") || strings.Contains(source, "Read an article") {
 		t.Errorf("fixed executable contains unrelated content: %s", source)
 	}
-	frozen, err := CompileDocument(artifactSDL, Document{SourceName: "fixed", Source: source, OperationName: "ReadArticle"}, nil)
+	frozen, err := CompileDocument(artifactSDL, Document{Metadata: fixtureToolMetadata("Read article", true), SourceName: "fixed", Source: source, OperationName: "ReadArticle"}, nil)
 	if err != nil {
 		t.Fatalf("revalidate fixed document: %v", err)
 	}
@@ -86,18 +92,18 @@ mutation MarkArticle($id: Int!) { mark(id: $id) { id } }`,
 }
 
 func TestBuildDocumentCatalogDigestSeparatesExecutionFromProse(t *testing.T) {
-	base := Document{SourceName: "tools/article.graphql", OperationName: "Read", Source: `
+	base := Document{Metadata: fixtureToolMetadata("Read article", true), SourceName: "tools/article.graphql", OperationName: "Read", Source: `
 # First description.
 query Read { article(id: 1) { id } }
 query Unused { article(id: 2) { title } }
 `}
-	reformatted := Document{SourceName: "renamed.graphql", OperationName: "Read", Source: `
+	reformatted := Document{Metadata: fixtureToolMetadata("Read article", true), SourceName: "renamed.graphql", OperationName: "Read", Source: `
 query Unused { article(id: 50) { title } }
 
 # Revised description.
 query Read {   article( id: 1 ){ id }   }
 `}
-	changed := Document{SourceName: "renamed.graphql", OperationName: "Read", Source: `
+	changed := Document{Metadata: fixtureToolMetadata("Read article", true), SourceName: "renamed.graphql", OperationName: "Read", Source: `
 # Revised description.
 query Read { article(id: 2) { id } }
 `}
@@ -125,7 +131,7 @@ query Read { article(id: 2) { id } }
 }
 
 func TestBuildDocumentCatalogRequiresDescriptionAndChecksGlobalNames(t *testing.T) {
-	doc := Document{SourceName: "tools/example.graphql", OperationName: "ReadArticle", Source: `query ReadArticle { article(id: 1) { id } alternate: article(id: 2) { title } }`}
+	doc := Document{Metadata: fixtureToolMetadata("Read article", true), SourceName: "tools/example.graphql", OperationName: "ReadArticle", Source: `query ReadArticle { article(id: 1) { id } alternate: article(id: 2) { title } }`}
 	artifact, err := BuildDocumentCatalog(artifactSDL, []Document{doc}, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "requires an authored description") || len(artifact.Published) != 0 || len(artifact.Executables) != 0 {
 		t.Fatalf("undescribed catalog = %+v, %v", artifact, err)
@@ -143,5 +149,29 @@ func TestBuildDocumentCatalogRequiresDescriptionAndChecksGlobalNames(t *testing.
 		if !strings.Contains(err.Error(), source) {
 			t.Errorf("collision is missing source %q: %v", source, err)
 		}
+	}
+}
+
+func TestCatalogRequiresMetadataForReviewedDocuments(t *testing.T) {
+	document := Document{
+		SourceName: "tools/mark.graphql", OperationName: "MarkArticle",
+		Description: "Mark the supplied article.",
+		Source:      `mutation MarkArticle { mark(id: 1) { id } }`,
+	}
+	for _, test := range []struct {
+		name, message string
+		metadata      *ToolMetadata
+	}{
+		{"missing metadata", "nonblank Title", nil},
+		{"missing hints", "requires explicit", &ToolMetadata{Title: "Mark Article"}},
+		{"read-only mutation", "ReadOnlyHint: false", fixtureToolMetadata("Mark Article", true)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			document.Metadata = test.metadata
+			_, err := BuildDocumentCatalog(artifactSDL, []Document{document}, nil, nil)
+			if err == nil || !strings.Contains(err.Error(), test.message) {
+				t.Fatalf("catalog error = %v, want %q", err, test.message)
+			}
+		})
 	}
 }

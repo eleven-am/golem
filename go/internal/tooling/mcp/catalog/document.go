@@ -17,6 +17,7 @@ const maxDocumentBytes = 1 << 20
 // Document is a reviewed GraphQL source file and the named operation to expose.
 // The caller owns registration and loading of the checked-in source.
 type Document struct {
+	Metadata      *ToolMetadata
 	SourceName    string
 	Source        string
 	OperationName string

@@ -15,7 +15,7 @@ import (
 )
 
 // DocumentCatalogFormatVersion is independent of the public GraphQL contract.
-const DocumentCatalogFormatVersion = 1
+const DocumentCatalogFormatVersion = 2
 
 // DocumentCatalog is the publishable catalog view of the registered documents.
 type DocumentCatalog struct {
@@ -24,6 +24,7 @@ type DocumentCatalog struct {
 }
 
 type DocumentCatalogEntry struct {
+	ToolMetadata
 	Name            string        `json:"name"`
 	Description     string        `json:"description"`
 	Operation       ast.Operation `json:"operation"`
@@ -144,6 +145,9 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 	if err != nil {
 		return DocumentCatalogEntry{}, ExecutableDocument{}, err
 	}
+	if err := document.Metadata.Validate(tool.Operation == ast.Mutation); err != nil {
+		return DocumentCatalogEntry{}, ExecutableDocument{}, err
+	}
 	description := tool.Description
 	frozen, err := executableSource(document)
 	if err != nil {
@@ -166,7 +170,7 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 	}
 	digest := sha256.Sum256([]byte(frozen))
 	entry := DocumentCatalogEntry{
-		Name: name, Description: description, Operation: tool.Operation,
+		Name: name, Description: description, Operation: tool.Operation, ToolMetadata: *document.Metadata,
 		OperationDigest: "sha256:" + hex.EncodeToString(digest[:]),
 		InputSchema:     tool.InputSchema, OutputSchema: tool.OutputSchema, WritableFields: writable, Page: source.Page,
 	}

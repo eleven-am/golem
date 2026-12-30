@@ -86,7 +86,7 @@ func Health(context.Context, *Caller[string], NoArgs) (string, error) { return "
 
 func DefineOperations(operations *golem.Operations) {
 	golem.Query(operations, "health", Health, golem.ExposeGraphQL())
-	golem.Mutation(operations, "exportPdf", ExportPDF, golem.MCP())
+	golem.Mutation(operations, "exportPdf", ExportPDF, golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Export PDF", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))
 }
 `
 

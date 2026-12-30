@@ -19,8 +19,42 @@ func TestGeneratedMCPReadUsesPrivateBindingsAndFieldPolicies(t *testing.T) {
 			"func (Vault) DefinePolicy(rules *golem.Rules[Vault], actor Actor) {\n\trules.CanRead(golem.All[Vault]())\n\tif actor.FieldDenied { rules.CannotReadFields(golem.All[Vault](), Vaults.Secret) }\n\tif actor.RowDenied { rules.CannotRead(Vaults.ID.Eq(int64(9))) }", 1)
 		source = strings.Replace(source, "func (Board) DefinePolicy(rules *golem.Rules[Board], _ Actor) {\n\trules.CanRead(golem.All[Board]())",
 			"func (Board) DefinePolicy(rules *golem.Rules[Board], actor Actor) {\n\trules.CanRead(golem.All[Board]())\n\tif actor.RowDenied { rules.CannotRead(Boards.ID.Eq(int64(2))) }", 1)
-		source += "\nfunc (Board) GolemModel() golem.ModelSpec[Board] {\n" +
-			"\treturn golem.DefineModel(golem.Expose[Board](golem.GraphQLOperations(golem.GraphQLFindMany), golem.MCP()))\n}\n"
+		source += `
+type BoardScoresArgs struct {
+	False golem.InputValue[bool]
+	Zero int32
+	Null golem.InputValue[string]
+	Omitted golem.InputValue[string]
+}
+
+// Scores returns flags that let the client verify the fixed argument bindings.
+func (Board) Scores(_ context.Context, _ golem.Row[Board], args BoardScoresArgs) ([][]string, error) {
+	falseValue, falseSet := args.False.Get()
+	if falseSet && !falseValue && args.Zero == 0 && args.Null.IsNull() && !args.Omitted.IsSet() {
+		return [][]string{{"fixed arguments"}}, nil
+	}
+	return [][]string{{"incorrect arguments"}}, nil
+}
+
+func (Board) DefineGraphQL(model *golem.GraphQLModel[Board]) {
+	golem.ComputedField(model, "scores", golem.GraphQLList(golem.GraphQLList(golem.GraphQLString().NonNull(), 3).NonNull(), 5).NonNull(), Board{}.Scores)
+}
+
+func (Board) GolemModel() golem.ModelSpec[Board] {
+	return golem.DefineModel(golem.Expose[Board](
+		golem.GraphQLOperations(golem.GraphQLFindMany),
+		golem.MCP(
+			golem.MCPConfigure(golem.MCPFindMany, golem.MCPMetadata(golem.MCPToolMetadata{
+				Title: "List boards", ReadOnlyHint: true, DestructiveHint: false,
+				IdempotentHint: true, OpenWorldHint: false,
+			})),
+			golem.MCPSelect(Boards.All(), golem.MCPComputedField[Board, BoardScoresArgs]("scores").Select(BoardScoresArgs{
+				False: golem.InputValueOf(false), Zero: 0, Null: golem.NullInputValue[string](),
+			})),
+		),
+	))
+}
+`
 		source = strings.Replace(source, "func InspectVault(context.Context, *Caller[string], NoArgs) (VaultReport, error) {",
 			"func InspectVault(ctx context.Context, _ *Caller[string], _ NoArgs) (VaultReport, error) {\n"+
 				"\tif entered, ok := ctx.Value(EnterResolver{}).(chan struct{}); ok { close(entered); <-ctx.Done(); return VaultReport{}, ctx.Err() }\n"+
@@ -205,7 +239,7 @@ func TestMCPGeneratedPrivateRead(t *testing.T) {
 	}
 
 	type boardPage struct {
-		Rows []struct { ID string }
+		Rows []struct { ID string; Scores [][]string }
 		Next *string
 	}
 	parsePage := func(response gql.Response) boardPage {
@@ -227,7 +261,12 @@ func TestMCPGeneratedPrivateRead(t *testing.T) {
 	requireIDs := func(page boardPage, more bool, want ...string) {
 		t.Helper()
 		var ids []string
-		for _, row := range page.Rows { ids = append(ids, row.ID) }
+		for _, row := range page.Rows {
+			ids = append(ids, row.ID)
+			if !reflect.DeepEqual(row.Scores, [][]string{{"fixed arguments"}}) {
+				t.Fatalf("board %s computed output = %v", row.ID, row.Scores)
+			}
+		}
 		if !reflect.DeepEqual(ids, want) || (page.Next != nil) != more {
 			t.Fatalf("board pagination: ids=%v more=%t, want ids=%v more=%t", ids, page.Next != nil, want, more)
 		}

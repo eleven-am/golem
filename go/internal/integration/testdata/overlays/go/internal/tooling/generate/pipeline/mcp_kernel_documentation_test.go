@@ -28,7 +28,7 @@ func ExportNotes(context.Context, *Caller[Principal], PrivateExportArgs) ([]byte
 }
 
 func DefineOperations(operations *golem.Operations) {
-	golem.Mutation(operations, "exportNotes", ExportNotes, golem.MCP("", "Export notes as a downloadable document."))
+	golem.Mutation(operations, "exportNotes", ExportNotes, golem.MCP("", "Export notes as a downloadable document."), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Export notes", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))
 }
 `
 	fixture := newKernelModeFixture(t)
