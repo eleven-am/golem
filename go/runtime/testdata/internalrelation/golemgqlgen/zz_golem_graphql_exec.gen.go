@@ -36,9 +36,9 @@ type DirectiveRoot struct {
 
 type ComplexityRoot struct {
 	Child struct {
-		GolemRowVersionField func(childComplexity int) int
-		ID                   func(childComplexity int) int
-		ParentID             func(childComplexity int) int
+		ID       func(childComplexity int) int
+		ParentID func(childComplexity int) int
+		Version  func(childComplexity int) int
 	}
 
 	ChildEvent struct {
@@ -95,12 +95,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	_ = ec
 	switch typeName + "." + field {
 
-	case "Child._version":
-		if e.ComplexityRoot.Child.GolemRowVersionField == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Child.GolemRowVersionField(childComplexity), true
 	case "Child.id":
 		if e.ComplexityRoot.Child.ID == nil {
 			break
@@ -113,6 +107,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Child.ParentID(childComplexity), true
+	case "Child._version":
+		if e.ComplexityRoot.Child.Version == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Child.Version(childComplexity), true
 
 	case "ChildEvent.causationID":
 		if e.ComplexityRoot.ChildEvent.CausationID == nil {
@@ -431,7 +431,7 @@ var sources = []*ast.Source{
 "Child belongs to a parent through an inverse relation kept inside the Go runtime." type Child {
   "ID uniquely identifies this child." id: UUID
   "ParentID identifies the associated parent record." parentID: UUID
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
 }
 
 "Restricts records using field predicates and logical combinations." input ChildWhereInput {
@@ -448,7 +448,7 @@ var sources = []*ast.Source{
   "ParentID identifies the associated parent record." parentID: SortOrder
 }
 
-enum ChildScalarField {
+"A model field available for scalar field selection." enum ChildScalarField {
   "ID uniquely identifies this child." id
   "ParentID identifies the associated parent record." parentID
 }
@@ -493,7 +493,7 @@ enum ChildScalarField {
   "Name stores the parent label used to distinguish parent records." name: SortOrder
 }
 
-enum ParentScalarField {
+"A model field available for scalar field selection." enum ParentScalarField {
   "ID identifies the parent referenced by its children." id
   "Name stores the parent label used to distinguish parent records." name
 }

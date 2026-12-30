@@ -1,0 +1,137 @@
+package catalog
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// Filename names the reviewed generated catalog beside the application schema.
+const Filename = "zz_golem_mcp.catalog.json"
+
+// Change reports newly reachable capabilities of one tool.
+type Change struct {
+	Tool             string   `json:"tool"`
+	Added            bool     `json:"added,omitempty"`
+	Removed          bool     `json:"removed,omitempty"`
+	OperationChanged bool     `json:"operationChanged,omitempty"`
+	AddedInputs      []string `json:"addedInputs,omitempty"`
+	AddedOutputs     []string `json:"addedOutputs,omitempty"`
+	AddedWritable    []string `json:"addedWritable,omitempty"`
+}
+
+// RequiresAcceptance identifies new tools, effects, or reachable paths.
+func (change Change) RequiresAcceptance() bool {
+	return change.Added || change.OperationChanged || len(change.AddedInputs)+len(change.AddedOutputs)+len(change.AddedWritable) > 0
+}
+
+// Compare returns a deterministic diff of the reachable catalog paths.
+func Compare(previous, prospective []byte) ([]Change, error) {
+	before, err := catalogTools(previous)
+	if err != nil {
+		return nil, fmt.Errorf("read previous MCP catalog: %w", err)
+	}
+	after, err := catalogTools(prospective)
+	if err != nil {
+		return nil, fmt.Errorf("read prospective MCP catalog: %w", err)
+	}
+	var changes []Change
+	for name, next := range after {
+		old, exists := before[name]
+		change := Change{
+			Tool: name, Added: !exists,
+			OperationChanged: exists && (old.Operation != next.Operation || old.OperationDigest != next.OperationDigest),
+			AddedInputs:      addedPaths(schemaPaths(old.InputSchema), schemaPaths(next.InputSchema)),
+			AddedOutputs:     addedPaths(schemaPaths(old.OutputSchema), schemaPaths(next.OutputSchema)),
+			AddedWritable:    addedPaths(fieldSet(old.WritableFields), fieldSet(next.WritableFields)),
+		}
+		if change.RequiresAcceptance() {
+			changes = append(changes, change)
+		}
+	}
+	for name := range before {
+		if _, ok := after[name]; !ok {
+			changes = append(changes, Change{Tool: name, Removed: true})
+		}
+	}
+	slices.SortFunc(changes, func(a, b Change) int { return strings.Compare(a.Tool, b.Tool) })
+	return changes, nil
+}
+
+func catalogTools(source []byte) (map[string]DocumentCatalogEntry, error) {
+	tools := make(map[string]DocumentCatalogEntry)
+	if source == nil {
+		return tools, nil
+	}
+	var decoded DocumentCatalog
+	if err := json.Unmarshal(source, &decoded); err != nil {
+		return nil, err
+	}
+	if decoded.FormatVersion != DocumentCatalogFormatVersion || decoded.Tools == nil {
+		return nil, fmt.Errorf("invalid or unsupported MCP catalog")
+	}
+	for _, entry := range decoded.Tools {
+		if _, exists := tools[entry.Name]; exists || entry.Name == "" {
+			return nil, fmt.Errorf("duplicate or empty MCP tool name")
+		}
+		tools[entry.Name] = entry
+	}
+	return tools, nil
+}
+
+func schemaPaths(schema JSONSchema) map[string]bool {
+	paths := make(map[string]bool)
+	definitions, _ := schema["$defs"].(map[string]any)
+	collectPaths(schema, "", definitions, paths, make(map[string]bool))
+	return paths
+}
+
+func collectPaths(schema map[string]any, prefix string, definitions map[string]any, paths, visiting map[string]bool) {
+	props, _ := schema["properties"].(map[string]any)
+	for name, member := range props {
+		path := name
+		if prefix != "" {
+			path = prefix + "." + name
+		}
+		paths[path] = true
+		child, _ := member.(map[string]any)
+		collectPaths(child, path, definitions, paths, visiting)
+	}
+	if items, ok := schema["items"].(map[string]any); ok {
+		collectPaths(items, prefix+"[]", definitions, paths, visiting)
+	}
+	for _, kind := range []string{"anyOf", "allOf", "oneOf"} {
+		alternatives, _ := schema[kind].([]any)
+		for _, alternative := range alternatives {
+			child, _ := alternative.(map[string]any)
+			collectPaths(child, prefix, definitions, paths, visiting)
+		}
+	}
+	ref, _ := schema["$ref"].(string)
+	if name, local := strings.CutPrefix(ref, "#/$defs/"); local && !visiting[name] {
+		visiting[name] = true
+		child, _ := definitions[name].(map[string]any)
+		collectPaths(child, prefix, definitions, paths, visiting)
+		delete(visiting, name)
+	}
+}
+
+func fieldSet(fields []string) map[string]bool {
+	paths := make(map[string]bool, len(fields))
+	for _, field := range fields {
+		paths[field] = true
+	}
+	return paths
+}
+
+func addedPaths(previous, prospective map[string]bool) []string {
+	var added []string
+	for path := range prospective {
+		if !previous[path] {
+			added = append(added, path)
+		}
+	}
+	slices.Sort(added)
+	return added
+}

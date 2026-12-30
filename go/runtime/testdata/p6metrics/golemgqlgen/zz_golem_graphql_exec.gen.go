@@ -1370,7 +1370,7 @@ var sources = []*ast.Source{
   "ParentID identifies the enclosing category when present." parentID: SortOrder
 }
 
-enum CategoryScalarField {
+"A model field available for scalar field selection." enum CategoryScalarField {
   "ID identifies the category." id
   "Name is the label displayed for the category." name
   "ParentID identifies the enclosing category when present." parentID
@@ -1468,7 +1468,7 @@ enum CategoryScalarField {
   "CategoryID identifies the filing category when one has been assigned." categoryID: SortOrder
 }
 
-enum MetricScalarField {
+"A model field available for scalar field selection." enum MetricScalarField {
   "ID identifies the measurement record." id
   "Flag records the Boolean classification of the measurement." flag
   "Small is the signed sixteen-bit measurement value." small
@@ -1524,394 +1524,394 @@ enum MetricScalarField {
   "Links existing related records selected by unique key." connect: CategoryWhereUniqueInput
 }
 
-type MetricCountAggregate {
-  amount: BigInt!
-  big: BigInt!
-  categoryID: BigInt!
-  clock: BigInt!
-  day: BigInt!
-  double: BigInt!
-  flag: BigInt!
-  float: BigInt!
-  id: BigInt!
-  integer: BigInt!
-  label: BigInt!
-  occurredAt: BigInt!
-  optionalAmount: BigInt!
-  optionalBig: BigInt!
-  optionalClock: BigInt!
-  optionalDay: BigInt!
-  optionalInstant: BigInt!
-  optionalLabel: BigInt!
-  reference: BigInt!
-  small: BigInt!
-  state: BigInt!
+"Aggregate values calculated separately for each field." type MetricCountAggregate {
+  "The aggregate value calculated for amount." amount: BigInt!
+  "The aggregate value calculated for big." big: BigInt!
+  "The aggregate value calculated for categoryID." categoryID: BigInt!
+  "The aggregate value calculated for clock." clock: BigInt!
+  "The aggregate value calculated for day." day: BigInt!
+  "The aggregate value calculated for double." double: BigInt!
+  "The aggregate value calculated for flag." flag: BigInt!
+  "The aggregate value calculated for float." float: BigInt!
+  "The aggregate value calculated for id." id: BigInt!
+  "The aggregate value calculated for integer." integer: BigInt!
+  "The aggregate value calculated for label." label: BigInt!
+  "The aggregate value calculated for occurredAt." occurredAt: BigInt!
+  "The aggregate value calculated for optionalAmount." optionalAmount: BigInt!
+  "The aggregate value calculated for optionalBig." optionalBig: BigInt!
+  "The aggregate value calculated for optionalClock." optionalClock: BigInt!
+  "The aggregate value calculated for optionalDay." optionalDay: BigInt!
+  "The aggregate value calculated for optionalInstant." optionalInstant: BigInt!
+  "The aggregate value calculated for optionalLabel." optionalLabel: BigInt!
+  "The aggregate value calculated for reference." reference: BigInt!
+  "The aggregate value calculated for small." small: BigInt!
+  "The aggregate value calculated for state." state: BigInt!
 }
 
-input MetricCountAggregateHavingInput {
-  amount: BigIntAnalyticsFilter
-  big: BigIntAnalyticsFilter
-  categoryID: BigIntAnalyticsFilter
-  clock: BigIntAnalyticsFilter
-  day: BigIntAnalyticsFilter
-  double: BigIntAnalyticsFilter
-  flag: BigIntAnalyticsFilter
-  float: BigIntAnalyticsFilter
-  id: BigIntAnalyticsFilter
-  integer: BigIntAnalyticsFilter
-  label: BigIntAnalyticsFilter
-  occurredAt: BigIntAnalyticsFilter
-  optionalAmount: BigIntAnalyticsFilter
-  optionalBig: BigIntAnalyticsFilter
-  optionalClock: BigIntAnalyticsFilter
-  optionalDay: BigIntAnalyticsFilter
-  optionalInstant: BigIntAnalyticsFilter
-  optionalLabel: BigIntAnalyticsFilter
-  reference: BigIntAnalyticsFilter
-  small: BigIntAnalyticsFilter
-  state: BigIntAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input MetricCountAggregateHavingInput {
+  "Filters groups by the value of amount." amount: BigIntAnalyticsFilter
+  "Filters groups by the value of big." big: BigIntAnalyticsFilter
+  "Filters groups by the value of categoryID." categoryID: BigIntAnalyticsFilter
+  "Filters groups by the value of clock." clock: BigIntAnalyticsFilter
+  "Filters groups by the value of day." day: BigIntAnalyticsFilter
+  "Filters groups by the value of double." double: BigIntAnalyticsFilter
+  "Filters groups by the value of flag." flag: BigIntAnalyticsFilter
+  "Filters groups by the value of float." float: BigIntAnalyticsFilter
+  "Filters groups by the value of id." id: BigIntAnalyticsFilter
+  "Filters groups by the value of integer." integer: BigIntAnalyticsFilter
+  "Filters groups by the value of label." label: BigIntAnalyticsFilter
+  "Filters groups by the value of occurredAt." occurredAt: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalAmount." optionalAmount: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalBig." optionalBig: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalClock." optionalClock: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalDay." optionalDay: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalInstant." optionalInstant: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalLabel." optionalLabel: BigIntAnalyticsFilter
+  "Filters groups by the value of reference." reference: BigIntAnalyticsFilter
+  "Filters groups by the value of small." small: BigIntAnalyticsFilter
+  "Filters groups by the value of state." state: BigIntAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input MetricCountAggregateOrderByInput {
-  "Sets the ordering direction for this field." amount: SortOrder
-  "Sets the ordering direction for this field." big: SortOrder
-  "Sets the ordering direction for this field." categoryID: SortOrder
-  "Sets the ordering direction for this field." clock: SortOrder
-  "Sets the ordering direction for this field." day: SortOrder
-  "Sets the ordering direction for this field." double: SortOrder
-  "Sets the ordering direction for this field." flag: SortOrder
-  "Sets the ordering direction for this field." float: SortOrder
-  "Sets the ordering direction for this field." id: SortOrder
-  "Sets the ordering direction for this field." integer: SortOrder
-  "Sets the ordering direction for this field." label: SortOrder
-  "Sets the ordering direction for this field." occurredAt: SortOrder
-  "Sets the ordering direction for this field." optionalAmount: SortOrder
-  "Sets the ordering direction for this field." optionalBig: SortOrder
-  "Sets the ordering direction for this field." optionalClock: SortOrder
-  "Sets the ordering direction for this field." optionalDay: SortOrder
-  "Sets the ordering direction for this field." optionalInstant: SortOrder
-  "Sets the ordering direction for this field." optionalLabel: SortOrder
-  "Sets the ordering direction for this field." reference: SortOrder
-  "Sets the ordering direction for this field." small: SortOrder
-  "Sets the ordering direction for this field." state: SortOrder
+  "Sets the group ordering by amount." amount: SortOrder
+  "Sets the group ordering by big." big: SortOrder
+  "Sets the group ordering by categoryID." categoryID: SortOrder
+  "Sets the group ordering by clock." clock: SortOrder
+  "Sets the group ordering by day." day: SortOrder
+  "Sets the group ordering by double." double: SortOrder
+  "Sets the group ordering by flag." flag: SortOrder
+  "Sets the group ordering by float." float: SortOrder
+  "Sets the group ordering by id." id: SortOrder
+  "Sets the group ordering by integer." integer: SortOrder
+  "Sets the group ordering by label." label: SortOrder
+  "Sets the group ordering by occurredAt." occurredAt: SortOrder
+  "Sets the group ordering by optionalAmount." optionalAmount: SortOrder
+  "Sets the group ordering by optionalBig." optionalBig: SortOrder
+  "Sets the group ordering by optionalClock." optionalClock: SortOrder
+  "Sets the group ordering by optionalDay." optionalDay: SortOrder
+  "Sets the group ordering by optionalInstant." optionalInstant: SortOrder
+  "Sets the group ordering by optionalLabel." optionalLabel: SortOrder
+  "Sets the group ordering by reference." reference: SortOrder
+  "Sets the group ordering by small." small: SortOrder
+  "Sets the group ordering by state." state: SortOrder
 }
 
-type MetricSumAggregate {
-  amount: Decimal
-  big: BigInt
-  double: Float
-  float: Float
-  integer: BigInt
-  optionalAmount: Decimal
-  optionalBig: BigInt
-  small: BigInt
+"Aggregate values calculated separately for each field." type MetricSumAggregate {
+  "The aggregate value calculated for amount." amount: Decimal
+  "The aggregate value calculated for big." big: BigInt
+  "The aggregate value calculated for double." double: Float
+  "The aggregate value calculated for float." float: Float
+  "The aggregate value calculated for integer." integer: BigInt
+  "The aggregate value calculated for optionalAmount." optionalAmount: Decimal
+  "The aggregate value calculated for optionalBig." optionalBig: BigInt
+  "The aggregate value calculated for small." small: BigInt
 }
 
-input MetricSumAggregateHavingInput {
-  amount: DecimalAnalyticsFilter
-  big: BigIntAnalyticsFilter
-  double: FloatAnalyticsFilter
-  float: FloatAnalyticsFilter
-  integer: BigIntAnalyticsFilter
-  optionalAmount: DecimalAnalyticsFilter
-  optionalBig: BigIntAnalyticsFilter
-  small: BigIntAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input MetricSumAggregateHavingInput {
+  "Filters groups by the value of amount." amount: DecimalAnalyticsFilter
+  "Filters groups by the value of big." big: BigIntAnalyticsFilter
+  "Filters groups by the value of double." double: FloatAnalyticsFilter
+  "Filters groups by the value of float." float: FloatAnalyticsFilter
+  "Filters groups by the value of integer." integer: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalAmount." optionalAmount: DecimalAnalyticsFilter
+  "Filters groups by the value of optionalBig." optionalBig: BigIntAnalyticsFilter
+  "Filters groups by the value of small." small: BigIntAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input MetricSumAggregateOrderByInput {
-  "Sets the ordering direction for this field." amount: SortOrder
-  "Sets the ordering direction for this field." big: SortOrder
-  "Sets the ordering direction for this field." double: SortOrder
-  "Sets the ordering direction for this field." float: SortOrder
-  "Sets the ordering direction for this field." integer: SortOrder
-  "Sets the ordering direction for this field." optionalAmount: SortOrder
-  "Sets the ordering direction for this field." optionalBig: SortOrder
-  "Sets the ordering direction for this field." small: SortOrder
+  "Sets the group ordering by amount." amount: SortOrder
+  "Sets the group ordering by big." big: SortOrder
+  "Sets the group ordering by double." double: SortOrder
+  "Sets the group ordering by float." float: SortOrder
+  "Sets the group ordering by integer." integer: SortOrder
+  "Sets the group ordering by optionalAmount." optionalAmount: SortOrder
+  "Sets the group ordering by optionalBig." optionalBig: SortOrder
+  "Sets the group ordering by small." small: SortOrder
 }
 
-type MetricAvgAggregate {
-  amount: Decimal
-  big: Float
-  double: Float
-  float: Float
-  integer: Float
-  optionalAmount: Decimal
-  optionalBig: Float
-  small: Float
+"Aggregate values calculated separately for each field." type MetricAvgAggregate {
+  "The aggregate value calculated for amount." amount: Decimal
+  "The aggregate value calculated for big." big: Float
+  "The aggregate value calculated for double." double: Float
+  "The aggregate value calculated for float." float: Float
+  "The aggregate value calculated for integer." integer: Float
+  "The aggregate value calculated for optionalAmount." optionalAmount: Decimal
+  "The aggregate value calculated for optionalBig." optionalBig: Float
+  "The aggregate value calculated for small." small: Float
 }
 
-input MetricAvgAggregateHavingInput {
-  amount: DecimalAnalyticsFilter
-  big: FloatAnalyticsFilter
-  double: FloatAnalyticsFilter
-  float: FloatAnalyticsFilter
-  integer: FloatAnalyticsFilter
-  optionalAmount: DecimalAnalyticsFilter
-  optionalBig: FloatAnalyticsFilter
-  small: FloatAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input MetricAvgAggregateHavingInput {
+  "Filters groups by the value of amount." amount: DecimalAnalyticsFilter
+  "Filters groups by the value of big." big: FloatAnalyticsFilter
+  "Filters groups by the value of double." double: FloatAnalyticsFilter
+  "Filters groups by the value of float." float: FloatAnalyticsFilter
+  "Filters groups by the value of integer." integer: FloatAnalyticsFilter
+  "Filters groups by the value of optionalAmount." optionalAmount: DecimalAnalyticsFilter
+  "Filters groups by the value of optionalBig." optionalBig: FloatAnalyticsFilter
+  "Filters groups by the value of small." small: FloatAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input MetricAvgAggregateOrderByInput {
-  "Sets the ordering direction for this field." amount: SortOrder
-  "Sets the ordering direction for this field." big: SortOrder
-  "Sets the ordering direction for this field." double: SortOrder
-  "Sets the ordering direction for this field." float: SortOrder
-  "Sets the ordering direction for this field." integer: SortOrder
-  "Sets the ordering direction for this field." optionalAmount: SortOrder
-  "Sets the ordering direction for this field." optionalBig: SortOrder
-  "Sets the ordering direction for this field." small: SortOrder
+  "Sets the group ordering by amount." amount: SortOrder
+  "Sets the group ordering by big." big: SortOrder
+  "Sets the group ordering by double." double: SortOrder
+  "Sets the group ordering by float." float: SortOrder
+  "Sets the group ordering by integer." integer: SortOrder
+  "Sets the group ordering by optionalAmount." optionalAmount: SortOrder
+  "Sets the group ordering by optionalBig." optionalBig: SortOrder
+  "Sets the group ordering by small." small: SortOrder
 }
 
-type MetricMinAggregate {
-  amount: Decimal
-  big: BigInt
-  clock: Time
-  day: Date
-  double: Float
-  float: Float
-  integer: Int
-  label: String
-  occurredAt: DateTime
-  optionalAmount: Decimal
-  optionalBig: BigInt
-  optionalClock: Time
-  optionalDay: Date
-  optionalInstant: DateTime
-  optionalLabel: String
-  small: Int
+"Aggregate values calculated separately for each field." type MetricMinAggregate {
+  "The aggregate value calculated for amount." amount: Decimal
+  "The aggregate value calculated for big." big: BigInt
+  "The aggregate value calculated for clock." clock: Time
+  "The aggregate value calculated for day." day: Date
+  "The aggregate value calculated for double." double: Float
+  "The aggregate value calculated for float." float: Float
+  "The aggregate value calculated for integer." integer: Int
+  "The aggregate value calculated for label." label: String
+  "The aggregate value calculated for occurredAt." occurredAt: DateTime
+  "The aggregate value calculated for optionalAmount." optionalAmount: Decimal
+  "The aggregate value calculated for optionalBig." optionalBig: BigInt
+  "The aggregate value calculated for optionalClock." optionalClock: Time
+  "The aggregate value calculated for optionalDay." optionalDay: Date
+  "The aggregate value calculated for optionalInstant." optionalInstant: DateTime
+  "The aggregate value calculated for optionalLabel." optionalLabel: String
+  "The aggregate value calculated for small." small: Int
 }
 
-input MetricMinAggregateHavingInput {
-  amount: DecimalAnalyticsFilter
-  big: BigIntAnalyticsFilter
-  clock: TimeAnalyticsFilter
-  day: DateAnalyticsFilter
-  double: FloatAnalyticsFilter
-  float: FloatAnalyticsFilter
-  integer: IntAnalyticsFilter
-  label: StringAnalyticsFilter
-  occurredAt: DateTimeAnalyticsFilter
-  optionalAmount: DecimalAnalyticsFilter
-  optionalBig: BigIntAnalyticsFilter
-  optionalClock: TimeAnalyticsFilter
-  optionalDay: DateAnalyticsFilter
-  optionalInstant: DateTimeAnalyticsFilter
-  optionalLabel: StringAnalyticsFilter
-  small: IntAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input MetricMinAggregateHavingInput {
+  "Filters groups by the value of amount." amount: DecimalAnalyticsFilter
+  "Filters groups by the value of big." big: BigIntAnalyticsFilter
+  "Filters groups by the value of clock." clock: TimeAnalyticsFilter
+  "Filters groups by the value of day." day: DateAnalyticsFilter
+  "Filters groups by the value of double." double: FloatAnalyticsFilter
+  "Filters groups by the value of float." float: FloatAnalyticsFilter
+  "Filters groups by the value of integer." integer: IntAnalyticsFilter
+  "Filters groups by the value of label." label: StringAnalyticsFilter
+  "Filters groups by the value of occurredAt." occurredAt: DateTimeAnalyticsFilter
+  "Filters groups by the value of optionalAmount." optionalAmount: DecimalAnalyticsFilter
+  "Filters groups by the value of optionalBig." optionalBig: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalClock." optionalClock: TimeAnalyticsFilter
+  "Filters groups by the value of optionalDay." optionalDay: DateAnalyticsFilter
+  "Filters groups by the value of optionalInstant." optionalInstant: DateTimeAnalyticsFilter
+  "Filters groups by the value of optionalLabel." optionalLabel: StringAnalyticsFilter
+  "Filters groups by the value of small." small: IntAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input MetricMinAggregateOrderByInput {
-  "Sets the ordering direction for this field." amount: SortOrder
-  "Sets the ordering direction for this field." big: SortOrder
-  "Sets the ordering direction for this field." clock: SortOrder
-  "Sets the ordering direction for this field." day: SortOrder
-  "Sets the ordering direction for this field." double: SortOrder
-  "Sets the ordering direction for this field." float: SortOrder
-  "Sets the ordering direction for this field." integer: SortOrder
-  "Sets the ordering direction for this field." label: SortOrder
-  "Sets the ordering direction for this field." occurredAt: SortOrder
-  "Sets the ordering direction for this field." optionalAmount: SortOrder
-  "Sets the ordering direction for this field." optionalBig: SortOrder
-  "Sets the ordering direction for this field." optionalClock: SortOrder
-  "Sets the ordering direction for this field." optionalDay: SortOrder
-  "Sets the ordering direction for this field." optionalInstant: SortOrder
-  "Sets the ordering direction for this field." optionalLabel: SortOrder
-  "Sets the ordering direction for this field." small: SortOrder
+  "Sets the group ordering by amount." amount: SortOrder
+  "Sets the group ordering by big." big: SortOrder
+  "Sets the group ordering by clock." clock: SortOrder
+  "Sets the group ordering by day." day: SortOrder
+  "Sets the group ordering by double." double: SortOrder
+  "Sets the group ordering by float." float: SortOrder
+  "Sets the group ordering by integer." integer: SortOrder
+  "Sets the group ordering by label." label: SortOrder
+  "Sets the group ordering by occurredAt." occurredAt: SortOrder
+  "Sets the group ordering by optionalAmount." optionalAmount: SortOrder
+  "Sets the group ordering by optionalBig." optionalBig: SortOrder
+  "Sets the group ordering by optionalClock." optionalClock: SortOrder
+  "Sets the group ordering by optionalDay." optionalDay: SortOrder
+  "Sets the group ordering by optionalInstant." optionalInstant: SortOrder
+  "Sets the group ordering by optionalLabel." optionalLabel: SortOrder
+  "Sets the group ordering by small." small: SortOrder
 }
 
-type MetricMaxAggregate {
-  amount: Decimal
-  big: BigInt
-  clock: Time
-  day: Date
-  double: Float
-  float: Float
-  integer: Int
-  label: String
-  occurredAt: DateTime
-  optionalAmount: Decimal
-  optionalBig: BigInt
-  optionalClock: Time
-  optionalDay: Date
-  optionalInstant: DateTime
-  optionalLabel: String
-  small: Int
+"Aggregate values calculated separately for each field." type MetricMaxAggregate {
+  "The aggregate value calculated for amount." amount: Decimal
+  "The aggregate value calculated for big." big: BigInt
+  "The aggregate value calculated for clock." clock: Time
+  "The aggregate value calculated for day." day: Date
+  "The aggregate value calculated for double." double: Float
+  "The aggregate value calculated for float." float: Float
+  "The aggregate value calculated for integer." integer: Int
+  "The aggregate value calculated for label." label: String
+  "The aggregate value calculated for occurredAt." occurredAt: DateTime
+  "The aggregate value calculated for optionalAmount." optionalAmount: Decimal
+  "The aggregate value calculated for optionalBig." optionalBig: BigInt
+  "The aggregate value calculated for optionalClock." optionalClock: Time
+  "The aggregate value calculated for optionalDay." optionalDay: Date
+  "The aggregate value calculated for optionalInstant." optionalInstant: DateTime
+  "The aggregate value calculated for optionalLabel." optionalLabel: String
+  "The aggregate value calculated for small." small: Int
 }
 
-input MetricMaxAggregateHavingInput {
-  amount: DecimalAnalyticsFilter
-  big: BigIntAnalyticsFilter
-  clock: TimeAnalyticsFilter
-  day: DateAnalyticsFilter
-  double: FloatAnalyticsFilter
-  float: FloatAnalyticsFilter
-  integer: IntAnalyticsFilter
-  label: StringAnalyticsFilter
-  occurredAt: DateTimeAnalyticsFilter
-  optionalAmount: DecimalAnalyticsFilter
-  optionalBig: BigIntAnalyticsFilter
-  optionalClock: TimeAnalyticsFilter
-  optionalDay: DateAnalyticsFilter
-  optionalInstant: DateTimeAnalyticsFilter
-  optionalLabel: StringAnalyticsFilter
-  small: IntAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input MetricMaxAggregateHavingInput {
+  "Filters groups by the value of amount." amount: DecimalAnalyticsFilter
+  "Filters groups by the value of big." big: BigIntAnalyticsFilter
+  "Filters groups by the value of clock." clock: TimeAnalyticsFilter
+  "Filters groups by the value of day." day: DateAnalyticsFilter
+  "Filters groups by the value of double." double: FloatAnalyticsFilter
+  "Filters groups by the value of float." float: FloatAnalyticsFilter
+  "Filters groups by the value of integer." integer: IntAnalyticsFilter
+  "Filters groups by the value of label." label: StringAnalyticsFilter
+  "Filters groups by the value of occurredAt." occurredAt: DateTimeAnalyticsFilter
+  "Filters groups by the value of optionalAmount." optionalAmount: DecimalAnalyticsFilter
+  "Filters groups by the value of optionalBig." optionalBig: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalClock." optionalClock: TimeAnalyticsFilter
+  "Filters groups by the value of optionalDay." optionalDay: DateAnalyticsFilter
+  "Filters groups by the value of optionalInstant." optionalInstant: DateTimeAnalyticsFilter
+  "Filters groups by the value of optionalLabel." optionalLabel: StringAnalyticsFilter
+  "Filters groups by the value of small." small: IntAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input MetricMaxAggregateOrderByInput {
-  "Sets the ordering direction for this field." amount: SortOrder
-  "Sets the ordering direction for this field." big: SortOrder
-  "Sets the ordering direction for this field." clock: SortOrder
-  "Sets the ordering direction for this field." day: SortOrder
-  "Sets the ordering direction for this field." double: SortOrder
-  "Sets the ordering direction for this field." float: SortOrder
-  "Sets the ordering direction for this field." integer: SortOrder
-  "Sets the ordering direction for this field." label: SortOrder
-  "Sets the ordering direction for this field." occurredAt: SortOrder
-  "Sets the ordering direction for this field." optionalAmount: SortOrder
-  "Sets the ordering direction for this field." optionalBig: SortOrder
-  "Sets the ordering direction for this field." optionalClock: SortOrder
-  "Sets the ordering direction for this field." optionalDay: SortOrder
-  "Sets the ordering direction for this field." optionalInstant: SortOrder
-  "Sets the ordering direction for this field." optionalLabel: SortOrder
-  "Sets the ordering direction for this field." small: SortOrder
+  "Sets the group ordering by amount." amount: SortOrder
+  "Sets the group ordering by big." big: SortOrder
+  "Sets the group ordering by clock." clock: SortOrder
+  "Sets the group ordering by day." day: SortOrder
+  "Sets the group ordering by double." double: SortOrder
+  "Sets the group ordering by float." float: SortOrder
+  "Sets the group ordering by integer." integer: SortOrder
+  "Sets the group ordering by label." label: SortOrder
+  "Sets the group ordering by occurredAt." occurredAt: SortOrder
+  "Sets the group ordering by optionalAmount." optionalAmount: SortOrder
+  "Sets the group ordering by optionalBig." optionalBig: SortOrder
+  "Sets the group ordering by optionalClock." optionalClock: SortOrder
+  "Sets the group ordering by optionalDay." optionalDay: SortOrder
+  "Sets the group ordering by optionalInstant." optionalInstant: SortOrder
+  "Sets the group ordering by optionalLabel." optionalLabel: SortOrder
+  "Sets the group ordering by small." small: SortOrder
 }
 
-type MetricAggregate {
-  count: BigInt!
-  countFields: MetricCountAggregate!
-  sum: MetricSumAggregate!
-  avg: MetricAvgAggregate!
-  min: MetricMinAggregate!
-  max: MetricMaxAggregate!
+"Aggregate values for the matching records." type MetricAggregate {
+  "The number of matching records." count: BigInt!
+  "The countFields aggregate values for matching records." countFields: MetricCountAggregate!
+  "The sum aggregate values for matching records." sum: MetricSumAggregate!
+  "The avg aggregate values for matching records." avg: MetricAvgAggregate!
+  "The min aggregate values for matching records." min: MetricMinAggregate!
+  "The max aggregate values for matching records." max: MetricMaxAggregate!
 }
 
-enum MetricGroupField {
-  amount
-  big
-  categoryID
-  clock
-  day
-  double
-  flag
-  float
-  id
-  integer
-  label
-  occurredAt
-  optionalAmount
-  optionalBig
-  optionalClock
-  optionalDay
-  optionalInstant
-  optionalLabel
-  reference
-  small
-  state
+"A field available for grouping matching records." enum MetricGroupField {
+  "Groups records by amount." amount
+  "Groups records by big." big
+  "Groups records by categoryID." categoryID
+  "Groups records by clock." clock
+  "Groups records by day." day
+  "Groups records by double." double
+  "Groups records by flag." flag
+  "Groups records by float." float
+  "Groups records by id." id
+  "Groups records by integer." integer
+  "Groups records by label." label
+  "Groups records by occurredAt." occurredAt
+  "Groups records by optionalAmount." optionalAmount
+  "Groups records by optionalBig." optionalBig
+  "Groups records by optionalClock." optionalClock
+  "Groups records by optionalDay." optionalDay
+  "Groups records by optionalInstant." optionalInstant
+  "Groups records by optionalLabel." optionalLabel
+  "Groups records by reference." reference
+  "Groups records by small." small
+  "Groups records by state." state
 }
 
-type MetricGroupKey {
-  amount: Decimal!
-  big: BigInt!
-  categoryID: UUID
-  clock: Time!
-  day: Date!
-  double: Float!
-  flag: Boolean!
-  float: Float!
-  id: UUID!
-  integer: Int!
-  label: String!
-  occurredAt: DateTime!
-  optionalAmount: Decimal
-  optionalBig: BigInt
-  optionalClock: Time
-  optionalDay: Date
-  optionalInstant: DateTime
-  optionalLabel: String
-  reference: UUID!
-  small: Int!
-  state: Status!
+"Field values that identify a group of matching records." type MetricGroupKey {
+  "The amount value used to group records." amount: Decimal!
+  "The big value used to group records." big: BigInt!
+  "The categoryID value used to group records." categoryID: UUID
+  "The clock value used to group records." clock: Time!
+  "The day value used to group records." day: Date!
+  "The double value used to group records." double: Float!
+  "The flag value used to group records." flag: Boolean!
+  "The float value used to group records." float: Float!
+  "The id value used to group records." id: UUID!
+  "The integer value used to group records." integer: Int!
+  "The label value used to group records." label: String!
+  "The occurredAt value used to group records." occurredAt: DateTime!
+  "The optionalAmount value used to group records." optionalAmount: Decimal
+  "The optionalBig value used to group records." optionalBig: BigInt
+  "The optionalClock value used to group records." optionalClock: Time
+  "The optionalDay value used to group records." optionalDay: Date
+  "The optionalInstant value used to group records." optionalInstant: DateTime
+  "The optionalLabel value used to group records." optionalLabel: String
+  "The reference value used to group records." reference: UUID!
+  "The small value used to group records." small: Int!
+  "The state value used to group records." state: Status!
 }
 
-input MetricGroupKeyHavingInput {
-  amount: DecimalAnalyticsFilter
-  big: BigIntAnalyticsFilter
-  categoryID: UUIDAnalyticsFilter
-  clock: TimeAnalyticsFilter
-  day: DateAnalyticsFilter
-  double: FloatAnalyticsFilter
-  flag: BooleanAnalyticsFilter
-  float: FloatAnalyticsFilter
-  id: UUIDAnalyticsFilter
-  integer: IntAnalyticsFilter
-  label: StringAnalyticsFilter
-  occurredAt: DateTimeAnalyticsFilter
-  optionalAmount: DecimalAnalyticsFilter
-  optionalBig: BigIntAnalyticsFilter
-  optionalClock: TimeAnalyticsFilter
-  optionalDay: DateAnalyticsFilter
-  optionalInstant: DateTimeAnalyticsFilter
-  optionalLabel: StringAnalyticsFilter
-  reference: UUIDAnalyticsFilter
-  small: IntAnalyticsFilter
-  state: StatusAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input MetricGroupKeyHavingInput {
+  "Filters groups by the value of amount." amount: DecimalAnalyticsFilter
+  "Filters groups by the value of big." big: BigIntAnalyticsFilter
+  "Filters groups by the value of categoryID." categoryID: UUIDAnalyticsFilter
+  "Filters groups by the value of clock." clock: TimeAnalyticsFilter
+  "Filters groups by the value of day." day: DateAnalyticsFilter
+  "Filters groups by the value of double." double: FloatAnalyticsFilter
+  "Filters groups by the value of flag." flag: BooleanAnalyticsFilter
+  "Filters groups by the value of float." float: FloatAnalyticsFilter
+  "Filters groups by the value of id." id: UUIDAnalyticsFilter
+  "Filters groups by the value of integer." integer: IntAnalyticsFilter
+  "Filters groups by the value of label." label: StringAnalyticsFilter
+  "Filters groups by the value of occurredAt." occurredAt: DateTimeAnalyticsFilter
+  "Filters groups by the value of optionalAmount." optionalAmount: DecimalAnalyticsFilter
+  "Filters groups by the value of optionalBig." optionalBig: BigIntAnalyticsFilter
+  "Filters groups by the value of optionalClock." optionalClock: TimeAnalyticsFilter
+  "Filters groups by the value of optionalDay." optionalDay: DateAnalyticsFilter
+  "Filters groups by the value of optionalInstant." optionalInstant: DateTimeAnalyticsFilter
+  "Filters groups by the value of optionalLabel." optionalLabel: StringAnalyticsFilter
+  "Filters groups by the value of reference." reference: UUIDAnalyticsFilter
+  "Filters groups by the value of small." small: IntAnalyticsFilter
+  "Filters groups by the value of state." state: StatusAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input MetricGroupKeyOrderByInput {
-  "Sets the ordering direction for this field." amount: SortOrder
-  "Sets the ordering direction for this field." big: SortOrder
-  "Sets the ordering direction for this field." categoryID: SortOrder
-  "Sets the ordering direction for this field." clock: SortOrder
-  "Sets the ordering direction for this field." day: SortOrder
-  "Sets the ordering direction for this field." double: SortOrder
-  "Sets the ordering direction for this field." flag: SortOrder
-  "Sets the ordering direction for this field." float: SortOrder
-  "Sets the ordering direction for this field." id: SortOrder
-  "Sets the ordering direction for this field." integer: SortOrder
-  "Sets the ordering direction for this field." label: SortOrder
-  "Sets the ordering direction for this field." occurredAt: SortOrder
-  "Sets the ordering direction for this field." optionalAmount: SortOrder
-  "Sets the ordering direction for this field." optionalBig: SortOrder
-  "Sets the ordering direction for this field." optionalClock: SortOrder
-  "Sets the ordering direction for this field." optionalDay: SortOrder
-  "Sets the ordering direction for this field." optionalInstant: SortOrder
-  "Sets the ordering direction for this field." optionalLabel: SortOrder
-  "Sets the ordering direction for this field." reference: SortOrder
-  "Sets the ordering direction for this field." small: SortOrder
-  "Sets the ordering direction for this field." state: SortOrder
+  "Sets the group ordering by amount." amount: SortOrder
+  "Sets the group ordering by big." big: SortOrder
+  "Sets the group ordering by categoryID." categoryID: SortOrder
+  "Sets the group ordering by clock." clock: SortOrder
+  "Sets the group ordering by day." day: SortOrder
+  "Sets the group ordering by double." double: SortOrder
+  "Sets the group ordering by flag." flag: SortOrder
+  "Sets the group ordering by float." float: SortOrder
+  "Sets the group ordering by id." id: SortOrder
+  "Sets the group ordering by integer." integer: SortOrder
+  "Sets the group ordering by label." label: SortOrder
+  "Sets the group ordering by occurredAt." occurredAt: SortOrder
+  "Sets the group ordering by optionalAmount." optionalAmount: SortOrder
+  "Sets the group ordering by optionalBig." optionalBig: SortOrder
+  "Sets the group ordering by optionalClock." optionalClock: SortOrder
+  "Sets the group ordering by optionalDay." optionalDay: SortOrder
+  "Sets the group ordering by optionalInstant." optionalInstant: SortOrder
+  "Sets the group ordering by optionalLabel." optionalLabel: SortOrder
+  "Sets the group ordering by reference." reference: SortOrder
+  "Sets the group ordering by small." small: SortOrder
+  "Sets the group ordering by state." state: SortOrder
 }
 
-type MetricGroup {
-  key: MetricGroupKey!
-  count: BigInt!
-  countFields: MetricCountAggregate!
-  sum: MetricSumAggregate!
-  avg: MetricAvgAggregate!
-  min: MetricMinAggregate!
-  max: MetricMaxAggregate!
+"A group of matching records and its aggregate values." type MetricGroup {
+  "The values shared by the records in this group." key: MetricGroupKey!
+  "The number of matching records." count: BigInt!
+  "The countFields aggregate values for matching records." countFields: MetricCountAggregate!
+  "The sum aggregate values for matching records." sum: MetricSumAggregate!
+  "The avg aggregate values for matching records." avg: MetricAvgAggregate!
+  "The min aggregate values for matching records." min: MetricMinAggregate!
+  "The max aggregate values for matching records." max: MetricMaxAggregate!
 }
 
-input MetricGroupHavingInput {
-  AND: [MetricGroupHavingInput!]
-  OR: [MetricGroupHavingInput!]
-  NOT: MetricGroupHavingInput
-  key: MetricGroupKeyHavingInput
-  count: BigIntAnalyticsFilter
-  countFields: MetricCountAggregateHavingInput
-  sum: MetricSumAggregateHavingInput
-  avg: MetricAvgAggregateHavingInput
-  min: MetricMinAggregateHavingInput
-  max: MetricMaxAggregateHavingInput
+"Filters groups by their grouping keys or aggregate values." input MetricGroupHavingInput {
+  "Matches records that satisfy every listed predicate." AND: [MetricGroupHavingInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [MetricGroupHavingInput!]
+  "Excludes records that satisfy any listed predicate." NOT: MetricGroupHavingInput
+  "Filters groups by the value of key." key: MetricGroupKeyHavingInput
+  "Filters groups by the value of count." count: BigIntAnalyticsFilter
+  "Filters groups by the value of countFields." countFields: MetricCountAggregateHavingInput
+  "Filters groups by the value of sum." sum: MetricSumAggregateHavingInput
+  "Filters groups by the value of avg." avg: MetricAvgAggregateHavingInput
+  "Filters groups by the value of min." min: MetricMinAggregateHavingInput
+  "Filters groups by the value of max." max: MetricMaxAggregateHavingInput
 }
 
 "Specifies fields and directions for ordering results." input MetricGroupOrderByInput {
-  key: MetricGroupKeyOrderByInput
-  "Sets the ordering direction for this field." count: SortOrder
-  countFields: MetricCountAggregateOrderByInput
-  sum: MetricSumAggregateOrderByInput
-  avg: MetricAvgAggregateOrderByInput
-  min: MetricMinAggregateOrderByInput
-  max: MetricMaxAggregateOrderByInput
+  "Sets the group ordering by key." key: MetricGroupKeyOrderByInput
+  "Sets the group ordering by count." count: SortOrder
+  "Sets the group ordering by countFields." countFields: MetricCountAggregateOrderByInput
+  "Sets the group ordering by sum." sum: MetricSumAggregateOrderByInput
+  "Sets the group ordering by avg." avg: MetricAvgAggregateOrderByInput
+  "Sets the group ordering by min." min: MetricMinAggregateOrderByInput
+  "Sets the group ordering by max." max: MetricMaxAggregateOrderByInput
 }
 
 "Restricts records based on which related records match a predicate." input CategoryListRelationFilter {

@@ -21,7 +21,7 @@ type PostTagResolver interface {
 	TagName(ctx context.Context, obj graphql1.PreparedObject) (*string, error)
 	Post(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
 	Tag(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
-	GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error)
+	Version(ctx context.Context, obj graphql1.PreparedObject) (string, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -151,7 +151,7 @@ func (ec *executionContext) _PostTag__version(ctx context.Context, field graphql
 			return ec.fieldContext_PostTag__version(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.PostTag().GolemRowVersionField(ctx, obj)
+			return ec.Resolvers.PostTag().Version(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {

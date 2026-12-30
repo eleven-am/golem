@@ -56,3 +56,82 @@ func (in *interpreter) mcpSelectionModel(call *ast.CallExpr) ir.ModelID {
 	}
 	return ""
 }
+
+// MCPCustomResultField selects a registered Go output field at its result path.
+type MCPCustomResultField struct {
+	Owner  ir.GoNamedTypeIR
+	GoName string
+	Fields []MCPCustomResultField
+	Model  *MCPCustomSelection
+	Span   ir.SourceSpan
+}
+
+func (in *interpreter) evalMCPResultFields(calls []*ast.CallExpr) []MCPCustomResultField {
+	var fields []MCPCustomResultField
+	for _, call := range calls {
+		if len(call.Args) == 0 || call.Ellipsis.IsValid() {
+			in.errorAt("P14_CUSTOM_MCP_SELECT", "MCPResultField requires a direct output field accessor", call)
+			continue
+		}
+		owner, fieldName := in.mcpResultAccessor(call.Args[0])
+		if fieldName == "" {
+			in.errorAt("P14_CUSTOM_MCP_SELECT", "MCPResultField accessor must directly return one field on its output object parameter", call.Args[0])
+			continue
+		}
+		field := MCPCustomResultField{Owner: owner, GoName: fieldName, Span: in.span(call)}
+		var nested, models []*ast.CallExpr
+		for _, expression := range call.Args[1:] {
+			option, ok := unparen(expression).(*ast.CallExpr)
+			if ok {
+				switch in.callOperation(option) {
+				case "MCPResultField":
+					nested = append(nested, option)
+					continue
+				case "MCPSelect":
+					models = append(models, option)
+					continue
+				}
+			}
+			in.errorAt("P14_CUSTOM_MCP_SELECT", "MCPResultField options must be direct MCPResultField or MCPSelect calls", expression)
+		}
+		switch {
+		case len(models) > 1 || len(models) != 0 && len(nested) != 0:
+			in.errorAt("P14_CUSTOM_MCP_SELECT", "MCPResultField accepts a single model selection or nested output fields", call)
+		case len(models) == 1:
+			if selected := in.evalCustomMCPSelections(models); len(selected) != 0 {
+				field.Model = &selected[0]
+			}
+		default:
+			field.Fields = in.evalMCPResultFields(nested)
+		}
+		fields = append(fields, field)
+	}
+	return fields
+}
+
+func (in *interpreter) mcpResultAccessor(expression ast.Expr) (ir.GoNamedTypeIR, string) {
+	literal, ok := unparen(expression).(*ast.FuncLit)
+	if !ok || len(literal.Body.List) != 1 || len(literal.Type.Params.List) != 1 || len(literal.Type.Params.List[0].Names) != 1 {
+		return ir.GoNamedTypeIR{}, ""
+	}
+	statement, ok := literal.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(statement.Results) != 1 {
+		return ir.GoNamedTypeIR{}, ""
+	}
+	selector, ok := unparen(statement.Results[0]).(*ast.SelectorExpr)
+	if !ok {
+		return ir.GoNamedTypeIR{}, ""
+	}
+	parameter := in.pkg.TypesInfo.Defs[literal.Type.Params.List[0].Names[0]]
+	selection := in.pkg.TypesInfo.Selections[selector]
+	receiver, ok := unparen(selector.X).(*ast.Ident)
+	if !ok || in.pkg.TypesInfo.Uses[receiver] != parameter || selection == nil ||
+		selection.Kind() != types.FieldVal || len(selection.Index()) != 1 {
+		return ir.GoNamedTypeIR{}, ""
+	}
+	owner := goNamedType(types.Unalias(parameter.Type()))
+	if owner == (ir.GoNamedTypeIR{}) {
+		return ir.GoNamedTypeIR{}, ""
+	}
+	return owner, selection.Obj().Name()
+}

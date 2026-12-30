@@ -6,7 +6,7 @@ import (
 )
 
 func TestCatalogDocumentRequiresEveryOutputListBound(t *testing.T) {
-	const sdl = `type Query { grid(take: Int): [[String!]!]!, labels: [String!]! }`
+	const sdl = `type Query { "Returns a grid of labels." grid(take: Int): [[String!]!]!, "Returns a list of labels." labels: [String!]! }`
 	grid := Document{OperationName: "Read", Source: "query Read { cells: grid(take: 1) }"}
 	if _, err := CompileDocument(sdl, grid, nil); err != nil {
 		t.Fatalf("standalone shape preview should allow unbounded lists: %v", err)

@@ -22,7 +22,7 @@ func (r *childResolver) ParentID(ctx context.Context, obj graphql1.PreparedObjec
 
 }
 
-func (r *childResolver) GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
+func (r *childResolver) Version(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
 	return graphql1.ResolvePreparedField[string](ctx, obj)
 
 }

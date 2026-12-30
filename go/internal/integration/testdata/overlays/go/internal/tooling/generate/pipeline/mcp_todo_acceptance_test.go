@@ -13,7 +13,11 @@ func TestGeneratedMCPTodoCRUDWithConsentAndFixedProjection(t *testing.T) {
 
 const mcpTodoSchema = `package app
 
-import "github.com/eleven-am/golem/go/golem"
+import (
+	"context"
+
+	"github.com/eleven-am/golem/go/golem"
+)
 
 type Actor struct{ Principal string }
 
@@ -66,13 +70,18 @@ func (Todo) DefinePolicy(rules *golem.Rules[Todo], actor Actor) {
 func (Todo) GolemModel() golem.ModelSpec[Todo] {
 	return golem.DefineModel(golem.Expose[Todo](
 		golem.GraphQLOperations(golem.GraphQLFindMany),
+		golem.GraphQLHookOwned(Todos.Owner),
 		golem.MCP(
-			golem.MCPOperations(golem.MCPFindOne, golem.MCPFindMany, golem.MCPCreate, golem.MCPUpdate, golem.MCPDelete),
+			golem.MCPOperations(golem.MCPFindOne, golem.MCPFindMany, golem.MCPCreate, golem.MCPUpdate),
 			golem.MCPSelect(Todos.ID, Todos.Title),
-			golem.MCPInput(Todos.ID, Todos.Title, Todos.Owner),
+			golem.MCPInput(Todos.ID, Todos.Title),
 			golem.MCPConfigure(golem.MCPUpdate, golem.MCPInput(Todos.Title)),
 		),
 	))
+}
+
+func (Todo) BeforeCreate(ctx context.Context, request *TodoCreateRequest) error {
+	return golem.SetCreate(request, Todos.Owner, golem.ActorFrom[Actor](ctx).Principal)
 }
 
 func (Grant) DefinePolicy(rules *golem.Rules[Grant], _ Actor) {
@@ -92,6 +101,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -198,22 +208,25 @@ func TestTodoCRUD(t *testing.T) {
 			t.Fatalf("public GraphQL exposes %s", private)
 		}
 	}
-	catalog := string(backend.MCPCatalog())
-	for _, tool := range []string{"get_todo", "list_todos", "create_todo", "update_todo", "delete_todo"} {
-		if !strings.Contains(catalog, "\""+tool+"\"") {
-			t.Fatalf("catalog lacks %s", tool)
-		}
+	var catalog struct {
+		Tools []struct{ Name string }
 	}
-	for _, tool := range []string{"upsert_todo", "update_many_todos", "delete_many_todos"} {
-		if strings.Contains(catalog, "\""+tool+"\"") {
-			t.Fatalf("catalog includes unselected %s", tool)
-		}
+	if err := json.Unmarshal(backend.MCPCatalog(), &catalog); err != nil {
+		t.Fatal(err)
+	}
+	toolNames := make([]string, 0, len(catalog.Tools))
+	for _, tool := range catalog.Tools {
+		toolNames = append(toolNames, tool.Name)
+	}
+	sort.Strings(toolNames)
+	wantTools := []string{"create_todo", "get_todo", "list_todos", "update_todo"}
+	if !reflect.DeepEqual(toolNames, wantTools) {
+		t.Fatalf("catalog tool names=%v, want %v", toolNames, wantTools)
 	}
 
 	where := func(id string) map[string]any { return map[string]any{"ID": id} }
-	create := map[string]any{"data": map[string]any{"id": "a", "title": "first", "owner": "alice"}}
+	create := map[string]any{"data": map[string]any{"id": "a", "title": "first"}}
 	update := map[string]any{"where": where("a"), "data": map[string]any{"title": map[string]any{"set": "changed"}}}
-	remove := map[string]any{"where": where("a")}
 	mutation := func(principal, tool, key string, args map[string]any, allowed bool) gql.MCPWriteResult {
 		t.Helper()
 		encoded, err := json.Marshal(args)
@@ -261,12 +274,17 @@ func TestTodoCRUD(t *testing.T) {
 	if result := backend.ExecuteMCPWrite(ctx, "alice", "create_todo", "no-grant", create); result.State != gql.MCPWriteDenied || result.Receipt != "" {
 		t.Fatalf("unapproved create: %+v", result)
 	}
-	mutation("bob", "create_todo", "denied-create", create, false)
+	spoof := map[string]any{"data": map[string]any{"id": "a", "title": "first", "owner": "alice"}}
+	mutation("bob", "create_todo", "spoof-owner", spoof, false)
 	assertHidden(read("alice", "a"))
 	result := mutation("alice", "create_todo", "create", create, true)
 	assertRow(result.Response, "createTodo", "a", "first")
 	assertRow(read("alice", "a"), "todo", "a", "first")
 	assertHidden(read("bob", "a"))
+	var owner string
+	if err := db.UnsafeSQLX().GetContext(ctx, &owner, "SELECT owner FROM todos WHERE id = 'a'"); err != nil || owner != "alice" {
+		t.Fatalf("create did not derive owner from the caller: owner=%q, err=%v", owner, err)
+	}
 
 	type page struct {
 		Rows []map[string]any
@@ -308,9 +326,19 @@ func TestTodoCRUD(t *testing.T) {
 	assertRow(read("alice", "a"), "todo", "a", "first")
 	result = mutation("alice", "update_todo", "update", update, true)
 	assertRow(result.Response, "updateTodo", "a", "changed")
-	mutation("bob", "delete_todo", "denied-delete", remove, false)
+	remove := map[string]any{"where": where("a")}
+	mutation("alice", "delete_todo", "unexposed-delete", remove, false)
+	other, err := application.ForPrincipal(ctx, "bob")
+	if err != nil { t.Fatal(err) }
+	if _, err := other.Todos.Delete(ctx, app.Todos.ByID.Value("a")); err == nil {
+		t.Fatal("scoped caller deleted another owner's Todo")
+	}
 	assertRow(read("alice", "a"), "todo", "a", "changed")
-	mutation("alice", "delete_todo", "delete", remove, true)
+	caller, err := application.ForPrincipal(ctx, "alice")
+	if err != nil { t.Fatal(err) }
+	if _, err := caller.Todos.Delete(ctx, app.Todos.ByID.Value("a")); err != nil {
+		t.Fatalf("delete through the application's caller API: %v", err)
+	}
 	assertHidden(read("alice", "a"))
 	var count int
 	if err := db.UnsafeSQLX().GetContext(ctx, &count, "SELECT count(*) FROM todos WHERE id = 'a'"); err != nil || count != 0 {

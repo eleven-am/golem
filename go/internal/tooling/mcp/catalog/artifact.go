@@ -137,17 +137,14 @@ func buildToolCatalog(sources []ToolSource, reserved []NameCandidate) (DocumentC
 
 func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, ExecutableDocument, error) {
 	document := source.Document
+	if description := strings.TrimSpace(source.Description); description != "" {
+		document.Description = description
+	}
 	tool, err := compileCatalogDocument(source.SDL, document, source.ListBounds, source.ListDimensions)
 	if err != nil {
 		return DocumentCatalogEntry{}, ExecutableDocument{}, err
 	}
-	description := strings.TrimSpace(source.Description)
-	if description == "" {
-		description = tool.Description
-	}
-	if description == "" {
-		return DocumentCatalogEntry{}, ExecutableDocument{}, fmt.Errorf("operation %q requires an authored description", tool.OperationName)
-	}
+	description := tool.Description
 	frozen, err := executableSource(document)
 	if err != nil {
 		return DocumentCatalogEntry{}, ExecutableDocument{}, fmt.Errorf("freeze operation: %w", err)
@@ -201,10 +198,10 @@ func projectPageSchemas(tool DocumentTool, page *Page, bound uint32) error {
 		return fmt.Errorf("generated pagination requires an unconditional list result")
 	}
 	rows["maxItems"] = page.Maximum
-	output[page.Root] = object(map[string]JSONSchema{
-		"rows": rows,
-		"next": nullable(JSONSchema{"type": "string"}, true),
-	}, []string{"rows", "next"})
+	next := nullable(JSONSchema{"type": "string"}, true)
+	describeShape(next, "The cursor for the next page, or null when traversal is complete.")
+	output[page.Root] = object(map[string]JSONSchema{"rows": rows, "next": next}, []string{"rows", "next"})
+	describeShape(output[page.Root], "A page of matching rows and a cursor for continuing the query.")
 	return nil
 }
 

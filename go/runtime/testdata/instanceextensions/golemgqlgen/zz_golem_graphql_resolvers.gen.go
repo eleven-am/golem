@@ -87,7 +87,7 @@ func (r *userResolver) Name(ctx context.Context, obj graphql1.PreparedObject) (*
 
 }
 
-func (r *userResolver) GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
+func (r *userResolver) Version(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
 	return graphql1.ResolvePreparedField[string](ctx, obj)
 
 }

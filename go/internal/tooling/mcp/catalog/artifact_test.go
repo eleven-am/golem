@@ -10,9 +10,10 @@ import (
 )
 
 const artifactSDL = `
-type Query { article(id: Int!): Article }
-type Mutation { mark(id: Int!): Article }
-type Article { id: Int! title: String }
+type Query { "Find an article by its identifier." article("The stable article identifier." id: Int!): Article }
+type Mutation { "Mark the supplied article." mark("The stable article identifier." id: Int!): Article }
+"A stored editorial entry."
+type Article { "The stable article identifier." id: Int! "The displayed headline." title: String }
 `
 
 func TestBuildDocumentCatalogPublishesDeterministicMetadataAndFreezesSelectedWork(t *testing.T) {
@@ -124,7 +125,7 @@ query Read { article(id: 2) { id } }
 }
 
 func TestBuildDocumentCatalogRequiresDescriptionAndChecksGlobalNames(t *testing.T) {
-	doc := Document{SourceName: "tools/example.graphql", OperationName: "ReadArticle", Source: `query ReadArticle { article(id: 1) { id } }`}
+	doc := Document{SourceName: "tools/example.graphql", OperationName: "ReadArticle", Source: `query ReadArticle { article(id: 1) { id } alternate: article(id: 2) { title } }`}
 	artifact, err := BuildDocumentCatalog(artifactSDL, []Document{doc}, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "requires an authored description") || len(artifact.Published) != 0 || len(artifact.Executables) != 0 {
 		t.Fatalf("undescribed catalog = %+v, %v", artifact, err)

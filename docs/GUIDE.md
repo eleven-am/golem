@@ -2031,7 +2031,9 @@ tool intended for callers with less field access.
 
 Generated list tools return `rows` and `next` under the operation's result
 field. Pass a non-null `next` value back as `cursor` with the same filter and
-order. A null value means there is no continuation. A selection must include
+order. A null value means there is no continuation. If another row exists but the
+server cannot encode the cursor, the tool returns an error without page data.
+A selection must include
 all the fields of a non-null unique key. For other shapes, declare a
 `PageQuery` or register a document with its own continuation. Nested lists
 follow their declared limits inside each row.
@@ -6535,8 +6537,11 @@ configuration stay quarantined. Startup does not scan the owner table.
 
 Before applying a same-name semantic index replacement or removal, stop
 writers and semantic workers running versions that predate reviewed generation
-fencing. Those versions can still write to reused physical table names. SQLite
-applications opened with the fence must reopen after any reviewed migration.
+fencing. Those versions can still write to reused physical table names. SQLite and
+PostgreSQL applications opened with the fence must reopen after any reviewed
+migration. PostgreSQL acquires shared writer admission before opening a
+transaction so a waiting writer sees the committed migration generation.
+Admission waits up to five seconds, or until an earlier caller deadline.
 A stale semantic query or mutation mark is refused with
 `P9_SEMANTIC_GENERATION`, and stale background jobs terminate. Startup schedules
 pending records under the new generation. An empty replacement still needs
@@ -8417,9 +8422,30 @@ declarations do not require application comments.
 
 Use one exposure declaration per model. Keep `GraphQL[M]` for existing
 GraphQL-only declarations, or move its operations to `Expose[M]` when you
-enable MCP. Combining both on one model fails generation. Use
+enable MCP. With a nonempty explicit `GraphQLOperations` list, declared
+indexes still expose their search roots unless you use `GraphQLWithoutIndexSearch`.
+An empty list exposes only the model type. Combining both exposure declarations
+on one model fails generation. Use
 `DefineOperations` for custom operations whose transports you declare
 explicitly.
+
+A custom tool returning a dedicated output struct includes its published fields
+by default. Use `MCPResultField` to narrow that output. Nest `MCPSelect` for
+a model row at a particular result field, including when two fields hold the
+same model and need different selections.
+
+```go
+golem.Query(operations, "messageParticipants", MessageParticipants, golem.MCP(),
+    golem.MCPResultField(func(out Participants) golem.Row[Person] { return out.Author },
+        golem.MCPSelect(People.ID, People.Name)),
+    golem.MCPResultField(func(out Participants) golem.Row[Person] { return out.Recipient },
+        golem.MCPSelect(People.ID)),
+)
+```
+
+To select a computed model field, use a registered fixed GraphQL document and
+give the field its declared arguments in that document. `All()` continues to
+select stored scalar and enum fields.
 
 `Query`, `Mutation`, `Input` and `Output` have new generic signatures. Direct
 calls infer the destination type from the declaration block. When a function
@@ -8430,7 +8456,16 @@ Applications that expose tools generate `zz_golem_mcp.catalog.json` beside
 the schema. Commit the catalog with the generated files. Review each new
 tool and writable field as a change to the application's tool contract.
 `golem check` reports a stale catalog. Regenerate it after changes to
-declarations or fixed operation documents.
+declarations or fixed operation documents. When tools or reachable fields are
+added, or a fixed operation changes, check reports the review and acceptance digest.
+Review the changes, then pass that digest to
+`golem generate --accept-mcp-catalog=<digest>` along with your usual arguments.
+This binds acceptance to the current and proposed catalogs. The catalog does
+not grant permissions.
+
+`golem inspect --mcp` explains why each candidate model operation is included
+or omitted. Tool-specific inspection shows the fixed input and output schemas.
+Application eligibility still decides which callers can see a tool.
 
 #### MCP write outcomes
 

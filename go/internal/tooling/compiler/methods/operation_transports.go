@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/tooling/mcp/catalog"
 )
 
@@ -18,6 +19,7 @@ type MCPCustomOperation struct {
 	Description  string
 	Descriptions []ir.Description
 	Selections   []MCPCustomSelection
+	ResultFields []MCPCustomResultField
 	Span         ir.SourceSpan
 }
 
@@ -28,7 +30,7 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 	}
 	options := make([]ast.Expr, 0, len(call.Args)-3)
 	var public, mcp *ast.CallExpr
-	var selections []*ast.CallExpr
+	var selections, resultFields []*ast.CallExpr
 	for _, expression := range call.Args[3:] {
 		option, ok := unparen(expression).(*ast.CallExpr)
 		if !ok {
@@ -44,6 +46,8 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 			public = option
 		case "MCPSelect":
 			selections = append(selections, option)
+		case "MCPResultField":
+			resultFields = append(resultFields, option)
 		case "MCP":
 			if mcp != nil {
 				in.errorAt("P14_CUSTOM_TRANSPORT_DUPLICATE", "custom operation declares MCP more than once", option)
@@ -60,6 +64,10 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 	}
 	if mcp == nil && len(selections) != 0 {
 		in.errorAt("P14_CUSTOM_MCP_SELECT", "custom MCPSelect requires MCP", selections[0])
+		return
+	}
+	if mcp == nil && len(resultFields) != 0 {
+		in.errorAt("P14_CUSTOM_MCP_SELECT", "MCPResultField requires MCP", resultFields[0])
 		return
 	}
 	var name, description string
@@ -100,6 +108,16 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 	}
 	if mcp != nil {
 		descriptions := append([]ir.Description(nil), in.descriptions[descriptionStart:]...)
+		if public == nil && description != "" {
+			for index := range descriptions {
+				doc := &descriptions[index]
+				if doc.Argument == "" && !graphqlschema.MeaningfulDescription(doc.Text, doc.GoName) {
+					doc.Text = description
+					doc.GoName = ""
+					break
+				}
+			}
+		}
 		if description == "" {
 			for _, doc := range descriptions {
 				if doc.Argument == "" {
@@ -110,7 +128,8 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 		}
 		result.mcp = append(result.mcp, MCPCustomOperation{
 			Operation: declaration.Operation, NameOverride: name, Description: description,
-			Descriptions: descriptions, Selections: in.evalCustomMCPSelections(selections), Span: declaration.Span,
+			Descriptions: descriptions, Selections: in.evalCustomMCPSelections(selections),
+			ResultFields: in.evalMCPResultFields(resultFields), Span: declaration.Span,
 		})
 	}
 	if public == nil {
@@ -132,7 +151,12 @@ func (in *interpreter) evalCustomMCP(call *ast.CallExpr) (name, description stri
 		}
 		*values[index] = value
 	}
-	return name, strings.TrimSpace(description), true
+	description = strings.TrimSpace(description)
+	if description != "" && !graphqlschema.MeaningfulDescription(description, name) {
+		in.errorAt("P5_SCHEMA_DESCRIPTION", "custom MCP description must explain what the tool does", call.Args[1])
+		return "", "", false
+	}
+	return name, description, true
 }
 
 func (in *interpreter) validateCustomMCPNames(tools []MCPCustomOperation) {

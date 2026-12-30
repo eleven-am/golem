@@ -52,7 +52,7 @@ func (r *inviteResolver) Team(ctx context.Context, obj graphql1.PreparedObject) 
 
 }
 
-func (r *inviteResolver) GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
+func (r *inviteResolver) Version(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
 	return graphql1.ResolvePreparedField[string](ctx, obj)
 
 }
@@ -297,7 +297,7 @@ func (r *teamResolver) Invites(ctx context.Context, obj graphql1.PreparedObject,
 
 }
 
-func (r *teamResolver) GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
+func (r *teamResolver) Version(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
 	return graphql1.ResolvePreparedField[string](ctx, obj)
 
 }

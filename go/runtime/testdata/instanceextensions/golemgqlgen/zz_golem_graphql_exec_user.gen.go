@@ -20,7 +20,7 @@ type UserResolver interface {
 	ID(ctx context.Context, obj graphql1.PreparedObject) (any, error)
 	Owner(ctx context.Context, obj graphql1.PreparedObject) (*string, error)
 	Name(ctx context.Context, obj graphql1.PreparedObject) (*string, error)
-	GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error)
+	Version(ctx context.Context, obj graphql1.PreparedObject) (string, error)
 	ScopedBatchGreeting(ctx context.Context, obj graphql1.PreparedObject) (string, error)
 	ScopedGreeting(ctx context.Context, obj graphql1.PreparedObject) (string, error)
 }
@@ -111,7 +111,7 @@ func (ec *executionContext) _User__version(ctx context.Context, field graphql.Co
 			return ec.fieldContext_User__version(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.User().GolemRowVersionField(ctx, obj)
+			return ec.Resolvers.User().Version(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {

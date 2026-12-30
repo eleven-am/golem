@@ -84,6 +84,9 @@ func apply(ctx context.Context, request Request) (Result, error) {
 	if len(result.Changed) == 0 && len(result.Stale) == 0 {
 		return result, nil
 	}
+	if err := approveMCPReviews(result.MCPReviews, request.AcceptMCP); err != nil {
+		return result, err
+	}
 	if err := publishPlan(ctx, moduleDir, plan, request); err != nil {
 		return result, err
 	}
@@ -134,6 +137,10 @@ func makePlan(moduleDir, manifestPath string, previous *manifest.Manifest, previ
 			return publicationPlan{}, Result{}, readErr
 		}
 		old, managed := oldEntries[entry.Path]
+		mcpCatalog := isMCPCatalog(entry)
+		if mcpCatalog && managed && (readErr != nil || manifest.ContentHash(current) != old.ContentSHA256) {
+			return publicationPlan{}, Result{}, fmt.Errorf("restore the last generated MCP catalog at %q before reviewing changes", entry.Path)
+		}
 		if readErr == nil {
 			if !managed {
 				return publicationPlan{}, Result{}, fmt.Errorf("refusing to overwrite unmanaged path %q", entry.Path)
@@ -149,6 +156,11 @@ func makePlan(moduleDir, manifestPath string, previous *manifest.Manifest, previ
 			}
 		} else if managed && old.Immutable {
 			return publicationPlan{}, Result{}, fmt.Errorf("immutable generated artifact %q is missing; use the migration-history workflow", entry.Path)
+		}
+		if mcpCatalog {
+			if err := recordMCPReview(&result, entry.Path, current, artifact.Content); err != nil {
+				return publicationPlan{}, Result{}, err
+			}
 		}
 		result.Changed = append(result.Changed, entry.Path)
 		plan.content[entry.Path], plan.modes[entry.Path] = artifact.Content, os.FileMode(request.FileMode)
@@ -171,6 +183,11 @@ func makePlan(moduleDir, manifestPath string, previous *manifest.Manifest, previ
 		if old.GeneratedHeader == "" || !fileHasHeader(content, old.GeneratedHeader) {
 			return publicationPlan{}, Result{}, fmt.Errorf("refusing to remove stale path %q without its exact generated ownership header", path)
 		}
+		if isMCPCatalog(old) {
+			if err := recordMCPReview(&result, path, content, nil); err != nil {
+				return publicationPlan{}, Result{}, err
+			}
+		}
 		result.Stale = append(result.Stale, path)
 	}
 	manifestAbsolute := filepath.Join(moduleDir, filepath.FromSlash(manifestPath))
@@ -178,6 +195,7 @@ func makePlan(moduleDir, manifestPath string, previous *manifest.Manifest, previ
 		result.Changed = append(result.Changed, manifestPath)
 		plan.content[manifestPath], plan.modes[manifestPath] = prospective.Bytes, os.FileMode(request.FileMode)
 	}
+	sort.Slice(result.MCPReviews, func(i, j int) bool { return result.MCPReviews[i].Path < result.MCPReviews[j].Path })
 	sort.Strings(result.Changed)
 	sort.Strings(result.Stale)
 	paths := append([]string(nil), result.Changed...)

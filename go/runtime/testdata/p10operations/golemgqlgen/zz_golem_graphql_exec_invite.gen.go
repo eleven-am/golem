@@ -24,7 +24,7 @@ type InviteResolver interface {
 	Status(ctx context.Context, obj graphql1.PreparedObject) (*string, error)
 	Note(ctx context.Context, obj graphql1.PreparedObject) (*string, error)
 	Team(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
-	GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error)
+	Version(ctx context.Context, obj graphql1.PreparedObject) (string, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -214,7 +214,7 @@ func (ec *executionContext) _Invite__version(ctx context.Context, field graphql.
 			return ec.fieldContext_Invite__version(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Invite().GolemRowVersionField(ctx, obj)
+			return ec.Resolvers.Invite().Version(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {

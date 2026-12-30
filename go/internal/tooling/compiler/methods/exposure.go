@@ -59,7 +59,8 @@ func (in *interpreter) evalExpose(call *ast.CallExpr) {
 		if len(graphQLOptions) != 0 {
 			in.errorAt("P14_EXPOSE_GRAPHQL_REQUIRED", "GraphQL options require ExposeGraphQL or GraphQLOperations inside Expose", graphQLOptions[0])
 		}
-	case patch.Operations != nil:
+	case patch.Operations != nil && len(*patch.Operations) == 0:
+		// An empty list exposes the model type without generated query roots.
 		patch.IndexSearchDisabled = true
 	}
 	in.graphql = patch
@@ -74,6 +75,7 @@ func (in *interpreter) evalExpose(call *ast.CallExpr) {
 		case patch.Operations != nil:
 			operations = append(operations, (*patch.Operations)...)
 		case graphQLDefaults != nil:
+			exposure.InheritedDefaults = true
 			operations = []ir.Operation{ir.OperationFindOne, ir.OperationFindMany, ir.OperationCreate, ir.OperationUpdate}
 		}
 		if len(operations) == 0 {

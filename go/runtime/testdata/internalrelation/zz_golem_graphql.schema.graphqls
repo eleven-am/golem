@@ -18,7 +18,7 @@ directive @oneOf on INPUT_OBJECT
 "Child belongs to a parent through an inverse relation kept inside the Go runtime." type Child {
   "ID uniquely identifies this child." id: UUID
   "ParentID identifies the associated parent record." parentID: UUID
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
 }
 
 "Restricts records using field predicates and logical combinations." input ChildWhereInput {
@@ -35,7 +35,7 @@ directive @oneOf on INPUT_OBJECT
   "ParentID identifies the associated parent record." parentID: SortOrder
 }
 
-enum ChildScalarField {
+"A model field available for scalar field selection." enum ChildScalarField {
   "ID uniquely identifies this child." id
   "ParentID identifies the associated parent record." parentID
 }
@@ -80,7 +80,7 @@ enum ChildScalarField {
   "Name stores the parent label used to distinguish parent records." name: SortOrder
 }
 
-enum ParentScalarField {
+"A model field available for scalar field selection." enum ParentScalarField {
   "ID identifies the parent referenced by its children." id
   "Name stores the parent label used to distinguish parent records." name
 }

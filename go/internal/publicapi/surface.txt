@@ -2754,6 +2754,7 @@ golem.MCPOperation type string
 golem.MCPOperations func(...MCPOperation) MCPOption
 golem.MCPOption type interface {} sealed
 golem.MCPRelationGroupBy const MCPOperation = "relationGroupBy"
+golem.MCPResultField func[R any, F any](func(R) F, ...mcpResultSelection) mcpResultFieldOption
 golem.MCPSelect func[M any](...Selection[M]) mcpSelectionOption
 golem.MCPUpdate const MCPOperation = "update"
 golem.MCPUpdateMany const MCPOperation = "updateMany"
@@ -3587,6 +3588,9 @@ golem.jsonNullSentinel comparable
 golem.jsonNullSentinel type uint8
 golem.mcpExposure comparable
 golem.mcpExposure type struct
+golem.mcpResultFieldOption comparable
+golem.mcpResultFieldOption type struct
+golem.mcpResultSelection type interface {} sealed
 golem.mcpSelectionOption comparable
 golem.mcpSelectionOption type struct
 golem.selectorComponent type struct

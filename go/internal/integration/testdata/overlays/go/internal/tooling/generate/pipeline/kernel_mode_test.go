@@ -30,10 +30,14 @@ import (
 
 type Principal struct{ ID string }
 
+// Note stores content authored by an application user.
 type Note struct {
 	_      struct{} ` + "`golem:\"model;id=kernelmode.Note;table=notes\"`" + `
+	// ID is the stable note identifier.
 	ID     int64    ` + "`db:\"id\" golem:\"id=kernelmode.Note.ID;pk\"`" + `
+	// Owner identifies the user who created the note.
 	Owner  string   ` + "`db:\"owner\"`" + `
+	// Body contains the note text.
 	Body   string   ` + "`db:\"body\"`" + `
 }
 

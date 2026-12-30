@@ -152,6 +152,7 @@ type UUIDUpdateOperationsInput struct {
 	Set any `json:"set,omitempty"`
 }
 
+// A model field available for scalar field selection.
 type ChildScalarField string
 
 const (
@@ -268,6 +269,7 @@ func (e GolemEventType) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type ParentScalarField string
 
 const (

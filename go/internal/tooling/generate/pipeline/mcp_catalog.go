@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -8,16 +9,38 @@ import (
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/graphql/operation"
 	"github.com/eleven-am/golem/go/internal/tooling/codegen/manifest"
+	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 	"github.com/eleven-am/golem/go/internal/tooling/mcp/catalog"
 )
 
-const mcpCatalogFilename = "zz_golem_mcp.catalog.json"
+const mcpCatalogFilename = catalog.Filename
 
 // MCPCatalog returns the current catalog for inspection, including an empty
 // tool list for applications that do not expose tools.
 func (analysis *Analysis) MCPCatalog() ([]byte, error) {
 	built, err := analysis.compileToolCatalog()
 	return built.Published, err
+}
+
+// MCPInspection adds model exposure explanations to the published catalog view.
+func (analysis *Analysis) MCPInspection() ([]byte, error) {
+	published, err := analysis.MCPCatalog()
+	if err != nil || len(analysis.compiled.MCPModels) == 0 {
+		return published, err
+	}
+	var report struct {
+		FormatVersion   int                                            `json:"formatVersion"`
+		Tools           []json.RawMessage                              `json:"tools"`
+		ModelOperations map[ir.ModelID][]compile.MCPModelOperationNote `json:"modelOperations"`
+	}
+	if err := json.Unmarshal(published, &report); err != nil {
+		return nil, err
+	}
+	report.ModelOperations = make(map[ir.ModelID][]compile.MCPModelOperationNote, len(analysis.compiled.MCPModels))
+	for _, model := range analysis.compiled.MCPModels {
+		report.ModelOperations[model.ModelID] = model.OperationNotes
+	}
+	return json.MarshalIndent(report, "", "  ")
 }
 
 func (analysis *Analysis) compileToolCatalog() (catalog.DocumentCatalogArtifact, error) {

@@ -57,14 +57,15 @@ type RelationOptionDeclaration struct {
 // ModelMCPExposure records an MCP selection before model and GraphQL input
 // capabilities have been resolved.
 type ModelMCPExposure struct {
-	ModelID          ir.ModelID
-	Operations       []ir.Operation
-	Explicit         bool
-	DefaultSelection []projection.ModelSelection
-	Input            *MCPInputSelection
-	SelectionSpan    ir.SourceSpan
-	Configurations   []MCPOperationConfiguration
-	Span             ir.SourceSpan
+	ModelID           ir.ModelID
+	Operations        []ir.Operation
+	Explicit          bool
+	InheritedDefaults bool
+	DefaultSelection  []projection.ModelSelection
+	Input             *MCPInputSelection
+	SelectionSpan     ir.SourceSpan
+	Configurations    []MCPOperationConfiguration
+	Span              ir.SourceSpan
 }
 
 // MCPInputSelection is an authored allowlist and its declaration location.

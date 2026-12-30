@@ -29,7 +29,7 @@ directive @oneOf on INPUT_OBJECT
   "Status records the invitation’s current processing state, such as pending or accepted." status: String
   "Note is optional text stored with the invitation." note: String
   "Team is the group that the invitation is for." team: Team
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
 }
 
 "Restricts records using field predicates and logical combinations." input InviteWhereInput {
@@ -55,7 +55,7 @@ directive @oneOf on INPUT_OBJECT
   "Note is optional text stored with the invitation." note: SortOrder
 }
 
-enum InviteScalarField {
+"A model field available for scalar field selection." enum InviteScalarField {
   "ID identifies the membership invitation." id
   "TeamID identifies the team the recipient is invited to join." teamID
   "Owner identifies the account that owns the invitation record." owner
@@ -107,7 +107,7 @@ enum InviteScalarField {
   "ID identifies the team that invitations belong to." id: UUID
   "Owner identifies the account that owns and manages the team." owner: String
   "Invites lists the membership invitations attached to the team." invites("Restricts the records considered by the operation." where: InviteWhereInput, "Specifies the ordering of matching records." orderBy: [InviteOrderByInput!], "Starts from the supplied unique record selector." cursor: InviteWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [InviteScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Invite!]
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
   "NewestInvite returns the first invitation supplied by the team’s invite source and fails when none is available." newestInvite: Invite
   "OpenInvites returns the invitations supplied by the configured source for the team’s owner." openInvites: [Invite!]!
   "PinnedInvite presents the same first invitation as NewestInvite through a required result field." pinnedInvite: Invite!
@@ -135,7 +135,7 @@ enum InviteScalarField {
   "Owner identifies the account that owns and manages the team." owner: SortOrder
 }
 
-enum TeamScalarField {
+"A model field available for scalar field selection." enum TeamScalarField {
   "ID identifies the team that invitations belong to." id
   "Owner identifies the account that owns and manages the team." owner
 }

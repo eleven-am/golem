@@ -98,8 +98,11 @@ type CommentAuthorUpdateRelationInput struct {
 	Connect *UserWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Identifies a related record to link and supplies values to create it if absent.
 type CommentConnectOrCreateWithoutPostInput struct {
-	Where  *CommentWhereUniqueInput       `json:"where"`
+	// Restricts the records considered by the operation.
+	Where *CommentWhereUniqueInput `json:"where"`
+	// Supplies values for a new record when no matching record exists.
 	Create *CommentCreateWithoutPostInput `json:"create"`
 }
 
@@ -117,10 +120,15 @@ type CommentCreateInput struct {
 	Parent *CommentParentCreateRelationInput `json:"parent,omitempty"`
 }
 
+// Supplies values to create a related record.
 type CommentCreateWithoutPostInput struct {
-	ID     any                               `json:"id,omitempty"`
-	Body   string                            `json:"body"`
+	// ID identifies the comment.
+	ID any `json:"id,omitempty"`
+	// Body contains the text of the comment.
+	Body string `json:"body"`
+	// Author is the user who wrote the comment.
 	Author *CommentAuthorCreateRelationInput `json:"author"`
+	// Parent is the comment this reply addresses.
 	Parent *CommentParentCreateRelationInput `json:"parent,omitempty"`
 }
 
@@ -212,26 +220,41 @@ type CommentUpdateManyInput struct {
 	Body *StringUpdateOperationsInput `json:"body,omitempty"`
 }
 
+// Updates related records that match the supplied filter.
 type CommentUpdateManyWithWhereWithoutPostInput struct {
-	Where *CommentWhereInput      `json:"where"`
-	Data  *CommentUpdateManyInput `json:"data"`
+	// Restricts the records considered by the operation.
+	Where *CommentWhereInput `json:"where"`
+	// Supplies the values to write.
+	Data *CommentUpdateManyInput `json:"data"`
 }
 
+// Updates a related record selected by its unique key.
 type CommentUpdateWithWhereWithoutPostInput struct {
-	Where *CommentWhereUniqueInput       `json:"where"`
-	Data  *CommentUpdateWithoutPostInput `json:"data"`
+	// Restricts the records considered by the operation.
+	Where *CommentWhereUniqueInput `json:"where"`
+	// Supplies the values to write.
+	Data *CommentUpdateWithoutPostInput `json:"data"`
 }
 
+// Supplies changes to an existing related record.
 type CommentUpdateWithoutPostInput struct {
-	ID     *UUIDUpdateOperationsInput        `json:"id,omitempty"`
-	Body   *StringUpdateOperationsInput      `json:"body,omitempty"`
+	// ID identifies the comment.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Body contains the text of the comment.
+	Body *StringUpdateOperationsInput `json:"body,omitempty"`
+	// Author is the user who wrote the comment.
 	Author *CommentAuthorUpdateRelationInput `json:"author,omitempty"`
+	// Parent is the comment this reply addresses.
 	Parent *CommentParentUpdateRelationInput `json:"parent,omitempty"`
 }
 
+// Updates a related record or creates it if absent.
 type CommentUpsertWithWhereWithoutPostInput struct {
-	Where  *CommentWhereUniqueInput       `json:"where"`
+	// Restricts the records considered by the operation.
+	Where *CommentWhereUniqueInput `json:"where"`
+	// Supplies values for a new record when no matching record exists.
 	Create *CommentCreateWithoutPostInput `json:"create"`
+	// Supplies changes when a matching record exists.
 	Update *CommentUpdateWithoutPostInput `json:"update"`
 }
 
@@ -505,19 +528,23 @@ type NullableUUIDUpdateOperationsInput struct {
 	SetNull *bool `json:"setNull,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type PostAvgAggregateHavingInput struct {
+	// Filters groups by the value of budget.
 	Budget *DecimalAnalyticsFilter `json:"budget,omitempty"`
-	Rating *FloatAnalyticsFilter   `json:"rating,omitempty"`
-	Views  *FloatAnalyticsFilter   `json:"views,omitempty"`
+	// Filters groups by the value of rating.
+	Rating *FloatAnalyticsFilter `json:"rating,omitempty"`
+	// Filters groups by the value of views.
+	Views *FloatAnalyticsFilter `json:"views,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type PostAvgAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by budget.
 	Budget *SortOrder `json:"budget,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by rating.
 	Rating *SortOrder `json:"rating,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by views.
 	Views *SortOrder `json:"views,omitempty"`
 }
 
@@ -559,22 +586,27 @@ type PostCommentsUpdateRelationInput struct {
 	Upsert []*CommentUpsertWithWhereWithoutPostInput `json:"upsert,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type PostCountAggregateHavingInput struct {
+	// Filters groups by the value of budget.
 	Budget *BigIntAnalyticsFilter `json:"budget,omitempty"`
-	ID     *BigIntAnalyticsFilter `json:"id,omitempty"`
+	// Filters groups by the value of id.
+	ID *BigIntAnalyticsFilter `json:"id,omitempty"`
+	// Filters groups by the value of rating.
 	Rating *BigIntAnalyticsFilter `json:"rating,omitempty"`
-	Views  *BigIntAnalyticsFilter `json:"views,omitempty"`
+	// Filters groups by the value of views.
+	Views *BigIntAnalyticsFilter `json:"views,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type PostCountAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by budget.
 	Budget *SortOrder `json:"budget,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by id.
 	ID *SortOrder `json:"id,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by rating.
 	Rating *SortOrder `json:"rating,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by views.
 	Views *SortOrder `json:"views,omitempty"`
 }
 
@@ -614,45 +646,66 @@ type PostCreateInput struct {
 	Comments *PostCommentsCreateRelationInput `json:"comments,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type PostGroupHavingInput struct {
-	And         []*PostGroupHavingInput        `json:"AND,omitempty"`
-	Or          []*PostGroupHavingInput        `json:"OR,omitempty"`
-	Not         *PostGroupHavingInput          `json:"NOT,omitempty"`
-	Key         *PostGroupKeyHavingInput       `json:"key,omitempty"`
-	Count       *BigIntAnalyticsFilter         `json:"count,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*PostGroupHavingInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*PostGroupHavingInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not *PostGroupHavingInput `json:"NOT,omitempty"`
+	// Filters groups by the value of key.
+	Key *PostGroupKeyHavingInput `json:"key,omitempty"`
+	// Filters groups by the value of count.
+	Count *BigIntAnalyticsFilter `json:"count,omitempty"`
+	// Filters groups by the value of countFields.
 	CountFields *PostCountAggregateHavingInput `json:"countFields,omitempty"`
-	Sum         *PostSumAggregateHavingInput   `json:"sum,omitempty"`
-	Avg         *PostAvgAggregateHavingInput   `json:"avg,omitempty"`
-	Min         *PostMinAggregateHavingInput   `json:"min,omitempty"`
-	Max         *PostMaxAggregateHavingInput   `json:"max,omitempty"`
+	// Filters groups by the value of sum.
+	Sum *PostSumAggregateHavingInput `json:"sum,omitempty"`
+	// Filters groups by the value of avg.
+	Avg *PostAvgAggregateHavingInput `json:"avg,omitempty"`
+	// Filters groups by the value of min.
+	Min *PostMinAggregateHavingInput `json:"min,omitempty"`
+	// Filters groups by the value of max.
+	Max *PostMaxAggregateHavingInput `json:"max,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type PostGroupKeyHavingInput struct {
-	AuthorID   *UUIDAnalyticsFilter       `json:"authorID,omitempty"`
-	Published  *BooleanAnalyticsFilter    `json:"published,omitempty"`
+	// Filters groups by the value of authorID.
+	AuthorID *UUIDAnalyticsFilter `json:"authorID,omitempty"`
+	// Filters groups by the value of published.
+	Published *BooleanAnalyticsFilter `json:"published,omitempty"`
+	// Filters groups by the value of visibility.
 	Visibility *VisibilityAnalyticsFilter `json:"visibility,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type PostGroupKeyOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by authorID.
 	AuthorID *SortOrder `json:"authorID,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by published.
 	Published *SortOrder `json:"published,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by visibility.
 	Visibility *SortOrder `json:"visibility,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type PostGroupOrderByInput struct {
+	// Sets the group ordering by key.
 	Key *PostGroupKeyOrderByInput `json:"key,omitempty"`
-	// Sets the ordering direction for this field.
-	Count       *SortOrder                      `json:"count,omitempty"`
+	// Sets the group ordering by count.
+	Count *SortOrder `json:"count,omitempty"`
+	// Sets the group ordering by countFields.
 	CountFields *PostCountAggregateOrderByInput `json:"countFields,omitempty"`
-	Sum         *PostSumAggregateOrderByInput   `json:"sum,omitempty"`
-	Avg         *PostAvgAggregateOrderByInput   `json:"avg,omitempty"`
-	Min         *PostMinAggregateOrderByInput   `json:"min,omitempty"`
-	Max         *PostMaxAggregateOrderByInput   `json:"max,omitempty"`
+	// Sets the group ordering by sum.
+	Sum *PostSumAggregateOrderByInput `json:"sum,omitempty"`
+	// Sets the group ordering by avg.
+	Avg *PostAvgAggregateOrderByInput `json:"avg,omitempty"`
+	// Sets the group ordering by min.
+	Min *PostMinAggregateOrderByInput `json:"min,omitempty"`
+	// Sets the group ordering by max.
+	Max *PostMaxAggregateOrderByInput `json:"max,omitempty"`
 }
 
 // Restricts records based on which related records match a predicate.
@@ -665,35 +718,43 @@ type PostListRelationFilter struct {
 	None *PostWhereInput `json:"none,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type PostMaxAggregateHavingInput struct {
+	// Filters groups by the value of budget.
 	Budget *DecimalAnalyticsFilter `json:"budget,omitempty"`
-	Rating *FloatAnalyticsFilter   `json:"rating,omitempty"`
-	Views  *BigIntAnalyticsFilter  `json:"views,omitempty"`
+	// Filters groups by the value of rating.
+	Rating *FloatAnalyticsFilter `json:"rating,omitempty"`
+	// Filters groups by the value of views.
+	Views *BigIntAnalyticsFilter `json:"views,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type PostMaxAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by budget.
 	Budget *SortOrder `json:"budget,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by rating.
 	Rating *SortOrder `json:"rating,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by views.
 	Views *SortOrder `json:"views,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type PostMinAggregateHavingInput struct {
+	// Filters groups by the value of budget.
 	Budget *DecimalAnalyticsFilter `json:"budget,omitempty"`
-	Rating *FloatAnalyticsFilter   `json:"rating,omitempty"`
-	Views  *BigIntAnalyticsFilter  `json:"views,omitempty"`
+	// Filters groups by the value of rating.
+	Rating *FloatAnalyticsFilter `json:"rating,omitempty"`
+	// Filters groups by the value of views.
+	Views *BigIntAnalyticsFilter `json:"views,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type PostMinAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by budget.
 	Budget *SortOrder `json:"budget,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by rating.
 	Rating *SortOrder `json:"rating,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by views.
 	Views *SortOrder `json:"views,omitempty"`
 }
 
@@ -745,63 +806,89 @@ type PostRelationFilter struct {
 	IsNot *PostWhereInput `json:"isNot,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type PostRelationGroupHavingInput struct {
-	And         []*PostRelationGroupHavingInput  `json:"AND,omitempty"`
-	Or          []*PostRelationGroupHavingInput  `json:"OR,omitempty"`
-	Not         *PostRelationGroupHavingInput    `json:"NOT,omitempty"`
-	Key         *PostRelationGroupKeyHavingInput `json:"key,omitempty"`
-	Count       *BigIntAnalyticsFilter           `json:"count,omitempty"`
-	CountFields *PostCountAggregateHavingInput   `json:"countFields,omitempty"`
-	Sum         *PostSumAggregateHavingInput     `json:"sum,omitempty"`
-	Avg         *PostAvgAggregateHavingInput     `json:"avg,omitempty"`
-	Min         *PostMinAggregateHavingInput     `json:"min,omitempty"`
-	Max         *PostMaxAggregateHavingInput     `json:"max,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*PostRelationGroupHavingInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*PostRelationGroupHavingInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not *PostRelationGroupHavingInput `json:"NOT,omitempty"`
+	// Filters groups by the value of key.
+	Key *PostRelationGroupKeyHavingInput `json:"key,omitempty"`
+	// Filters groups by the value of count.
+	Count *BigIntAnalyticsFilter `json:"count,omitempty"`
+	// Filters groups by the value of countFields.
+	CountFields *PostCountAggregateHavingInput `json:"countFields,omitempty"`
+	// Filters groups by the value of sum.
+	Sum *PostSumAggregateHavingInput `json:"sum,omitempty"`
+	// Filters groups by the value of avg.
+	Avg *PostAvgAggregateHavingInput `json:"avg,omitempty"`
+	// Filters groups by the value of min.
+	Min *PostMinAggregateHavingInput `json:"min,omitempty"`
+	// Filters groups by the value of max.
+	Max *PostMaxAggregateHavingInput `json:"max,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type PostRelationGroupKeyHavingInput struct {
-	AuthorHandle *StringAnalyticsFilter     `json:"authorHandle,omitempty"`
-	AuthorID     *UUIDAnalyticsFilter       `json:"authorID,omitempty"`
-	Published    *BooleanAnalyticsFilter    `json:"published,omitempty"`
-	Visibility   *VisibilityAnalyticsFilter `json:"visibility,omitempty"`
+	// Filters groups by the value of authorHandle.
+	AuthorHandle *StringAnalyticsFilter `json:"authorHandle,omitempty"`
+	// Filters groups by the value of authorID.
+	AuthorID *UUIDAnalyticsFilter `json:"authorID,omitempty"`
+	// Filters groups by the value of published.
+	Published *BooleanAnalyticsFilter `json:"published,omitempty"`
+	// Filters groups by the value of visibility.
+	Visibility *VisibilityAnalyticsFilter `json:"visibility,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type PostRelationGroupKeyOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by authorHandle.
 	AuthorHandle *SortOrder `json:"authorHandle,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by authorID.
 	AuthorID *SortOrder `json:"authorID,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by published.
 	Published *SortOrder `json:"published,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by visibility.
 	Visibility *SortOrder `json:"visibility,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type PostRelationGroupOrderByInput struct {
+	// Sets the group ordering by key.
 	Key *PostRelationGroupKeyOrderByInput `json:"key,omitempty"`
-	// Sets the ordering direction for this field.
-	Count       *SortOrder                      `json:"count,omitempty"`
+	// Sets the group ordering by count.
+	Count *SortOrder `json:"count,omitempty"`
+	// Sets the group ordering by countFields.
 	CountFields *PostCountAggregateOrderByInput `json:"countFields,omitempty"`
-	Sum         *PostSumAggregateOrderByInput   `json:"sum,omitempty"`
-	Avg         *PostAvgAggregateOrderByInput   `json:"avg,omitempty"`
-	Min         *PostMinAggregateOrderByInput   `json:"min,omitempty"`
-	Max         *PostMaxAggregateOrderByInput   `json:"max,omitempty"`
+	// Sets the group ordering by sum.
+	Sum *PostSumAggregateOrderByInput `json:"sum,omitempty"`
+	// Sets the group ordering by avg.
+	Avg *PostAvgAggregateOrderByInput `json:"avg,omitempty"`
+	// Sets the group ordering by min.
+	Min *PostMinAggregateOrderByInput `json:"min,omitempty"`
+	// Sets the group ordering by max.
+	Max *PostMaxAggregateOrderByInput `json:"max,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type PostSumAggregateHavingInput struct {
+	// Filters groups by the value of budget.
 	Budget *DecimalAnalyticsFilter `json:"budget,omitempty"`
-	Rating *FloatAnalyticsFilter   `json:"rating,omitempty"`
-	Views  *BigIntAnalyticsFilter  `json:"views,omitempty"`
+	// Filters groups by the value of rating.
+	Rating *FloatAnalyticsFilter `json:"rating,omitempty"`
+	// Filters groups by the value of views.
+	Views *BigIntAnalyticsFilter `json:"views,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type PostSumAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by budget.
 	Budget *SortOrder `json:"budget,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by rating.
 	Rating *SortOrder `json:"rating,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by views.
 	Views *SortOrder `json:"views,omitempty"`
 }
 
@@ -1319,8 +1406,10 @@ type UserWhereUniqueInput struct {
 
 // Requires a known record version or an absent record before the write.
 type VersionedNoteConcurrencyExpectationInput struct {
-	Version any   `json:"version,omitempty"`
-	Absent  *bool `json:"absent,omitempty"`
+	// Requires a record with this version before the write.
+	Version any `json:"version,omitempty"`
+	// Requires the record to be absent before the write.
+	Absent *bool `json:"absent,omitempty"`
 }
 
 // Supplies client-owned values for a new record.
@@ -1401,6 +1490,7 @@ type VisibilityUpdateOperationsInput struct {
 	Set *Visibility `json:"set,omitempty"`
 }
 
+// A model field available for scalar field selection.
 type CommentScalarField string
 
 const (
@@ -1529,11 +1619,15 @@ func (e GolemEventType) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A field available for grouping matching records.
 type PostGroupField string
 
 const (
-	PostGroupFieldAuthorID   PostGroupField = "authorID"
-	PostGroupFieldPublished  PostGroupField = "published"
+	// Groups records by authorID.
+	PostGroupFieldAuthorID PostGroupField = "authorID"
+	// Groups records by published.
+	PostGroupFieldPublished PostGroupField = "published"
+	// Groups records by visibility.
 	PostGroupFieldVisibility PostGroupField = "visibility"
 )
 
@@ -1586,13 +1680,18 @@ func (e PostGroupField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A field available for grouping matching records.
 type PostRelationGroupField string
 
 const (
+	// Groups records by authorHandle.
 	PostRelationGroupFieldAuthorHandle PostRelationGroupField = "authorHandle"
-	PostRelationGroupFieldAuthorID     PostRelationGroupField = "authorID"
-	PostRelationGroupFieldPublished    PostRelationGroupField = "published"
-	PostRelationGroupFieldVisibility   PostRelationGroupField = "visibility"
+	// Groups records by authorID.
+	PostRelationGroupFieldAuthorID PostRelationGroupField = "authorID"
+	// Groups records by published.
+	PostRelationGroupFieldPublished PostRelationGroupField = "published"
+	// Groups records by visibility.
+	PostRelationGroupFieldVisibility PostRelationGroupField = "visibility"
 )
 
 var AllPostRelationGroupField = []PostRelationGroupField{
@@ -1645,6 +1744,7 @@ func (e PostRelationGroupField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type PostScalarField string
 
 const (
@@ -1750,6 +1850,7 @@ func (e PostScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type PostTagScalarField string
 
 const (
@@ -1923,6 +2024,7 @@ func (e SortOrder) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type TagScalarField string
 
 const (
@@ -1980,6 +2082,7 @@ func (e TagScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type UserScalarField string
 
 const (
@@ -2043,6 +2146,7 @@ func (e UserScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type VersionedNoteScalarField string
 
 const (

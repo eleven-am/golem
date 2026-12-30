@@ -394,7 +394,7 @@ var sources = []*ast.Source{
   "Counter records the current count used to produce the profile’s counter steps." counter: SortOrder
 }
 
-enum UserScalarField {
+"A model field available for scalar field selection." enum UserScalarField {
   "ID identifies the profile and keys batched greetings." id
   "Owner identifies the account authorized to access and modify the profile." owner
   "Name is the profile display name, subject to field visibility rules." name

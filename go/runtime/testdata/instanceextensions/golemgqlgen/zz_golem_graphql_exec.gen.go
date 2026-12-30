@@ -59,12 +59,12 @@ type ComplexityRoot struct {
 	}
 
 	User struct {
-		GolemRowVersionField func(childComplexity int) int
-		ID                   func(childComplexity int) int
-		Name                 func(childComplexity int) int
-		Owner                func(childComplexity int) int
-		ScopedBatchGreeting  func(childComplexity int) int
-		ScopedGreeting       func(childComplexity int) int
+		ID                  func(childComplexity int) int
+		Name                func(childComplexity int) int
+		Owner               func(childComplexity int) int
+		ScopedBatchGreeting func(childComplexity int) int
+		ScopedGreeting      func(childComplexity int) int
+		Version             func(childComplexity int) int
 	}
 
 	UserEvent struct {
@@ -225,12 +225,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Subscription.UserEvents(childComplexity, args["where"].(*UserWhereInput)), true
 
-	case "User._version":
-		if e.ComplexityRoot.User.GolemRowVersionField == nil {
-			break
-		}
-
-		return e.ComplexityRoot.User.GolemRowVersionField(childComplexity), true
 	case "User.id":
 		if e.ComplexityRoot.User.ID == nil {
 			break
@@ -261,6 +255,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.ScopedGreeting(childComplexity), true
+	case "User._version":
+		if e.ComplexityRoot.User.Version == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.Version(childComplexity), true
 
 	case "UserEvent.causationID":
 		if e.ComplexityRoot.UserEvent.CausationID == nil {
@@ -447,7 +447,7 @@ var sources = []*ast.Source{
   "ID identifies the profile and keys batched greetings." id: BigInt
   "Owner identifies the account authorized to read or rename the profile." owner: String
   "Name is the profile display name, subject to the caller’s field permissions." name: String
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
   "ScopedBatchGreeting computes a scoped greeting for each profile in a batch." scopedBatchGreeting: String!
   "ScopedGreeting combines the profile name, caller label, and count of profiles returned by a bounded read." scopedGreeting: String!
 }
@@ -468,7 +468,7 @@ var sources = []*ast.Source{
   "Name is the profile display name, subject to the caller’s field permissions." name: SortOrder
 }
 
-enum UserScalarField {
+"A model field available for scalar field selection." enum UserScalarField {
   "ID identifies the profile and keys batched greetings." id
   "Owner identifies the account authorized to read or rename the profile." owner
   "Name is the profile display name, subject to the caller’s field permissions." name

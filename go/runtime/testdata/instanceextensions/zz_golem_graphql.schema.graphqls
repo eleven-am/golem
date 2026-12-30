@@ -23,7 +23,7 @@ directive @oneOf on INPUT_OBJECT
   "ID identifies the profile and keys batched greetings." id: BigInt
   "Owner identifies the account authorized to read or rename the profile." owner: String
   "Name is the profile display name, subject to the caller’s field permissions." name: String
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
   "ScopedBatchGreeting computes a scoped greeting for each profile in a batch." scopedBatchGreeting: String!
   "ScopedGreeting combines the profile name, caller label, and count of profiles returned by a bounded read." scopedGreeting: String!
 }
@@ -44,7 +44,7 @@ directive @oneOf on INPUT_OBJECT
   "Name is the profile display name, subject to the caller’s field permissions." name: SortOrder
 }
 
-enum UserScalarField {
+"A model field available for scalar field selection." enum UserScalarField {
   "ID identifies the profile and keys batched greetings." id
   "Owner identifies the account authorized to read or rename the profile." owner
   "Name is the profile display name, subject to the caller’s field permissions." name

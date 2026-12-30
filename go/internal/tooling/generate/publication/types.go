@@ -31,14 +31,16 @@ type Request struct {
 	ManifestPath string
 	Prospective  manifest.Result
 	Mode         Mode
+	AcceptMCP    string
 	FileMode     uint32
 	Inject       FailureInjector
 }
 
 type Result struct {
-	Changed []string
-	Stale   []string
-	Checked bool
+	Changed    []string
+	Stale      []string
+	Checked    bool
+	MCPReviews []MCPReview
 }
 
 func Apply(ctx context.Context, request Request) (Result, error) { return apply(ctx, request) }

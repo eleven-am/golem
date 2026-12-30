@@ -19,7 +19,7 @@ import (
 type ChildResolver interface {
 	ID(ctx context.Context, obj graphql1.PreparedObject) (any, error)
 	ParentID(ctx context.Context, obj graphql1.PreparedObject) (any, error)
-	GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error)
+	Version(ctx context.Context, obj graphql1.PreparedObject) (string, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -85,7 +85,7 @@ func (ec *executionContext) _Child__version(ctx context.Context, field graphql.C
 			return ec.fieldContext_Child__version(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Child().GolemRowVersionField(ctx, obj)
+			return ec.Resolvers.Child().Version(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {

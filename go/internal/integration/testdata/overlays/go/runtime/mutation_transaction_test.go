@@ -250,7 +250,7 @@ func TestMutationTransactionOwnedEntryPointsUseBinaryWriterAndWholeRegistry(t *t
 					case "scalar":
 						_, err = executeScalarMutationProgramConfigured(ctx, database, app.provider, fixture.Registry, policyir.ModelID(fixture.Post), binding, program, executionMutationConfig{}, nil)
 					case "batch":
-						_, err = beginBatchExecution(ctx, database, app.provider, binding, mutationbatch.PostgreSQLTransaction, fixture.Registry, nil)
+						_, err = beginBatchExecution(ctx, database, app.provider, binding, mutationbatch.PostgreSQLTransaction, fixture.Registry, mutationTransactionAdmission{})
 					case "nested":
 						boundary := systemNestedBoundary[struct{}, struct{}]{app: app, source: binding}
 						_, err = boundary.BeginNested(ctx)
@@ -282,7 +282,7 @@ func TestMutationTransactionSavepointsRetainOuterCertificate(t *testing.T) {
 		if err := binding.enableMutation(executionMutationConfig{enabled: true, provider: policyir.ProviderPostgreSQL, limits: limits}); err != nil {
 			t.Fatal(err)
 		}
-		batch, err := beginBatchExecution(context.Background(), database, policyir.ProviderPostgreSQL, binding, mutationbatch.PostgreSQLTransaction, nil, nil)
+		batch, err := beginBatchExecution(context.Background(), database, policyir.ProviderPostgreSQL, binding, mutationbatch.PostgreSQLTransaction, nil, mutationTransactionAdmission{})
 		if err != nil || batch.binding != binding {
 			t.Fatalf("batch err=%v binding=%v", err, batch.binding)
 		}
@@ -394,7 +394,7 @@ func TestOwnedBatchCommitKeepsSelectedProviderConflictKnown(t *testing.T) {
 			binding := databaseExecution(database)
 			defer binding.close()
 			ctx, report := commitreport.Install(context.Background())
-			scope, err := beginBatchExecution(ctx, database, scenario.provider, binding, scenario.requirement, fixture.Registry, nil)
+			scope, err := beginBatchExecution(ctx, database, scenario.provider, binding, scenario.requirement, fixture.Registry, mutationTransactionAdmission{})
 			if err != nil {
 				t.Fatal(err)
 			}

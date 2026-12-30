@@ -9,7 +9,6 @@ import (
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/compile"
 	"github.com/eleven-am/golem/go/internal/tooling/compiler/methods"
 	"github.com/eleven-am/golem/go/internal/tooling/mcp/catalog"
-	"github.com/eleven-am/golem/go/internal/tooling/mcp/projection"
 	"github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/formatter"
@@ -53,27 +52,12 @@ func customToolDocument(tool methods.MCPCustomOperation, compilation ir.Compilat
 		})
 		field.Arguments = append(field.Arguments, &ast.Argument{Name: argument.Name, Value: &ast.Value{Kind: ast.Variable, Raw: argument.Name}})
 	}
-	shape := customProjection{
-		schema: schema,
-		models: make(map[string]ast.SelectionSet, len(tool.Selections)), named: make(map[string]ir.GraphQLTypeDefinitionIR),
-		active: make(map[string]bool), listDimensions: make(map[string][]int),
+	shape := customProjection{schema: schema, listDimensions: make(map[string][]int)}
+	result, diagnostics := compile.ResolveMCPCustomProjection(compilation, tool, nil)
+	if len(diagnostics) != 0 {
+		return catalog.ToolSource{}, fmt.Errorf("%s", diagnostics[0].Message)
 	}
-	for _, selection := range tool.Selections {
-		fields, err := projection.CompileModelProjection(compilation, selection.Model, selection.Fields, nil)
-		if err != nil {
-			return catalog.ToolSource{}, err
-		}
-		for _, model := range compilation.Contract.Models {
-			if model.ModelID == selection.Model {
-				shape.models[model.GraphQLName] = fields
-				break
-			}
-		}
-	}
-	for _, definition := range compilation.Contract.GraphQLTypes {
-		shape.named[definition.Name] = definition
-	}
-	selection, err := shape.selectResult(operation.Result, root.Name+"."+operation.Name)
+	selection, err := shape.selectResult(result, root.Name+"."+operation.Name)
 	if err != nil {
 		return catalog.ToolSource{}, err
 	}
@@ -90,14 +74,12 @@ func customToolDocument(tool methods.MCPCustomOperation, compilation ir.Compilat
 }
 
 type customProjection struct {
-	models         map[string]ast.SelectionSet
-	named          map[string]ir.GraphQLTypeDefinitionIR
-	active         map[string]bool
 	listDimensions map[string][]int
 	schema         *ast.Schema
 }
 
-func (shape *customProjection) selectResult(value ir.GraphQLTypeIR, coordinate string) (ast.SelectionSet, error) {
+func (shape *customProjection) selectResult(node compile.MCPCustomProjection, coordinate string) (ast.SelectionSet, error) {
+	value := node.Type
 	if value.Kind == ir.GraphQLTypeList {
 		var bounds []int
 		for value.Kind == ir.GraphQLTypeList {
@@ -111,7 +93,7 @@ func (shape *customProjection) selectResult(value ir.GraphQLTypeIR, coordinate s
 	}
 	switch value.Kind {
 	case ir.GraphQLTypeModel:
-		selection := shape.models[value.Name]
+		selection := node.Model
 		if len(selection) == 0 {
 			return nil, fmt.Errorf("result field %s needs a selection for %s", coordinate, value.Name)
 		}
@@ -120,15 +102,9 @@ func (shape *customProjection) selectResult(value ir.GraphQLTypeIR, coordinate s
 		}
 		return selection, nil
 	case ir.GraphQLTypeObject:
-		definition := shape.named[value.Name]
-		if len(definition.Fields) == 0 || shape.active[value.Name] {
-			return nil, fmt.Errorf("result field %s has a missing or recursive output shape %s", coordinate, value.Name)
-		}
-		shape.active[value.Name] = true
-		defer delete(shape.active, value.Name)
-		selectObject := make(ast.SelectionSet, 0, len(definition.Fields))
-		for _, field := range definition.Fields {
-			children, err := shape.selectResult(field.Type, value.Name+"."+field.Name)
+		selectObject := make(ast.SelectionSet, 0, len(node.Fields))
+		for _, field := range node.Fields {
+			children, err := shape.selectResult(field, value.Name+"."+field.Name)
 			if err != nil {
 				return nil, err
 			}

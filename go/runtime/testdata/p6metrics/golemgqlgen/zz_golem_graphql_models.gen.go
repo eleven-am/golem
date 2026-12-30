@@ -334,34 +334,43 @@ type IntFilter struct {
 	Gte *int `json:"gte,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type MetricAvgAggregateHavingInput struct {
-	Amount         *DecimalAnalyticsFilter `json:"amount,omitempty"`
-	Big            *FloatAnalyticsFilter   `json:"big,omitempty"`
-	Double         *FloatAnalyticsFilter   `json:"double,omitempty"`
-	Float          *FloatAnalyticsFilter   `json:"float,omitempty"`
-	Integer        *FloatAnalyticsFilter   `json:"integer,omitempty"`
+	// Filters groups by the value of amount.
+	Amount *DecimalAnalyticsFilter `json:"amount,omitempty"`
+	// Filters groups by the value of big.
+	Big *FloatAnalyticsFilter `json:"big,omitempty"`
+	// Filters groups by the value of double.
+	Double *FloatAnalyticsFilter `json:"double,omitempty"`
+	// Filters groups by the value of float.
+	Float *FloatAnalyticsFilter `json:"float,omitempty"`
+	// Filters groups by the value of integer.
+	Integer *FloatAnalyticsFilter `json:"integer,omitempty"`
+	// Filters groups by the value of optionalAmount.
 	OptionalAmount *DecimalAnalyticsFilter `json:"optionalAmount,omitempty"`
-	OptionalBig    *FloatAnalyticsFilter   `json:"optionalBig,omitempty"`
-	Small          *FloatAnalyticsFilter   `json:"small,omitempty"`
+	// Filters groups by the value of optionalBig.
+	OptionalBig *FloatAnalyticsFilter `json:"optionalBig,omitempty"`
+	// Filters groups by the value of small.
+	Small *FloatAnalyticsFilter `json:"small,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type MetricAvgAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by amount.
 	Amount *SortOrder `json:"amount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by big.
 	Big *SortOrder `json:"big,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by double.
 	Double *SortOrder `json:"double,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by float.
 	Float *SortOrder `json:"float,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by integer.
 	Integer *SortOrder `json:"integer,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalAmount.
 	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalBig.
 	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by small.
 	Small *SortOrder `json:"small,omitempty"`
 }
 
@@ -371,73 +380,95 @@ type MetricCategoryCreateRelationInput struct {
 	Connect *CategoryWhereUniqueInput `json:"connect,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type MetricCountAggregateHavingInput struct {
-	Amount          *BigIntAnalyticsFilter `json:"amount,omitempty"`
-	Big             *BigIntAnalyticsFilter `json:"big,omitempty"`
-	CategoryID      *BigIntAnalyticsFilter `json:"categoryID,omitempty"`
-	Clock           *BigIntAnalyticsFilter `json:"clock,omitempty"`
-	Day             *BigIntAnalyticsFilter `json:"day,omitempty"`
-	Double          *BigIntAnalyticsFilter `json:"double,omitempty"`
-	Flag            *BigIntAnalyticsFilter `json:"flag,omitempty"`
-	Float           *BigIntAnalyticsFilter `json:"float,omitempty"`
-	ID              *BigIntAnalyticsFilter `json:"id,omitempty"`
-	Integer         *BigIntAnalyticsFilter `json:"integer,omitempty"`
-	Label           *BigIntAnalyticsFilter `json:"label,omitempty"`
-	OccurredAt      *BigIntAnalyticsFilter `json:"occurredAt,omitempty"`
-	OptionalAmount  *BigIntAnalyticsFilter `json:"optionalAmount,omitempty"`
-	OptionalBig     *BigIntAnalyticsFilter `json:"optionalBig,omitempty"`
-	OptionalClock   *BigIntAnalyticsFilter `json:"optionalClock,omitempty"`
-	OptionalDay     *BigIntAnalyticsFilter `json:"optionalDay,omitempty"`
+	// Filters groups by the value of amount.
+	Amount *BigIntAnalyticsFilter `json:"amount,omitempty"`
+	// Filters groups by the value of big.
+	Big *BigIntAnalyticsFilter `json:"big,omitempty"`
+	// Filters groups by the value of categoryID.
+	CategoryID *BigIntAnalyticsFilter `json:"categoryID,omitempty"`
+	// Filters groups by the value of clock.
+	Clock *BigIntAnalyticsFilter `json:"clock,omitempty"`
+	// Filters groups by the value of day.
+	Day *BigIntAnalyticsFilter `json:"day,omitempty"`
+	// Filters groups by the value of double.
+	Double *BigIntAnalyticsFilter `json:"double,omitempty"`
+	// Filters groups by the value of flag.
+	Flag *BigIntAnalyticsFilter `json:"flag,omitempty"`
+	// Filters groups by the value of float.
+	Float *BigIntAnalyticsFilter `json:"float,omitempty"`
+	// Filters groups by the value of id.
+	ID *BigIntAnalyticsFilter `json:"id,omitempty"`
+	// Filters groups by the value of integer.
+	Integer *BigIntAnalyticsFilter `json:"integer,omitempty"`
+	// Filters groups by the value of label.
+	Label *BigIntAnalyticsFilter `json:"label,omitempty"`
+	// Filters groups by the value of occurredAt.
+	OccurredAt *BigIntAnalyticsFilter `json:"occurredAt,omitempty"`
+	// Filters groups by the value of optionalAmount.
+	OptionalAmount *BigIntAnalyticsFilter `json:"optionalAmount,omitempty"`
+	// Filters groups by the value of optionalBig.
+	OptionalBig *BigIntAnalyticsFilter `json:"optionalBig,omitempty"`
+	// Filters groups by the value of optionalClock.
+	OptionalClock *BigIntAnalyticsFilter `json:"optionalClock,omitempty"`
+	// Filters groups by the value of optionalDay.
+	OptionalDay *BigIntAnalyticsFilter `json:"optionalDay,omitempty"`
+	// Filters groups by the value of optionalInstant.
 	OptionalInstant *BigIntAnalyticsFilter `json:"optionalInstant,omitempty"`
-	OptionalLabel   *BigIntAnalyticsFilter `json:"optionalLabel,omitempty"`
-	Reference       *BigIntAnalyticsFilter `json:"reference,omitempty"`
-	Small           *BigIntAnalyticsFilter `json:"small,omitempty"`
-	State           *BigIntAnalyticsFilter `json:"state,omitempty"`
+	// Filters groups by the value of optionalLabel.
+	OptionalLabel *BigIntAnalyticsFilter `json:"optionalLabel,omitempty"`
+	// Filters groups by the value of reference.
+	Reference *BigIntAnalyticsFilter `json:"reference,omitempty"`
+	// Filters groups by the value of small.
+	Small *BigIntAnalyticsFilter `json:"small,omitempty"`
+	// Filters groups by the value of state.
+	State *BigIntAnalyticsFilter `json:"state,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type MetricCountAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by amount.
 	Amount *SortOrder `json:"amount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by big.
 	Big *SortOrder `json:"big,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by categoryID.
 	CategoryID *SortOrder `json:"categoryID,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by clock.
 	Clock *SortOrder `json:"clock,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by day.
 	Day *SortOrder `json:"day,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by double.
 	Double *SortOrder `json:"double,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by flag.
 	Flag *SortOrder `json:"flag,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by float.
 	Float *SortOrder `json:"float,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by id.
 	ID *SortOrder `json:"id,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by integer.
 	Integer *SortOrder `json:"integer,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by label.
 	Label *SortOrder `json:"label,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by occurredAt.
 	OccurredAt *SortOrder `json:"occurredAt,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalAmount.
 	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalBig.
 	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalClock.
 	OptionalClock *SortOrder `json:"optionalClock,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalDay.
 	OptionalDay *SortOrder `json:"optionalDay,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalInstant.
 	OptionalInstant *SortOrder `json:"optionalInstant,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalLabel.
 	OptionalLabel *SortOrder `json:"optionalLabel,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by reference.
 	Reference *SortOrder `json:"reference,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by small.
 	Small *SortOrder `json:"small,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by state.
 	State *SortOrder `json:"state,omitempty"`
 }
 
@@ -487,99 +518,138 @@ type MetricCreateInput struct {
 	Category *MetricCategoryCreateRelationInput `json:"category,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type MetricGroupHavingInput struct {
-	And         []*MetricGroupHavingInput        `json:"AND,omitempty"`
-	Or          []*MetricGroupHavingInput        `json:"OR,omitempty"`
-	Not         *MetricGroupHavingInput          `json:"NOT,omitempty"`
-	Key         *MetricGroupKeyHavingInput       `json:"key,omitempty"`
-	Count       *BigIntAnalyticsFilter           `json:"count,omitempty"`
+	// Matches records that satisfy every listed predicate.
+	And []*MetricGroupHavingInput `json:"AND,omitempty"`
+	// Matches records that satisfy at least one listed predicate.
+	Or []*MetricGroupHavingInput `json:"OR,omitempty"`
+	// Excludes records that satisfy any listed predicate.
+	Not *MetricGroupHavingInput `json:"NOT,omitempty"`
+	// Filters groups by the value of key.
+	Key *MetricGroupKeyHavingInput `json:"key,omitempty"`
+	// Filters groups by the value of count.
+	Count *BigIntAnalyticsFilter `json:"count,omitempty"`
+	// Filters groups by the value of countFields.
 	CountFields *MetricCountAggregateHavingInput `json:"countFields,omitempty"`
-	Sum         *MetricSumAggregateHavingInput   `json:"sum,omitempty"`
-	Avg         *MetricAvgAggregateHavingInput   `json:"avg,omitempty"`
-	Min         *MetricMinAggregateHavingInput   `json:"min,omitempty"`
-	Max         *MetricMaxAggregateHavingInput   `json:"max,omitempty"`
+	// Filters groups by the value of sum.
+	Sum *MetricSumAggregateHavingInput `json:"sum,omitempty"`
+	// Filters groups by the value of avg.
+	Avg *MetricAvgAggregateHavingInput `json:"avg,omitempty"`
+	// Filters groups by the value of min.
+	Min *MetricMinAggregateHavingInput `json:"min,omitempty"`
+	// Filters groups by the value of max.
+	Max *MetricMaxAggregateHavingInput `json:"max,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type MetricGroupKeyHavingInput struct {
-	Amount          *DecimalAnalyticsFilter  `json:"amount,omitempty"`
-	Big             *BigIntAnalyticsFilter   `json:"big,omitempty"`
-	CategoryID      *UUIDAnalyticsFilter     `json:"categoryID,omitempty"`
-	Clock           *TimeAnalyticsFilter     `json:"clock,omitempty"`
-	Day             *DateAnalyticsFilter     `json:"day,omitempty"`
-	Double          *FloatAnalyticsFilter    `json:"double,omitempty"`
-	Flag            *BooleanAnalyticsFilter  `json:"flag,omitempty"`
-	Float           *FloatAnalyticsFilter    `json:"float,omitempty"`
-	ID              *UUIDAnalyticsFilter     `json:"id,omitempty"`
-	Integer         *IntAnalyticsFilter      `json:"integer,omitempty"`
-	Label           *StringAnalyticsFilter   `json:"label,omitempty"`
-	OccurredAt      *DateTimeAnalyticsFilter `json:"occurredAt,omitempty"`
-	OptionalAmount  *DecimalAnalyticsFilter  `json:"optionalAmount,omitempty"`
-	OptionalBig     *BigIntAnalyticsFilter   `json:"optionalBig,omitempty"`
-	OptionalClock   *TimeAnalyticsFilter     `json:"optionalClock,omitempty"`
-	OptionalDay     *DateAnalyticsFilter     `json:"optionalDay,omitempty"`
+	// Filters groups by the value of amount.
+	Amount *DecimalAnalyticsFilter `json:"amount,omitempty"`
+	// Filters groups by the value of big.
+	Big *BigIntAnalyticsFilter `json:"big,omitempty"`
+	// Filters groups by the value of categoryID.
+	CategoryID *UUIDAnalyticsFilter `json:"categoryID,omitempty"`
+	// Filters groups by the value of clock.
+	Clock *TimeAnalyticsFilter `json:"clock,omitempty"`
+	// Filters groups by the value of day.
+	Day *DateAnalyticsFilter `json:"day,omitempty"`
+	// Filters groups by the value of double.
+	Double *FloatAnalyticsFilter `json:"double,omitempty"`
+	// Filters groups by the value of flag.
+	Flag *BooleanAnalyticsFilter `json:"flag,omitempty"`
+	// Filters groups by the value of float.
+	Float *FloatAnalyticsFilter `json:"float,omitempty"`
+	// Filters groups by the value of id.
+	ID *UUIDAnalyticsFilter `json:"id,omitempty"`
+	// Filters groups by the value of integer.
+	Integer *IntAnalyticsFilter `json:"integer,omitempty"`
+	// Filters groups by the value of label.
+	Label *StringAnalyticsFilter `json:"label,omitempty"`
+	// Filters groups by the value of occurredAt.
+	OccurredAt *DateTimeAnalyticsFilter `json:"occurredAt,omitempty"`
+	// Filters groups by the value of optionalAmount.
+	OptionalAmount *DecimalAnalyticsFilter `json:"optionalAmount,omitempty"`
+	// Filters groups by the value of optionalBig.
+	OptionalBig *BigIntAnalyticsFilter `json:"optionalBig,omitempty"`
+	// Filters groups by the value of optionalClock.
+	OptionalClock *TimeAnalyticsFilter `json:"optionalClock,omitempty"`
+	// Filters groups by the value of optionalDay.
+	OptionalDay *DateAnalyticsFilter `json:"optionalDay,omitempty"`
+	// Filters groups by the value of optionalInstant.
 	OptionalInstant *DateTimeAnalyticsFilter `json:"optionalInstant,omitempty"`
-	OptionalLabel   *StringAnalyticsFilter   `json:"optionalLabel,omitempty"`
-	Reference       *UUIDAnalyticsFilter     `json:"reference,omitempty"`
-	Small           *IntAnalyticsFilter      `json:"small,omitempty"`
-	State           *StatusAnalyticsFilter   `json:"state,omitempty"`
+	// Filters groups by the value of optionalLabel.
+	OptionalLabel *StringAnalyticsFilter `json:"optionalLabel,omitempty"`
+	// Filters groups by the value of reference.
+	Reference *UUIDAnalyticsFilter `json:"reference,omitempty"`
+	// Filters groups by the value of small.
+	Small *IntAnalyticsFilter `json:"small,omitempty"`
+	// Filters groups by the value of state.
+	State *StatusAnalyticsFilter `json:"state,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type MetricGroupKeyOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by amount.
 	Amount *SortOrder `json:"amount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by big.
 	Big *SortOrder `json:"big,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by categoryID.
 	CategoryID *SortOrder `json:"categoryID,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by clock.
 	Clock *SortOrder `json:"clock,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by day.
 	Day *SortOrder `json:"day,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by double.
 	Double *SortOrder `json:"double,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by flag.
 	Flag *SortOrder `json:"flag,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by float.
 	Float *SortOrder `json:"float,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by id.
 	ID *SortOrder `json:"id,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by integer.
 	Integer *SortOrder `json:"integer,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by label.
 	Label *SortOrder `json:"label,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by occurredAt.
 	OccurredAt *SortOrder `json:"occurredAt,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalAmount.
 	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalBig.
 	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalClock.
 	OptionalClock *SortOrder `json:"optionalClock,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalDay.
 	OptionalDay *SortOrder `json:"optionalDay,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalInstant.
 	OptionalInstant *SortOrder `json:"optionalInstant,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalLabel.
 	OptionalLabel *SortOrder `json:"optionalLabel,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by reference.
 	Reference *SortOrder `json:"reference,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by small.
 	Small *SortOrder `json:"small,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by state.
 	State *SortOrder `json:"state,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type MetricGroupOrderByInput struct {
+	// Sets the group ordering by key.
 	Key *MetricGroupKeyOrderByInput `json:"key,omitempty"`
-	// Sets the ordering direction for this field.
-	Count       *SortOrder                        `json:"count,omitempty"`
+	// Sets the group ordering by count.
+	Count *SortOrder `json:"count,omitempty"`
+	// Sets the group ordering by countFields.
 	CountFields *MetricCountAggregateOrderByInput `json:"countFields,omitempty"`
-	Sum         *MetricSumAggregateOrderByInput   `json:"sum,omitempty"`
-	Avg         *MetricAvgAggregateOrderByInput   `json:"avg,omitempty"`
-	Min         *MetricMinAggregateOrderByInput   `json:"min,omitempty"`
-	Max         *MetricMaxAggregateOrderByInput   `json:"max,omitempty"`
+	// Sets the group ordering by sum.
+	Sum *MetricSumAggregateOrderByInput `json:"sum,omitempty"`
+	// Sets the group ordering by avg.
+	Avg *MetricAvgAggregateOrderByInput `json:"avg,omitempty"`
+	// Sets the group ordering by min.
+	Min *MetricMinAggregateOrderByInput `json:"min,omitempty"`
+	// Sets the group ordering by max.
+	Max *MetricMaxAggregateOrderByInput `json:"max,omitempty"`
 }
 
 // Restricts records based on which related records match a predicate.
@@ -592,113 +662,147 @@ type MetricListRelationFilter struct {
 	None *MetricWhereInput `json:"none,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type MetricMaxAggregateHavingInput struct {
-	Amount          *DecimalAnalyticsFilter  `json:"amount,omitempty"`
-	Big             *BigIntAnalyticsFilter   `json:"big,omitempty"`
-	Clock           *TimeAnalyticsFilter     `json:"clock,omitempty"`
-	Day             *DateAnalyticsFilter     `json:"day,omitempty"`
-	Double          *FloatAnalyticsFilter    `json:"double,omitempty"`
-	Float           *FloatAnalyticsFilter    `json:"float,omitempty"`
-	Integer         *IntAnalyticsFilter      `json:"integer,omitempty"`
-	Label           *StringAnalyticsFilter   `json:"label,omitempty"`
-	OccurredAt      *DateTimeAnalyticsFilter `json:"occurredAt,omitempty"`
-	OptionalAmount  *DecimalAnalyticsFilter  `json:"optionalAmount,omitempty"`
-	OptionalBig     *BigIntAnalyticsFilter   `json:"optionalBig,omitempty"`
-	OptionalClock   *TimeAnalyticsFilter     `json:"optionalClock,omitempty"`
-	OptionalDay     *DateAnalyticsFilter     `json:"optionalDay,omitempty"`
+	// Filters groups by the value of amount.
+	Amount *DecimalAnalyticsFilter `json:"amount,omitempty"`
+	// Filters groups by the value of big.
+	Big *BigIntAnalyticsFilter `json:"big,omitempty"`
+	// Filters groups by the value of clock.
+	Clock *TimeAnalyticsFilter `json:"clock,omitempty"`
+	// Filters groups by the value of day.
+	Day *DateAnalyticsFilter `json:"day,omitempty"`
+	// Filters groups by the value of double.
+	Double *FloatAnalyticsFilter `json:"double,omitempty"`
+	// Filters groups by the value of float.
+	Float *FloatAnalyticsFilter `json:"float,omitempty"`
+	// Filters groups by the value of integer.
+	Integer *IntAnalyticsFilter `json:"integer,omitempty"`
+	// Filters groups by the value of label.
+	Label *StringAnalyticsFilter `json:"label,omitempty"`
+	// Filters groups by the value of occurredAt.
+	OccurredAt *DateTimeAnalyticsFilter `json:"occurredAt,omitempty"`
+	// Filters groups by the value of optionalAmount.
+	OptionalAmount *DecimalAnalyticsFilter `json:"optionalAmount,omitempty"`
+	// Filters groups by the value of optionalBig.
+	OptionalBig *BigIntAnalyticsFilter `json:"optionalBig,omitempty"`
+	// Filters groups by the value of optionalClock.
+	OptionalClock *TimeAnalyticsFilter `json:"optionalClock,omitempty"`
+	// Filters groups by the value of optionalDay.
+	OptionalDay *DateAnalyticsFilter `json:"optionalDay,omitempty"`
+	// Filters groups by the value of optionalInstant.
 	OptionalInstant *DateTimeAnalyticsFilter `json:"optionalInstant,omitempty"`
-	OptionalLabel   *StringAnalyticsFilter   `json:"optionalLabel,omitempty"`
-	Small           *IntAnalyticsFilter      `json:"small,omitempty"`
+	// Filters groups by the value of optionalLabel.
+	OptionalLabel *StringAnalyticsFilter `json:"optionalLabel,omitempty"`
+	// Filters groups by the value of small.
+	Small *IntAnalyticsFilter `json:"small,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type MetricMaxAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by amount.
 	Amount *SortOrder `json:"amount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by big.
 	Big *SortOrder `json:"big,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by clock.
 	Clock *SortOrder `json:"clock,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by day.
 	Day *SortOrder `json:"day,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by double.
 	Double *SortOrder `json:"double,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by float.
 	Float *SortOrder `json:"float,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by integer.
 	Integer *SortOrder `json:"integer,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by label.
 	Label *SortOrder `json:"label,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by occurredAt.
 	OccurredAt *SortOrder `json:"occurredAt,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalAmount.
 	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalBig.
 	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalClock.
 	OptionalClock *SortOrder `json:"optionalClock,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalDay.
 	OptionalDay *SortOrder `json:"optionalDay,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalInstant.
 	OptionalInstant *SortOrder `json:"optionalInstant,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalLabel.
 	OptionalLabel *SortOrder `json:"optionalLabel,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by small.
 	Small *SortOrder `json:"small,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type MetricMinAggregateHavingInput struct {
-	Amount          *DecimalAnalyticsFilter  `json:"amount,omitempty"`
-	Big             *BigIntAnalyticsFilter   `json:"big,omitempty"`
-	Clock           *TimeAnalyticsFilter     `json:"clock,omitempty"`
-	Day             *DateAnalyticsFilter     `json:"day,omitempty"`
-	Double          *FloatAnalyticsFilter    `json:"double,omitempty"`
-	Float           *FloatAnalyticsFilter    `json:"float,omitempty"`
-	Integer         *IntAnalyticsFilter      `json:"integer,omitempty"`
-	Label           *StringAnalyticsFilter   `json:"label,omitempty"`
-	OccurredAt      *DateTimeAnalyticsFilter `json:"occurredAt,omitempty"`
-	OptionalAmount  *DecimalAnalyticsFilter  `json:"optionalAmount,omitempty"`
-	OptionalBig     *BigIntAnalyticsFilter   `json:"optionalBig,omitempty"`
-	OptionalClock   *TimeAnalyticsFilter     `json:"optionalClock,omitempty"`
-	OptionalDay     *DateAnalyticsFilter     `json:"optionalDay,omitempty"`
+	// Filters groups by the value of amount.
+	Amount *DecimalAnalyticsFilter `json:"amount,omitempty"`
+	// Filters groups by the value of big.
+	Big *BigIntAnalyticsFilter `json:"big,omitempty"`
+	// Filters groups by the value of clock.
+	Clock *TimeAnalyticsFilter `json:"clock,omitempty"`
+	// Filters groups by the value of day.
+	Day *DateAnalyticsFilter `json:"day,omitempty"`
+	// Filters groups by the value of double.
+	Double *FloatAnalyticsFilter `json:"double,omitempty"`
+	// Filters groups by the value of float.
+	Float *FloatAnalyticsFilter `json:"float,omitempty"`
+	// Filters groups by the value of integer.
+	Integer *IntAnalyticsFilter `json:"integer,omitempty"`
+	// Filters groups by the value of label.
+	Label *StringAnalyticsFilter `json:"label,omitempty"`
+	// Filters groups by the value of occurredAt.
+	OccurredAt *DateTimeAnalyticsFilter `json:"occurredAt,omitempty"`
+	// Filters groups by the value of optionalAmount.
+	OptionalAmount *DecimalAnalyticsFilter `json:"optionalAmount,omitempty"`
+	// Filters groups by the value of optionalBig.
+	OptionalBig *BigIntAnalyticsFilter `json:"optionalBig,omitempty"`
+	// Filters groups by the value of optionalClock.
+	OptionalClock *TimeAnalyticsFilter `json:"optionalClock,omitempty"`
+	// Filters groups by the value of optionalDay.
+	OptionalDay *DateAnalyticsFilter `json:"optionalDay,omitempty"`
+	// Filters groups by the value of optionalInstant.
 	OptionalInstant *DateTimeAnalyticsFilter `json:"optionalInstant,omitempty"`
-	OptionalLabel   *StringAnalyticsFilter   `json:"optionalLabel,omitempty"`
-	Small           *IntAnalyticsFilter      `json:"small,omitempty"`
+	// Filters groups by the value of optionalLabel.
+	OptionalLabel *StringAnalyticsFilter `json:"optionalLabel,omitempty"`
+	// Filters groups by the value of small.
+	Small *IntAnalyticsFilter `json:"small,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type MetricMinAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by amount.
 	Amount *SortOrder `json:"amount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by big.
 	Big *SortOrder `json:"big,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by clock.
 	Clock *SortOrder `json:"clock,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by day.
 	Day *SortOrder `json:"day,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by double.
 	Double *SortOrder `json:"double,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by float.
 	Float *SortOrder `json:"float,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by integer.
 	Integer *SortOrder `json:"integer,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by label.
 	Label *SortOrder `json:"label,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by occurredAt.
 	OccurredAt *SortOrder `json:"occurredAt,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalAmount.
 	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalBig.
 	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalClock.
 	OptionalClock *SortOrder `json:"optionalClock,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalDay.
 	OptionalDay *SortOrder `json:"optionalDay,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalInstant.
 	OptionalInstant *SortOrder `json:"optionalInstant,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalLabel.
 	OptionalLabel *SortOrder `json:"optionalLabel,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by small.
 	Small *SortOrder `json:"small,omitempty"`
 }
 
@@ -748,34 +852,43 @@ type MetricOrderByInput struct {
 	CategoryID *SortOrder `json:"categoryID,omitempty"`
 }
 
+// Filters groups by their grouping keys or aggregate values.
 type MetricSumAggregateHavingInput struct {
-	Amount         *DecimalAnalyticsFilter `json:"amount,omitempty"`
-	Big            *BigIntAnalyticsFilter  `json:"big,omitempty"`
-	Double         *FloatAnalyticsFilter   `json:"double,omitempty"`
-	Float          *FloatAnalyticsFilter   `json:"float,omitempty"`
-	Integer        *BigIntAnalyticsFilter  `json:"integer,omitempty"`
+	// Filters groups by the value of amount.
+	Amount *DecimalAnalyticsFilter `json:"amount,omitempty"`
+	// Filters groups by the value of big.
+	Big *BigIntAnalyticsFilter `json:"big,omitempty"`
+	// Filters groups by the value of double.
+	Double *FloatAnalyticsFilter `json:"double,omitempty"`
+	// Filters groups by the value of float.
+	Float *FloatAnalyticsFilter `json:"float,omitempty"`
+	// Filters groups by the value of integer.
+	Integer *BigIntAnalyticsFilter `json:"integer,omitempty"`
+	// Filters groups by the value of optionalAmount.
 	OptionalAmount *DecimalAnalyticsFilter `json:"optionalAmount,omitempty"`
-	OptionalBig    *BigIntAnalyticsFilter  `json:"optionalBig,omitempty"`
-	Small          *BigIntAnalyticsFilter  `json:"small,omitempty"`
+	// Filters groups by the value of optionalBig.
+	OptionalBig *BigIntAnalyticsFilter `json:"optionalBig,omitempty"`
+	// Filters groups by the value of small.
+	Small *BigIntAnalyticsFilter `json:"small,omitempty"`
 }
 
 // Specifies fields and directions for ordering results.
 type MetricSumAggregateOrderByInput struct {
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by amount.
 	Amount *SortOrder `json:"amount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by big.
 	Big *SortOrder `json:"big,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by double.
 	Double *SortOrder `json:"double,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by float.
 	Float *SortOrder `json:"float,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by integer.
 	Integer *SortOrder `json:"integer,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalAmount.
 	OptionalAmount *SortOrder `json:"optionalAmount,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by optionalBig.
 	OptionalBig *SortOrder `json:"optionalBig,omitempty"`
-	// Sets the ordering direction for this field.
+	// Sets the group ordering by small.
 	Small *SortOrder `json:"small,omitempty"`
 }
 
@@ -1131,6 +1244,7 @@ type UUIDFilter struct {
 	NotIn []any `json:"notIn,omitempty"`
 }
 
+// A model field available for scalar field selection.
 type CategoryScalarField string
 
 const (
@@ -1191,30 +1305,52 @@ func (e CategoryScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A field available for grouping matching records.
 type MetricGroupField string
 
 const (
-	MetricGroupFieldAmount          MetricGroupField = "amount"
-	MetricGroupFieldBig             MetricGroupField = "big"
-	MetricGroupFieldCategoryID      MetricGroupField = "categoryID"
-	MetricGroupFieldClock           MetricGroupField = "clock"
-	MetricGroupFieldDay             MetricGroupField = "day"
-	MetricGroupFieldDouble          MetricGroupField = "double"
-	MetricGroupFieldFlag            MetricGroupField = "flag"
-	MetricGroupFieldFloat           MetricGroupField = "float"
-	MetricGroupFieldID              MetricGroupField = "id"
-	MetricGroupFieldInteger         MetricGroupField = "integer"
-	MetricGroupFieldLabel           MetricGroupField = "label"
-	MetricGroupFieldOccurredAt      MetricGroupField = "occurredAt"
-	MetricGroupFieldOptionalAmount  MetricGroupField = "optionalAmount"
-	MetricGroupFieldOptionalBig     MetricGroupField = "optionalBig"
-	MetricGroupFieldOptionalClock   MetricGroupField = "optionalClock"
-	MetricGroupFieldOptionalDay     MetricGroupField = "optionalDay"
+	// Groups records by amount.
+	MetricGroupFieldAmount MetricGroupField = "amount"
+	// Groups records by big.
+	MetricGroupFieldBig MetricGroupField = "big"
+	// Groups records by categoryID.
+	MetricGroupFieldCategoryID MetricGroupField = "categoryID"
+	// Groups records by clock.
+	MetricGroupFieldClock MetricGroupField = "clock"
+	// Groups records by day.
+	MetricGroupFieldDay MetricGroupField = "day"
+	// Groups records by double.
+	MetricGroupFieldDouble MetricGroupField = "double"
+	// Groups records by flag.
+	MetricGroupFieldFlag MetricGroupField = "flag"
+	// Groups records by float.
+	MetricGroupFieldFloat MetricGroupField = "float"
+	// Groups records by id.
+	MetricGroupFieldID MetricGroupField = "id"
+	// Groups records by integer.
+	MetricGroupFieldInteger MetricGroupField = "integer"
+	// Groups records by label.
+	MetricGroupFieldLabel MetricGroupField = "label"
+	// Groups records by occurredAt.
+	MetricGroupFieldOccurredAt MetricGroupField = "occurredAt"
+	// Groups records by optionalAmount.
+	MetricGroupFieldOptionalAmount MetricGroupField = "optionalAmount"
+	// Groups records by optionalBig.
+	MetricGroupFieldOptionalBig MetricGroupField = "optionalBig"
+	// Groups records by optionalClock.
+	MetricGroupFieldOptionalClock MetricGroupField = "optionalClock"
+	// Groups records by optionalDay.
+	MetricGroupFieldOptionalDay MetricGroupField = "optionalDay"
+	// Groups records by optionalInstant.
 	MetricGroupFieldOptionalInstant MetricGroupField = "optionalInstant"
-	MetricGroupFieldOptionalLabel   MetricGroupField = "optionalLabel"
-	MetricGroupFieldReference       MetricGroupField = "reference"
-	MetricGroupFieldSmall           MetricGroupField = "small"
-	MetricGroupFieldState           MetricGroupField = "state"
+	// Groups records by optionalLabel.
+	MetricGroupFieldOptionalLabel MetricGroupField = "optionalLabel"
+	// Groups records by reference.
+	MetricGroupFieldReference MetricGroupField = "reference"
+	// Groups records by small.
+	MetricGroupFieldSmall MetricGroupField = "small"
+	// Groups records by state.
+	MetricGroupFieldState MetricGroupField = "state"
 )
 
 var AllMetricGroupField = []MetricGroupField{
@@ -1284,6 +1420,7 @@ func (e MetricGroupField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type MetricScalarField string
 
 const (

@@ -39,7 +39,7 @@ type PostResolver interface {
 	Author(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
 	Comments(ctx context.Context, obj graphql1.PreparedObject, where *CommentWhereInput, orderBy []*CommentOrderByInput, cursor *CommentWhereUniqueInput, distinct []CommentScalarField, skip *int, take *int) ([]graphql1.PreparedObject, error)
 	PostTags(ctx context.Context, obj graphql1.PreparedObject, where *PostTagWhereInput, orderBy []*PostTagOrderByInput, cursor *PostTagWhereUniqueInput, distinct []PostTagScalarField, skip *int, take *int) ([]graphql1.PreparedObject, error)
-	GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error)
+	Version(ctx context.Context, obj graphql1.PreparedObject) (string, error)
 	DisplayCode(ctx context.Context, obj graphql1.PreparedObject, prefix string) (string, error)
 	Excerpt(ctx context.Context, obj graphql1.PreparedObject, maximum int) (*string, error)
 	Count(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
@@ -827,7 +827,7 @@ func (ec *executionContext) _Post__version(ctx context.Context, field graphql.Co
 			return ec.fieldContext_Post__version(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Post().GolemRowVersionField(ctx, obj)
+			return ec.Resolvers.Post().Version(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {

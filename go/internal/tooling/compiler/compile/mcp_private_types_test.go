@@ -77,8 +77,8 @@ func TestMCPPrivateNamedTypesAndDocumentationInKernelMode(t *testing.T) {
 	replaceExposureFixtureSource(t, config.Dir, "// ExportPDF prepares the requested receipt for download.", "// ExportPDF.")
 	compiled = requireExposureCompilation(t, config)
 	findings := graphqlschema.ValidateDescriptions(MCPDescriptions(compiled, *compiled.Compilation))
-	if len(findings) != 3 || !strings.Contains(findings[0].Message, "ReceiptMetadata.contentType") ||
-		!strings.Contains(findings[1].Message, "MCP.exportPDF(criteria)") || !strings.Contains(findings[2].Message, "MCP.exportPDF") {
+	if len(findings) != 2 || !strings.Contains(findings[0].Message, "ReceiptMetadata.contentType") ||
+		!strings.Contains(findings[1].Message, "MCP.exportPDF(criteria)") {
 		t.Fatalf("missing reachable documentation findings = %#v", findings)
 	}
 	for _, finding := range findings {
@@ -98,4 +98,16 @@ func TestMCPPrivateNamedTypesCannotReachPublicOperations(t *testing.T) {
 		}
 	}
 	t.Fatalf("public operation accepted private types: %#v", compiled.Diagnostics)
+}
+
+func TestMCPRejectsPlaceholderToolProseEvenWithResolverDocumentation(t *testing.T) {
+	config := Config{Dir: writeSurfaceRetryFixture(t, privateNamedOperation), Pattern: "."}
+	replaceExposureFixtureSource(t, config.Dir, `golem.MCP("", "Render one receipt as PDF")`, `golem.MCP("", "TODO: describe the export")`)
+	compiled := Compile(context.Background(), config)
+	for _, finding := range compiled.Diagnostics {
+		if finding.Code == "P5_SCHEMA_DESCRIPTION" && strings.Contains(finding.Message, "custom MCP description") && finding.Primary.StartLine != 0 {
+			return
+		}
+	}
+	t.Fatalf("placeholder tool prose accepted: %#v", compiled.Diagnostics)
 }
