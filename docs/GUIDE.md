@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.14.0`
+**Go module:** `go/v0.14.1`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
-go get github.com/eleven-am/golem/go@v0.14.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.1
+go get github.com/eleven-am/golem/go@v0.14.1
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.1
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.14.0
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.0
+go get github.com/eleven-am/golem/go@v0.14.1
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.1
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -8384,6 +8384,21 @@ Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
 
 The selection still runs through the caller’s read policy and field masks.
 Review wildcard selections when adding fields to a model.
+
+### go/v0.14.1
+
+Upgrade the core, selected provider and CLI together.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.14.1 github.com/eleven-am/golem/go/provider/sqlite@v0.14.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.1
+```
+
+This patch accepts package-local string constants in `EmbeddingSpace`.
+Fixed MCP read documents can opt into a flat response or a reviewed complexity
+budget. Wrapped responses and ordinary GraphQL limits remain the defaults.
+Upgrade the optional adapter to `go/mcp/v0.1.1` for private, zero-TTL discovery
+and tool listings. HTTP responses retain `no-store`.
 
 ### go/v0.14.0
 

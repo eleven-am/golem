@@ -26,7 +26,7 @@ The module pins the official MCP Go SDK v1.9.1 and JSON Schema Go v0.4.3.
 Their cached release metadata records December 7 and April 17, 2026,
 respectively. The adapter tests exercise the SDK's Streamable HTTP transport
 for MCP protocol revisions 2025-03-26, 2025-06-18, 2025-11-25 and 2026-07-28.
-Adapter v0.1.0 requires Golem core v0.14.0. See `THIRD_PARTY_NOTICES` for direct dependency
+Adapter v0.1.1 requires Golem core v0.14.1. See `THIRD_PARTY_NOTICES` for direct dependency
 licenses.
 
 A `denied` result always has an empty receipt. These are the possible codes
