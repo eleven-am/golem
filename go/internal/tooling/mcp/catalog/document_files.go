@@ -17,6 +17,7 @@ type DocumentRegistration struct {
 	Metadata      *ToolMetadata
 	Path          string
 	OperationName string
+	FlatResponse  bool
 }
 
 // LoadReviewedDocuments reads only explicitly registered files and returns
@@ -60,7 +61,7 @@ func LoadReviewedDocuments(moduleDir string, registrations []DocumentRegistratio
 			}
 			loadedPath = registration.Path
 		}
-		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName, Metadata: registration.Metadata})
+		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName, Metadata: registration.Metadata, FlatResponse: registration.FlatResponse})
 	}
 	return documents, nil
 }

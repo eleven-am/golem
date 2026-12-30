@@ -2748,9 +2748,10 @@ golem.MCPConfigure func(MCPOperation, ...any) MCPOption
 golem.MCPCreate const MCPOperation = "create"
 golem.MCPDelete const MCPOperation = "delete"
 golem.MCPDeleteMany const MCPOperation = "deleteMany"
-golem.MCPDocument func(*Operations, string, string, mcpMetadataOption)
+golem.MCPDocument func(*Operations, string, string, mcpMetadataOption, ...mcpDocumentOption)
 golem.MCPFindMany const MCPOperation = "findMany"
 golem.MCPFindOne const MCPOperation = "findOne"
+golem.MCPFlatResponse func() mcpDocumentOption
 golem.MCPGroupBy const MCPOperation = "groupBy"
 golem.MCPInput func[M any](...Column[M]) MCPOption
 golem.MCPMetadata func(MCPToolMetadata) mcpMetadataOption
@@ -3600,6 +3601,8 @@ golem.exposeGraphQLOption comparable
 golem.exposeGraphQLOption type struct
 golem.jsonNullSentinel comparable
 golem.jsonNullSentinel type uint8
+golem.mcpDocumentOption comparable
+golem.mcpDocumentOption type struct
 golem.mcpExposure comparable
 golem.mcpExposure type struct
 golem.mcpMetadataOption comparable
@@ -3926,8 +3929,9 @@ graphql.Location.Column field int tag "json:\"column\""
 graphql.Location.Line field int tag "json:\"line\""
 graphql.MCPFixedTool comparable
 graphql.MCPFixedTool type struct
-graphql.MCPFixedTool unkeyed literal {Name, Document, OperationName, Private, Page}
+graphql.MCPFixedTool unkeyed literal {Name, Document, OperationName, Private, Page, FlatRoot}
 graphql.MCPFixedTool.Document field string
+graphql.MCPFixedTool.FlatRoot field string
 graphql.MCPFixedTool.Name field string
 graphql.MCPFixedTool.OperationName field string
 graphql.MCPFixedTool.Page field *MCPPage

@@ -8476,6 +8476,14 @@ model operations each need their own metadata. A GraphQL mutation cannot claim
 `ReadOnlyHint: true`. Hints describe effects for the client. Application policy
 still governs access, consent and retry behavior.
 
+A registered read document normally returns an object keyed by its GraphQL
+root response name. To publish the selected object itself, add
+`golem.MCPFlatResponse()` after the metadata in `MCPDocument`. The query must
+select exactly one unconditional, non-null object root. The catalog describes
+the unwrapped object, and the MCP adapter returns it in both structured content
+and text. GraphQL clients continue to receive the GraphQL response shape.
+Treat switching an existing tool to a flat result as a tool contract change.
+
 `Query`, `Mutation`, `Input` and `Output` have new generic signatures. Direct
 calls infer the destination type from the declaration block. When a function
 value or an explicit instantiation uses the old signature, specialize the

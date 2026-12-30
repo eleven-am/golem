@@ -21,13 +21,16 @@ type MCPFixedTool struct {
 	OperationName string
 	Private       bool
 	Page          *MCPPage
+	// FlatRoot is the generated response key to unwrap for a fixed read.
+	FlatRoot string
 }
 
 type mcpOperation[P any] struct {
-	server  *Server[P]
-	request Request
-	page    *MCPPage
-	digest  string
+	server   *Server[P]
+	request  Request
+	page     *MCPPage
+	flatRoot string
+	digest   string
 }
 
 // MCPRuntime dispatches fixed application operations for an MCP adapter.
@@ -64,6 +67,9 @@ func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 			return nil, fmt.Errorf("MCP tool %q requires exactly one fixed operation", tool.Name)
 		}
 		kind := document.Operations[0].Operation
+		if tool.FlatRoot != "" && (kind != ast.Query || tool.Page != nil) {
+			return nil, fmt.Errorf("MCP tool %q cannot flatten a mutation or a generated page", tool.Name)
+		}
 		if kind == ast.Mutation && runtime.writeBoundary == nil {
 			continue
 		}
@@ -81,7 +87,7 @@ func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 		if err != nil {
 			return nil, fmt.Errorf("MCP tool %q: %w", tool.Name, err)
 		}
-		entry := mcpOperation[P]{server: server, request: Request{Query: tool.Document, OperationName: tool.OperationName}, page: page, digest: fixedMCPDigest([]byte(tool.Document))}
+		entry := mcpOperation[P]{server: server, request: Request{Query: tool.Document, OperationName: tool.OperationName}, page: page, flatRoot: tool.FlatRoot, digest: fixedMCPDigest([]byte(tool.Document))}
 		if kind == ast.Mutation {
 			if page != nil {
 				return nil, fmt.Errorf("MCP mutation %q cannot page results", tool.Name)
@@ -122,7 +128,18 @@ func (runtime *MCPRuntime[P]) ExecuteMCPTool(ctx context.Context, principal P, n
 		return entry.page.response(name, count, entry.server.Execute(ctx, principal, request))
 	}
 	request.Variables = variables
-	return entry.server.Execute(ctx, principal, request)
+	response := entry.server.Execute(ctx, principal, request)
+	if entry.flatRoot == "" || len(response.Errors) != 0 {
+		return response
+	}
+	data, _ := response.Data.(map[string]any)
+	value, object := data[entry.flatRoot].(map[string]any)
+	if len(data) != 1 || !object || value == nil {
+		entry.server.config.ReportInternalError(ctx, fmt.Errorf("MCP tool %q returned no object for response key %q", name, entry.flatRoot))
+		return Response{Errors: []Error{publicError("INTERNAL_SERVER_ERROR", "internal server error")}}
+	}
+	response.Data = value
+	return response
 }
 
 type mcpPrivateExecutor[P any] struct{ Executor[P] }

@@ -2,6 +2,7 @@ package graphql
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 )
 
@@ -76,3 +77,46 @@ func TestMCPRuntimeDispatchesFixedQueriesOnly(t *testing.T) {
 		t.Fatal("catalog was not copy isolated")
 	}
 }
+
+func TestMCPRuntimeFlatReadUsesTheRecordedResponseKey(t *testing.T) {
+	server, err := NewServer("type Query { currentPerson: Person! } type Person { id: String!, displayName: String! }", Config[string]{
+		PrincipalFromContext: func(context.Context) (string, bool) { return "", false },
+		ReportInternalError:  func(context.Context, error) {},
+	}, flatReadTestExecutor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := "query CurrentPerson { current_person: currentPerson { id displayName } }"
+	runtime, err := NewMCPRuntime(nil, []MCPFixedTool{
+		{Name: "wrapped", Document: query, OperationName: "CurrentPerson"},
+		{Name: "flat", Document: query, OperationName: "CurrentPerson", FlatRoot: "current_person"},
+	}, server, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"flat":    `{"displayName":"Test Person","id":"reader"}`,
+		"wrapped": `{"current_person":{"displayName":"Test Person","id":"reader"}}`,
+	} {
+		result := runtime.ExecuteMCPTool(t.Context(), "reader", name, nil)
+		encoded, err := json.Marshal(result.Data)
+		if err != nil || len(result.Errors) != 0 || string(encoded) != want {
+			t.Fatalf("%s result = %s, errors = %v, encode = %v", name, encoded, result.Errors, err)
+		}
+	}
+	denied := runtime.ExecuteMCPTool(t.Context(), "denied", "flat", nil)
+	if len(denied.Errors) != 1 || denied.Errors[0].Extensions["code"] != "FORBIDDEN" || denied.Data != nil {
+		t.Fatalf("denied tool = %+v", denied)
+	}
+}
+
+type flatReadTestExecutor struct{}
+
+func (flatReadTestExecutor) Execute(_ context.Context, principal string, _ Operation) Response {
+	if principal == "denied" {
+		return Response{Errors: []Error{publicError("FORBIDDEN", "denied")}}
+	}
+	return Response{Data: map[string]any{"current_person": map[string]any{"id": principal, "displayName": "Test Person"}}}
+}
+
+func (flatReadTestExecutor) ListBounds() ListBounds { return ListBounds{} }

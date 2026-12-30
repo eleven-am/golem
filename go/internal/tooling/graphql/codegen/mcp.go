@@ -111,6 +111,9 @@ func EmitMCP(request MCPRequest) ([]byte, error) {
 	for _, tool := range request.Catalog.Executables {
 		fmt.Fprintf(&members, "\t\t{Name: %q, Document: %q, OperationName: %q, Private: %t",
 			tool.Name, tool.Source, tool.OperationName, tool.Private)
+		if tool.FlatRoot != "" {
+			fmt.Fprintf(&members, ", FlatRoot: %q", tool.FlatRoot)
+		}
 		if page := tool.Page; page != nil {
 			fmt.Fprintf(&members, ", Page: &golemgraphql.MCPPage{Root: %q, Key: %q, Default: %d, Maximum: %d, Fields: []golemgraphql.MCPPageField{", page.Root, page.Key, page.Default, page.Maximum)
 			for _, field := range page.Fields {

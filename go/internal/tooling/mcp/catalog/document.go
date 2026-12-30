@@ -22,16 +22,18 @@ type Document struct {
 	Source        string
 	OperationName string
 	Description   string
+	FlatResponse  bool
 }
 
 // DocumentTool describes one fixed operation. OutputSchema describes the
-// GraphQL data object on success, without the GraphQL response envelope.
+// GraphQL data object on success, or its selected root object for a flat read.
 type DocumentTool struct {
 	OperationName string
 	Operation     ast.Operation
 	Description   string
 	InputSchema   JSONSchema
 	OutputSchema  JSONSchema
+	FlatRoot      string
 }
 
 // JSONSchema is a tool's JSON Schema object.
@@ -99,6 +101,17 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	if err != nil {
 		return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: %w", operation.Name, document.SourceName, err)
 	}
+	var flatRoot string
+	if document.FlatResponse {
+		properties, _ := output["properties"].(map[string]JSONSchema)
+		required, _ := output["required"].([]string)
+		if operation.Operation != ast.Query || len(properties) != 1 || len(required) != 1 ||
+			properties[required[0]]["type"] != "object" {
+			return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: a flat response requires a query with one unconditional non-null object root", operation.Name, document.SourceName)
+		}
+		flatRoot = required[0]
+		output = properties[flatRoot]
+	}
 	input, err := encoder.variables(operation.VariableDefinitions)
 	if err != nil {
 		return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: %w", operation.Name, document.SourceName, err)
@@ -115,7 +128,7 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	}
 	return DocumentTool{
 		OperationName: operation.Name, Operation: operation.Operation, Description: description,
-		InputSchema: input, OutputSchema: output,
+		InputSchema: input, OutputSchema: output, FlatRoot: flatRoot,
 	}, nil
 }
 

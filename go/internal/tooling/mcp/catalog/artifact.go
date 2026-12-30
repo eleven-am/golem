@@ -61,6 +61,7 @@ type ExecutableDocument struct {
 	Private       bool
 	MaxItems      uint32
 	Page          *Page
+	FlatRoot      string
 }
 
 type DocumentCatalogArtifact struct {
@@ -164,6 +165,9 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 		}
 	}
 	if source.Page != nil {
+		if tool.FlatRoot != "" {
+			return DocumentCatalogEntry{}, ExecutableDocument{}, fmt.Errorf("a flat response cannot use generated pagination")
+		}
 		if err := projectPageSchemas(tool, source.Page, source.MaxItems); err != nil {
 			return DocumentCatalogEntry{}, ExecutableDocument{}, err
 		}
@@ -176,7 +180,7 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 	}
 	executable := ExecutableDocument{
 		Name: name, Description: description, OperationName: tool.OperationName,
-		Operation: tool.Operation, Source: frozen, Private: source.Private, MaxItems: source.MaxItems, Page: source.Page,
+		Operation: tool.Operation, Source: frozen, Private: source.Private, MaxItems: source.MaxItems, Page: source.Page, FlatRoot: tool.FlatRoot,
 	}
 	return entry, executable, nil
 }
