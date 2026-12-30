@@ -77,7 +77,7 @@ func (c *compiler) extractRoot(pkg *load.Package) *ir.RawSchemaDecl {
 	seenProviders := false
 	seenWithoutGraphQL := false
 	embeddingSpaces := map[string]bool{}
-	var embeddingConstants *types.Scope
+	var embeddingConstants, importedEmbeddingConstants *types.Scope
 	models := make(map[string]token.Pos)
 	for _, statement := range function.Body.List {
 		if _, ok := statement.(*ast.EmptyStmt); ok {
@@ -228,9 +228,15 @@ func (c *compiler) extractRoot(pkg *load.Package) *ir.RawSchemaDecl {
 			name, nameOK := stringLiteral(ast.Unparen(call.Args[1]))
 			if identifier, ok := ast.Unparen(call.Args[1]).(*ast.Ident); ok && identifier.Name != parameter {
 				if embeddingConstants == nil {
-					embeddingConstants = packageConstantScope(pkg)
+					embeddingConstants = packageConstantScope(pkg, nil)
 				}
 				name, nameOK = stringConstant(embeddingConstants, identifier.Name)
+				if _, declared := embeddingConstants.Lookup(identifier.Name).(*types.Const); !nameOK && declared {
+					if importedEmbeddingConstants == nil {
+						importedEmbeddingConstants = packageConstantScope(pkg, packageConstantImports(c.ctx, pkg))
+					}
+					name, nameOK = stringConstant(importedEmbeddingConstants, identifier.Name)
+				}
 			}
 			dimensions, dimensionOK := uint16Literal(call.Args[2])
 			if !nameOK || !embeddingSpaceNamePattern.MatchString(name) {

@@ -19,12 +19,16 @@ func TxOperation[Operation any](_ *Operations, _ string, _ Operation) {}
 // MCPDocument declares a named operation in a checked-in, module-relative
 // GraphQL file as an MCP tool. Use it inside DefineOperations. Pass the file
 // path, GraphQL operation name, and MCPMetadata after the operations destination.
-// Pass MCPFlatResponse to publish the selected object without its root field.
-// Pass MCPReadComplexity to set a reviewed budget for this fixed query.
-func MCPDocument(_ *Operations, path, operationName string, _ mcpMetadataOption, _ ...mcpDocumentOption) {
-}
+// Use MCPDocumentOptions to combine metadata with optional read settings.
+func MCPDocument(_ *Operations, path, operationName string, _ mcpMetadataOption) {}
 
 type mcpDocumentOption struct{}
+
+// MCPDocumentOptions combines mandatory metadata and optional settings for one
+// fixed MCP document. Pass it as the final argument to MCPDocument.
+func MCPDocumentOptions(_ mcpMetadataOption, _ ...mcpDocumentOption) mcpMetadataOption {
+	return mcpMetadataOption{}
+}
 
 // MCPFlatResponse publishes the single non-null object root of a fixed read
 // document as the tool result. The root must be selected unconditionally.

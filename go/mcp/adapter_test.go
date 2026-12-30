@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -275,4 +276,47 @@ func TestCallerScopedCacheHeaderOnFirstFlush(t *testing.T) {
 	if got := response.Header.Get("Cache-Control"); !reply.Flushed || got != "private, no-store, no-transform" {
 		t.Fatalf("first flush = %t, Cache-Control = %q", reply.Flushed, got)
 	}
+}
+
+func TestCallerScopedCacheHeaderOnSDKStream(t *testing.T) {
+	handler, err := New(testConfig(&testBackend{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	const body = `{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}`
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Accept", "application/json, text/event-stream")
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("MCP-Protocol-Version", "2026-07-28")
+	request.Header.Set("Mcp-Method", "subscriptions/listen")
+	request.Header.Set("Authorization", "reader")
+	response, err := server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if got := response.Header.Get("Content-Type"); response.StatusCode != http.StatusOK || !strings.HasPrefix(got, "text/event-stream") {
+		t.Fatalf("status = %d, Content-Type = %q", response.StatusCode, got)
+	}
+	if got := response.Header.Get("Cache-Control"); got != "private, no-store, no-transform" {
+		t.Fatalf("Cache-Control = %q", got)
+	}
+	scanner := bufio.NewScanner(response.Body)
+	for scanner.Scan() {
+		if data, ok := strings.CutPrefix(scanner.Text(), "data:"); ok {
+			var event struct{ Method string }
+			if err := json.Unmarshal([]byte(data), &event); err != nil || event.Method != "notifications/subscriptions/acknowledged" {
+				t.Fatalf("first event = %q (%v)", data, err)
+			}
+			return
+		}
+	}
+	t.Fatalf("stream ended before acknowledgement: %v", scanner.Err())
 }

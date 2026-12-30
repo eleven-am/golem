@@ -11,7 +11,7 @@ func TestMCPDocumentRegistrationKeepsPublicFingerprint(t *testing.T) {
 }`
 	registered := public + `
 func DefineOperations(operations *golem.Operations) {
-	golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPFlatResponse(), golem.MCPReadComplexity(4_000_000))
+	golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", golem.MCPDocumentOptions(` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPFlatResponse(), golem.MCPReadComplexity(4_000_000)))
 }`
 	config := Config{Dir: writeSurfaceRetryFixture(t, customOperationTransportResolvers+public), Pattern: "."}
 	baseline := requireExposureCompilation(t, config)
@@ -33,10 +33,10 @@ func TestMCPDocumentRegistrationRejectsInvalidDeclarations(t *testing.T) {
 	for _, test := range []struct{ name, source, code string }{
 		{"nonconstant path", `golem.MCPDocument(operations, operationPath, "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `)`, "P14_MCP_DOCUMENT_REGISTRATION"},
 		{"swapped path and name", `golem.MCPDocument(operations, "OperatorHealth", "tools/current.graphql", ` + fixtureMCPMetadata("Check operator health", true) + `)`, "P14_MCP_DOCUMENT_REGISTRATION"},
-		{"zero complexity", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPReadComplexity(0))`, "P14_MCP_DOCUMENT_REGISTRATION"},
-		{"excessive complexity", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPReadComplexity(5_000_001))`, "P14_MCP_DOCUMENT_REGISTRATION"},
-		{"nonconstant complexity", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPReadComplexity(readBudget))`, "P14_MCP_DOCUMENT_REGISTRATION"},
-		{"duplicate option", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPFlatResponse(), golem.MCPFlatResponse())`, "P14_MCP_DOCUMENT_REGISTRATION"},
+		{"zero complexity", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", golem.MCPDocumentOptions(` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPReadComplexity(0)))`, "P14_MCP_DOCUMENT_REGISTRATION"},
+		{"excessive complexity", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", golem.MCPDocumentOptions(` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPReadComplexity(5_000_001)))`, "P14_MCP_DOCUMENT_REGISTRATION"},
+		{"nonconstant complexity", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", golem.MCPDocumentOptions(` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPReadComplexity(readBudget)))`, "P14_MCP_DOCUMENT_REGISTRATION"},
+		{"duplicate option", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", golem.MCPDocumentOptions(` + fixtureMCPMetadata("Check operator health", true) + `, golem.MCPFlatResponse(), golem.MCPFlatResponse()))`, "P14_MCP_DOCUMENT_REGISTRATION"},
 		{"duplicate", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `)
 golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `)`, "P14_MCP_DOCUMENT_DUPLICATE"},
 	} {

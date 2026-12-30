@@ -107,16 +107,14 @@ func EmitMCP(request MCPRequest) ([]byte, error) {
 	if request.Private != nil {
 		members.WriteString("\tprivate, err = app.golemGeneratedMCPPrivateServer(config)\n\tif err != nil { return nil, err }\n")
 	}
-	fmt.Fprintf(&members, "\treturn golemgraphql.NewMCPRuntime([]byte(%q), []golemgraphql.MCPFixedTool{\n", request.Catalog.Published)
+	constructor := "NewMCPRuntime"
+	if request.Catalog.HasReadOptions {
+		constructor = "NewGeneratedMCPRuntime"
+	}
+	fmt.Fprintf(&members, "\treturn golemgraphql.%s([]byte(%q), []golemgraphql.MCPFixedTool{\n", constructor, request.Catalog.Published)
 	for _, tool := range request.Catalog.Executables {
 		fmt.Fprintf(&members, "\t\t{Name: %q, Document: %q, OperationName: %q, Private: %t",
 			tool.Name, tool.Source, tool.OperationName, tool.Private)
-		if tool.FlatRoot != "" {
-			fmt.Fprintf(&members, ", FlatRoot: %q", tool.FlatRoot)
-		}
-		if tool.ReadComplexity != 0 {
-			fmt.Fprintf(&members, ", ReadComplexity: %d", tool.ReadComplexity)
-		}
 		if page := tool.Page; page != nil {
 			fmt.Fprintf(&members, ", Page: &golemgraphql.MCPPage{Root: %q, Key: %q, Default: %d, Maximum: %d, Fields: []golemgraphql.MCPPageField{", page.Root, page.Key, page.Default, page.Maximum)
 			for _, field := range page.Fields {

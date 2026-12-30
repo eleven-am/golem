@@ -89,12 +89,17 @@ func TestMCPRuntimeFlatReadUsesTheRecordedResponseKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	query := "query CurrentPerson { current_person: currentPerson { id displayName } }"
-	runtime, err := NewMCPRuntime(nil, []MCPFixedTool{
+	catalog := []byte(`{"formatVersion":2,"tools":[{"name":"flat","operationDigest":"` + fixedMCPDigest([]byte(query)) + `","flatRoot":"current_person"}]}`)
+	runtime, err := NewGeneratedMCPRuntime(catalog, []MCPFixedTool{
 		{Name: "wrapped", Document: query, OperationName: "CurrentPerson"},
-		{Name: "flat", Document: query, OperationName: "CurrentPerson", FlatRoot: "current_person"},
+		{Name: "flat", Document: query, OperationName: "CurrentPerson"},
 	}, server, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	_, err = NewGeneratedMCPRuntime(catalog, []MCPFixedTool{{Name: "flat", Document: query + " ", OperationName: "CurrentPerson"}}, server, nil)
+	if err == nil || !strings.Contains(err.Error(), "must match the generated fixed query") {
+		t.Fatalf("mismatched document = %v", err)
 	}
 	for name, want := range map[string]string{
 		"flat":    `{"displayName":"Test Person","id":"reader"}`,
@@ -135,10 +140,14 @@ func TestMCPFixedReadComplexityIsScopedAndStillBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runtime, err := NewMCPRuntime(nil, []MCPFixedTool{
+	digest := fixedMCPDigest([]byte(query))
+	catalog := []byte(`{"formatVersion":2,"tools":[
+		{"name":"reviewed","operationDigest":"` + digest + `","readComplexity":2},
+		{"name":"smaller","operationDigest":"` + digest + `","readComplexity":1}]}`)
+	runtime, err := NewGeneratedMCPRuntime(catalog, []MCPFixedTool{
 		{Name: "default", OperationName: "Fixed", Document: query},
-		{Name: "reviewed", OperationName: "Fixed", Document: query, ReadComplexity: 2},
-		{Name: "smaller", OperationName: "Fixed", Document: query, ReadComplexity: 1},
+		{Name: "reviewed", OperationName: "Fixed", Document: query},
+		{Name: "smaller", OperationName: "Fixed", Document: query},
 	}, server, nil)
 	if err != nil {
 		t.Fatal(err)

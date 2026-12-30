@@ -25,12 +25,8 @@ type MCPDocumentDeclaration struct {
 }
 
 func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var, seen map[[2]string]bool) (MCPDocumentDeclaration, bool) {
-	if len(call.Args) < 4 || !in.isParameter(call.Args[0], parameter) {
+	if len(call.Args) != 4 || !in.isParameter(call.Args[0], parameter) {
 		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument requires the operations destination, file path, operation name and MCPMetadata", call)
-		return MCPDocumentDeclaration{}, false
-	}
-	if call.Ellipsis.IsValid() {
-		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument options must be direct calls", call)
 		return MCPDocumentDeclaration{}, false
 	}
 	path, pathConstant := in.constString(call.Args[1])
@@ -49,15 +45,20 @@ func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var,
 		return MCPDocumentDeclaration{}, false
 	}
 	seen[key] = true
-	metadata := in.evalMCPMetadata(call.Args[3])
-	if metadata == nil {
-		return MCPDocumentDeclaration{}, false
+	declaration := MCPDocumentDeclaration{Path: path, OperationName: operation, Span: in.span(call)}
+	metadata := call.Args[3]
+	if options, ok := unparen(metadata).(*ast.CallExpr); ok && in.callOperation(options) == "MCPDocumentOptions" {
+		if options.Ellipsis.IsValid() || len(options.Args) == 0 {
+			in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocumentOptions requires MCPMetadata and direct option calls", options)
+			return MCPDocumentDeclaration{}, false
+		}
+		metadata = options.Args[0]
+		if !in.mcpDocumentOptions(options.Args[1:], &declaration) {
+			return MCPDocumentDeclaration{}, false
+		}
 	}
-	declaration := MCPDocumentDeclaration{Path: path, OperationName: operation, Span: in.span(call), Metadata: metadata}
-	if !in.mcpDocumentOptions(call.Args[4:], &declaration) {
-		return MCPDocumentDeclaration{}, false
-	}
-	return declaration, true
+	declaration.Metadata = in.evalMCPMetadata(metadata)
+	return declaration, declaration.Metadata != nil
 }
 
 func (in *interpreter) mcpDocumentOptions(expressions []ast.Expr, declaration *MCPDocumentDeclaration) bool {

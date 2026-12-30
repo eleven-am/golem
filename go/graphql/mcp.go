@@ -22,10 +22,6 @@ type MCPFixedTool struct {
 	OperationName string
 	Private       bool
 	Page          *MCPPage
-	// FlatRoot is the generated response key to unwrap for a fixed read.
-	FlatRoot string
-	// ReadComplexity is the reviewed complexity budget for this fixed read.
-	ReadComplexity uint32
 }
 
 type mcpOperation[P any] struct {
@@ -50,6 +46,41 @@ type MCPRuntime[P any] struct {
 // public and private execution paths. Supply one non-nil app-owned boundary
 // to enable writes. More than one boundary returns an error.
 func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private *Server[P], writes ...MCPWriteBoundary[P]) (*MCPRuntime[P], error) {
+	return newMCPRuntime(catalog, tools, public, private, nil, writes)
+}
+
+// NewGeneratedMCPRuntime binds generated fixed-read options in the catalog to
+// the exact operation documents used by the application's MCP runtime.
+func NewGeneratedMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private *Server[P], writes ...MCPWriteBoundary[P]) (*MCPRuntime[P], error) {
+	var metadata struct {
+		Tools []struct {
+			Name string
+			mcpReadOptions
+		}
+	}
+	if err := json.Unmarshal(catalog, &metadata); err != nil {
+		return nil, fmt.Errorf("decode generated MCP catalog: %w", err)
+	}
+	options := make(map[string]mcpReadOptions)
+	for _, entry := range metadata.Tools {
+		if entry.FlatRoot == "" && entry.ReadComplexity == 0 {
+			continue
+		}
+		if _, exists := options[entry.Name]; exists {
+			return nil, fmt.Errorf("duplicate read options for MCP tool %q", entry.Name)
+		}
+		options[entry.Name] = entry.mcpReadOptions
+	}
+	return newMCPRuntime(catalog, tools, public, private, options, writes)
+}
+
+type mcpReadOptions struct {
+	OperationDigest string
+	FlatRoot        string
+	ReadComplexity  uint32
+}
+
+func newMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private *Server[P], options map[string]mcpReadOptions, writes []MCPWriteBoundary[P]) (*MCPRuntime[P], error) {
 	if len(writes) > 1 {
 		return nil, fmt.Errorf("MCP runtime accepts one write boundary")
 	}
@@ -71,14 +102,16 @@ func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 			return nil, fmt.Errorf("MCP tool %q requires exactly one fixed operation", tool.Name)
 		}
 		kind := document.Operations[0].Operation
-		if tool.FlatRoot != "" && (kind != ast.Query || tool.Page != nil) {
-			return nil, fmt.Errorf("MCP tool %q cannot flatten a mutation or a generated page", tool.Name)
-		}
-		if tool.ReadComplexity > graphqloperation.MaxFixedMCPReadComplexity {
-			return nil, fmt.Errorf("MCP tool %q exceeds the fixed read complexity ceiling of %d", tool.Name, graphqloperation.MaxFixedMCPReadComplexity)
-		}
-		if tool.ReadComplexity != 0 && (kind != ast.Query || tool.Page != nil) {
-			return nil, fmt.Errorf("MCP tool %q requires a fixed query for its read complexity budget", tool.Name)
+		digest := fixedMCPDigest([]byte(tool.Document))
+		readOptions, configured := options[tool.Name]
+		if configured {
+			if kind != ast.Query || tool.Page != nil || readOptions.OperationDigest != digest {
+				return nil, fmt.Errorf("MCP tool %q read options must match the generated fixed query", tool.Name)
+			}
+			if readOptions.ReadComplexity > graphqloperation.MaxFixedMCPReadComplexity {
+				return nil, fmt.Errorf("MCP tool %q exceeds the fixed read complexity ceiling of %d", tool.Name, graphqloperation.MaxFixedMCPReadComplexity)
+			}
+			delete(options, tool.Name)
 		}
 		if kind == ast.Mutation && runtime.writeBoundary == nil {
 			continue
@@ -97,7 +130,7 @@ func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 		if err != nil {
 			return nil, fmt.Errorf("MCP tool %q: %w", tool.Name, err)
 		}
-		entry := mcpOperation[P]{server: server, request: Request{Query: tool.Document, OperationName: tool.OperationName}, page: page, flatRoot: tool.FlatRoot, readComplexity: int(tool.ReadComplexity), digest: fixedMCPDigest([]byte(tool.Document))}
+		entry := mcpOperation[P]{server: server, request: Request{Query: tool.Document, OperationName: tool.OperationName}, page: page, flatRoot: readOptions.FlatRoot, readComplexity: int(readOptions.ReadComplexity), digest: digest}
 		if kind == ast.Mutation {
 			if page != nil {
 				return nil, fmt.Errorf("MCP mutation %q cannot page results", tool.Name)
@@ -111,6 +144,9 @@ func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 		} else {
 			runtime.reads[tool.Name] = entry
 		}
+	}
+	if len(options) != 0 {
+		return nil, fmt.Errorf("generated MCP read options name an unknown tool")
 	}
 	return runtime, nil
 }

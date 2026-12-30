@@ -28,7 +28,7 @@ func incomplete() { GeneratedHandle.Do() }
 	if err != nil {
 		t.Fatal(err)
 	}
-	scope := packageConstantScope(&load.Package{ImportPath: "example.test/fixture", FileSet: files, Files: []load.File{{AST: source}}})
+	scope := packageConstantScope(&load.Package{ImportPath: "example.test/fixture", FileSet: files, Files: []load.File{{AST: source}}}, nil)
 	for name, want := range map[string]string{"content": "content", "typed": "tent"} {
 		if got, ok := stringConstant(scope, name); !ok || got != want {
 			t.Fatalf("%s = %q, %t; want %q", name, got, ok, want)

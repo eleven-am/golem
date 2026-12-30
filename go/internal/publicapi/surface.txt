@@ -2748,7 +2748,8 @@ golem.MCPConfigure func(MCPOperation, ...any) MCPOption
 golem.MCPCreate const MCPOperation = "create"
 golem.MCPDelete const MCPOperation = "delete"
 golem.MCPDeleteMany const MCPOperation = "deleteMany"
-golem.MCPDocument func(*Operations, string, string, mcpMetadataOption, ...mcpDocumentOption)
+golem.MCPDocument func(*Operations, string, string, mcpMetadataOption)
+golem.MCPDocumentOptions func(mcpMetadataOption, ...mcpDocumentOption) mcpMetadataOption
 golem.MCPFindMany const MCPOperation = "findMany"
 golem.MCPFindOne const MCPOperation = "findOne"
 golem.MCPFlatResponse func() mcpDocumentOption
@@ -3930,14 +3931,12 @@ graphql.Location.Column field int tag "json:\"column\""
 graphql.Location.Line field int tag "json:\"line\""
 graphql.MCPFixedTool comparable
 graphql.MCPFixedTool type struct
-graphql.MCPFixedTool unkeyed literal {Name, Document, OperationName, Private, Page, FlatRoot, ReadComplexity}
+graphql.MCPFixedTool unkeyed literal {Name, Document, OperationName, Private, Page}
 graphql.MCPFixedTool.Document field string
-graphql.MCPFixedTool.FlatRoot field string
 graphql.MCPFixedTool.Name field string
 graphql.MCPFixedTool.OperationName field string
 graphql.MCPFixedTool.Page field *MCPPage
 graphql.MCPFixedTool.Private field bool
-graphql.MCPFixedTool.ReadComplexity field uint32
 graphql.MCPPage type struct
 graphql.MCPPage unkeyed literal {Root, Key, Fields, Default, Maximum}
 graphql.MCPPage.Default field uint32
@@ -3987,6 +3986,7 @@ graphql.NewDocumentCheckerFromProfile func(DocumentCheckProfile) (*DocumentCheck
 graphql.NewGeneratedDocumentChecker func(GeneratedDocumentCheckConfig) (*DocumentChecker, error)
 graphql.NewGeneratedEvent func(golem.EventMetadata, []any, *golem.RuntimeModelRow) (GeneratedEvent, error)
 graphql.NewGeneratedExecutor func[P any](GeneratedExecutorConfig[P]) (Executor[P], error)
+graphql.NewGeneratedMCPRuntime func[P any]([]uint8, []MCPFixedTool, *Server[P], *Server[P], ...MCPWriteBoundary[P]) (*MCPRuntime[P], error)
 graphql.NewGeneratedMCPServer func[P any](string, []uint8, Config[P], GeneratedExecutorConfig[P]) (*Server[P], error)
 graphql.NewListBounds func(map[string]int) ListBounds
 graphql.NewMCPRuntime func[P any]([]uint8, []MCPFixedTool, *Server[P], *Server[P], ...MCPWriteBoundary[P]) (*MCPRuntime[P], error)
