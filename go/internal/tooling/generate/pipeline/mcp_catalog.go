@@ -171,22 +171,28 @@ func publicToolListDimensions(compilation ir.CompilationIR) map[string][]int {
 	return result
 }
 
-func mcpEnumWireValues(compilation ir.CompilationIR) map[string]map[string]string {
-	modelValues := make(map[ir.EnumValueID]string)
-	for _, enum := range compilation.Model.Enums {
-		for _, value := range enum.Values {
-			modelValues[value.ID] = value.WireValue
-		}
-	}
-	result := make(map[string]map[string]string)
+func mcpEnumWireValues(compilation ir.CompilationIR) map[string][]catalog.EnumWireValue {
+	contracts := make(map[ir.EnumID]ir.EnumContractIR)
 	for _, enum := range compilation.Contract.Enums {
-		values := make(map[string]string)
+		contracts[enum.EnumID] = enum
+	}
+	result := make(map[string][]catalog.EnumWireValue)
+	for _, enum := range compilation.Model.Enums {
+		contract, exists := contracts[enum.ID]
+		if !exists {
+			continue
+		}
+		names := make(map[ir.EnumValueID]string)
+		for _, value := range contract.Values {
+			names[value.ValueID] = value.GraphQLName
+		}
+		values := make([]catalog.EnumWireValue, 0, len(names))
 		for _, value := range enum.Values {
-			if wire, exists := modelValues[value.ValueID]; exists {
-				values[value.GraphQLName] = wire
+			if name, exists := names[value.ID]; exists {
+				values = append(values, catalog.EnumWireValue{Name: name, Value: value.WireValue})
 			}
 		}
-		result[enum.GraphQLName] = values
+		result[contract.GraphQLName] = values
 	}
 	return result
 }

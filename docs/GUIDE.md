@@ -8408,7 +8408,9 @@ An omitted argument remains optional where GraphQL permits it, and an
 explicit null argument is refused. Use `golem.MCPIntegerRange("take", 1, 100)`
 for an inclusive Int variable bound. The tool advertises and enforces the
 bound before execution. Adapter validation failures carry a code and reason,
-plus the field when available, in the MCP error text. GraphQL keeps its own wire shape.
+plus the field when available, in the MCP error text. A resolver can report a
+public business-input failure with `golem.InputError` on a declared tool
+argument. GraphQL keeps its own wire shape.
 
 ### go/v0.14.0
 

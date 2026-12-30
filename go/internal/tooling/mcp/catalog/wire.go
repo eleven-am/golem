@@ -7,6 +7,31 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 )
 
+// EnumWireValue pairs an SDL member with its application value in declaration order.
+type EnumWireValue struct {
+	Name  string
+	Value string
+}
+
+func (encoder *schemaEncoder) enumMembers(definition *ast.Definition) (ast.EnumValueList, error) {
+	declared := encoder.enumWireValues[definition.Name]
+	if !encoder.jsonWire || len(declared) == 0 {
+		return definition.EnumValues, nil
+	}
+	if len(declared) != len(definition.EnumValues) {
+		return nil, fmt.Errorf("MCP enum %s has incomplete wire values", definition.Name)
+	}
+	members := make(ast.EnumValueList, len(declared))
+	for index, value := range declared {
+		member := definition.EnumValues.ForName(value.Name)
+		if member == nil {
+			return nil, fmt.Errorf("MCP enum %s has an unknown wire member %s", definition.Name, value.Name)
+		}
+		members[index] = member
+	}
+	return members, nil
+}
+
 func (encoder *schemaEncoder) outputScalar(definition *ast.Definition, path string, allowNull bool) (JSONSchema, error) {
 	if !encoder.jsonWire {
 		return encoder.scalar(definition, path, allowNull)
@@ -29,15 +54,14 @@ func (encoder *schemaEncoder) outputScalar(definition *ast.Definition, path stri
 	choices, _ := shape["oneOf"].([]JSONSchema)
 	mapping := make(map[string]string, len(values))
 	used := make(map[string]bool, len(values))
-	for index, name := range values {
-		wire, declared := wireValues[name]
-		if !declared || used[wire] {
-			return nil, fmt.Errorf("MCP output %s: %s.%s requires a distinct enum wire value", path, definition.Name, name)
+	for index, member := range wireValues {
+		if used[member.Value] {
+			return nil, fmt.Errorf("MCP output %s: %s.%s requires a distinct enum wire value", path, definition.Name, member.Name)
 		}
-		mapping[name], used[wire] = wire, true
-		values[index] = wire
+		mapping[member.Name], used[member.Value] = member.Value, true
+		values[index] = member.Value
 		if len(choices) != 0 {
-			choices[index]["const"] = wire
+			choices[index]["const"] = member.Value
 		}
 	}
 	shape["x-golem-enum-wire"] = mapping

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/eleven-am/golem/go/graphql"
+	"github.com/eleven-am/golem/go/internal/mcpinput"
 	semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -296,12 +297,21 @@ func executeRead[P any](ctx context.Context, config Config[P], principal P, tool
 		}
 		return toolError("BAD_USER_INPUT", "MCP tool arguments do not match its input schema")
 	}
+	var inputFailure *mcpinput.Capture
+	if tool.jsonWire != nil {
+		ctx, inputFailure = mcpinput.Start(ctx)
+	}
 	response := config.Backend.ExecuteMCPTool(ctx, principal, tool.metadata.Name, input)
 	if ctx.Err() != nil {
 		return toolError("DEADLINE_EXCEEDED", "MCP tool request was cancelled or timed out")
 	}
 	if len(response.Errors) != 0 {
 		code := publicErrorCode(response.Errors)
+		if inputFailure != nil && code == "BAD_USER_INPUT" {
+			if result := tool.jsonWire.publicInputFailure(inputFailure, response.Errors[0]); result != nil {
+				return result
+			}
+		}
 		if code == semanticruntime.StaleGenerationCode {
 			return toolError(code, semanticruntime.StaleGenerationMessage)
 		}

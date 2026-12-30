@@ -60,7 +60,7 @@ type schemaEncoder struct {
 	schema                    *ast.Schema
 	jsonWire                  bool
 	integerRanges             map[string]IntegerRange
-	enumWireValues            map[string]map[string]string
+	enumWireValues            map[string][]EnumWireValue
 	listBounds                map[string]int
 	listDimensions            map[string][]int
 	requireBounds             bool
@@ -278,10 +278,14 @@ func (encoder *schemaEncoder) scalar(definition *ast.Definition, path string, al
 		if err := encoder.checkDescription(definition.Description, definition.Name, definition.Name, nil); err != nil {
 			return nil, err
 		}
-		values := make([]string, len(definition.EnumValues))
-		choices := make([]JSONSchema, len(definition.EnumValues))
+		members, err := encoder.enumMembers(definition)
+		if err != nil {
+			return nil, err
+		}
+		values := make([]string, len(members))
+		choices := make([]JSONSchema, len(members))
 		var documented bool
-		for index, value := range definition.EnumValues {
+		for index, value := range members {
 			if err := encoder.checkDescription(value.Description, value.Name, definition.Name+"."+value.Name, nil); err != nil {
 				return nil, err
 			}

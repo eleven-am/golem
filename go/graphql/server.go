@@ -23,6 +23,7 @@ import (
 	compileerr "github.com/eleven-am/golem/go/internal/bindingerr"
 	"github.com/eleven-am/golem/go/internal/commitreport"
 	"github.com/eleven-am/golem/go/internal/dataincarnation"
+	"github.com/eleven-am/golem/go/internal/mcpinput"
 	"github.com/eleven-am/golem/go/internal/observeexec"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
@@ -763,6 +764,12 @@ func PresentError(ctx context.Context, err error, path []any, report func(contex
 	if errors.As(err, &failure) {
 		if report != nil && failure.Code == golem.CodeLimitExceeded && failure.Limit == golem.LimitListItems {
 			report(ctx, err)
+		}
+		if failure.Code == golem.CodeBadUserInput && failure.InputField != "" && failure.Reason != "" {
+			mcpinput.Record(ctx, mcpinput.Detail{
+				Code: string(failure.Code), Field: failure.InputField, Reason: string(failure.Reason),
+				Message: failure.Message, Path: path,
+			})
 		}
 		return Error{Message: failure.Message, Path: append([]any(nil), path...), Extensions: publicErrorExtensions(failure)}
 	}

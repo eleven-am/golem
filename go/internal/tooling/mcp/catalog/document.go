@@ -26,7 +26,7 @@ type Document struct {
 	ReadComplexity uint32
 	JSONWire       bool
 	IntegerRanges  map[string]IntegerRange
-	EnumWireValues map[string]map[string]string
+	EnumWireValues map[string][]EnumWireValue
 }
 
 // IntegerRange is an inclusive bound on a fixed read Int variable.

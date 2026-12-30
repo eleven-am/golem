@@ -15,6 +15,8 @@ import (
 	"github.com/eleven-am/golem/go/internal/graphql/scalar"
 
 	"github.com/eleven-am/golem/go/golem"
+	"github.com/eleven-am/golem/go/graphql"
+	"github.com/eleven-am/golem/go/internal/mcpinput"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -165,13 +167,10 @@ func (wire *jsonWire) validateArgument(name string, value any) *wireInputError {
 	if expected == "integer" {
 		expected = "number"
 	}
-	if shape.Format == "date-time" {
+	if shape.Format == "date-time" && value != nil {
 		const example = "2026-01-31T09:00:00Z"
 		if _, err := scalar.DateTime(value); err != nil {
 			message := name + " must be an RFC 3339 date-time such as " + example
-			if kind == "null" {
-				message += ", not null"
-			}
 			return &wireInputError{name, "INVALID_VALUE", message}
 		}
 	}
@@ -251,6 +250,18 @@ func (shape wireShape) validateInteger(name string, number json.Number) *wireInp
 		}
 	}
 	return nil
+}
+
+func (wire *jsonWire) publicInputFailure(capture *mcpinput.Capture, failure graphql.Error) *sdk.CallToolResult {
+	code, _ := failure.Extensions["code"].(string)
+	field, _ := failure.Extensions["field"].(string)
+	reason, _ := failure.Extensions["reason"].(string)
+	if _, declared := wire.input.Properties[field]; !declared || !capture.Matches(mcpinput.Detail{
+		Code: code, Field: field, Reason: reason, Message: failure.Message, Path: failure.Path,
+	}) {
+		return nil
+	}
+	return wireFailure(field, reason, failure.Message)
 }
 
 func wireFailure(field, reason, message string) *sdk.CallToolResult {

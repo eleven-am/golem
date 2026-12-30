@@ -11,13 +11,13 @@ func TestFixedJSONWireCatalogUsesOptionalNativeFields(t *testing.T) {
 		scalar BigInt
 		enum State { READY HELD }
 		type Result { state: State!, sequence: BigInt, slots: [BigInt]! }
-		type Query { result(take: Int, read: Boolean): Result! }
+		type Query { result(take: Int, read: Boolean, state: State): Result! }
 	`
-	const operation = "query Search($take: Int, $read: Boolean) { result(take: $take, read: $read) { state sequence slots } }"
+	const operation = "query Search($take: Int, $read: Boolean, $state: State) { result(take: $take, read: $read, state: $state) { state sequence slots } }"
 	document := Document{
 		SourceName: "search.graphql", Source: operation, OperationName: "Search", FlatResponse: true, JSONWire: true,
 		IntegerRanges:  map[string]IntegerRange{"take": {Minimum: 1, Maximum: 100}},
-		EnumWireValues: map[string]map[string]string{"State": {"READY": "ready", "HELD": "held"}},
+		EnumWireValues: map[string][]EnumWireValue{"State": {{Name: "HELD", Value: "held"}, {Name: "READY", Value: "ready"}}},
 	}
 	compiled, err := CompileDocument(sdl, document, nil)
 	if err != nil {
@@ -28,7 +28,7 @@ func TestFixedJSONWireCatalogUsesOptionalNativeFields(t *testing.T) {
 	if sequence := output["sequence"]; sequence["type"] != "integer" || sequence["x-golem-omit-null"] != true {
 		t.Fatalf("sequence = %#v", sequence)
 	}
-	if got, _ := json.Marshal(output["state"]["enum"]); string(got) != `["ready","held"]` {
+	if got, _ := json.Marshal(output["state"]["enum"]); string(got) != `["held","ready"]` {
 		t.Fatalf("enum = %s", got)
 	}
 	slots := output["slots"]["items"].(JSONSchema)
@@ -36,6 +36,9 @@ func TestFixedJSONWireCatalogUsesOptionalNativeFields(t *testing.T) {
 		t.Fatalf("list item shape = %#v", slots)
 	}
 	input := compiled.InputSchema["properties"].(map[string]JSONSchema)
+	if got, _ := json.Marshal(input["state"]["enum"]); string(got) != `["HELD","READY"]` {
+		t.Fatalf("input enum = %s", got)
+	}
 	if compiled.InputSchema["required"] != nil || input["read"]["type"] != "boolean" ||
 		input["take"]["minimum"] != int32(1) || input["take"]["maximum"] != int32(100) {
 		t.Fatalf("input = %#v", compiled.InputSchema)
