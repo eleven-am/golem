@@ -131,6 +131,9 @@ func New[P any](config Config[P]) (http.Handler, error) {
 		server := sdk.NewServer(&sdk.Implementation{Name: config.Name, Version: config.Version}, &sdk.ServerOptions{
 			Capabilities:              &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
 			SupportedProtocolVersions: []string{"2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"},
+			SetCacheable: func(_ context.Context, _ sdk.Request, cache *sdk.Cacheable) {
+				*cache = sdk.Cacheable{CacheScope: "private", TTLMs: 0}
+			},
 		})
 		for _, tool := range tools {
 			if toolEligible(request.Context(), config, writes, principal, tool) {
@@ -154,10 +157,41 @@ func New[P any](config Config[P]) (http.Handler, error) {
 			http.Error(writer, "MCP authentication failed", http.StatusUnauthorized)
 			return
 		}
-		stream.ServeHTTP(writer, request.WithContext(context.WithValue(ctx, key, requestPrincipal[P]{value: principal})))
+		stream.ServeHTTP(&noStoreWriter{ResponseWriter: writer}, request.WithContext(context.WithValue(ctx, key, requestPrincipal[P]{value: principal})))
 	})
 	return http.NewCrossOriginProtection().Handler(handler), nil
 }
+
+// noStoreWriter enforces the cache policy at the first response write,
+// after the SDK has set its transport headers.
+type noStoreWriter struct {
+	http.ResponseWriter
+	started bool
+}
+
+func (writer *noStoreWriter) prepare() {
+	if !writer.started {
+		writer.Header().Set("Cache-Control", "private, no-store, no-transform")
+		writer.started = true
+	}
+}
+
+func (writer *noStoreWriter) WriteHeader(status int) {
+	writer.prepare()
+	writer.ResponseWriter.WriteHeader(status)
+}
+
+func (writer *noStoreWriter) Write(body []byte) (int, error) {
+	writer.prepare()
+	return writer.ResponseWriter.Write(body)
+}
+
+func (writer *noStoreWriter) FlushError() error {
+	writer.prepare()
+	return http.NewResponseController(writer.ResponseWriter).Flush()
+}
+
+func (writer *noStoreWriter) Unwrap() http.ResponseWriter { return writer.ResponseWriter }
 
 func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiledTool, error) {
 	var catalog struct {
