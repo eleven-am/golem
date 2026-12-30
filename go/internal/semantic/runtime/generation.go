@@ -2,9 +2,12 @@ package runtime
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 
+	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/provider/postgreslock"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -71,9 +74,34 @@ func (manager *Manager) execStateWrite(ctx context.Context, statement string, ar
 	return transaction.Commit()
 }
 
+// PostgreSQLWriter returns the shared migration-admitted transaction opener
+// for a reviewed PostgreSQL application with semantic indexes.
+func (manager *Manager) PostgreSQLWriter() func(context.Context, *sql.TxOptions) (*sqlx.Tx, func(), error) {
+	if manager == nil || manager.provider != ir.PostgreSQL || manager.reviewedGeneration == "" || len(manager.indexes) == 0 {
+		return nil
+	}
+	return manager.beginPostgreSQLWrite
+}
+
+func (manager *Manager) beginPostgreSQLWrite(ctx context.Context, options *sql.TxOptions) (*sqlx.Tx, func(), error) {
+	key := postgreslock.MigrationKey(string(manager.schema.Namespace.Name))
+	transaction, release, err := postgreslock.BeginWriter(ctx, manager.database, key, options)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := manager.checkGeneration(ctx, transaction); err != nil {
+		release()
+		return nil, nil, err
+	}
+	return transaction, release, nil
+}
+
 // beginStateWrite owns standalone state writes. Ambient mutation marks already
 // use the caller's transaction and must not reacquire its writer admission.
 func (manager *Manager) beginStateWrite(ctx context.Context) (*sqlx.Tx, func(), error) {
+	if opener := manager.PostgreSQLWriter(); opener != nil {
+		return opener(ctx, nil)
+	}
 	if manager.acquireWriter == nil {
 		transaction, err := manager.database.BeginTxx(ctx, nil)
 		if err != nil {

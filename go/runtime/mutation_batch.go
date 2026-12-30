@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	providerfault "github.com/eleven-am/golem/go/internal/provider/fault"
-	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 
 	"time"
 
@@ -368,7 +367,7 @@ func executePublicBatch[P, A any](ctx context.Context, app *App[P, A], binding *
 	if ctx == nil || app == nil || binding == nil {
 		return 0, golem.RuntimeOperationError(golem.CodeBadUserInput, batchOperationName(program.Operation()), programModel(program), golem.FieldID{}, "batch execution is unavailable", nil)
 	}
-	scope, err := beginBatchExecution(ctx, app.database, app.provider, binding, program.TransactionRequirement(), app.registry, app.writerAdmission)
+	scope, err := beginBatchExecution(ctx, app.database, app.provider, binding, program.TransactionRequirement(), app.registry, app.mutationAdmission())
 	if err != nil {
 		return 0, publicBatchExecutionError(program, err, app.backend)
 	}
@@ -703,7 +702,7 @@ func (failure *batchCardinalityError) Error() string {
 	return fmt.Sprintf("batch role %d returned %d rows; expected %d", failure.role, failure.got, failure.want)
 }
 
-func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policyir.Provider, binding *executionBinding, requirement mutationbatch.TransactionRequirement, registry *schema.Registry, admission providerhandle.MutationWriterAdmission) (batchExecutionScope, error) {
+func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policyir.Provider, binding *executionBinding, requirement mutationbatch.TransactionRequirement, registry *schema.Registry, admission mutationTransactionAdmission) (batchExecutionScope, error) {
 	if database == nil || binding == nil {
 		return batchExecutionScope{}, fmt.Errorf("batch database and execution binding are required")
 	}
@@ -757,7 +756,7 @@ func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policy
 		if err != nil {
 			return batchExecutionScope{}, err
 		}
-		active, err := beginMutationTransaction(ctx, database, plan)
+		active, err := beginAdmittedMutationTransaction(ctx, database, plan, admission)
 		if err != nil {
 			return batchExecutionScope{}, err
 		}
@@ -766,20 +765,23 @@ func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policy
 		if err != nil {
 			active.close()
 			_ = transaction.Rollback()
+			active.releaseMutationWriter()
 			return batchExecutionScope{}, err
 		}
 		return batchExecutionScope{queryer: queryer, execer: transaction, binding: active, finish: func(ctx context.Context) error {
 			defer active.close()
+			defer active.releaseMutationWriter()
 			return commitWithinOperation(ctx, transaction.Commit, active.mutation.faults)
 		}, abort: func() error {
 			defer active.close()
+			defer active.releaseMutationWriter()
 			return ignoreTransactionDone(transaction.Rollback())
 		}}, nil
 	case policyir.ProviderSQLite:
 		if requirement != mutationbatch.SQLiteImmediateTransaction {
 			return batchExecutionScope{}, fmt.Errorf("SQLite batch has the wrong transaction requirement")
 		}
-		immediate, err := beginAdmittedSQLiteImmediate(ctx, database, admission)
+		immediate, err := beginAdmittedSQLiteImmediate(ctx, database, admission.sqlite)
 		if err != nil {
 			return batchExecutionScope{}, err
 		}

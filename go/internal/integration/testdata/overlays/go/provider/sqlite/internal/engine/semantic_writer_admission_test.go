@@ -46,7 +46,7 @@ func TestSQLiteSemanticBackgroundWritesUseStandaloneAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager, err := semanticruntime.NewReviewedSQLiteManager(database, schema, inventory, string(history.Entries[0].ChainHash),
+	manager, err := semanticruntime.NewReviewedManager(database, schema, inventory, string(history.Entries[0].ChainHash),
 		func(context.Context) (func(), error) {
 			if held || !embedded {
 				t.Fatal("semantic state writer acquired the slot at the wrong boundary")

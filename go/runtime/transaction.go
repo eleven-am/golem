@@ -107,7 +107,7 @@ func callerTransactionAttemptWithContext[P, A any](ctx context.Context, caller *
 	ctx, observation := beginObservation(ctx, caller.app, golem.ModelID{}, observe.KindTransaction, observe.OperationCallerTransaction)
 	deferredObserver := observeexec.NewDeferredObserver(caller.app.observer)
 	defer finishObservationOrPanic(observation, deferredObserver, &err)
-	binding, err := beginAdmittedMutationTransaction(ctx, caller.app.database, plan, caller.app.writerAdmission)
+	binding, err := beginAdmittedMutationTransaction(ctx, caller.app.database, plan, caller.app.mutationAdmission())
 	if err != nil {
 		return transactionBeginError("caller", err, caller.app.backend)
 	}
@@ -162,7 +162,7 @@ func systemTransactionAttempt[P, A any](ctx context.Context, system System[P, A]
 	ctx, observation := beginObservation(ctx, system.app, golem.ModelID{}, observe.KindTransaction, observe.OperationSystemTransaction)
 	deferredObserver := observeexec.NewDeferredObserver(system.app.observer)
 	defer finishObservationOrPanic(observation, deferredObserver, &err)
-	binding, err := beginAdmittedMutationTransaction(ctx, system.app.database, plan, system.app.writerAdmission)
+	binding, err := beginAdmittedMutationTransaction(ctx, system.app.database, plan, system.app.mutationAdmission())
 	if err != nil {
 		return transactionBeginError("system", err, system.app.backend)
 	}

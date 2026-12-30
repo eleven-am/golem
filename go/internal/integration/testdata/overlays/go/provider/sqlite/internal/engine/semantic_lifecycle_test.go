@@ -97,7 +97,7 @@ func TestSQLiteReviewedSemanticReplacementFencesUnobservedPassAndAllowsDisable(t
 		if err != nil {
 			t.Fatal(err)
 		}
-		manager, err := semanticruntime.NewReviewedSQLiteManager(database, schema, inventory, head, nil)
+		manager, err := semanticruntime.NewReviewedManager(database, schema, inventory, head, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

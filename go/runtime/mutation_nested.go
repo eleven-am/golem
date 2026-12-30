@@ -1228,31 +1228,35 @@ func (boundary *systemNestedBoundary[P, A]) BeginNested(ctx context.Context) (mu
 	if err != nil {
 		return nil, err
 	}
-	binding, err := beginMutationTransaction(ctx, boundary.app.database, plan)
+	binding, err := beginAdmittedMutationTransaction(ctx, boundary.app.database, plan, boundary.app.mutationAdmission())
 	if err != nil {
 		return nil, err
 	}
 	transaction := binding.transaction
 	if err := binding.enableMutation(mutationConfig(boundary.app, boundary.source)); err != nil {
 		_ = transaction.Rollback()
+		binding.releaseMutationWriter()
 		return nil, err
 	}
 	queryer, err := binding.queryerFor(boundary.app.database)
 	if err != nil {
 		binding.close()
 		_ = transaction.Rollback()
+		binding.releaseMutationWriter()
 		return nil, err
 	}
 	admitted, endOperation, err := binding.beginCall(ctx)
 	if err != nil {
 		binding.close()
 		_ = transaction.Rollback()
+		binding.releaseMutationWriter()
 		return nil, err
 	}
 	release := sync.OnceFunc(endOperation)
 	return &systemNestedTransaction[P, A]{app: boundary.app, binding: binding, queryer: queryer, stance: boundary.stance, policies: boundary.policies, actor: boundary.actor, hooks: boundary.hooks, runtimeValues: boundary.runtimeValues, suppressRootHooks: boundary.captureRoot, captureRoot: boundary.rootCapture(), rootModel: boundary.rootModel(), verify: boundary.verify, compilations: compilations, nextSource: nextSource, admission: innermostHeldWrite(admitted),
 		commit: func(ctx context.Context) error {
 			defer release()
+			defer binding.releaseMutationWriter()
 			if err := flushMutationBinding(ctx, transaction, binding); err != nil {
 				return err
 			}
@@ -1264,6 +1268,7 @@ func (boundary *systemNestedBoundary[P, A]) BeginNested(ctx context.Context) (mu
 			return nil
 		},
 		rollback: func(context.Context) error {
+			defer binding.releaseMutationWriter()
 			release()
 			binding.discardMutation()
 			binding.close()

@@ -54,16 +54,28 @@ func resolveMutationTransactionPlan(provider policyir.Provider, isolation golem.
 	return plan, nil
 }
 
-// beginAdmittedMutationTransaction uses the verified SQLite session's writer
-// admission when available. Calls using an existing transaction bypass begin.
-func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, plan mutationTransactionPlan, admission providerhandle.MutationWriterAdmission) (*executionBinding, error) {
+type mutationTransactionAdmission struct {
+	sqlite     providerhandle.MutationWriterAdmission
+	postgresql func(context.Context, *sql.TxOptions) (*sqlx.Tx, func(), error)
+}
+
+func (app *App[P, A]) mutationAdmission() mutationTransactionAdmission {
+	return mutationTransactionAdmission{sqlite: app.writerAdmission, postgresql: app.semantic.PostgreSQLWriter()}
+}
+
+// beginAdmittedMutationTransaction admits a writer before opening the outer
+// transaction. Calls using an existing transaction bypass begin.
+func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, plan mutationTransactionPlan, admission mutationTransactionAdmission) (*executionBinding, error) {
 	if ctx == nil || database == nil || !plan.valid {
 		return nil, fmt.Errorf("P4_RUNTIME_TRANSACTION: context, database, and resolved transaction plan are required")
 	}
-	if admission == nil {
+	if admission.postgresql != nil {
+		return beginReviewedPostgreSQLMutation(ctx, database, plan, admission.postgresql)
+	}
+	if admission.sqlite == nil {
 		return beginMutationTransaction(ctx, database, plan)
 	}
-	lease, release, err := providerhandle.AcquireScopedMutationWriter(ctx, database, admission)
+	lease, release, err := providerhandle.AcquireScopedMutationWriter(ctx, database, admission.sqlite)
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +97,20 @@ func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, pl
 		_ = connection.Close()
 		release()
 	}
+	return binding, nil
+}
+
+func beginReviewedPostgreSQLMutation(ctx context.Context, database *sqlx.DB, plan mutationTransactionPlan, begin func(context.Context, *sql.TxOptions) (*sqlx.Tx, func(), error)) (*executionBinding, error) {
+	var release func()
+	binding, err := beginMutationTransactionOn(ctx, database, plan, func(ctx context.Context, options *sql.TxOptions) (*sqlx.Tx, error) {
+		transaction, cleanup, err := begin(ctx, options)
+		release = cleanup
+		return transaction, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	binding.releaseWriter = release
 	return binding, nil
 }
 
