@@ -616,7 +616,7 @@ func newPostgresRecursiveMutationFixture(t testing.TB, profile postgresAcceptanc
 	ctx := context.Background()
 	suffix := time.Now().UnixNano()
 	namespace := physical.PhysicalName(fmt.Sprintf("golem_p4_recursive_%s_%d_%d", profile.name, os.Getpid(), suffix))
-	systemNamespace := physical.PhysicalName(fmt.Sprintf("golem_p4_recursive_system_%s_%d_%d", profile.name, os.Getpid(), suffix))
+	systemNamespace := physical.PhysicalName(fmt.Sprintf("golem_p4_rec_sys_%s_%d_%d", profile.name, os.Getpid(), suffix))
 	schemaFixture := schematest.NewSubscribedRecursiveCommentPostgreSQLNamespaces(t, namespace, systemNamespace)
 	provider := testproviders.PostgreSQL()
 	database, err := provider.Open(ctx, profile.dsn)
