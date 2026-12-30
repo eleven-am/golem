@@ -774,6 +774,7 @@ const (
 	readSelectionRelation
 	readSelectionRelationCount
 	readSelectionColumnGroup
+	readSelectionMCPComputed
 )
 
 type readSelectionNode struct {
@@ -1910,6 +1911,9 @@ func freezeReadSelection(operation ReadOperation, model ModelID, nodes []readSel
 	seen := make(map[selectionIdentity]bool, len(nodes))
 	result := make([]FrozenReadSelection, 0, len(nodes))
 	for _, node := range nodes {
+		if node.kind == readSelectionMCPComputed {
+			return nil, invalidRead(operation, model, node.field, "computed selections are only supported by MCPSelect")
+		}
 		identity := selectionIdentity{field: node.field, kind: node.kind, occurrence: node.occurrence}
 		if node.field == (FieldID{}) || seen[identity] {
 			return nil, invalidRead(operation, model, node.field, "select contains a zero or duplicate field")

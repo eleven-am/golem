@@ -167,7 +167,7 @@ directive @oneOf on INPUT_OBJECT
   "Rank stores an optional integer that can be adjusted by a mutation." rank: SortOrder
 }
 
-enum EntryScalarField {
+"A model field available for scalar field selection." enum EntryScalarField {
   "ID uniquely identifies this entry." id
   "OwnerID identifies the linked owner when the entry has one." ownerID
   "Text stores the entry text supplied by a mutation." text
@@ -269,7 +269,7 @@ enum EntryScalarField {
   "Links a matching record or creates and links a new one." connectOrCreate: OwnerConnectOrCreateWithoutEntriesInput
 }
 
-input OwnerConnectOrCreateWithoutEntriesInput { where: OwnerWhereUniqueInput! create: OwnerCreateWithoutEntriesInput! }
+"Identifies a related record to link and supplies values to create it if absent." input OwnerConnectOrCreateWithoutEntriesInput { "Restricts the records considered by the operation." where: OwnerWhereUniqueInput! "Supplies values for a new record when no matching record exists." create: OwnerCreateWithoutEntriesInput! }
 
 "Specifies changes to related records and their links." input EntryOwnerUpdateRelationInput {
   "Creates and links new related records." create: OwnerCreateWithoutEntriesInput
@@ -281,7 +281,7 @@ input OwnerConnectOrCreateWithoutEntriesInput { where: OwnerWhereUniqueInput! cr
   "Deletes selected related records." delete: Boolean
 }
 
-input OwnerUpsertWithoutEntriesInput { create: OwnerCreateWithoutEntriesInput! update: OwnerUpdateWithoutEntriesInput! }
+"Updates a related record or creates it if absent." input OwnerUpsertWithoutEntriesInput { "Supplies values for a new record when no matching record exists." create: OwnerCreateWithoutEntriesInput! "Supplies changes when a matching record exists." update: OwnerUpdateWithoutEntriesInput! }
 
 "Owner groups entries that may be written through a nested mutation." type Owner {
   "ID identifies the owner and links its entries." id: UUID
@@ -327,9 +327,9 @@ input OwnerUpsertWithoutEntriesInput { create: OwnerCreateWithoutEntriesInput! u
   "Links a matching record or creates and links a new one." connectOrCreate: [EntryConnectOrCreateWithoutOwnerInput!]
 }
 
-input EntryConnectOrCreateWithoutOwnerInput {
-  where: EntryWhereUniqueInput!
-  create: EntryCreateWithoutOwnerInput!
+"Identifies a related record to link and supplies values to create it if absent." input EntryConnectOrCreateWithoutOwnerInput {
+  "Restricts the records considered by the operation." where: EntryWhereUniqueInput!
+  "Supplies values for a new record when no matching record exists." create: EntryCreateWithoutOwnerInput!
 }
 
 "Specifies changes to related records and their links." input OwnerEntriesUpdateRelationInput {
@@ -346,64 +346,64 @@ input EntryConnectOrCreateWithoutOwnerInput {
   "Updates a matching related record or creates a new one." upsert: [EntryUpsertWithWhereWithoutOwnerInput!]
 }
 
-input EntryUpdateWithWhereWithoutOwnerInput { where: EntryWhereUniqueInput! data: EntryUpdateWithoutOwnerInput! }
+"Updates a related record selected by its unique key." input EntryUpdateWithWhereWithoutOwnerInput { "Restricts the records considered by the operation." where: EntryWhereUniqueInput! "Supplies the values to write." data: EntryUpdateWithoutOwnerInput! }
 
-input EntryUpdateManyWithWhereWithoutOwnerInput { where: EntryWhereInput! data: EntryUpdateManyInput! }
+"Updates related records that match the supplied filter." input EntryUpdateManyWithWhereWithoutOwnerInput { "Restricts the records considered by the operation." where: EntryWhereInput! "Supplies the values to write." data: EntryUpdateManyInput! }
 
-input EntryUpsertWithWhereWithoutOwnerInput { where: EntryWhereUniqueInput! create: EntryCreateWithoutOwnerInput! update: EntryUpdateWithoutOwnerInput! }
+"Updates a related record or creates it if absent." input EntryUpsertWithWhereWithoutOwnerInput { "Restricts the records considered by the operation." where: EntryWhereUniqueInput! "Supplies values for a new record when no matching record exists." create: EntryCreateWithoutOwnerInput! "Supplies changes when a matching record exists." update: EntryUpdateWithoutOwnerInput! }
 
-input EntryCreateWithoutOwnerInput {
-  id: UUID!
-  text: String!
-  flag: Boolean!
-  small: Int!
-  integer: Int!
-  big: BigInt!
-  single: Float!
-  double: Float!
-  amount: Decimal!
-  ref: UUID!
-  day: Date!
-  clock: Time!
-  instant: DateTime!
-  payload: Bytes!
-  state: Kind!
-  tags: [String!]!
-  states: [Kind!]!
-  nick: String
-  rank: BigInt
+"Supplies values to create a related record." input EntryCreateWithoutOwnerInput {
+  "ID uniquely identifies this entry." id: UUID!
+  "Text stores the entry text supplied by a mutation." text: String!
+  "Flag stores the Boolean value recorded by the mutation hook." flag: Boolean!
+  "Small stores the signed 16-bit input value." small: Int!
+  "Integer stores the signed 32-bit input value." integer: Int!
+  "Big stores a signed 64-bit value without rounding large integers." big: BigInt!
+  "Single stores the single-precision floating-point value." single: Float!
+  "Double stores the double-precision floating-point value." double: Float!
+  "Amount stores an exact decimal with up to four fractional digits." amount: Decimal!
+  "Ref stores the UUID value separately from the entry key and owner link." ref: UUID!
+  "Day stores a calendar date without a time of day." day: Date!
+  "Clock stores a time of day without a calendar date." clock: Time!
+  "Instant stores the timestamp supplied by the mutation." instant: DateTime!
+  "Payload stores the binary content of the entry." payload: Bytes!
+  "State stores the current kind recorded by the hook." state: Kind!
+  "Tags stores the ordered list of text labels supplied to the mutation." tags: [String!]!
+  "States stores the ordered list of recorded kinds." states: [Kind!]!
+  "Nick stores an optional nickname and can be cleared to null." nick: String
+  "Rank stores an optional integer that can be adjusted by a mutation." rank: BigInt
 }
 
-input EntryUpdateWithoutOwnerInput {
-  id: UUIDUpdateOperationsInput
-  text: StringUpdateOperationsInput
-  flag: BooleanUpdateOperationsInput
-  small: IntUpdateOperationsInput
-  integer: IntUpdateOperationsInput
-  big: BigIntUpdateOperationsInput
-  single: FloatUpdateOperationsInput
-  double: FloatUpdateOperationsInput
-  amount: DecimalUpdateOperationsInput
-  ref: UUIDUpdateOperationsInput
-  day: DateUpdateOperationsInput
-  clock: TimeUpdateOperationsInput
-  instant: DateTimeUpdateOperationsInput
-  payload: BytesUpdateOperationsInput
-  state: KindUpdateOperationsInput
-  tags: StringListUpdateOperationsInput
-  states: KindListUpdateOperationsInput
-  nick: NullableStringUpdateOperationsInput
-  rank: NullableBigIntUpdateOperationsInput
+"Supplies changes to an existing related record." input EntryUpdateWithoutOwnerInput {
+  "ID uniquely identifies this entry." id: UUIDUpdateOperationsInput
+  "Text stores the entry text supplied by a mutation." text: StringUpdateOperationsInput
+  "Flag stores the Boolean value recorded by the mutation hook." flag: BooleanUpdateOperationsInput
+  "Small stores the signed 16-bit input value." small: IntUpdateOperationsInput
+  "Integer stores the signed 32-bit input value." integer: IntUpdateOperationsInput
+  "Big stores a signed 64-bit value without rounding large integers." big: BigIntUpdateOperationsInput
+  "Single stores the single-precision floating-point value." single: FloatUpdateOperationsInput
+  "Double stores the double-precision floating-point value." double: FloatUpdateOperationsInput
+  "Amount stores an exact decimal with up to four fractional digits." amount: DecimalUpdateOperationsInput
+  "Ref stores the UUID value separately from the entry key and owner link." ref: UUIDUpdateOperationsInput
+  "Day stores a calendar date without a time of day." day: DateUpdateOperationsInput
+  "Clock stores a time of day without a calendar date." clock: TimeUpdateOperationsInput
+  "Instant stores the timestamp supplied by the mutation." instant: DateTimeUpdateOperationsInput
+  "Payload stores the binary content of the entry." payload: BytesUpdateOperationsInput
+  "State stores the current kind recorded by the hook." state: KindUpdateOperationsInput
+  "Tags stores the ordered list of text labels supplied to the mutation." tags: StringListUpdateOperationsInput
+  "States stores the ordered list of recorded kinds." states: KindListUpdateOperationsInput
+  "Nick stores an optional nickname and can be cleared to null." nick: NullableStringUpdateOperationsInput
+  "Rank stores an optional integer that can be adjusted by a mutation." rank: NullableBigIntUpdateOperationsInput
 }
 
-input OwnerCreateWithoutEntriesInput {
-  id: UUID!
-  name: String!
+"Supplies values to create a related record." input OwnerCreateWithoutEntriesInput {
+  "ID identifies the owner and links its entries." id: UUID!
+  "Name is the owner label stored with the record." name: String!
 }
 
-input OwnerUpdateWithoutEntriesInput {
-  id: UUIDUpdateOperationsInput
-  name: StringUpdateOperationsInput
+"Supplies changes to an existing related record." input OwnerUpdateWithoutEntriesInput {
+  "ID identifies the owner and links its entries." id: UUIDUpdateOperationsInput
+  "Name is the owner label stored with the record." name: StringUpdateOperationsInput
 }
 
 "Restricts records based on which related records match a predicate." input EntryListRelationFilter {

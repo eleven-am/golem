@@ -14,6 +14,7 @@ import (
 // DocumentRegistration identifies a reviewed operation in a checked-in file.
 // Path is a slash-separated path relative to the application module.
 type DocumentRegistration struct {
+	Metadata      *ToolMetadata
 	Path          string
 	OperationName string
 }
@@ -42,7 +43,7 @@ func LoadReviewedDocuments(moduleDir string, registrations []DocumentRegistratio
 	documents := make([]Document, 0, len(ordered))
 	var loadedPath, source string
 	for index, registration := range ordered {
-		if index > 0 && registration == ordered[index-1] {
+		if index > 0 && registration.Path == ordered[index-1].Path && registration.OperationName == ordered[index-1].OperationName {
 			return nil, fmt.Errorf("MCP document %q registers operation %q more than once", registration.Path, registration.OperationName)
 		}
 		if strings.TrimSpace(registration.OperationName) == "" {
@@ -59,7 +60,7 @@ func LoadReviewedDocuments(moduleDir string, registrations []DocumentRegistratio
 			}
 			loadedPath = registration.Path
 		}
-		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName})
+		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName, Metadata: registration.Metadata})
 	}
 	return documents, nil
 }

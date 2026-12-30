@@ -341,6 +341,7 @@ func (e GolemEventType) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type InviteScalarField string
 
 const (
@@ -526,6 +527,7 @@ func (e SortOrder) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type TeamScalarField string
 
 const (

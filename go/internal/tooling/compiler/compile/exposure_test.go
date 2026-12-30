@@ -22,16 +22,16 @@ func TestModelExposureNormalizesPublicAndMCPSelections(t *testing.T) {
 func (Note) GolemModel() golem.ModelSpec[Note] {
 	return golem.DefineModel(golem.Expose[Note](
 		golem.GraphQLOperations(golem.GraphQLFindMany, golem.GraphQLDelete),
-		golem.MCP(),
+		golem.MCP(golem.MCPConfigure(golem.MCPFindMany, `+fixtureMCPMetadata("List notes", true)+`), golem.MCPConfigure(golem.MCPDelete, `+fixtureMCPMetadata("Delete note", false)+`)),
 	))
 }
 
 func (Private) GolemModel() golem.ModelSpec[Private] {
-	return golem.DefineModel(golem.Expose[Private](golem.MCP(golem.MCPOperations(golem.MCPFindOne))))
+	return golem.DefineModel(golem.Expose[Private](golem.MCP(golem.MCPOperations(golem.MCPFindOne), golem.MCPConfigure(golem.MCPFindOne, `+fixtureMCPMetadata("Find private record", true)+`))))
 }
 
 func (Defaulted) GolemModel() golem.ModelSpec[Defaulted] {
-	return golem.DefineModel(golem.Expose[Defaulted](golem.ExposeGraphQL(), golem.MCP()))
+	return golem.DefineModel(golem.Expose[Defaulted](golem.ExposeGraphQL(), golem.MCP(golem.MCPConfigure(golem.MCPFindOne, `+fixtureMCPMetadata("Find record", true)+`), golem.MCPConfigure(golem.MCPFindMany, `+fixtureMCPMetadata("List records", true)+`), golem.MCPConfigure(golem.MCPCreate, `+fixtureMCPMetadata("Create record", false)+`), golem.MCPConfigure(golem.MCPUpdate, `+fixtureMCPMetadata("Update record", false)+`))))
 }
 
 func (Related) GolemModel() golem.ModelSpec[Related] {
@@ -94,7 +94,7 @@ func (Related) GolemModel() golem.ModelSpec[Related] {
 		t.Fatal("public operation compiler accepted a private root alias")
 	}
 
-	replaceExposureFixtureSource(t, config.Dir, "golem.MCP(),\n\t))", "golem.MCP(golem.MCPOperations(golem.MCPUpdate)),\n\t))")
+	replaceExposureFixtureSource(t, config.Dir, `golem.MCP(golem.MCPConfigure(golem.MCPFindMany, `+fixtureMCPMetadata("List notes", true)+`), golem.MCPConfigure(golem.MCPDelete, `+fixtureMCPMetadata("Delete note", false)+`)),`, `golem.MCP(golem.MCPOperations(golem.MCPUpdate), golem.MCPConfigure(golem.MCPUpdate, `+fixtureMCPMetadata("Update note", false)+`)),`)
 	after := requireExposureCompilation(t, config)
 	if before.ModelFingerprint != after.ModelFingerprint || before.ContractFingerprint != after.ContractFingerprint {
 		t.Fatal("an MCP-only declaration change changed model or public contract identity")
@@ -115,14 +115,14 @@ func TestMCPInheritsOnlyAvailablePublicOperations(t *testing.T) {
 func (Note) GolemModel() golem.ModelSpec[Note] {
 	return golem.DefineModel(golem.Expose[Note](
 		golem.GraphQLOperations(golem.GraphQLFindOne, golem.GraphQLCreate, golem.GraphQLUpdate, golem.GraphQLUpsert, golem.GraphQLUpdateMany),
-		golem.MCP(),
+		golem.MCP(golem.MCPConfigure(golem.MCPFindOne, `+fixtureMCPMetadata("Find note", true)+`), golem.MCPConfigure(golem.MCPCreate, `+fixtureMCPMetadata("Create note", false)+`)),
 	))
 }
 
 func (Versioned) GolemModel() golem.ModelSpec[Versioned] {
 	return golem.DefineModel(golem.OptimisticConcurrency(Versioneds.Token), golem.Expose[Versioned](
 		golem.GraphQLOperations(golem.GraphQLFindMany, golem.GraphQLUpdateMany, golem.GraphQLDeleteMany),
-		golem.MCP(),
+		golem.MCP(golem.MCPConfigure(golem.MCPFindMany, `+fixtureMCPMetadata("List versioned records", true)+`)),
 	))
 }
 `, "Versioned")
@@ -182,7 +182,8 @@ func (Note) GolemModel() golem.ModelSpec[Note] {
 	return golem.DefineModel(golem.Expose[Note](golem.MCP(
 		golem.MCPOperations(golem.MCPFindOne, golem.MCPFindMany),
 		golem.MCPSelect(Notes.All().Except(Notes.Secret), Notes.Project.Select(Projects.All())),
-		golem.MCPConfigure(golem.MCPFindMany, golem.MaxItems(2), golem.MCPSelect(Notes.ID)),
+		golem.MCPConfigure(golem.MCPFindOne, `+fixtureMCPMetadata("Find note", true)+`),
+		golem.MCPConfigure(golem.MCPFindMany, `+fixtureMCPMetadata("List notes", true)+`, golem.MaxItems(2), golem.MCPSelect(Notes.ID)),
 	)))
 }
 `, "Project")
@@ -205,7 +206,7 @@ func (Note) GolemModel() golem.ModelSpec[Note] {
 	if author.Name != "project" || len(author.SelectionSet) != 1 || author.SelectionSet[0].(*ast.Field).Name != "id" {
 		t.Fatalf("project selection = %#v", author)
 	}
-	if len(exposure.Configurations) != 1 || exposure.Configurations[0].Operation != ir.OperationFindMany ||
+	if len(exposure.Configurations) != 2 || exposure.Configurations[0].Operation != ir.OperationFindMany ||
 		exposure.Configurations[0].MaxItems != 2 || len(exposure.Configurations[0].Selection) != 1 {
 		t.Fatalf("operation configuration = %#v", exposure.Configurations)
 	}
@@ -232,6 +233,7 @@ func (Note) GolemModel() golem.ModelSpec[Note] {
 	return golem.DefineModel(golem.Expose[Note](golem.MCP(
 		golem.MCPOperations(golem.MCPFindOne),
 		golem.MCPSelect(selected()),
+		golem.MCPConfigure(golem.MCPFindOne, `+fixtureMCPMetadata("Find note", true)+`),
 	)))
 }
 `)
@@ -299,7 +301,7 @@ func (Repeated) GolemModel() golem.ModelSpec[Repeated] {
 func TestPublicRelationCannotExposeMCPOnlyModel(t *testing.T) {
 	config := modelExposureFixture(t, `
 func (Private) GolemModel() golem.ModelSpec[Private] {
-	return golem.DefineModel(golem.Expose[Private](golem.MCP(golem.MCPOperations(golem.MCPFindOne))))
+	return golem.DefineModel(golem.Expose[Private](golem.MCP(golem.MCPOperations(golem.MCPFindOne), golem.MCPConfigure(golem.MCPFindOne, `+fixtureMCPMetadata("Find private record", true)+`))))
 }
 `, "Private")
 	relation := "PrivateID int64 `db:\"private_id\"`\n\tPrivate *Private `db:\"-\" golem:\"relation=belongs_to;fields=private_id;references=id\"`"

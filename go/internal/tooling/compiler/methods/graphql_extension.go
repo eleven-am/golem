@@ -260,6 +260,7 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 	if batch != nil {
 		batch.Loader.ModelID = &modelID
 	}
+	in.computedArgTypes[computedMCPKey{modelID, name}] = signature.Params().At(signature.Params().Len() - 1).Type()
 	in.computed = append(in.computed, graphqlextension.ComputedDeclaration{ModelID: modelID, Span: in.span(call), Field: ir.ComputedFieldContractIR{
 		ExtensionID: ir.ExtensionIDFrom(identity), Name: name, Result: resultType, Arguments: arguments,
 		Requires: dependencies, Resolver: callable, Batch: batch,

@@ -56,7 +56,7 @@ func (Note) DefinePolicy(rules *golem.Rules[Note], _ Actor) {
 
 func (Note) GolemModel() golem.ModelSpec[Note] {
 	return golem.DefineModel(
-		golem.Expose[Note](golem.GraphQLOperations(golem.GraphQLFindMany), golem.MCP(golem.MCPOperations(golem.MCPFindOne))),
+		golem.Expose[Note](golem.GraphQLOperations(golem.GraphQLFindMany), golem.MCP(golem.MCPOperations(golem.MCPFindOne), golem.MCPConfigure(golem.MCPFindOne, golem.MCPMetadata(golem.MCPToolMetadata{Title: "Find a note", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false})))),
 		golem.Subscriptions[Note](),
 	)
 }
@@ -71,7 +71,7 @@ func (Vault) DefinePolicy(rules *golem.Rules[Vault], _ Actor) {
 
 func (Vault) GolemModel() golem.ModelSpec[Vault] {
 	return golem.DefineModel(
-		golem.Expose[Vault](golem.MCP(golem.MCPOperations(golem.MCPFindOne))),
+		golem.Expose[Vault](golem.MCP(golem.MCPOperations(golem.MCPFindOne), golem.MCPConfigure(golem.MCPFindOne, golem.MCPMetadata(golem.MCPToolMetadata{Title: "Find a vault", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false})))),
 		golem.Subscriptions[Vault](),
 	)
 }
@@ -98,7 +98,7 @@ func InspectVault(context.Context, *Caller[string], NoArgs) (VaultReport, error)
 func DefineOperations(operations *golem.Operations) {
 	golem.Output[VaultReport](operations, "VaultReport")
 	golem.Output[VaultReportEntry](operations, "VaultReportEntry")
-	golem.Query(operations, "inspectVault", InspectVault, golem.MCP())
+	golem.Query(operations, "inspectVault", InspectVault, golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Inspect vault", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false}))
 }
 `
 

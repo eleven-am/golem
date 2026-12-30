@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/tooling/mcp/catalog"
 )
 
 var mcpDocumentOperationName = regexp.MustCompile(`^[_A-Za-z][_0-9A-Za-z]*$`)
@@ -16,17 +17,18 @@ type MCPDocumentDeclaration struct {
 	Path          string
 	OperationName string
 	Span          ir.SourceSpan
+	Metadata      *catalog.ToolMetadata
 }
 
 func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var, seen map[[2]string]bool) (MCPDocumentDeclaration, bool) {
-	if len(call.Args) != 3 || !in.isParameter(call.Args[0], parameter) {
-		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument requires the operations destination, file path and operation name", call)
+	if len(call.Args) != 4 || !in.isParameter(call.Args[0], parameter) {
+		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument requires the operations destination, file path, operation name and MCPMetadata", call)
 		return MCPDocumentDeclaration{}, false
 	}
 	path, pathConstant := in.constString(call.Args[1])
 	operation, operationConstant := in.constString(call.Args[2])
 	if !pathConstant || !operationConstant || strings.TrimSpace(path) == "" || strings.TrimSpace(operation) == "" {
-		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument requires a constant nonempty file path and operation name", call)
+		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument requires a constant nonempty file path, operation name and MCPMetadata", call)
 		return MCPDocumentDeclaration{}, false
 	}
 	if !mcpDocumentOperationName.MatchString(operation) {
@@ -39,5 +41,9 @@ func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var,
 		return MCPDocumentDeclaration{}, false
 	}
 	seen[key] = true
-	return MCPDocumentDeclaration{Path: path, OperationName: operation, Span: in.span(call)}, true
+	metadata := in.evalMCPMetadata(call.Args[3])
+	if metadata == nil {
+		return MCPDocumentDeclaration{}, false
+	}
+	return MCPDocumentDeclaration{Path: path, OperationName: operation, Span: in.span(call), Metadata: metadata}, true
 }

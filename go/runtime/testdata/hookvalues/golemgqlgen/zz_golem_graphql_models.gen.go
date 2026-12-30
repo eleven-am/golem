@@ -158,8 +158,11 @@ type DecimalUpdateOperationsInput struct {
 	Decrement any `json:"decrement,omitempty"`
 }
 
+// Identifies a related record to link and supplies values to create it if absent.
 type EntryConnectOrCreateWithoutOwnerInput struct {
-	Where  *EntryWhereUniqueInput        `json:"where"`
+	// Restricts the records considered by the operation.
+	Where *EntryWhereUniqueInput `json:"where"`
+	// Supplies values for a new record when no matching record exists.
 	Create *EntryCreateWithoutOwnerInput `json:"create"`
 }
 
@@ -207,26 +210,46 @@ type EntryCreateInput struct {
 	Owner *EntryOwnerCreateRelationInput `json:"owner,omitempty"`
 }
 
+// Supplies values to create a related record.
 type EntryCreateWithoutOwnerInput struct {
-	ID      any      `json:"id"`
-	Text    string   `json:"text"`
-	Flag    bool     `json:"flag"`
-	Small   int      `json:"small"`
-	Integer int      `json:"integer"`
-	Big     any      `json:"big"`
-	Single  float64  `json:"single"`
-	Double  float64  `json:"double"`
-	Amount  any      `json:"amount"`
-	Ref     any      `json:"ref"`
-	Day     any      `json:"day"`
-	Clock   any      `json:"clock"`
-	Instant any      `json:"instant"`
-	Payload any      `json:"payload"`
-	State   Kind     `json:"state"`
-	Tags    []string `json:"tags"`
-	States  []Kind   `json:"states"`
-	Nick    *string  `json:"nick,omitempty"`
-	Rank    any      `json:"rank,omitempty"`
+	// ID uniquely identifies this entry.
+	ID any `json:"id"`
+	// Text stores the entry text supplied by a mutation.
+	Text string `json:"text"`
+	// Flag stores the Boolean value recorded by the mutation hook.
+	Flag bool `json:"flag"`
+	// Small stores the signed 16-bit input value.
+	Small int `json:"small"`
+	// Integer stores the signed 32-bit input value.
+	Integer int `json:"integer"`
+	// Big stores a signed 64-bit value without rounding large integers.
+	Big any `json:"big"`
+	// Single stores the single-precision floating-point value.
+	Single float64 `json:"single"`
+	// Double stores the double-precision floating-point value.
+	Double float64 `json:"double"`
+	// Amount stores an exact decimal with up to four fractional digits.
+	Amount any `json:"amount"`
+	// Ref stores the UUID value separately from the entry key and owner link.
+	Ref any `json:"ref"`
+	// Day stores a calendar date without a time of day.
+	Day any `json:"day"`
+	// Clock stores a time of day without a calendar date.
+	Clock any `json:"clock"`
+	// Instant stores the timestamp supplied by the mutation.
+	Instant any `json:"instant"`
+	// Payload stores the binary content of the entry.
+	Payload any `json:"payload"`
+	// State stores the current kind recorded by the hook.
+	State Kind `json:"state"`
+	// Tags stores the ordered list of text labels supplied to the mutation.
+	Tags []string `json:"tags"`
+	// States stores the ordered list of recorded kinds.
+	States []Kind `json:"states"`
+	// Nick stores an optional nickname and can be cleared to null.
+	Nick *string `json:"nick,omitempty"`
+	// Rank stores an optional integer that can be adjusted by a mutation.
+	Rank any `json:"rank,omitempty"`
 }
 
 // Restricts records based on which related records match a predicate.
@@ -399,41 +422,71 @@ type EntryUpdateManyInput struct {
 	Rank *NullableBigIntUpdateOperationsInput `json:"rank,omitempty"`
 }
 
+// Updates related records that match the supplied filter.
 type EntryUpdateManyWithWhereWithoutOwnerInput struct {
-	Where *EntryWhereInput      `json:"where"`
-	Data  *EntryUpdateManyInput `json:"data"`
+	// Restricts the records considered by the operation.
+	Where *EntryWhereInput `json:"where"`
+	// Supplies the values to write.
+	Data *EntryUpdateManyInput `json:"data"`
 }
 
+// Updates a related record selected by its unique key.
 type EntryUpdateWithWhereWithoutOwnerInput struct {
-	Where *EntryWhereUniqueInput        `json:"where"`
-	Data  *EntryUpdateWithoutOwnerInput `json:"data"`
+	// Restricts the records considered by the operation.
+	Where *EntryWhereUniqueInput `json:"where"`
+	// Supplies the values to write.
+	Data *EntryUpdateWithoutOwnerInput `json:"data"`
 }
 
+// Supplies changes to an existing related record.
 type EntryUpdateWithoutOwnerInput struct {
-	ID      *UUIDUpdateOperationsInput           `json:"id,omitempty"`
-	Text    *StringUpdateOperationsInput         `json:"text,omitempty"`
-	Flag    *BooleanUpdateOperationsInput        `json:"flag,omitempty"`
-	Small   *IntUpdateOperationsInput            `json:"small,omitempty"`
-	Integer *IntUpdateOperationsInput            `json:"integer,omitempty"`
-	Big     *BigIntUpdateOperationsInput         `json:"big,omitempty"`
-	Single  *FloatUpdateOperationsInput          `json:"single,omitempty"`
-	Double  *FloatUpdateOperationsInput          `json:"double,omitempty"`
-	Amount  *DecimalUpdateOperationsInput        `json:"amount,omitempty"`
-	Ref     *UUIDUpdateOperationsInput           `json:"ref,omitempty"`
-	Day     *DateUpdateOperationsInput           `json:"day,omitempty"`
-	Clock   *TimeUpdateOperationsInput           `json:"clock,omitempty"`
-	Instant *DateTimeUpdateOperationsInput       `json:"instant,omitempty"`
-	Payload *BytesUpdateOperationsInput          `json:"payload,omitempty"`
-	State   *KindUpdateOperationsInput           `json:"state,omitempty"`
-	Tags    *StringListUpdateOperationsInput     `json:"tags,omitempty"`
-	States  *KindListUpdateOperationsInput       `json:"states,omitempty"`
-	Nick    *NullableStringUpdateOperationsInput `json:"nick,omitempty"`
-	Rank    *NullableBigIntUpdateOperationsInput `json:"rank,omitempty"`
+	// ID uniquely identifies this entry.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Text stores the entry text supplied by a mutation.
+	Text *StringUpdateOperationsInput `json:"text,omitempty"`
+	// Flag stores the Boolean value recorded by the mutation hook.
+	Flag *BooleanUpdateOperationsInput `json:"flag,omitempty"`
+	// Small stores the signed 16-bit input value.
+	Small *IntUpdateOperationsInput `json:"small,omitempty"`
+	// Integer stores the signed 32-bit input value.
+	Integer *IntUpdateOperationsInput `json:"integer,omitempty"`
+	// Big stores a signed 64-bit value without rounding large integers.
+	Big *BigIntUpdateOperationsInput `json:"big,omitempty"`
+	// Single stores the single-precision floating-point value.
+	Single *FloatUpdateOperationsInput `json:"single,omitempty"`
+	// Double stores the double-precision floating-point value.
+	Double *FloatUpdateOperationsInput `json:"double,omitempty"`
+	// Amount stores an exact decimal with up to four fractional digits.
+	Amount *DecimalUpdateOperationsInput `json:"amount,omitempty"`
+	// Ref stores the UUID value separately from the entry key and owner link.
+	Ref *UUIDUpdateOperationsInput `json:"ref,omitempty"`
+	// Day stores a calendar date without a time of day.
+	Day *DateUpdateOperationsInput `json:"day,omitempty"`
+	// Clock stores a time of day without a calendar date.
+	Clock *TimeUpdateOperationsInput `json:"clock,omitempty"`
+	// Instant stores the timestamp supplied by the mutation.
+	Instant *DateTimeUpdateOperationsInput `json:"instant,omitempty"`
+	// Payload stores the binary content of the entry.
+	Payload *BytesUpdateOperationsInput `json:"payload,omitempty"`
+	// State stores the current kind recorded by the hook.
+	State *KindUpdateOperationsInput `json:"state,omitempty"`
+	// Tags stores the ordered list of text labels supplied to the mutation.
+	Tags *StringListUpdateOperationsInput `json:"tags,omitempty"`
+	// States stores the ordered list of recorded kinds.
+	States *KindListUpdateOperationsInput `json:"states,omitempty"`
+	// Nick stores an optional nickname and can be cleared to null.
+	Nick *NullableStringUpdateOperationsInput `json:"nick,omitempty"`
+	// Rank stores an optional integer that can be adjusted by a mutation.
+	Rank *NullableBigIntUpdateOperationsInput `json:"rank,omitempty"`
 }
 
+// Updates a related record or creates it if absent.
 type EntryUpsertWithWhereWithoutOwnerInput struct {
-	Where  *EntryWhereUniqueInput        `json:"where"`
+	// Restricts the records considered by the operation.
+	Where *EntryWhereUniqueInput `json:"where"`
+	// Supplies values for a new record when no matching record exists.
 	Create *EntryCreateWithoutOwnerInput `json:"create"`
+	// Supplies changes when a matching record exists.
 	Update *EntryUpdateWithoutOwnerInput `json:"update"`
 }
 
@@ -689,8 +742,11 @@ type NullableUUIDUpdateOperationsInput struct {
 	SetNull *bool `json:"setNull,omitempty"`
 }
 
+// Identifies a related record to link and supplies values to create it if absent.
 type OwnerConnectOrCreateWithoutEntriesInput struct {
-	Where  *OwnerWhereUniqueInput          `json:"where"`
+	// Restricts the records considered by the operation.
+	Where *OwnerWhereUniqueInput `json:"where"`
+	// Supplies values for a new record when no matching record exists.
 	Create *OwnerCreateWithoutEntriesInput `json:"create"`
 }
 
@@ -704,8 +760,11 @@ type OwnerCreateInput struct {
 	Entries *OwnerEntriesCreateRelationInput `json:"entries,omitempty"`
 }
 
+// Supplies values to create a related record.
 type OwnerCreateWithoutEntriesInput struct {
-	ID   any    `json:"id"`
+	// ID identifies the owner and links its entries.
+	ID any `json:"id"`
+	// Name is the owner label stored with the record.
 	Name string `json:"name"`
 }
 
@@ -765,13 +824,19 @@ type OwnerUpdateInput struct {
 	Entries *OwnerEntriesUpdateRelationInput `json:"entries,omitempty"`
 }
 
+// Supplies changes to an existing related record.
 type OwnerUpdateWithoutEntriesInput struct {
-	ID   *UUIDUpdateOperationsInput   `json:"id,omitempty"`
+	// ID identifies the owner and links its entries.
+	ID *UUIDUpdateOperationsInput `json:"id,omitempty"`
+	// Name is the owner label stored with the record.
 	Name *StringUpdateOperationsInput `json:"name,omitempty"`
 }
 
+// Updates a related record or creates it if absent.
 type OwnerUpsertWithoutEntriesInput struct {
+	// Supplies values for a new record when no matching record exists.
 	Create *OwnerCreateWithoutEntriesInput `json:"create"`
+	// Supplies changes when a matching record exists.
 	Update *OwnerUpdateWithoutEntriesInput `json:"update"`
 }
 
@@ -897,6 +962,7 @@ type UUIDUpdateOperationsInput struct {
 	Set any `json:"set,omitempty"`
 }
 
+// A model field available for scalar field selection.
 type EntryScalarField string
 
 const (

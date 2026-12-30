@@ -30,10 +30,14 @@ import (
 
 type Principal struct{ ID string }
 
+// Note stores content authored by an application user.
 type Note struct {
 	_      struct{} ` + "`golem:\"model;id=kernelmode.Note;table=notes\"`" + `
+	// ID is the stable note identifier.
 	ID     int64    ` + "`db:\"id\" golem:\"id=kernelmode.Note.ID;pk\"`" + `
+	// Owner identifies the user who created the note.
 	Owner  string   ` + "`db:\"owner\"`" + `
+	// Body contains the note text.
 	Body   string   ` + "`db:\"body\"`" + `
 }
 
@@ -166,7 +170,7 @@ func assertOnlyMCPAppBuilds(t *testing.T, schemaOption string) {
 	fixture := newKernelModeFixture(t)
 	source := strings.Replace(kernelModeSchema, "DECLARATION", schemaOption, 1)
 	source = strings.Replace(source, "golem.GraphQL[Note](golem.GraphQLHookOwned(Notes.Owner))",
-		"golem.Expose[Note](golem.MCP(golem.MCPOperations(golem.MCPFindOne, golem.MCPCreate)))", 1)
+		"golem.Expose[Note](golem.MCP(golem.MCPOperations(golem.MCPFindOne, golem.MCPCreate), golem.MCPConfigure(golem.MCPFindOne, golem.MCPMetadata(golem.MCPToolMetadata{Title: \"Find a note\", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false})), golem.MCPConfigure(golem.MCPCreate, golem.MCPMetadata(golem.MCPToolMetadata{Title: \"Create a note\", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))))", 1)
 	source, _, _ = strings.Cut(source, "func DefineGraphQL")
 	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
 

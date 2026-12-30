@@ -4,7 +4,11 @@ This optional module serves a generated application's embedded tool catalog
 over Streamable HTTP. Mount the handler returned by `mcp.New` on an
 application endpoint and provide a principal resolver and eligibility rule.
 The adapter authenticates each HTTP request and applies eligibility to both
-listing and invoking a tool. A fixed mutation is available when the backend
+listing and invoking a tool. It accepts format 2 catalogs. Every tool must
+provide a description, a human-readable title, and explicit `readOnlyHint`,
+`destructiveHint`, `idempotentHint` and `openWorldHint` values, including false.
+The hints are sent to clients and application policy governs execution.
+A fixed mutation is available when the backend
 has an application write boundary and the application registers a source in
 `Config.WriteKeys`. Choose a field from validated arguments or call metadata
 for each tool. The adapter rejects conflicting values from both locations.
@@ -34,6 +38,7 @@ cannot repeat a committed effect. It does not imply the request will succeed.
 | `INPUT_LIMIT_EXCEEDED`, `LIMIT_EXCEEDED`, `QUERY_LIMIT_EXCEEDED` | No |
 | `CONFLICT` | No. Check the key, request scope or expected state |
 | `DEADLINE_EXCEEDED`, `MCP_WRITE_NOT_APPLIED` | Yes. No commit occurred |
+| `P9_SEMANTIC_GENERATION` | Reopen the application before retrying. No commit occurred |
 
 A provider or hook failure with a confirmed rollback, including a serialization
 conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the

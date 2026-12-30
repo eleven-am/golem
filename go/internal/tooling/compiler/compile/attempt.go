@@ -114,12 +114,6 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 		nestedWriteSources, nestedDiagnostics = resolve.NestedWrites(raw, &resolved.Compilation, modelNestedWriteLevels(interpreted.GraphQLModels))
 		diagnostics = append(diagnostics, nestedDiagnostics...)
 	}
-	var mcpModels []ModelMCPExposure
-	if len(interpreted.MCPModels) != 0 && !hasErrors(diagnostics) {
-		var mcpDiagnostics []ir.Diagnostic
-		mcpModels, mcpDiagnostics = normalizeMCPModelExposure(resolved.Compilation, interpreted.MCPModels, !raw.Root.WithoutGraphQL)
-		diagnostics = append(diagnostics, mcpDiagnostics...)
-	}
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, scopecontract.Normalize(&resolved.Compilation, interpreted.ScopeTemplates)...)
 	}
@@ -144,6 +138,12 @@ func compileMethodsAttempt(ctx context.Context, raw ir.RawDeclIR, metadata []sch
 	}
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, graphqlextension.AddFullTextSearchOperations(&resolved.Compilation)...)
+	}
+	var mcpModels []ModelMCPExposure
+	if len(interpreted.MCPModels) != 0 && !hasErrors(diagnostics) {
+		var mcpDiagnostics []ir.Diagnostic
+		mcpModels, mcpDiagnostics = normalizeMCPModelExposure(resolved.Compilation, interpreted.MCPModels, !raw.Root.WithoutGraphQL)
+		diagnostics = append(diagnostics, mcpDiagnostics...)
 	}
 	if !hasErrors(diagnostics) {
 		diagnostics = append(diagnostics, validateMCPCustomSelections(resolved.Compilation, interpreted.MCPCustom, interpreted.MCPTypes)...)

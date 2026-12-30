@@ -342,13 +342,14 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 		if err != nil {
 			return nil, err
 		}
-		binding, err := beginMutationTransaction(ctx, backend.database, plan)
+		binding, err := beginAdmittedMutationTransaction(ctx, backend.database, plan, backend.mutation.admission)
 		if err != nil {
 			return nil, err
 		}
 		transaction := binding.transaction
 		if err := binding.enableMutation(backend.mutation); err != nil {
 			_ = transaction.Rollback()
+			binding.releaseMutationWriter()
 			binding.close()
 			return nil, err
 		}
@@ -356,18 +357,21 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 		if err != nil {
 			binding.close()
 			_ = transaction.Rollback()
+			binding.releaseMutationWriter()
 			return nil, err
 		}
 		admitted, endOperation, err := binding.beginCall(ctx)
 		if err != nil {
 			binding.close()
 			_ = transaction.Rollback()
+			binding.releaseMutationWriter()
 			return nil, err
 		}
 		release := sync.OnceFunc(endOperation)
 		return applyUpsertAttemptFinishFault(ctx, ordinal, withUpsertAdmission(innermostHeldWrite(admitted), backend.newAttempt(queryer, binding,
 			func(ctx context.Context) error {
 				defer release()
+				defer binding.releaseMutationWriter()
 				if err := flushMutationBinding(ctx, transaction, binding); err != nil {
 					return err
 				}
@@ -382,6 +386,7 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 			func() error {
 				release()
 				defer binding.close()
+				defer binding.releaseMutationWriter()
 				binding.discardMutation()
 				return ignoreTransactionDone(transaction.Rollback())
 			},
@@ -390,7 +395,7 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 		if requirement != mutationsql.SQLiteImmediateTransaction {
 			return nil, fmt.Errorf("SQLite upsert has the wrong transaction requirement")
 		}
-		immediate, err := beginAdmittedSQLiteImmediate(ctx, backend.database, backend.mutation.writerAdmission)
+		immediate, err := beginAdmittedSQLiteImmediate(ctx, backend.database, backend.mutation.admission)
 		if err != nil {
 			return nil, err
 		}
@@ -811,6 +816,9 @@ func executePreparedRootUpsert[P, A, M any](ctx context.Context, app *App[P, A],
 }
 
 func publicRootUpsertError(model golem.ModelID, err error, faults providerfault.Classifier) error {
+	if stale := staleGenerationRefusal(err); stale != nil {
+		return stale
+	}
 	if limited, ok := publicLimitError("upsert", model, err); ok {
 		return limited
 	}

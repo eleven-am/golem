@@ -21,7 +21,7 @@ type TeamResolver interface {
 	ID(ctx context.Context, obj graphql1.PreparedObject) (any, error)
 	Owner(ctx context.Context, obj graphql1.PreparedObject) (*string, error)
 	Invites(ctx context.Context, obj graphql1.PreparedObject, where *InviteWhereInput, orderBy []*InviteOrderByInput, cursor *InviteWhereUniqueInput, distinct []InviteScalarField, skip *int, take *int) ([]graphql1.PreparedObject, error)
-	GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error)
+	Version(ctx context.Context, obj graphql1.PreparedObject) (string, error)
 	NewestInvite(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
 	OpenInvites(ctx context.Context, obj graphql1.PreparedObject) ([]graphql1.PreparedObject, error)
 	PinnedInvite(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
@@ -208,7 +208,7 @@ func (ec *executionContext) _Team__version(ctx context.Context, field graphql.Co
 			return ec.fieldContext_Team__version(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Team().GolemRowVersionField(ctx, obj)
+			return ec.Resolvers.Team().Version(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {

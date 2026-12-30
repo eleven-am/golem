@@ -663,6 +663,7 @@ golem.(*ListField).Has func(E) Predicate[M]
 golem.(*ListField).HasEvery func(...E) Predicate[M]
 golem.(*ListField).HasSome func(...E) Predicate[M]
 golem.(*ListField).IsEmpty func(bool) Predicate[M]
+golem.(*MCPComputedSelection).Select func(A, ...mcpResultSelection) Selection[M]
 golem.(*Measure).Asc func() GroupOrder[M]
 golem.(*Measure).Desc func() GroupOrder[M]
 golem.(*Measure).Eq func(V) GroupPredicate[M]
@@ -1438,6 +1439,7 @@ golem.(ListField).Has func(E) Predicate[M]
 golem.(ListField).HasEvery func(...E) Predicate[M]
 golem.(ListField).HasSome func(...E) Predicate[M]
 golem.(ListField).IsEmpty func(bool) Predicate[M]
+golem.(MCPComputedSelection).Select func(A, ...mcpResultSelection) Selection[M]
 golem.(Measure).Asc func() GroupOrder[M]
 golem.(Measure).Desc func() GroupOrder[M]
 golem.(Measure).Eq func(V) GroupPredicate[M]
@@ -2740,21 +2742,34 @@ golem.LockKey type struct
 golem.Lower func[M any, V ~string](SchemaValue[M, V]) SchemaExpr[M, V]
 golem.MCP func(...any) mcpExposure
 golem.MCPAggregate const MCPOperation = "aggregate"
+golem.MCPComputedField func[M any, A any](string) MCPComputedSelection[M, A]
+golem.MCPComputedSelection[M any, A any] type struct
 golem.MCPConfigure func(MCPOperation, ...any) MCPOption
 golem.MCPCreate const MCPOperation = "create"
 golem.MCPDelete const MCPOperation = "delete"
 golem.MCPDeleteMany const MCPOperation = "deleteMany"
-golem.MCPDocument func(*Operations, string, string)
+golem.MCPDocument func(*Operations, string, string, mcpMetadataOption)
 golem.MCPFindMany const MCPOperation = "findMany"
 golem.MCPFindOne const MCPOperation = "findOne"
 golem.MCPGroupBy const MCPOperation = "groupBy"
 golem.MCPInput func[M any](...Column[M]) MCPOption
+golem.MCPMetadata func(MCPToolMetadata) mcpMetadataOption
 golem.MCPOperation comparable
 golem.MCPOperation type string
 golem.MCPOperations func(...MCPOperation) MCPOption
 golem.MCPOption type interface {} sealed
 golem.MCPRelationGroupBy const MCPOperation = "relationGroupBy"
+golem.MCPResultField func[R any, F any](func(R) F, ...mcpResultSelection) mcpResultFieldOption
+golem.MCPScalar func[T any](string) T
 golem.MCPSelect func[M any](...Selection[M]) mcpSelectionOption
+golem.MCPToolMetadata comparable
+golem.MCPToolMetadata type struct
+golem.MCPToolMetadata unkeyed literal {Title, ReadOnlyHint, DestructiveHint, IdempotentHint, OpenWorldHint}
+golem.MCPToolMetadata.DestructiveHint field bool
+golem.MCPToolMetadata.IdempotentHint field bool
+golem.MCPToolMetadata.OpenWorldHint field bool
+golem.MCPToolMetadata.ReadOnlyHint field bool
+golem.MCPToolMetadata.Title field string
 golem.MCPUpdate const MCPOperation = "update"
 golem.MCPUpdateMany const MCPOperation = "updateMany"
 golem.MCPUpsert const MCPOperation = "upsert"
@@ -3587,6 +3602,11 @@ golem.jsonNullSentinel comparable
 golem.jsonNullSentinel type uint8
 golem.mcpExposure comparable
 golem.mcpExposure type struct
+golem.mcpMetadataOption comparable
+golem.mcpMetadataOption type struct
+golem.mcpResultFieldOption comparable
+golem.mcpResultFieldOption type struct
+golem.mcpResultSelection type interface {} sealed
 golem.mcpSelectionOption comparable
 golem.mcpSelectionOption type struct
 golem.selectorComponent type struct

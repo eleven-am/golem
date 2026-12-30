@@ -42,14 +42,14 @@ type ComplexityRoot struct {
 	}
 
 	Invite struct {
-		Email                func(childComplexity int) int
-		GolemRowVersionField func(childComplexity int) int
-		ID                   func(childComplexity int) int
-		Note                 func(childComplexity int) int
-		Owner                func(childComplexity int) int
-		Status               func(childComplexity int) int
-		Team                 func(childComplexity int) int
-		TeamID               func(childComplexity int) int
+		Email   func(childComplexity int) int
+		ID      func(childComplexity int) int
+		Note    func(childComplexity int) int
+		Owner   func(childComplexity int) int
+		Status  func(childComplexity int) int
+		Team    func(childComplexity int) int
+		TeamID  func(childComplexity int) int
+		Version func(childComplexity int) int
 	}
 
 	InviteEvent struct {
@@ -110,16 +110,16 @@ type ComplexityRoot struct {
 	}
 
 	Team struct {
-		Count                func(childComplexity int) int
-		GolemRowVersionField func(childComplexity int) int
-		ID                   func(childComplexity int) int
-		Invites              func(childComplexity int, where *InviteWhereInput, orderBy []*InviteOrderByInput, cursor *InviteWhereUniqueInput, distinct []InviteScalarField, skip *int, take *int) int
-		NewestInvite         func(childComplexity int) int
-		OpenInvites          func(childComplexity int) int
-		Owner                func(childComplexity int) int
-		PinnedInvite         func(childComplexity int) int
-		SelfTeam             func(childComplexity int) int
-		SelfTeams            func(childComplexity int) int
+		Count        func(childComplexity int) int
+		ID           func(childComplexity int) int
+		Invites      func(childComplexity int, where *InviteWhereInput, orderBy []*InviteOrderByInput, cursor *InviteWhereUniqueInput, distinct []InviteScalarField, skip *int, take *int) int
+		NewestInvite func(childComplexity int) int
+		OpenInvites  func(childComplexity int) int
+		Owner        func(childComplexity int) int
+		PinnedInvite func(childComplexity int) int
+		SelfTeam     func(childComplexity int) int
+		SelfTeams    func(childComplexity int) int
+		Version      func(childComplexity int) int
 	}
 
 	TeamCountOutput struct {
@@ -165,12 +165,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Invite.Email(childComplexity), true
-	case "Invite._version":
-		if e.ComplexityRoot.Invite.GolemRowVersionField == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Invite.GolemRowVersionField(childComplexity), true
 	case "Invite.id":
 		if e.ComplexityRoot.Invite.ID == nil {
 			break
@@ -207,6 +201,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Invite.TeamID(childComplexity), true
+	case "Invite._version":
+		if e.ComplexityRoot.Invite.Version == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Invite.Version(childComplexity), true
 
 	case "InviteEvent.causationID":
 		if e.ComplexityRoot.InviteEvent.CausationID == nil {
@@ -674,12 +674,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Team.Count(childComplexity), true
-	case "Team._version":
-		if e.ComplexityRoot.Team.GolemRowVersionField == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Team.GolemRowVersionField(childComplexity), true
 	case "Team.id":
 		if e.ComplexityRoot.Team.ID == nil {
 			break
@@ -733,6 +727,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Team.SelfTeams(childComplexity), true
+	case "Team._version":
+		if e.ComplexityRoot.Team.Version == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Team.Version(childComplexity), true
 
 	case "TeamCountOutput.invites":
 		if e.ComplexityRoot.TeamCountOutput.Invites == nil {
@@ -949,7 +949,7 @@ var sources = []*ast.Source{
   "Status records the invitation’s current processing state, such as pending or accepted." status: String
   "Note is optional text stored with the invitation." note: String
   "Team is the group that the invitation is for." team: Team
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
 }
 
 "Restricts records using field predicates and logical combinations." input InviteWhereInput {
@@ -975,7 +975,7 @@ var sources = []*ast.Source{
   "Note is optional text stored with the invitation." note: SortOrder
 }
 
-enum InviteScalarField {
+"A model field available for scalar field selection." enum InviteScalarField {
   "ID identifies the membership invitation." id
   "TeamID identifies the team the recipient is invited to join." teamID
   "Owner identifies the account that owns the invitation record." owner
@@ -1027,7 +1027,7 @@ enum InviteScalarField {
   "ID identifies the team that invitations belong to." id: UUID
   "Owner identifies the account that owns and manages the team." owner: String
   "Invites lists the membership invitations attached to the team." invites("Restricts the records considered by the operation." where: InviteWhereInput, "Specifies the ordering of matching records." orderBy: [InviteOrderByInput!], "Starts from the supplied unique record selector." cursor: InviteWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [InviteScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Invite!]
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
   "NewestInvite returns the first invitation supplied by the team’s invite source and fails when none is available." newestInvite: Invite
   "OpenInvites returns the invitations supplied by the configured source for the team’s owner." openInvites: [Invite!]!
   "PinnedInvite presents the same first invitation as NewestInvite through a required result field." pinnedInvite: Invite!
@@ -1055,7 +1055,7 @@ enum InviteScalarField {
   "Owner identifies the account that owns and manages the team." owner: SortOrder
 }
 
-enum TeamScalarField {
+"A model field available for scalar field selection." enum TeamScalarField {
   "ID identifies the team that invitations belong to." id
   "Owner identifies the account that owns and manages the team." owner
 }

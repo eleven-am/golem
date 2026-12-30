@@ -55,12 +55,34 @@ func Describe(document Document, descriptions []ir.Description) (Document, []ir.
 		for offset > 0 && sdl[offset-1] != '\n' {
 			offset--
 		}
-		add(descriptionPath{typ: def.Name}, offset, generatedTypeDescription(def))
+		nestedDescription, nestedSource := generatedNestedWrite(def.Name, document.RelationInputs)
+		analytics := generatedAnalyticsType(document.TypeOwners[def.Name], def)
+		typeDescription := generatedTypeDescription(def)
+		if typeDescription == "" {
+			typeDescription = nestedDescription + analytics
+		}
+		add(descriptionPath{typ: def.Name}, offset, typeDescription)
 		for _, member := range def.EnumValues {
-			add(descriptionPath{typ: def.Name, field: member.Name}, member.Position.Start, generatedMemberDescriptions[def.Name][member.Name])
+			description := generatedMemberDescriptions[def.Name][member.Name]
+			if analytics != "" {
+				description = "Groups records by " + member.Name + "."
+			}
+			add(descriptionPath{typ: def.Name, field: member.Name}, member.Position.Start, description)
 		}
 		for _, field := range def.Fields {
-			add(descriptionPath{typ: def.Name, field: field.Name}, field.Position.Start, generatedFieldDescription(def, field))
+			path := descriptionPath{typ: def.Name, field: field.Name}
+			description := generatedFieldDescription(def, field)
+			switch {
+			case nestedSource != "":
+				if inherited, ok := metadata[descriptionPath{typ: nestedSource, field: field.Name}]; ok {
+					metadata[path] = inherited
+				}
+			case nestedDescription != "":
+				description = generatedArgumentDescriptions[field.Name]
+			case analytics != "":
+				description = generatedAnalyticsField(def, field)
+			}
+			add(path, field.Position.Start, description)
 			for _, arg := range field.Arguments {
 				add(descriptionPath{def.Name, field.Name, arg.Name}, arg.Position.Start, generatedArgumentDescriptions[arg.Name])
 			}
@@ -96,7 +118,7 @@ func ValidateDescriptions(descriptions []ir.Description) []ir.Diagnostic {
 }
 
 func missingDescription(doc ir.Description) *ir.Diagnostic {
-	if doc.GoName == "" || meaningfulDescription(doc) {
+	if doc.GoName == "" || MeaningfulDescription(doc.Text, doc.GoName) {
 		return nil
 	}
 	name := doc.Type
@@ -110,20 +132,22 @@ func missingDescription(doc ir.Description) *ir.Diagnostic {
 	return &finding
 }
 
-func meaningfulDescription(doc ir.Description) bool {
-	text := strings.TrimSpace(doc.Text)
-	if strings.IndexFunc(text, unicode.IsLetter) < 0 || strings.EqualFold(strings.TrimRight(text, ".:!?"), doc.GoName) {
+// MeaningfulDescription rejects blank text, a bare declaration name, and common placeholders.
+func MeaningfulDescription(description, declaration string) bool {
+	text := strings.TrimSpace(description)
+	if strings.IndexFunc(text, unicode.IsLetter) < 0 || strings.EqualFold(strings.TrimRight(text, ".:!?"), declaration) {
 		return false
 	}
 	first := strings.Fields(text)[0]
-	if strings.EqualFold(strings.TrimRight(first, ":."), doc.GoName) {
+	if strings.EqualFold(strings.TrimRight(first, ":."), declaration) {
 		text = strings.TrimSpace(strings.TrimLeft(text[len(first):], " -:"))
 		if text == "" {
 			return false
 		}
 		first = strings.Fields(text)[0]
 	}
-	switch strings.ToUpper(strings.TrimRight(first, ".:!?")) {
+	first, _, _ = strings.Cut(strings.TrimLeft(first, "(["), "(")
+	switch strings.ToUpper(strings.Trim(first, ".:!?-)]")) {
 	case "TODO", "TBD", "FIXME":
 		return false
 	}
@@ -133,6 +157,9 @@ func meaningfulDescription(doc ir.Description) bool {
 func generatedTypeDescription(definition *ast.Definition) string {
 	if description := generatedTypeDescriptions[definition.Name]; description != "" {
 		return description
+	}
+	if definition.Kind == ast.Enum && strings.HasSuffix(definition.Name, "ScalarField") {
+		return "A model field available for scalar field selection."
 	}
 	if definition.Kind == ast.InputObject {
 		for _, entry := range generatedInputDescriptions {
@@ -151,12 +178,16 @@ func generatedFieldDescription(definition *ast.Definition, field *ast.FieldDefin
 	switch {
 	case definition.Name == "BatchPayload" && field.Name == "count":
 		return "The number of records affected by the completed mutation."
+	case definition.Kind == ast.Object && field.Name == ir.RowVersionGraphQLName:
+		return "The current record version to supply when a write requires an expected version."
 	case definition.Kind == ast.Object && strings.HasSuffix(definition.Name, "CountOutput"):
 		return "Counts related records visible to the caller."
 	case definition.Kind == ast.Object && field.Name == "_count" && strings.HasSuffix(field.Type.Name(), "CountOutput"):
 		return "Counts the visible records in each selected relation."
 	case definition.Kind != ast.InputObject:
 		return ""
+	case strings.HasSuffix(definition.Name, "ConcurrencyExpectationInput"):
+		return generatedConcurrencyExpectationDescriptions[field.Name]
 	case strings.HasSuffix(definition.Name, "CompoundUniqueInput"):
 		return "Specifies this field's value in the compound key."
 	case strings.HasSuffix(definition.Name, "WhereUniqueInput"):
@@ -281,6 +312,11 @@ var generatedUpdateDescriptions = map[string]string{
 	"setNull":   "Sets the current value to null.",
 	"increment": "Adds the supplied amount to the current value.",
 	"decrement": "Subtracts the supplied amount from the current value.",
+}
+
+var generatedConcurrencyExpectationDescriptions = map[string]string{
+	"version": "Requires a record with this version before the write.",
+	"absent":  "Requires the record to be absent before the write.",
 }
 
 var generatedArgumentDescriptions = map[string]string{

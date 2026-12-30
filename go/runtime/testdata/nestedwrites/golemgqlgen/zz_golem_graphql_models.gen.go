@@ -272,6 +272,7 @@ type UserWhereUniqueInput struct {
 	ID any `json:"ID,omitempty"`
 }
 
+// A model field available for scalar field selection.
 type AttachmentScalarField string
 
 const (
@@ -335,6 +336,7 @@ func (e AttachmentScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type FolderScalarField string
 
 const (
@@ -395,6 +397,7 @@ func (e FolderScalarField) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// A model field available for scalar field selection.
 type NoteScalarField string
 
 const (

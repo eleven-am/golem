@@ -9,9 +9,9 @@ func TestMCPDocumentRegistrationKeepsPublicFingerprint(t *testing.T) {
 	const public = `func DefineGraphQL(schema *golem.GraphQLSchema) {
 	golem.Query(schema, "operatorHealth", OperatorHealth)
 }`
-	const registered = public + `
+	registered := public + `
 func DefineOperations(operations *golem.Operations) {
-	golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth")
+	golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `)
 }`
 	config := Config{Dir: writeSurfaceRetryFixture(t, customOperationTransportResolvers+public), Pattern: "."}
 	baseline := requireExposureCompilation(t, config)
@@ -31,10 +31,10 @@ func DefineOperations(operations *golem.Operations) {
 
 func TestMCPDocumentRegistrationRejectsInvalidDeclarations(t *testing.T) {
 	for _, test := range []struct{ name, source, code string }{
-		{"nonconstant path", `golem.MCPDocument(operations, operationPath, "OperatorHealth")`, "P14_MCP_DOCUMENT_REGISTRATION"},
-		{"swapped path and name", `golem.MCPDocument(operations, "OperatorHealth", "tools/current.graphql")`, "P14_MCP_DOCUMENT_REGISTRATION"},
-		{"duplicate", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth")
-golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth")`, "P14_MCP_DOCUMENT_DUPLICATE"},
+		{"nonconstant path", `golem.MCPDocument(operations, operationPath, "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `)`, "P14_MCP_DOCUMENT_REGISTRATION"},
+		{"swapped path and name", `golem.MCPDocument(operations, "OperatorHealth", "tools/current.graphql", ` + fixtureMCPMetadata("Check operator health", true) + `)`, "P14_MCP_DOCUMENT_REGISTRATION"},
+		{"duplicate", `golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `)
+golem.MCPDocument(operations, "tools/current.graphql", "OperatorHealth", ` + fixtureMCPMetadata("Check operator health", true) + `)`, "P14_MCP_DOCUMENT_DUPLICATE"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			source := "var operationPath = \"tools/current.graphql\"\n" +

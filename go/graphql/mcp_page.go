@@ -148,10 +148,10 @@ func isMCPKeyValue(value any) bool {
 	}
 }
 
-func (page *MCPPage) nextCursor(tool string, row any) any {
+func (page *MCPPage) nextCursor(tool string, row any) string {
 	object, ok := row.(map[string]any)
 	if !ok {
-		return nil
+		return ""
 	}
 	values := make(map[string]any, len(page.Fields))
 	for _, field := range page.Fields {
@@ -160,12 +160,12 @@ func (page *MCPPage) nextCursor(tool string, row any) any {
 		case string, bool, json.Number, int, int16, int32, int64, uint, uint16, uint32, uint64, float32, float64:
 			values[field.Input] = value
 		default:
-			return nil
+			return ""
 		}
 	}
 	payload, err := json.Marshal(mcpPageCursor{Version: 1, Tool: tool, Values: values})
 	if err != nil || base64.RawURLEncoding.EncodedLen(len(payload)) > maxMCPPageCursor {
-		return nil
+		return ""
 	}
 	return base64.RawURLEncoding.EncodeToString(payload)
 }
@@ -191,7 +191,11 @@ func (page *MCPPage) response(tool string, count int, response Response) Respons
 	if len(rows) > count {
 		rows = rows[:count]
 		if len(response.Errors) == 0 {
-			next = page.nextCursor(tool, rows[count-1])
+			cursor := page.nextCursor(tool, rows[count-1])
+			if cursor == "" {
+				return Response{Errors: []Error{publicError("INTERNAL_SERVER_ERROR", "MCP pagination could not create a continuation cursor")}}
+			}
+			next = cursor
 		}
 	}
 	result := maps.Clone(data)

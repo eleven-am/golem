@@ -18,6 +18,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/migration"
 	migrationfailpoint "github.com/eleven-am/golem/go/internal/migration/failpoint"
 	"github.com/eleven-am/golem/go/internal/physical"
+	"github.com/eleven-am/golem/go/internal/provider/postgreslock"
 	semanticstorage "github.com/eleven-am/golem/go/internal/semantic/storage"
 	"github.com/jmoiron/sqlx"
 )
@@ -1251,7 +1252,7 @@ func (provider *Provider) applyMigration(ctx context.Context, database *sqlx.DB,
 		return fmt.Errorf("postgresql migration begin: %w", err)
 	}
 	defer transaction.Rollback()
-	if _, err := transaction.ExecContext(ctx, `SELECT pg_catalog.pg_advisory_xact_lock($1)`, advisoryKey(lockSchema)); err != nil {
+	if _, err := transaction.ExecContext(ctx, `SELECT pg_catalog.pg_advisory_xact_lock($1)`, postgreslock.MigrationKey(string(lockSchema.Namespace.Name))); err != nil {
 		return fmt.Errorf("postgresql migration advisory lock: %w", err)
 	}
 	ledgerExists, err := postgresqlLedgerExists(ctx, transaction, systemSchema())

@@ -67,7 +67,7 @@ func (r *commentResolver) Replies(ctx context.Context, obj graphql1.PreparedObje
 
 }
 
-func (r *commentResolver) GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
+func (r *commentResolver) Version(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
 	return graphql1.ResolvePreparedField[string](ctx, obj)
 
 }
@@ -402,7 +402,7 @@ func (r *postResolver) PostTags(ctx context.Context, obj graphql1.PreparedObject
 
 }
 
-func (r *postResolver) GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
+func (r *postResolver) Version(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
 	return graphql1.ResolvePreparedField[string](ctx, obj)
 
 }
@@ -707,7 +707,7 @@ func (r *postTagResolver) Tag(ctx context.Context, obj graphql1.PreparedObject) 
 
 }
 
-func (r *postTagResolver) GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
+func (r *postTagResolver) Version(ctx context.Context, obj graphql1.PreparedObject) (string, error) {
 	return graphql1.ResolvePreparedField[string](ctx, obj)
 
 }

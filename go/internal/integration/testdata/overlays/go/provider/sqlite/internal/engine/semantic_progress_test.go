@@ -70,7 +70,7 @@ func TestSQLiteSemanticBackfillResumesCommittedWorkAndReportsTrackedProgress(t *
 		if err != nil {
 			t.Fatal(err)
 		}
-		manager, err := semanticruntime.NewReviewedSQLiteManager(database, schema, inventory, generation, nil)
+		manager, err := semanticruntime.NewReviewedManager(database, schema, inventory, generation, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

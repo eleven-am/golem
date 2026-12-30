@@ -2,14 +2,23 @@ package runtime
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 
+	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/provider/postgreslock"
 	"github.com/jmoiron/sqlx"
 )
 
+// StaleGenerationCode identifies a reviewed generation that must reopen.
+const StaleGenerationCode = "P9_SEMANTIC_GENERATION"
+
+// StaleGenerationMessage tells the operator how to recover.
+const StaleGenerationMessage = "migration generation changed; reopen the application"
+
 // ErrStaleGeneration means the reviewed migration generation no longer matches.
-var ErrStaleGeneration = errors.New("P9_SEMANTIC_GENERATION: migration generation changed; reopen the application")
+var ErrStaleGeneration = errors.New(StaleGenerationCode + ": " + StaleGenerationMessage)
 
 func (manager *Manager) generationMatchesSQL(position int) string {
 	ledger := manager.quote(manager.schema.System.Namespace.Name) + "." + manager.quote("_golem_migrations")
@@ -71,9 +80,42 @@ func (manager *Manager) execStateWrite(ctx context.Context, statement string, ar
 	return transaction.Commit()
 }
 
+// PostgreSQLWriter returns the shared migration-admitted transaction opener
+// for a reviewed PostgreSQL application, including an index-free generation.
+func (manager *Manager) PostgreSQLWriter() func(context.Context, *sql.TxOptions) (*sqlx.Tx, func(), error) {
+	if manager == nil || manager.provider != ir.PostgreSQL || manager.reviewedGeneration == "" {
+		return nil
+	}
+	return manager.beginPostgreSQLWrite
+}
+
+// SQLiteWriteGeneration returns the generation check used after BEGIN IMMEDIATE.
+func (manager *Manager) SQLiteWriteGeneration() func(context.Context, sqlx.QueryerContext) error {
+	if manager == nil || manager.provider != ir.SQLite || manager.reviewedGeneration == "" {
+		return nil
+	}
+	return manager.checkGeneration
+}
+
+func (manager *Manager) beginPostgreSQLWrite(ctx context.Context, options *sql.TxOptions) (*sqlx.Tx, func(), error) {
+	key := postgreslock.MigrationKey(string(manager.schema.Namespace.Name))
+	transaction, release, err := postgreslock.BeginWriter(ctx, manager.database, key, options)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := manager.checkGeneration(ctx, transaction); err != nil {
+		release()
+		return nil, nil, err
+	}
+	return transaction, release, nil
+}
+
 // beginStateWrite owns standalone state writes. Ambient mutation marks already
 // use the caller's transaction and must not reacquire its writer admission.
 func (manager *Manager) beginStateWrite(ctx context.Context) (*sqlx.Tx, func(), error) {
+	if opener := manager.PostgreSQLWriter(); opener != nil {
+		return opener(ctx, nil)
+	}
 	if manager.acquireWriter == nil {
 		transaction, err := manager.database.BeginTxx(ctx, nil)
 		if err != nil {

@@ -94,9 +94,10 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 	rootField := definition.Fields.ForName(root)
 	var override []projection.ModelSelection
 	var maximum uint32
+	var metadata *catalog.ToolMetadata
 	for _, config := range decl.Configurations {
 		if config.Operation == op {
-			override, maximum = config.Selection, config.MaxItems
+			override, maximum, metadata = config.Selection, config.MaxItems, config.Metadata
 		}
 	}
 	var selection ast.SelectionSet
@@ -116,7 +117,8 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 	if err != nil {
 		return catalog.ToolSource{}, err
 	}
-	if err := modelSelectionBounds(schema, rootField.Type.Name(), selection, bounds); err != nil {
+	dimensions := map[string][]int{}
+	if err := modelSelectionBounds(schema, rootField.Type.Name(), selection, bounds, dimensions, declaredProjectionListDimensions(exposure.compilation)); err != nil {
 		return catalog.ToolSource{}, err
 	}
 	if list {
@@ -196,7 +198,7 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 	var source, sdl strings.Builder
 	formatter.NewFormatter(&source).FormatQueryDocument(&ast.QueryDocument{Operations: ast.OperationList{fixed}})
 	formatter.NewFormatter(&sdl).FormatSchemaDocument(schema)
-	return catalog.ToolSource{Document: catalog.Document{SourceName: "generated MCP tool " + name, Source: source.String(), OperationName: name}, Description: rootField.Description, SDL: sdl.String(), ListBounds: bounds, WritableFields: slices.Compact(writable), MaxItems: maximum, Private: true, Page: page}, nil
+	return catalog.ToolSource{Document: catalog.Document{SourceName: "generated MCP tool " + name, Source: source.String(), OperationName: name, Metadata: metadata}, Description: rootField.Description, SDL: sdl.String(), ListBounds: bounds, ListDimensions: dimensions, WritableFields: slices.Compact(writable), MaxItems: maximum, Private: true, Page: page}, nil
 }
 
 func modelPage(logical ir.ModelDeclIR, model ir.ModelContractIR, schema *ast.SchemaDocument, root *ast.FieldDefinition, selection ast.SelectionSet, maximum uint32) (*catalog.Page, error) {
@@ -350,7 +352,7 @@ func modelAnalyticsSelection(schema *ast.SchemaDocument, typeName string) (ast.S
 	return selection, nil
 }
 
-func modelSelectionBounds(schema *ast.SchemaDocument, typeName string, selection ast.SelectionSet, bounds map[string]int) error {
+func modelSelectionBounds(schema *ast.SchemaDocument, typeName string, selection ast.SelectionSet, bounds map[string]int, dimensions, declared map[string][]int) error {
 	parent := schema.Definitions.ForName(typeName)
 	if parent == nil {
 		return fmt.Errorf("missing selection type %s", typeName)
@@ -362,19 +364,19 @@ func modelSelectionBounds(schema *ast.SchemaDocument, typeName string, selection
 			return fmt.Errorf("missing selection field %s.%s", typeName, field.Name)
 		}
 		if definition.Type.Elem != nil {
-			take := field.Arguments.ForName("take")
-			if take == nil || take.Value.Kind != ast.IntValue {
-				return fmt.Errorf("unbounded list field %s.%s", typeName, field.Name)
-			}
-			limit, err := strconv.Atoi(take.Value.Raw)
-			if err != nil || limit <= 0 {
-				return fmt.Errorf("invalid list bound for %s.%s", typeName, field.Name)
-			}
 			coordinate := typeName + "." + field.Name
-			bounds[coordinate] = max(bounds[coordinate], limit)
+			limits, err := selectedProjectionListDimensions(coordinate, field, declared)
+			if err != nil {
+				return err
+			}
+			if len(declared[coordinate]) != 0 {
+				dimensions[coordinate] = limits
+			} else {
+				bounds[coordinate] = max(bounds[coordinate], limits[0])
+			}
 		}
 		if len(field.SelectionSet) != 0 {
-			if err := modelSelectionBounds(schema, definition.Type.Name(), field.SelectionSet, bounds); err != nil {
+			if err := modelSelectionBounds(schema, definition.Type.Name(), field.SelectionSet, bounds, dimensions, declared); err != nil {
 				return err
 			}
 		}

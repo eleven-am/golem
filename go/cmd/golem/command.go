@@ -57,12 +57,13 @@ type commonOptions struct {
 }
 
 type generateOutput struct {
-	FormatVersion    uint16              `json:"formatVersion"`
-	GenerationDigest string              `json:"generationDigest"`
-	Changed          []string            `json:"changed"`
-	Stale            []string            `json:"stale"`
-	Checked          bool                `json:"checked,omitempty"`
-	NestedWrites     nestedwrites.Report `json:"nestedWrites"`
+	FormatVersion    uint16                  `json:"formatVersion"`
+	GenerationDigest string                  `json:"generationDigest"`
+	Changed          []string                `json:"changed"`
+	Stale            []string                `json:"stale"`
+	Checked          bool                    `json:"checked,omitempty"`
+	NestedWrites     nestedwrites.Report     `json:"nestedWrites"`
+	MCPReviews       []publication.MCPReview `json:"mcpReviews,omitempty"`
 }
 
 type buildDiagnosticsOutput struct {
@@ -103,6 +104,10 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	docsOnly := new(bool)
+	acceptMCP := new(string)
+	if mode == publication.ModePublish {
+		acceptMCP = flags.String("accept-mcp-catalog", "", "accept the reviewed MCP catalog expansion digest")
+	}
 	if mode == publication.ModeCheck {
 		docsOnly = flags.Bool("docs", false, "validate schema descriptions without comparing generated files")
 	}
@@ -197,13 +202,20 @@ func runGeneration(ctx context.Context, directory string, args []string, stdout,
 	}
 	published, err := publication.Apply(ctx, publication.Request{
 		ModuleDir: result.ModuleDir, ManifestPath: *manifestPath,
-		Prospective: result.Prospective, Mode: mode,
+		Prospective: result.Prospective, Mode: mode, AcceptMCP: *acceptMCP,
 	})
 	if err != nil {
+		if mode == publication.ModeCheck && len(published.MCPReviews) != 0 {
+			if summaryErr := encodeJSON(stderr, struct {
+				MCPReviews []publication.MCPReview `json:"mcpReviews"`
+			}{MCPReviews: published.MCPReviews}); summaryErr != nil {
+				writeError(stderr, summaryErr)
+			}
+		}
 		writeError(stderr, err)
 		return 1
 	}
-	if err := encodeJSON(stdout, generateOutput{FormatVersion: generationOutputFormatVersion, GenerationDigest: result.Prospective.GenerationDigest, Changed: published.Changed, Stale: published.Stale, Checked: published.Checked, NestedWrites: nested}); err != nil {
+	if err := encodeJSON(stdout, generateOutput{FormatVersion: generationOutputFormatVersion, GenerationDigest: result.Prospective.GenerationDigest, Changed: published.Changed, Stale: published.Stale, Checked: published.Checked, NestedWrites: nested, MCPReviews: published.MCPReviews}); err != nil {
 		writeError(stderr, err)
 		return 1
 	}

@@ -475,7 +475,7 @@ var sources = []*ast.Source{
   "Verified records the attachment verification flag." verified: SortOrder
 }
 
-enum AttachmentScalarField {
+"A model field available for scalar field selection." enum AttachmentScalarField {
   "ID uniquely identifies the attachment in selectors." id
   "UserID identifies the owning user checked by the attachment policy." userID
   "Name stores the attachment label." name
@@ -510,7 +510,7 @@ enum AttachmentScalarField {
   "Name stores the folder label." name: SortOrder
 }
 
-enum FolderScalarField {
+"A model field available for scalar field selection." enum FolderScalarField {
   "ID uniquely identifies the folder." id
   "UserID identifies the user to whom the folder belongs." userID
   "Name stores the folder label." name
@@ -544,7 +544,7 @@ enum FolderScalarField {
   "Body stores the text of the note." body: SortOrder
 }
 
-enum NoteScalarField {
+"A model field available for scalar field selection." enum NoteScalarField {
   "ID uniquely identifies this note in connection selectors." id
   "UserID identifies the owning user checked by the note policy." userID
   "Body stores the text of the note." body

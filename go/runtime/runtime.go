@@ -458,13 +458,13 @@ func Open[P, A any](ctx context.Context, config Config[P, A]) (result *App[P, A]
 	}
 	observeexec.Finish(migrationObservation, observe.OutcomeSuccess, observe.ReasonNone)
 	var semanticManager *semanticruntime.Manager
-	if providerIdentity == golem.SQLite && migrationStartup != nil && len(migrationStartup.manifest.Entries) != 0 {
+	if migrationStartup != nil && len(migrationStartup.manifest.Entries) != 0 {
 		entries := migrationStartup.manifest.Entries
 		var acquireWriter func(context.Context) (func(), error)
 		if writerAdmission != nil {
 			acquireWriter = writerAdmission.AcquireMutationWriter
 		}
-		semanticManager, err = semanticruntime.NewReviewedSQLiteManager(database, expected, semanticInventory, string(entries[len(entries)-1].ChainHash), acquireWriter, config.Observer)
+		semanticManager, err = semanticruntime.NewReviewedManager(database, expected, semanticInventory, string(entries[len(entries)-1].ChainHash), acquireWriter, config.Observer)
 	} else {
 		semanticManager, err = semanticruntime.NewManager(database, expected.Provider.Provider, expected, semanticInventory, config.Observer)
 	}

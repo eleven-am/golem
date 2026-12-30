@@ -10,11 +10,19 @@ import (
 	"github.com/eleven-am/golem/go/internal/tooling/mcp/projection"
 )
 
+// MCPModelOperationNote describes why a model operation is included or omitted.
+type MCPModelOperationNote struct {
+	Operation ir.Operation `json:"operation"`
+	Included  bool         `json:"included"`
+	Reason    string       `json:"reason"`
+}
+
 // ModelMCPExposure is the normalized operation set for the future MCP catalog.
 // It stays outside the persisted model and the public contract.
 type ModelMCPExposure struct {
 	ModelID          ir.ModelID
 	Operations       []ir.Operation
+	OperationNotes   []MCPModelOperationNote
 	DefaultSelection []projection.ModelSelection
 	Configurations   []methods.MCPOperationConfiguration
 	Inputs           []ModelMCPInput
@@ -53,12 +61,14 @@ func normalizeMCPModelExposure(compilation ir.CompilationIR, declarations []meth
 			diagnostics = append(diagnostics, ir.NewError("P14_MCP_INHERITANCE", "MCP has no available public GraphQL operations to inherit", declaration.Span))
 			continue
 		}
+		diagnostics = append(diagnostics, validateMCPModelMetadata(declaration, operations)...)
 		diagnostics = append(diagnostics, validateMCPModelSelections(compilation, contract, declaration, operations)...)
 		inputs, inputDiagnostics := normalizeMCPInputs(compilation.Model, model, contract, declaration, operations)
 		diagnostics = append(diagnostics, inputDiagnostics...)
 		result = append(result, ModelMCPExposure{
 			ModelID: declaration.ModelID, Operations: operations, DefaultSelection: declaration.DefaultSelection,
 			Configurations: declaration.Configurations, Inputs: inputs, Span: declaration.Span,
+			OperationNotes: explainMCPModelOperations(declaration, contract, operations, unavailable),
 		})
 	}
 	return result, diagnostics
@@ -112,4 +122,32 @@ func validateMCPModelSelections(compilation ir.CompilationIR, contract ir.ModelC
 		}
 	}
 	return diagnostics
+}
+
+func explainMCPModelOperations(declaration methods.ModelMCPExposure, contract ir.ModelContractIR, enabled []ir.Operation, unavailable map[ir.Operation]string) []MCPModelOperationNote {
+	candidates := slices.Concat(contract.Operations, declaration.Operations)
+	slices.Sort(candidates)
+	var notes []MCPModelOperationNote
+	for _, operation := range slices.Compact(candidates) {
+		included := slices.Contains(enabled, operation)
+		var reason string
+		switch {
+		case unavailable[operation] != "":
+			reason = unavailable[operation]
+		case declaration.Explicit && included:
+			reason = "listed in MCPOperations"
+		case declaration.Explicit:
+			reason = "omitted from MCPOperations"
+		case declaration.InheritedDefaults && included:
+			reason = "inherited from the default MCP operation set"
+		case declaration.InheritedDefaults:
+			reason = "requires explicit selection when GraphQL uses defaults"
+		case included:
+			reason = "inherited from GraphQLOperations"
+		default:
+			reason = "not in the inherited GraphQL operation set"
+		}
+		notes = append(notes, MCPModelOperationNote{Operation: operation, Included: included, Reason: reason})
+	}
+	return notes
 }

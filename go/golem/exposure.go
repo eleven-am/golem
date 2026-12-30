@@ -67,15 +67,34 @@ func (mcpSelectionOption) customOption() {}
 
 // MCPSelect sets the model's default output fields inside MCP or replaces
 // them for one operation inside MCPConfigure. On an MCP custom operation,
-// it selects the fields of a model in the result. Related rows require an
-// explicit selection on the generated relation handle.
+// it selects the fields of a model in the result. Nest it in MCPResultField
+// to select a model at one result path. Related rows require an explicit
+// selection on the generated relation handle.
 // The compiler marker implements MCPOption and CustomOption.
 func MCPSelect[M any](_ ...Selection[M]) mcpSelectionOption { return mcpSelectionOption{} }
+
+type mcpResultSelection interface{ mcpResultSelection() }
+
+func (mcpSelectionOption) mcpResultSelection() {}
+
+type mcpResultFieldOption struct{}
+
+func (mcpResultFieldOption) customOption()       {}
+func (mcpResultFieldOption) mcpResultSelection() {}
+
+// MCPResultField includes a field in a custom MCP operation's output. Supply
+// a direct field accessor, such as func(out Result) string { return out.Name }.
+// At each output object, these options limit the selected fields to those named.
+// Use nested MCPResultField options for an object and MCPSelect for a model row
+// or a list of model rows. An object without field options keeps its default shape.
+func MCPResultField[R, F any](_ func(R) F, _ ...mcpResultSelection) mcpResultFieldOption {
+	return mcpResultFieldOption{}
+}
 
 // MCPInput limits the scalar data fields offered by generated write tools.
 // A model-level list is the upper bound for any operation-specific list.
 func MCPInput[M any](_ ...Column[M]) MCPOption { return mcpOption{} }
 
 // MCPConfigure narrows an operation already selected for MCP. Its options
-// include MCPSelect, MCPInput, and MaxItems. Golem checks these declarations statically.
+// include MCPMetadata, MCPSelect, MCPInput, and MaxItems. Golem checks these declarations statically.
 func MCPConfigure(_ MCPOperation, _ ...any) MCPOption { return mcpOption{} }

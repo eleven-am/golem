@@ -15,6 +15,9 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+const readNoteMetadata = `"title":"Read Note","annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}`
+const writeNoteMetadata = `"title":"Change Note","annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true,"openWorldHint":false}`
+
 type testBackend struct {
 	calls atomic.Int32
 	run   func(context.Context, string, string, map[string]any) graphql.Response
@@ -22,11 +25,11 @@ type testBackend struct {
 
 func (backend *testBackend) MCPCatalog() []byte {
 	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	return []byte(`{"formatVersion":1,"tools":[
-	{"name":"read_note","description":"Read one note","operation":"query","operationDigest":"` + digest + `",
+	return []byte(`{"formatVersion":2,"tools":[
+	{` + readNoteMetadata + `,"name":"read_note","description":"Read one note","operation":"query","operationDigest":"` + digest + `",
 	 "inputSchema":{"type":"object","properties":{"id":{"type":"integer"},"take":{"type":"integer","maximum":2}},"required":["id"],"additionalProperties":false},
 	 "outputSchema":{"type":"object","properties":{"id":{"type":"integer"},"rows":{"type":"array","maxItems":2}},"required":["id"],"additionalProperties":false}},
-	{"name":"write_note","description":"Change a note","operation":"mutation","operationDigest":"` + digest + `"}]}`)
+	{` + writeNoteMetadata + `,"name":"write_note","description":"Change a note","operation":"mutation","operationDigest":"` + digest + `"}]}`)
 }
 
 func (backend *testBackend) ExecuteMCPTool(ctx context.Context, principal, name string, input map[string]any) graphql.Response {
@@ -89,7 +92,7 @@ func TestStreamableHTTPReadIsolationAndPrecision(t *testing.T) {
 			}
 			reader, denied := connect("reader"), connect("denied")
 			tools, err := reader.ListTools(ctx, nil)
-			if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != "read_note" {
+			if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != "read_note" || tools.Tools[0].Title != "Read Note" {
 				t.Fatalf("reader inventory = %+v, %v", tools, err)
 			}
 			tools, err = denied.ListTools(ctx, nil)
@@ -150,6 +153,60 @@ func TestReadToolRejectsInvalidResultsAndRedactsErrors(t *testing.T) {
 			reply := executeRead(ctx, testConfig(backend), "reader", tools[0], json.RawMessage(`{"id":7}`))
 			if !reply.IsError || reply.StructuredContent != nil || strings.Contains(reply.Content[0].(*sdk.TextContent).Text, "private details") {
 				t.Fatalf("bad response was not safely refused: %#v", reply)
+			}
+		})
+	}
+}
+
+func TestToolsListPublishesExplicitHints(t *testing.T) {
+	handler, err := New(testConfig(&testBackend{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	request.Header.Set("Accept", "application/json, text/event-stream")
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("MCP-Protocol-Version", "2025-11-25")
+	request.Header.Set("Authorization", "reader")
+	reply := httptest.NewRecorder()
+	handler.ServeHTTP(reply, request)
+	var result struct {
+		Result struct {
+			Tools []struct {
+				Title       string          `json:"title"`
+				Annotations map[string]bool `json:"annotations"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(reply.Body.Bytes(), &result); err != nil || len(result.Result.Tools) != 1 {
+		t.Fatalf("tools/list response: %s (%v)", reply.Body.String(), err)
+	}
+	tool := result.Result.Tools[0]
+	if tool.Title != "Read Note" {
+		t.Fatalf("title = %q", tool.Title)
+	}
+	for hint, expected := range map[string]bool{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false} {
+		if got, exists := tool.Annotations[hint]; !exists || got != expected {
+			t.Errorf("%s = %t (present %t), want %t", hint, got, exists, expected)
+		}
+	}
+}
+
+func TestCatalogRejectsInvalidMetadataBeforeWriteRegistration(t *testing.T) {
+	source := string((&testBackend{}).MCPCatalog())
+	for _, test := range []struct{ name, old, updated string }{
+		{"prior version", `"formatVersion":2`, `"formatVersion":1`},
+		{"missing title", `"title":"Read Note",`, ""},
+		{"blank title", `"title":"Read Note"`, `"title":"  "`},
+		{"missing hint", `,"idempotentHint":false`, ""},
+		{"null hint", `"destructiveHint":false`, `"destructiveHint":null`},
+		{"wrong hint type", `"openWorldHint":false`, `"openWorldHint":"false"`},
+		{"unregistered write missing metadata", writeNoteMetadata + ",", ""},
+		{"unregistered write claims read-only", `"readOnlyHint":false`, `"readOnlyHint":true`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := readCatalog([]byte(strings.Replace(source, test.old, test.updated, 1)), nil); err == nil {
+				t.Fatal("invalid catalog was accepted")
 			}
 		})
 	}

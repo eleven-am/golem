@@ -49,6 +49,8 @@ type interpreter struct {
 	exposeDeclared      bool
 	mcpExposure         *ModelMCPExposure
 	analytics           *analyticscontract.ModelPatch
+	deferMCPProjection  bool
+	computedArgTypes    map[computedMCPKey]types.Type
 	computed            []graphqlextension.ComputedDeclaration
 	extensions          []ir.ProviderExtensionIR
 	semanticIndexes     map[string]bool
@@ -131,6 +133,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		result.Diagnostics = append(result.Diagnostics, customDiagnostics...)
 		objectTypes = goObjectTypes(definitions)
 	}
+	computedArgTypes := make(map[computedMCPKey]types.Type)
 	models := append([]ir.ModelDeclIR(nil), config.Compilation.Model.Models...)
 	scopes := &scopeIndex{model: config.Compilation.Model, manifest: loaded.overlay.Manifest}
 	sort.Slice(models, func(i, j int) bool { return models[i].ID < models[j].ID })
@@ -146,6 +149,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 		result.Diagnostics = append(result.Diagnostics, handleDiagnostics...)
 		entry := &interpreter{
 			config: config, pkg: pkg, model: model, objectTypes: objectTypes, scopeIndex: scopes, documentation: documentation,
+			deferMCPProjection: typeErrored, computedArgTypes: computedArgTypes,
 			engine: schemaexpr.New(model, config.Registry), vocab: vocab, handles: handles,
 			advanced: keyindex.AdvancedModelDeclarations{ModelID: model.ID}, semanticIndexes: map[string]bool{}, fullTextIndexes: map[string]bool{},
 		}
@@ -196,6 +200,7 @@ func interpret(ctx context.Context, config Config) (result Result) {
 	graphqlcontract.SortPatches(result.GraphQLModels)
 	analyticscontract.SortPatches(result.AnalyticsModels)
 	graphqlextension.SortDeclarations(result.GraphQLComputed, result.GraphQLCustom)
+	result.Diagnostics = append(result.Diagnostics, validateMCPComputedTypes(result, computedArgTypes)...)
 	sort.Slice(result.Extensions, func(i, j int) bool {
 		left, right := result.Extensions[i], result.Extensions[j]
 		if left.Provider != right.Provider {
@@ -239,21 +244,22 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 	if function, ok := scope.Lookup("MCPDocument").(*types.Func); ok {
 		result.functions[function] = "MCPDocument"
 	}
-	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "Expose", "ExposeGraphQL", "MCP", "MCPOperations", "MCPSelect", "MCPInput", "MCPConfigure", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "GraphQLNestedWrites", "Subscriptions", "DeleteSnapshot", "EventPayloadName", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
+	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "Expose", "ExposeGraphQL", "MCP", "MCPOperations", "MCPSelect", "MCPComputedField", "MCPScalar", "InputValueOf", "NullInputValue", "MCPResultField", "MCPInput", "MCPConfigure", "MCPMetadata", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "GraphQLNestedWrites", "Subscriptions", "DeleteSnapshot", "EventPayloadName", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
 		if fn, ok := scope.Lookup(name).(*types.Func); ok {
 			result.functions[fn] = name
 		}
 	}
 	for typeName, names := range map[string][]string{
-		"SchemaExpr":         {"Eq", "Ne", "LT", "LTE", "GT", "GTE", "IsNull", "IsNotNull", "Add", "Sub", "Mul", "Div", "Mod"},
-		"SchemaPredicate":    {"Or", "And", "Not"},
-		"IndexKey":           {"Desc"},
-		"IndexSpec":          {"Keys", "Where"},
-		"RelationOptionSpec": {"OnUpdate", "OnDelete"},
-		"AllColumns":         {"Except"},
-		"ToOne":              {"Select"},
-		"ToMany":             {"Select"},
-		"GraphQLType":        {"NonNull"},
+		"SchemaExpr":           {"Eq", "Ne", "LT", "LTE", "GT", "GTE", "IsNull", "IsNotNull", "Add", "Sub", "Mul", "Div", "Mod"},
+		"SchemaPredicate":      {"Or", "And", "Not"},
+		"IndexKey":             {"Desc"},
+		"IndexSpec":            {"Keys", "Where"},
+		"RelationOptionSpec":   {"OnUpdate", "OnDelete"},
+		"AllColumns":           {"Except"},
+		"ToOne":                {"Select"},
+		"ToMany":               {"Select"},
+		"GraphQLType":          {"NonNull"},
+		"MCPComputedSelection": {"Select"},
 	} {
 		object, _ := scope.Lookup(typeName).(*types.TypeName)
 		if object == nil {

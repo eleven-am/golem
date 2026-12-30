@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/vektah/gqlparser/v2/ast"
 )
@@ -50,7 +51,7 @@ func (encoder *schemaEncoder) selection(parent, path string, branches []selectio
 		first := fields[0].field
 		fieldPath := path + "." + alias
 		if first.Name == "__typename" {
-			properties[alias] = JSONSchema{"type": "string", "const": parent}
+			properties[alias] = JSONSchema{"type": "string", "const": parent, "description": "Identifies the GraphQL type of the selected object."}
 		} else {
 			children := make([]selectionBranch, 0, len(fields))
 			for _, selected := range fields {
@@ -60,19 +61,23 @@ func (encoder *schemaEncoder) selection(parent, path string, branches []selectio
 				})
 			}
 			coordinate := parent + "." + first.Name
+			if depth == 0 && len(groups) == 1 {
+				encoder.singleRootDescription = strings.TrimSpace(first.Definition.Description)
+			}
 			bounds, specified := encoder.listDimensions[coordinate]
 			if !specified {
 				if bound := encoder.listBounds[coordinate]; bound > 0 {
 					bounds = []int{bound}
 				}
 			}
-			value, err := encoder.output(first.Definition.Type, fieldPath, children, depth, bounds)
-			if err != nil {
+			if err := encoder.checkDescription(first.Definition.Description, first.Name, coordinate, first.Position); err != nil {
 				return nil, err
 			}
-			if first.Definition.Description != "" {
-				value["description"] = first.Definition.Description
+			value, err := encoder.output(first.Definition.Type, fieldPath, children, depth, bounds)
+			if err != nil {
+				return nil, fmt.Errorf("%s:%d: %w", first.Position.Src.Name, first.Position.Line, err)
 			}
+			describeShape(value, first.Definition.Description)
 			properties[alias] = value
 		}
 		for _, selected := range fields {
@@ -107,10 +112,17 @@ func (encoder *schemaEncoder) output(typ *ast.Type, path string, branches []sele
 	definition := encoder.schema.Types[typ.NamedType]
 	switch definition.Kind {
 	case ast.Object:
+		if err := encoder.checkDescription(definition.Description, definition.Name, definition.Name, nil); err != nil {
+			return nil, err
+		}
 		shape, err := encoder.selection(definition.Name, path, branches, depth+1)
-		return nullable(shape, !typ.NonNull), err
+		if err != nil {
+			return nil, err
+		}
+		describeShape(shape, definition.Description)
+		return nullable(shape, !typ.NonNull), nil
 	case ast.Scalar, ast.Enum:
-		return scalar(definition, path, !typ.NonNull)
+		return encoder.scalar(definition, path, !typ.NonNull)
 	default:
 		return nil, fmt.Errorf("MCP output %s: unsupported GraphQL type %s", path, definition.Name)
 	}
@@ -148,9 +160,12 @@ func (encoder *schemaEncoder) collectFields(parent, path string, branch selectio
 		if !included {
 			continue
 		}
+		encoder.describeDirectiveVariables(directives)
 		conditional = conditional || branch.conditional
 		if field != nil {
-			encoder.describeVariables(field)
+			if err := encoder.describeVariables(field, parent); err != nil {
+				return err
+			}
 			alias := field.Alias
 			if alias == "" {
 				alias = field.Name
@@ -166,24 +181,6 @@ func (encoder *schemaEncoder) collectFields(parent, path string, branch selectio
 		}
 	}
 	return nil
-}
-
-func (encoder *schemaEncoder) describeVariables(field *ast.Field) {
-	for _, argument := range field.Arguments {
-		if argument.Value.Kind != ast.Variable {
-			continue
-		}
-		definition := field.Definition.Arguments.ForName(argument.Name)
-		if definition.Description == "" {
-			continue
-		}
-		name := argument.Value.Raw
-		if previous, found := encoder.variableDescriptions[name]; !found {
-			encoder.variableDescriptions[name] = definition.Description
-		} else if previous != definition.Description {
-			encoder.variableDescriptions[name] = ""
-		}
-	}
 }
 
 func selectionCondition(directives ast.DirectiveList) (included, conditional bool, err error) {

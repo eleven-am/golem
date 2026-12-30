@@ -8,7 +8,7 @@ import (
 )
 
 func TestInspectMCPReadsNormalizedCatalog(t *testing.T) {
-	catalog := []byte(`{"formatVersion":1,"tools":[{"name":"ReadNote","description":"Find <one> note.","operationDigest":"abc","inputSchema":{"type":"object"},"explain":{"source":"registered"}}]}` + "\n")
+	catalog := []byte(`{"formatVersion":2,"tools":[{"name":"ReadNote","description":"Find <one> note.","operationDigest":"abc","inputSchema":{"type":"object"},"explain":{"source":"registered"}}]}` + "\n")
 	var output bytes.Buffer
 	if err := writeMCPInspection(&output, catalog, ""); err != nil || !bytes.Equal(output.Bytes(), catalog) {
 		t.Fatalf("whole catalog = %s, %v", output.Bytes(), err)
@@ -21,7 +21,7 @@ func TestInspectMCPReadsNormalizedCatalog(t *testing.T) {
 		FormatVersion int             `json:"formatVersion"`
 		Tool          json.RawMessage `json:"tool"`
 	}
-	if err := json.Unmarshal(output.Bytes(), &detail); err != nil || detail.FormatVersion != 1 {
+	if err := json.Unmarshal(output.Bytes(), &detail); err != nil || detail.FormatVersion != 2 {
 		t.Fatalf("detail = %s, %v", output.Bytes(), err)
 	}
 	for _, field := range []string{"operationDigest", "inputSchema", "explain", "Find <one> note."} {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -255,7 +256,7 @@ func managedOutboxTable(value golem.Provider) (string, bool) {
 func graphQLRaceUpdate(ctx context.Context, handler http.Handler, id golem.UUID, title string) error {
 	requestBody, err := json.Marshal(map[string]any{
 		"query": `mutation Race($id: UUID!, $title: String!) {
-  updateRaceNote(where: {ID: $id}, expectedVersion: 1, data: {title: {set: $title}}) { id title version }
+  updateRaceNote(where: {ID: $id}, expectedVersion: 1, data: {title: {set: $title}}) { id title version _version }
 }`,
 		"variables": map[string]any{"id": id.String(), "title": title},
 	})
@@ -286,6 +287,11 @@ func graphQLRaceUpdate(ctx context.Context, handler http.Handler, id golem.UUID,
 	result := response.Data["updateRaceNote"]
 	if result == nil || result["title"] != title || fmt.Sprint(result["version"]) != "2" {
 		return fmt.Errorf("GraphQL success result=%v", result)
+	}
+	rowVersion, isString := result["_version"].(string)
+	sequence, err := strconv.ParseInt(rowVersion, 10, 64)
+	if !isString || err != nil || sequence <= 0 {
+		return fmt.Errorf("GraphQL row version=%v, want a positive decimal string", result["_version"])
 	}
 	return nil
 }

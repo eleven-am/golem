@@ -2,13 +2,12 @@ package postgresql
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/binary"
 	"fmt"
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/physical"
+	"github.com/eleven-am/golem/go/internal/provider/postgreslock"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
@@ -149,7 +148,7 @@ func (provider *Provider) applyInitial(ctx context.Context, database *sqlx.DB, s
 			_ = tx.Rollback()
 		}
 	}()
-	lockKey := advisoryKey(normalized)
+	lockKey := postgreslock.MigrationKey(string(normalized.Namespace.Name))
 	if _, err = tx.ExecContext(ctx, `SELECT pg_catalog.pg_advisory_xact_lock($1)`, lockKey); err != nil {
 		return fmt.Errorf("postgresql advisory migration lock: %w", err)
 	}
@@ -206,9 +205,4 @@ ORDER BY c.relkind, c.relname`, string(namespace))
 		}
 	}
 	return rows.Err()
-}
-
-func advisoryKey(schema physical.PhysicalSchema) int64 {
-	hash := sha256.Sum256([]byte("golem:postgresql:migration-lock:v1\x00" + string(schema.Namespace.Name)))
-	return int64(binary.BigEndian.Uint64(hash[:8]))
 }

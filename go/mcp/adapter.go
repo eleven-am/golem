@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/eleven-am/golem/go/graphql"
+	semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -68,6 +69,13 @@ type Config[P any] struct {
 
 type catalogTool struct {
 	Tool
+	Title       string `json:"title"`
+	Annotations struct {
+		ReadOnlyHint    *bool `json:"readOnlyHint"`
+		DestructiveHint *bool `json:"destructiveHint"`
+		IdempotentHint  *bool `json:"idempotentHint"`
+		OpenWorldHint   *bool `json:"openWorldHint"`
+	} `json:"annotations"`
 	Operation    string          `json:"operation"`
 	InputSchema  json.RawMessage `json:"inputSchema"`
 	OutputSchema json.RawMessage `json:"outputSchema"`
@@ -156,7 +164,7 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 		FormatVersion int           `json:"formatVersion"`
 		Tools         []catalogTool `json:"tools"`
 	}
-	if err := json.Unmarshal(source, &catalog); err != nil || catalog.FormatVersion != 1 || catalog.Tools == nil {
+	if err := json.Unmarshal(source, &catalog); err != nil || catalog.FormatVersion != 2 || catalog.Tools == nil {
 		return nil, errors.New("invalid or unsupported embedded MCP catalog")
 	}
 	var tools []compiledTool
@@ -168,6 +176,16 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 		}
 		seen[entry.Name] = true
 		write := entry.Operation == "mutation"
+		if entry.Operation != "query" && !write {
+			return nil, fmt.Errorf("unsupported operation kind for MCP tool %q", entry.Name)
+		}
+		hints := entry.Annotations
+		if strings.TrimSpace(entry.Title) == "" || hints.ReadOnlyHint == nil || hints.DestructiveHint == nil || hints.IdempotentHint == nil || hints.OpenWorldHint == nil {
+			return nil, fmt.Errorf("MCP tool %q requires a nonblank title and all four boolean hints", entry.Name)
+		}
+		if write && *hints.ReadOnlyHint {
+			return nil, fmt.Errorf("MCP mutation %q requires readOnlyHint: false", entry.Name)
+		}
 		keySource, hasKey := writeKeys[entry.Name]
 		if write && !hasKey {
 			continue
@@ -177,9 +195,6 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 				return nil, fmt.Errorf("invalid registered write key source for MCP tool %q", entry.Name)
 			}
 			registeredKeys++
-		}
-		if entry.Operation != "query" && !write {
-			return nil, fmt.Errorf("unsupported operation kind for MCP tool %q", entry.Name)
 		}
 		input, err := resolveSchema(entry.InputSchema, true)
 		if err != nil {
@@ -194,9 +209,12 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 		}
 		tools = append(tools, compiledTool{
 			metadata: entry.Tool, write: write, writeKey: keySource,
-			wire: sdk.Tool{Name: entry.Name, Description: entry.Description,
+			wire: sdk.Tool{Name: entry.Name, Title: entry.Title, Description: entry.Description,
 				InputSchema: entry.InputSchema, OutputSchema: entry.OutputSchema,
-				Annotations: &sdk.ToolAnnotations{ReadOnlyHint: !write}},
+				Annotations: &sdk.ToolAnnotations{
+					ReadOnlyHint: *hints.ReadOnlyHint, DestructiveHint: hints.DestructiveHint,
+					IdempotentHint: *hints.IdempotentHint, OpenWorldHint: hints.OpenWorldHint,
+				}},
 			input: input, output: output,
 		})
 	}
@@ -233,7 +251,11 @@ func executeRead[P any](ctx context.Context, config Config[P], principal P, tool
 		return toolError("DEADLINE_EXCEEDED", "MCP tool request was cancelled or timed out")
 	}
 	if len(response.Errors) != 0 {
-		return toolError(publicErrorCode(response.Errors), "MCP tool execution failed")
+		code := publicErrorCode(response.Errors)
+		if code == semanticruntime.StaleGenerationCode {
+			return toolError(code, semanticruntime.StaleGenerationMessage)
+		}
+		return toolError(code, "MCP tool execution failed")
 	}
 	result := toolOutput(tool, response, config.MaxResponseBytes)
 	if result == nil {
@@ -292,6 +314,8 @@ func executeWrite[P any](ctx context.Context, config Config[P], writes WriteBack
 		code, message = graphql.MCPWriteDeniedCode(outcome.Response.Errors), "MCP write was not applied"
 		if len(outcome.Response.Errors) == 0 {
 			code, message = "FORBIDDEN", "MCP write consent was denied"
+		} else if code == semanticruntime.StaleGenerationCode {
+			message = semanticruntime.StaleGenerationMessage
 		} else if code == "FORBIDDEN" || code == "UNAUTHENTICATED" {
 			message = "MCP write was denied"
 		} else if len(outcome.Response.Errors) == 1 && outcome.Response.Errors[0].Extensions["code"] == "CONFLICT" {
@@ -415,7 +439,7 @@ func publicErrorCode(errors []graphql.Error) string {
 		code, _ := errors[0].Extensions["code"].(string)
 		switch code {
 		case "BAD_REQUEST", "BAD_USER_INPUT", "FORBIDDEN", "GRAPHQL_VALIDATION_FAILED",
-			"INPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED", "NOT_FOUND", "QUERY_LIMIT_EXCEEDED", "SERVICE_UNAVAILABLE", "UNAUTHENTICATED":
+			"INPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED", "NOT_FOUND", "QUERY_LIMIT_EXCEEDED", "SERVICE_UNAVAILABLE", "UNAUTHENTICATED", semanticruntime.StaleGenerationCode:
 			return code
 		}
 	}

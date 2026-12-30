@@ -98,13 +98,13 @@ func NewManager(database *sqlx.DB, provider ir.Provider, schema physical.Physica
 	return newManager(database, provider, schema, inventory, "", nil, observers...)
 }
 
-// NewReviewedSQLiteManager creates a manager with the immutable generation
+// NewReviewedManager creates a manager with the immutable generation
 // admitted by reviewed runtime startup.
-func NewReviewedSQLiteManager(database *sqlx.DB, schema physical.PhysicalSchema, inventory Inventory, head string, acquireWriter func(context.Context) (func(), error), observers ...observe.Observer) (*Manager, error) {
+func NewReviewedManager(database *sqlx.DB, schema physical.PhysicalSchema, inventory Inventory, head string, acquireWriter func(context.Context) (func(), error), observers ...observe.Observer) (*Manager, error) {
 	if head == "" {
 		return nil, fmt.Errorf("P9_SEMANTIC_GENERATION: reviewed chain head is required")
 	}
-	return newManager(database, ir.SQLite, schema, inventory, head, acquireWriter, observers...)
+	return newManager(database, schema.Provider.Provider, schema, inventory, head, acquireWriter, observers...)
 }
 
 func newManager(database *sqlx.DB, provider ir.Provider, schema physical.PhysicalSchema, inventory Inventory, head string, acquireWriter func(context.Context) (func(), error), observers ...observe.Observer) (*Manager, error) {
@@ -567,6 +567,9 @@ func (manager *Manager) sourceVectorOn(ctx context.Context, queryer sqlx.Queryer
 		if result.Vector == nil {
 			return classifySourceVector(result.Vector, sql.ErrNoRows)
 		}
+		if manager.provider == ir.PostgreSQL {
+			return classifySourceVector(string(result.Vector), nil)
+		}
 		return classifySourceVector(result.Vector, nil)
 	}
 	if manager.provider == ir.SQLite {
@@ -629,7 +632,7 @@ func (manager *Manager) queryRanksOn(ctx context.Context, queryer sqlx.QueryerCo
 		guard := manager.generationMatchesSQL(len(arguments))
 		statement = "WITH generation AS (SELECT " + guard + " AS active), ranked AS (" + statement +
 			") SELECT ranked.* FROM generation CROSS JOIN ranked WHERE generation.active UNION ALL SELECT NULL" +
-			strings.Repeat(",NULL", len(candidates.Columns)+1) + " FROM generation WHERE NOT generation.active"
+			strings.Repeat(",NULL", len(candidates.Columns)+1) + " FROM generation WHERE NOT generation.active ORDER BY 2,1"
 	}
 	recordQueryerStatement(ctx, queryer)
 	rows, err := queryer.QueryxContext(ctx, statement, arguments...)
@@ -655,7 +658,7 @@ func (manager *Manager) exactPostgreSQLRankStatement(index Index, candidates Can
 	}
 	distance := "(golem_sv.embedding <=> " + manager.placeholder(1) + "::vector)"
 	candidateSQL := policysql.RebasePlaceholders(candidates.SQL, 1, policyir.ProviderPostgreSQL)
-	statement := "SELECT golem_sv.record_key," + distance + "::double precision AS distance," + strings.Join(identity, ",") +
+	statement := "SELECT golem_sv.record_key COLLATE \"C\" AS record_key," + distance + "::double precision AS distance," + strings.Join(identity, ",") +
 		" FROM " + vectors + " AS golem_sv" +
 		" JOIN " + state + " AS golem_ss ON golem_ss.record_key=golem_sv.record_key" +
 		" JOIN (" + candidateSQL + ") AS golem_sq ON " + strings.Join(joins, " AND ")

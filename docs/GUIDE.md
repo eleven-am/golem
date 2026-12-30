@@ -2031,7 +2031,9 @@ tool intended for callers with less field access.
 
 Generated list tools return `rows` and `next` under the operation's result
 field. Pass a non-null `next` value back as `cursor` with the same filter and
-order. A null value means there is no continuation. A selection must include
+order. A null value means there is no continuation. If another row exists but the
+server cannot encode the cursor, the tool returns an error without page data.
+A selection must include
 all the fields of a non-null unique key. For other shapes, declare a
 `PageQuery` or register a document with its own continuation. Nested lists
 follow their declared limits inside each row.
@@ -2083,6 +2085,7 @@ cannot repeat a committed effect. It does not imply the request will succeed.
 | `INPUT_LIMIT_EXCEEDED`, `LIMIT_EXCEEDED`, `QUERY_LIMIT_EXCEEDED` | No |
 | `CONFLICT` | No. Check the key, request scope or expected state |
 | `DEADLINE_EXCEEDED`, `MCP_WRITE_NOT_APPLIED` | Yes. No commit occurred |
+| `P9_SEMANTIC_GENERATION` | Reopen the application before retrying. No commit occurred |
 
 A provider or hook failure with a confirmed rollback, including a serialization
 conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the
@@ -6535,9 +6538,14 @@ configuration stay quarantined. Startup does not scan the owner table.
 
 Before applying a same-name semantic index replacement or removal, stop
 writers and semantic workers running versions that predate reviewed generation
-fencing. Those versions can still write to reused physical table names. SQLite
-applications opened with the fence must reopen after any reviewed migration.
-A stale semantic query or mutation mark is refused with
+fencing. Those versions can still write to reused physical table names. SQLite and
+PostgreSQL applications opened with the fence must reopen after any reviewed
+migration. PostgreSQL acquires shared writer admission before opening a
+transaction so a waiting writer sees the committed migration generation.
+Admission waits up to five seconds, or until an earlier caller deadline.
+A reviewed generation also checks writes while it has no semantic indexes,
+so an app opened before an index was enabled must reopen before writing.
+A stale semantic query or write is refused with
 `P9_SEMANTIC_GENERATION`, and stale background jobs terminate. Startup schedules
 pending records under the new generation. An empty replacement still needs
 reconciliation to discover source rows.
@@ -8417,9 +8425,56 @@ declarations do not require application comments.
 
 Use one exposure declaration per model. Keep `GraphQL[M]` for existing
 GraphQL-only declarations, or move its operations to `Expose[M]` when you
-enable MCP. Combining both on one model fails generation. Use
+enable MCP. With a nonempty explicit `GraphQLOperations` list, declared
+indexes still expose their search roots unless you use `GraphQLWithoutIndexSearch`.
+An empty list exposes only the model type. Combining both exposure declarations
+on one model fails generation. Use
 `DefineOperations` for custom operations whose transports you declare
 explicitly.
+
+A custom tool returning a dedicated output struct includes its published fields
+by default. Use `MCPResultField` to narrow that output. Nest `MCPSelect` for
+a model row at a particular result field, including when two fields hold the
+same model and need different selections.
+
+```go
+golem.Query(operations, "messageParticipants", MessageParticipants, golem.MCP(),
+    golem.MCPMetadata(golem.MCPToolMetadata{
+        Title: "Message participants", ReadOnlyHint: true, DestructiveHint: false,
+        IdempotentHint: true, OpenWorldHint: false,
+    }),
+    golem.MCPResultField(func(out Participants) golem.Row[Person] { return out.Author },
+        golem.MCPSelect(People.ID, People.Name)),
+    golem.MCPResultField(func(out Participants) golem.Row[Person] { return out.Recipient },
+        golem.MCPSelect(People.ID)),
+)
+```
+
+To select a computed model field in Go, pass a typed computed-field selection
+to `MCPSelect`, for example `golem.MCPComputedField[Message, PreviewArgs]("preview").Select(PreviewArgs{WordLimit: 25})`.
+The field name and argument type must match the registered resolver. The
+compiler freezes the arguments and checks the result selection and list bounds.
+For a fixed UUID, Decimal, Date, Time, DateTime, or JSON argument, use
+`golem.MCPScalar[golem.Date]("2026-12-30")` as the value in the argument struct.
+The type must match the field's Go scalar type. Pass a constant string in the
+GraphQL scalar's input format. The compiler runs the GraphQL scalar codec on
+the literal without evaluating application code. Use `MCPScalar` only inside
+fixed computed MCP selections. For an optional argument declared as
+`golem.InputValue[golem.Date]`, pass
+`golem.InputValueOf(golem.MCPScalar[golem.Date]("2026-12-30"))`.
+For JSON, pass JSON text with
+object keys that are valid GraphQL names. Use `NullInputValue` for an explicit
+null argument.
+Fixed GraphQL documents can also select computed fields with declared arguments.
+`All()` continues to select stored scalar and enum fields.
+
+Every MCP tool requires a title and all four explicit hints. Include false
+values for hints that do not apply. Add `MCPMetadata` beside `MCP()` for a custom
+operation, inside that operation's `MCPConfigure` for each generated model tool,
+or as the fourth argument to `MCPDocument` for a registered document. Inherited
+model operations each need their own metadata. A GraphQL mutation cannot claim
+`ReadOnlyHint: true`. Hints describe effects for the client. Application policy
+still governs access, consent and retry behavior.
 
 `Query`, `Mutation`, `Input` and `Output` have new generic signatures. Direct
 calls infer the destination type from the declaration block. When a function
@@ -8427,10 +8482,22 @@ value or an explicit instantiation uses the old signature, specialize the
 destination as `*golem.GraphQLSchema` or `*golem.Operations`.
 
 Applications that expose tools generate `zz_golem_mcp.catalog.json` beside
-the schema. Commit the catalog with the generated files. Review each new
+the schema. Regenerate after adding the mandatory metadata to upgrade to
+catalog format 2, then rebuild the application. The adapter rejects v1 catalogs.
+Commit the catalog with the generated files. Review each new
 tool and writable field as a change to the application's tool contract.
 `golem check` reports a stale catalog. Regenerate it after changes to
-declarations or fixed operation documents.
+declarations or fixed operation documents. When tools or reachable fields are
+added, or a fixed operation or schema validation changes, check reports the
+review and acceptance digest. It lists removed paths separately.
+Review the changes, then pass that digest to
+`golem generate --accept-mcp-catalog=<digest>` along with your usual arguments.
+This binds acceptance to the current and proposed catalogs. The catalog does
+not grant permissions.
+
+`golem inspect --mcp` explains why each candidate model operation is included
+or omitted. Tool-specific inspection shows the fixed input and output schemas.
+Application eligibility still decides which callers can see a tool.
 
 #### MCP write outcomes
 

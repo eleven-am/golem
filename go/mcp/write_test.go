@@ -22,7 +22,7 @@ type testWriteBackend struct {
 
 func (backend *testWriteBackend) MCPCatalog() []byte {
 	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	return []byte(`{"formatVersion":1,"tools":[{"name":"write_note","description":"Change a note","operation":"mutation","operationDigest":"` + digest + `",
+	return []byte(`{"formatVersion":2,"tools":[{` + writeNoteMetadata + `,"name":"write_note","description":"Change a note","operation":"mutation","operationDigest":"` + digest + `",
 	"inputSchema":{"type":"object","properties":{"id":{"type":"integer"},"appKey":{"type":"string"}},"required":["id"],"additionalProperties":false},
 	"outputSchema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"],"additionalProperties":false}}]}`)
 }
@@ -223,7 +223,7 @@ func TestDeniedWriteCodesAndEmptyReceipt(t *testing.T) {
 	allowed := []string{
 		"FORBIDDEN", "UNAUTHENTICATED", "NOT_FOUND", "CONFLICT", "BAD_REQUEST", "BAD_USER_INPUT",
 		"GRAPHQL_PARSE_FAILED", "GRAPHQL_VALIDATION_FAILED", "INPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED",
-		"QUERY_LIMIT_EXCEEDED", "DEADLINE_EXCEEDED", "MCP_WRITE_NOT_APPLIED",
+		"QUERY_LIMIT_EXCEEDED", "DEADLINE_EXCEEDED", "MCP_WRITE_NOT_APPLIED", "P9_SEMANTIC_GENERATION",
 	}
 	for _, code := range append(allowed, "", "INTERNAL_SERVER_ERROR", "SERVICE_UNAVAILABLE", "private-unknown-code") {
 		t.Run(code, func(t *testing.T) {

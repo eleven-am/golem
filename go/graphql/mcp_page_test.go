@@ -7,14 +7,16 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 )
 
 type mcpPageExecutor struct {
-	size  int
-	calls int
-	fail  bool
-	mask  bool
+	size   int
+	calls  int
+	fail   bool
+	mask   bool
+	region string
 }
 
 func (*mcpPageExecutor) ListBounds() ListBounds {
@@ -31,13 +33,17 @@ func (executor *mcpPageExecutor) Execute(_ context.Context, _ string, operation 
 		skip, _ := strconv.Atoi(fmt.Sprint(operation.Variables["skip"]))
 		start += skip
 	}
+	region := executor.region
+	if region == "" {
+		region = "west"
+	}
 	rows := make([]any, 0)
 	for id := start; id <= executor.size && len(rows) < take; id++ {
 		var number any = json.Number(strconv.Itoa(id))
 		if executor.mask {
 			number = nil
 		}
-		rows = append(rows, map[string]any{"region": "west", "number": number})
+		rows = append(rows, map[string]any{"region": region, "number": number})
 	}
 	result := Response{Data: map[string]any{"items": rows}}
 	if executor.fail {
@@ -134,20 +140,47 @@ input Pair { region: String!, number: Int! }
 			t.Fatalf("invalid input reached execution: %+v", got)
 		}
 	}
-	for _, mode := range []struct{ mask, fail bool }{{true, false}, {false, true}} {
-		executor.mask, executor.fail = mode.mask, mode.fail
-		got := runtime.ExecuteMCPTool(ctx, "", "list_items", nil)
-		payload := got.Data.(map[string]any)["items"].(map[string]any)
-		if payload["next"] != nil || len(payload["rows"].([]any)) != 2 || (len(got.Errors) != 0) != mode.fail {
-			t.Fatalf("masked/error page produced a continuation: %+v", got)
-		}
+	for _, test := range []struct {
+		name, region string
+		mask         bool
+	}{
+		{name: "masked selector", mask: true},
+		{name: "oversized selector", region: strings.Repeat("x", maxMCPPageCursor)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			executor.mask, executor.region = test.mask, test.region
+			executor.size = 3
+			got := runtime.ExecuteMCPTool(ctx, "", "list_items", nil)
+			want := Response{Errors: []Error{publicError("INTERNAL_SERVER_ERROR", "MCP pagination could not create a continuation cursor")}}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("expected a classified error and no page data, got errors %v and data present = %t", got.Errors, got.Data != nil)
+			}
+
+			executor.size = 2
+			got = runtime.ExecuteMCPTool(ctx, "", "list_items", nil)
+			if len(got.Errors) != 0 {
+				t.Fatal(got.Errors)
+			}
+			payload := got.Data.(map[string]any)["items"].(map[string]any)
+			if payload["next"] != nil || len(payload["rows"].([]any)) != 2 {
+				t.Fatal("terminal page did not return two rows and a null continuation")
+			}
+		})
+	}
+
+	executor.size, executor.region, executor.mask, executor.fail = 3, "", false, true
+	got := runtime.ExecuteMCPTool(ctx, "", "list_items", nil)
+	payload := got.Data.(map[string]any)["items"].(map[string]any)
+	if payload["next"] != nil || len(payload["rows"].([]any)) != 2 ||
+		!reflect.DeepEqual(got.Errors, []Error{publicError("FORBIDDEN", "not available")}) {
+		t.Fatalf("executor error page changed: %+v", got)
 	}
 }
 
 func TestMCPPageCursorPreservesIntegersAndNullRoot(t *testing.T) {
 	page := MCPPage{Root: "items", Fields: []MCPPageField{{Output: "number", Input: "Number"}}}
 	number := json.Number("9007199254740993")
-	token := page.nextCursor("list_items", map[string]any{"number": number}).(string)
+	token := page.nextCursor("list_items", map[string]any{"number": number})
 	selector, err := page.decodeCursor("list_items", token)
 	if err != nil || selector["Number"] != number {
 		t.Fatalf("selector=%v err=%v", selector, err)

@@ -29,7 +29,7 @@ fragment Extra on Mutation { second: mark(id: 2) { id } }`, "found 2"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			doc := Document{SourceName: "tools/tool.graphql", OperationName: "Tool", Source: test.source, Description: "A reviewed operation."}
+			doc := Document{Metadata: fixtureToolMetadata("Review article", test.name == "read"), SourceName: "tools/tool.graphql", OperationName: "Tool", Source: test.source, Description: "A reviewed operation."}
 			artifact, err := BuildDocumentCatalog(artifactSDL, []Document{doc}, nil, nil)
 			if test.rejected != "" {
 				if err == nil || !strings.Contains(err.Error(), test.rejected) || !strings.Contains(err.Error(), doc.SourceName) || !strings.Contains(err.Error(), doc.OperationName) {

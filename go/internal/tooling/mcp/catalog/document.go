@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
+
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/parser"
 	"github.com/vektah/gqlparser/v2/validator"
@@ -15,6 +17,7 @@ const maxDocumentBytes = 1 << 20
 // Document is a reviewed GraphQL source file and the named operation to expose.
 // The caller owns registration and loading of the checked-in source.
 type Document struct {
+	Metadata      *ToolMetadata
 	SourceName    string
 	Source        string
 	OperationName string
@@ -45,7 +48,7 @@ func compileCatalogDocument(sdl string, document Document, listBounds map[string
 	return compileDocument(sdl, document, listBounds, listDimensions, true)
 }
 
-func compileDocument(sdl string, document Document, listBounds map[string]int, listDimensions map[string][]int, requireBounds bool) (DocumentTool, error) {
+func compileDocument(sdl string, document Document, listBounds map[string]int, listDimensions map[string][]int, publish bool) (DocumentTool, error) {
 	if strings.TrimSpace(document.OperationName) == "" {
 		return DocumentTool{}, fmt.Errorf("MCP document requires a named operation")
 	}
@@ -86,8 +89,9 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 		return DocumentTool{}, fmt.Errorf("MCP document %q: introspection is unsupported", operation.Name)
 	}
 	encoder := schemaEncoder{
-		schema: schema, listBounds: listBounds, listDimensions: listDimensions, requireBounds: requireBounds,
-		requireSingleMutationRoot: requireBounds && operation.Operation == ast.Mutation,
+		schema: schema, listBounds: listBounds, listDimensions: listDimensions, requireBounds: publish,
+		requireDocumentation:      publish,
+		requireSingleMutationRoot: publish && operation.Operation == ast.Mutation,
 		definitions:               make(map[string]JSONSchema),
 		variableDescriptions:      make(map[string]string),
 	}
@@ -97,16 +101,17 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	}
 	input, err := encoder.variables(operation.VariableDefinitions)
 	if err != nil {
-		return DocumentTool{}, err
+		return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: %w", operation.Name, document.SourceName, err)
 	}
 	description := strings.TrimSpace(document.Description)
 	if description == "" {
 		description = documentDescription(operation.Description, operation.Comment)
 	}
-	if properties, ok := output["properties"].(map[string]JSONSchema); description == "" && ok && len(properties) == 1 {
-		for _, field := range properties {
-			description, _ = field["description"].(string)
-		}
+	if description == "" {
+		description = encoder.singleRootDescription
+	}
+	if publish && !graphqlschema.MeaningfulDescription(description, operation.Name) {
+		return DocumentTool{}, fmt.Errorf("%s:%d: operation %q requires an authored description", document.SourceName, operation.Position.Line, operation.Name)
 	}
 	return DocumentTool{
 		OperationName: operation.Name, Operation: operation.Operation, Description: description,

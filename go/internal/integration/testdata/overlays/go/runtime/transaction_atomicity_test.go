@@ -10,6 +10,8 @@ import (
 
 	"github.com/eleven-am/golem/go/internal/commitreport"
 	"github.com/eleven-am/golem/go/internal/integration/testproviders"
+	semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
+	"github.com/jmoiron/sqlx"
 )
 
 type atomicityConnection struct {
@@ -66,7 +68,7 @@ func TestSQLiteImmediateCommitFailureReleasesWriterAndReportsUnknown(t *testing.
 		t.Fatal(err)
 	}
 	gate := &sqliteImmediateAdmissionFixture{writer: make(chan struct{}, 1)}
-	first, err := beginAdmittedSQLiteImmediate(ctx, database, gate)
+	first, err := beginAdmittedSQLiteImmediate(ctx, database, mutationTransactionAdmission{sqlite: gate})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +86,7 @@ func TestSQLiteImmediateCommitFailureReleasesWriterAndReportsUnknown(t *testing.
 
 	nextContext, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
 	defer cancel()
-	next, err := beginAdmittedSQLiteImmediate(nextContext, database, gate)
+	next, err := beginAdmittedSQLiteImmediate(nextContext, database, mutationTransactionAdmission{sqlite: gate})
 	if err != nil {
 		t.Fatalf("next writer could not acquire admission and the only connection: %v", err)
 	}
@@ -98,6 +100,36 @@ func TestSQLiteImmediateCommitFailureReleasesWriterAndReportsUnknown(t *testing.
 	}
 	if err := next.commit(nextContext, testproviders.SQLite()); err != nil {
 		t.Fatalf("next writer COMMIT = %v", err)
+	}
+}
+
+func TestSQLiteWriteGenerationRefusalReleasesBothTransactionBoundaries(t *testing.T) {
+	database, _ := openMutationBoundarySQLite(t)
+	t.Cleanup(func() { _ = database.Close() })
+	database.SetMaxOpenConns(1)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	gate := &sqliteImmediateAdmissionFixture{writer: make(chan struct{}, 1)}
+	checks := 0
+	admission := mutationTransactionAdmission{sqlite: gate, sqliteGeneration: func(context.Context, sqlx.QueryerContext) error {
+		checks++
+		return semanticruntime.ErrStaleGeneration
+	}}
+	if _, err := beginAdmittedMutationTransaction(ctx, database, mutationTransactionPlan{valid: true}, admission); !errors.Is(err, semanticruntime.ErrStaleGeneration) {
+		t.Fatalf("outer transaction begin = %v", err)
+	}
+	if _, err := beginAdmittedSQLiteImmediate(ctx, database, admission); !errors.Is(err, semanticruntime.ErrStaleGeneration) {
+		t.Fatalf("immediate transaction begin = %v", err)
+	}
+	if checks != 2 {
+		t.Fatalf("generation check ran %d times, want two", checks)
+	}
+	next, err := beginAdmittedSQLiteImmediate(ctx, database, mutationTransactionAdmission{sqlite: gate})
+	if err != nil {
+		t.Fatalf("refusal left the only connection or admission held: %v", err)
+	}
+	if err := next.rollback(ctx); err != nil {
+		t.Fatal(err)
 	}
 }
 

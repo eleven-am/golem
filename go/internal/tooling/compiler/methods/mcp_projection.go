@@ -31,17 +31,20 @@ func (in *interpreter) evalMCPConfiguration(call *ast.CallExpr) (MCPOperationCon
 		}
 		name := in.callOperation(option)
 		switch name {
-		case "MCPSelect", "MCPInput", "MaxItems":
+		case "MCPSelect", "MCPInput", "MaxItems", "MCPMetadata":
 			if seen[name] {
 				in.errorAt("P14_MCP_CONFIGURE_DUPLICATE", name+" may be declared only once per operation", option)
 				continue
 			}
 			seen[name] = true
 		default:
-			in.errorAt("P14_MCP_CONFIGURE_OPTION", "MCPConfigure accepts direct MCPSelect, MCPInput or MaxItems calls", expression)
+			in.errorAt("P14_MCP_CONFIGURE_OPTION", "MCPConfigure accepts direct MCPMetadata, MCPSelect, MCPInput or MaxItems calls", expression)
 			continue
 		}
 		switch name {
+		case "MCPMetadata":
+			configuration.Metadata = in.evalMCPMetadata(option)
+			continue
 		case "MCPSelect":
 			configuration.Selection = in.evalMCPSelection(option)
 			continue
@@ -64,6 +67,9 @@ func (in *interpreter) evalMCPConfiguration(call *ast.CallExpr) (MCPOperationCon
 }
 
 func (in *interpreter) evalMCPSelection(call *ast.CallExpr) []projection.ModelSelection {
+	if in.deferMCPProjection {
+		return nil
+	}
 	if len(call.Args) == 0 || call.Ellipsis.IsValid() {
 		in.errorAt("P14_MCP_SELECT", "MCPSelect requires one or more direct generated field selections", call)
 		return []projection.ModelSelection{}
@@ -92,6 +98,8 @@ func (in *interpreter) evalMCPSelectionField(owner ir.ModelID, expression ast.Ex
 		return projection.ModelSelection{Field: handle.FieldID}, true
 	}
 	switch in.callOperation(call) {
+	case "MCPComputedSelection.Select":
+		return in.evalMCPComputed(owner, call)
 	case "AllColumns.Except":
 		base, ok := unparen(in.receiver(call)).(*ast.CallExpr)
 		if !ok || !in.isMCPAll(owner, base) || call.Ellipsis.IsValid() {
@@ -129,7 +137,7 @@ func (in *interpreter) evalMCPSelectionField(owner ir.ModelID, expression ast.Ex
 		if in.isMCPAll(owner, call) {
 			return projection.ModelSelection{All: true}, true
 		}
-		in.errorAt("P14_MCP_SELECT_FIELD", fmt.Sprintf("MCPSelect cannot use %s; select a generated field, All, or a relation Select", types.ExprString(expression)), expression)
+		in.errorAt("P14_MCP_SELECT_FIELD", fmt.Sprintf("MCPSelect cannot use %s; select a generated field, All, a relation Select, or an MCPComputedField Select", types.ExprString(expression)), expression)
 		return projection.ModelSelection{}, false
 	}
 }

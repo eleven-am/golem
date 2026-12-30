@@ -61,18 +61,18 @@ type ComplexityRoot struct {
 	}
 
 	Comment struct {
-		Author               func(childComplexity int) int
-		AuthorID             func(childComplexity int) int
-		Body                 func(childComplexity int) int
-		Count                func(childComplexity int) int
-		CreatedAt            func(childComplexity int) int
-		GolemRowVersionField func(childComplexity int) int
-		ID                   func(childComplexity int) int
-		Parent               func(childComplexity int) int
-		ParentID             func(childComplexity int) int
-		Post                 func(childComplexity int) int
-		PostID               func(childComplexity int) int
-		Replies              func(childComplexity int, where *CommentWhereInput, orderBy []*CommentOrderByInput, cursor *CommentWhereUniqueInput, distinct []CommentScalarField, skip *int, take *int) int
+		Author    func(childComplexity int) int
+		AuthorID  func(childComplexity int) int
+		Body      func(childComplexity int) int
+		Count     func(childComplexity int) int
+		CreatedAt func(childComplexity int) int
+		ID        func(childComplexity int) int
+		Parent    func(childComplexity int) int
+		ParentID  func(childComplexity int) int
+		Post      func(childComplexity int) int
+		PostID    func(childComplexity int) int
+		Replies   func(childComplexity int, where *CommentWhereInput, orderBy []*CommentOrderByInput, cursor *CommentWhereUniqueInput, distinct []CommentScalarField, skip *int, take *int) int
+		Version   func(childComplexity int) int
 	}
 
 	CommentCountOutput struct {
@@ -129,31 +129,31 @@ type ComplexityRoot struct {
 	}
 
 	Post struct {
-		Author               func(childComplexity int) int
-		AuthorID             func(childComplexity int) int
-		Body                 func(childComplexity int) int
-		Budget               func(childComplexity int) int
-		Comments             func(childComplexity int, where *CommentWhereInput, orderBy []*CommentOrderByInput, cursor *CommentWhereUniqueInput, distinct []CommentScalarField, skip *int, take *int) int
-		Count                func(childComplexity int) int
-		CreatedAt            func(childComplexity int) int
-		DisplayCode          func(childComplexity int, prefix string) int
-		Excerpt              func(childComplexity int, maximum int) int
-		GolemRowVersionField func(childComplexity int) int
-		ID                   func(childComplexity int) int
-		LiveDate             func(childComplexity int) int
-		LiveTime             func(childComplexity int) int
-		Metadata             func(childComplexity int) int
-		Momentum             func(childComplexity int) int
-		PostTags             func(childComplexity int, where *PostTagWhereInput, orderBy []*PostTagOrderByInput, cursor *PostTagWhereUniqueInput, distinct []PostTagScalarField, skip *int, take *int) int
-		Priority             func(childComplexity int) int
-		Published            func(childComplexity int) int
-		Rating               func(childComplexity int) int
-		Reactions            func(childComplexity int) int
-		Title                func(childComplexity int) int
-		Topics               func(childComplexity int) int
-		UpdatedAt            func(childComplexity int) int
-		Views                func(childComplexity int) int
-		Visibility           func(childComplexity int) int
+		Author      func(childComplexity int) int
+		AuthorID    func(childComplexity int) int
+		Body        func(childComplexity int) int
+		Budget      func(childComplexity int) int
+		Comments    func(childComplexity int, where *CommentWhereInput, orderBy []*CommentOrderByInput, cursor *CommentWhereUniqueInput, distinct []CommentScalarField, skip *int, take *int) int
+		Count       func(childComplexity int) int
+		CreatedAt   func(childComplexity int) int
+		DisplayCode func(childComplexity int, prefix string) int
+		Excerpt     func(childComplexity int, maximum int) int
+		ID          func(childComplexity int) int
+		LiveDate    func(childComplexity int) int
+		LiveTime    func(childComplexity int) int
+		Metadata    func(childComplexity int) int
+		Momentum    func(childComplexity int) int
+		PostTags    func(childComplexity int, where *PostTagWhereInput, orderBy []*PostTagOrderByInput, cursor *PostTagWhereUniqueInput, distinct []PostTagScalarField, skip *int, take *int) int
+		Priority    func(childComplexity int) int
+		Published   func(childComplexity int) int
+		Rating      func(childComplexity int) int
+		Reactions   func(childComplexity int) int
+		Title       func(childComplexity int) int
+		Topics      func(childComplexity int) int
+		UpdatedAt   func(childComplexity int) int
+		Version     func(childComplexity int) int
+		Views       func(childComplexity int) int
+		Visibility  func(childComplexity int) int
 	}
 
 	PostAggregate struct {
@@ -246,11 +246,11 @@ type ComplexityRoot struct {
 	}
 
 	PostTag struct {
-		GolemRowVersionField func(childComplexity int) int
-		Post                 func(childComplexity int) int
-		PostID               func(childComplexity int) int
-		Tag                  func(childComplexity int) int
-		TagName              func(childComplexity int) int
+		Post    func(childComplexity int) int
+		PostID  func(childComplexity int) int
+		Tag     func(childComplexity int) int
+		TagName func(childComplexity int) int
+		Version func(childComplexity int) int
 	}
 
 	PostTagEvent struct {
@@ -378,12 +378,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Comment.CreatedAt(childComplexity), true
-	case "Comment._version":
-		if e.ComplexityRoot.Comment.GolemRowVersionField == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Comment.GolemRowVersionField(childComplexity), true
 	case "Comment.id":
 		if e.ComplexityRoot.Comment.ID == nil {
 			break
@@ -425,6 +419,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Comment.Replies(childComplexity, args["where"].(*CommentWhereInput), args["orderBy"].([]*CommentOrderByInput), args["cursor"].(*CommentWhereUniqueInput), args["distinct"].([]CommentScalarField), args["skip"].(*int), args["take"].(*int)), true
+	case "Comment._version":
+		if e.ComplexityRoot.Comment.Version == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.Version(childComplexity), true
 
 	case "CommentCountOutput.replies":
 		if e.ComplexityRoot.CommentCountOutput.Replies == nil {
@@ -942,12 +942,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Post.Excerpt(childComplexity, args["maximum"].(int)), true
-	case "Post._version":
-		if e.ComplexityRoot.Post.GolemRowVersionField == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Post.GolemRowVersionField(childComplexity), true
 	case "Post.id":
 		if e.ComplexityRoot.Post.ID == nil {
 			break
@@ -1031,6 +1025,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Post.UpdatedAt(childComplexity), true
+	case "Post._version":
+		if e.ComplexityRoot.Post.Version == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Post.Version(childComplexity), true
 	case "Post.views":
 		if e.ComplexityRoot.Post.Views == nil {
 			break
@@ -1384,12 +1384,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.PostSumAggregate.Views(childComplexity), true
 
-	case "PostTag._version":
-		if e.ComplexityRoot.PostTag.GolemRowVersionField == nil {
-			break
-		}
-
-		return e.ComplexityRoot.PostTag.GolemRowVersionField(childComplexity), true
 	case "PostTag.post":
 		if e.ComplexityRoot.PostTag.Post == nil {
 			break
@@ -1414,6 +1408,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PostTag.TagName(childComplexity), true
+	case "PostTag._version":
+		if e.ComplexityRoot.PostTag.Version == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PostTag.Version(childComplexity), true
 
 	case "PostTagEvent.causationID":
 		if e.ComplexityRoot.PostTagEvent.CausationID == nil {
@@ -2147,7 +2147,7 @@ var sources = []*ast.Source{
   "Author is the user who wrote the comment." author: User
   "Parent is the comment this reply addresses." parent: Comment
   "Replies are the direct replies to this comment." replies("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
   "Counts the visible records in each selected relation." _count: CommentCountOutput
 }
 
@@ -2181,7 +2181,7 @@ var sources = []*ast.Source{
   "CreatedAt records when the comment was written." createdAt: SortOrder
 }
 
-enum CommentScalarField {
+"A model field available for scalar field selection." enum CommentScalarField {
   "ID identifies the comment." id
   "PostID identifies the post under discussion." postID
   "AuthorID identifies the author of the comment." authorID
@@ -2265,7 +2265,7 @@ enum CommentScalarField {
   "Author is the user who wrote the post." author: User
   "Comments are the comments attached to the post." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
   "PostTags links this post to its tags." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Starts from the supplied unique record selector." cursor: PostTagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostTagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [PostTag!]
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
   "LoadPostDisplayCodes returns prefixed identifiers for the selected posts." displayCode("Prefix is prepended to the post ID in the display code." prefix: String!): String!
   "Excerpt returns the first part of the readable post body." excerpt("Maximum limits the returned excerpt length in runes." maximum: Int!): String
   "Counts the visible records in each selected relation." _count: PostCountOutput
@@ -2325,7 +2325,7 @@ enum CommentScalarField {
   "UpdatedAt records the last update." updatedAt: SortOrder
 }
 
-enum PostScalarField {
+"A model field available for scalar field selection." enum PostScalarField {
   "ID identifies the post." id
   "AuthorID identifies the author." authorID
   "Title is the headline shown in the feed." title
@@ -2413,9 +2413,9 @@ enum PostScalarField {
   "Links a matching record or creates and links a new one." connectOrCreate: [CommentConnectOrCreateWithoutPostInput!]
 }
 
-input CommentConnectOrCreateWithoutPostInput {
-  where: CommentWhereUniqueInput!
-  create: CommentCreateWithoutPostInput!
+"Identifies a related record to link and supplies values to create it if absent." input CommentConnectOrCreateWithoutPostInput {
+  "Restricts the records considered by the operation." where: CommentWhereUniqueInput!
+  "Supplies values for a new record when no matching record exists." create: CommentCreateWithoutPostInput!
 }
 
 "Specifies changes to related records and their links." input PostCommentsUpdateRelationInput {
@@ -2432,230 +2432,230 @@ input CommentConnectOrCreateWithoutPostInput {
   "Updates a matching related record or creates a new one." upsert: [CommentUpsertWithWhereWithoutPostInput!]
 }
 
-input CommentUpdateWithWhereWithoutPostInput { where: CommentWhereUniqueInput! data: CommentUpdateWithoutPostInput! }
+"Updates a related record selected by its unique key." input CommentUpdateWithWhereWithoutPostInput { "Restricts the records considered by the operation." where: CommentWhereUniqueInput! "Supplies the values to write." data: CommentUpdateWithoutPostInput! }
 
-input CommentUpdateManyWithWhereWithoutPostInput { where: CommentWhereInput! data: CommentUpdateManyInput! }
+"Updates related records that match the supplied filter." input CommentUpdateManyWithWhereWithoutPostInput { "Restricts the records considered by the operation." where: CommentWhereInput! "Supplies the values to write." data: CommentUpdateManyInput! }
 
-input CommentUpsertWithWhereWithoutPostInput { where: CommentWhereUniqueInput! create: CommentCreateWithoutPostInput! update: CommentUpdateWithoutPostInput! }
+"Updates a related record or creates it if absent." input CommentUpsertWithWhereWithoutPostInput { "Restricts the records considered by the operation." where: CommentWhereUniqueInput! "Supplies values for a new record when no matching record exists." create: CommentCreateWithoutPostInput! "Supplies changes when a matching record exists." update: CommentUpdateWithoutPostInput! }
 
-type PostCountAggregate {
-  budget: BigInt!
-  id: BigInt!
-  rating: BigInt!
-  views: BigInt!
+"Aggregate values calculated separately for each field." type PostCountAggregate {
+  "The aggregate value calculated for budget." budget: BigInt!
+  "The aggregate value calculated for id." id: BigInt!
+  "The aggregate value calculated for rating." rating: BigInt!
+  "The aggregate value calculated for views." views: BigInt!
 }
 
-input PostCountAggregateHavingInput {
-  budget: BigIntAnalyticsFilter
-  id: BigIntAnalyticsFilter
-  rating: BigIntAnalyticsFilter
-  views: BigIntAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input PostCountAggregateHavingInput {
+  "Filters groups by the value of budget." budget: BigIntAnalyticsFilter
+  "Filters groups by the value of id." id: BigIntAnalyticsFilter
+  "Filters groups by the value of rating." rating: BigIntAnalyticsFilter
+  "Filters groups by the value of views." views: BigIntAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input PostCountAggregateOrderByInput {
-  "Sets the ordering direction for this field." budget: SortOrder
-  "Sets the ordering direction for this field." id: SortOrder
-  "Sets the ordering direction for this field." rating: SortOrder
-  "Sets the ordering direction for this field." views: SortOrder
+  "Sets the group ordering by budget." budget: SortOrder
+  "Sets the group ordering by id." id: SortOrder
+  "Sets the group ordering by rating." rating: SortOrder
+  "Sets the group ordering by views." views: SortOrder
 }
 
-type PostSumAggregate {
-  budget: Decimal
-  rating: Float
-  views: BigInt
+"Aggregate values calculated separately for each field." type PostSumAggregate {
+  "The aggregate value calculated for budget." budget: Decimal
+  "The aggregate value calculated for rating." rating: Float
+  "The aggregate value calculated for views." views: BigInt
 }
 
-input PostSumAggregateHavingInput {
-  budget: DecimalAnalyticsFilter
-  rating: FloatAnalyticsFilter
-  views: BigIntAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input PostSumAggregateHavingInput {
+  "Filters groups by the value of budget." budget: DecimalAnalyticsFilter
+  "Filters groups by the value of rating." rating: FloatAnalyticsFilter
+  "Filters groups by the value of views." views: BigIntAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input PostSumAggregateOrderByInput {
-  "Sets the ordering direction for this field." budget: SortOrder
-  "Sets the ordering direction for this field." rating: SortOrder
-  "Sets the ordering direction for this field." views: SortOrder
+  "Sets the group ordering by budget." budget: SortOrder
+  "Sets the group ordering by rating." rating: SortOrder
+  "Sets the group ordering by views." views: SortOrder
 }
 
-type PostAvgAggregate {
-  budget: Decimal
-  rating: Float
-  views: Float
+"Aggregate values calculated separately for each field." type PostAvgAggregate {
+  "The aggregate value calculated for budget." budget: Decimal
+  "The aggregate value calculated for rating." rating: Float
+  "The aggregate value calculated for views." views: Float
 }
 
-input PostAvgAggregateHavingInput {
-  budget: DecimalAnalyticsFilter
-  rating: FloatAnalyticsFilter
-  views: FloatAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input PostAvgAggregateHavingInput {
+  "Filters groups by the value of budget." budget: DecimalAnalyticsFilter
+  "Filters groups by the value of rating." rating: FloatAnalyticsFilter
+  "Filters groups by the value of views." views: FloatAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input PostAvgAggregateOrderByInput {
-  "Sets the ordering direction for this field." budget: SortOrder
-  "Sets the ordering direction for this field." rating: SortOrder
-  "Sets the ordering direction for this field." views: SortOrder
+  "Sets the group ordering by budget." budget: SortOrder
+  "Sets the group ordering by rating." rating: SortOrder
+  "Sets the group ordering by views." views: SortOrder
 }
 
-type PostMinAggregate {
-  budget: Decimal
-  rating: Float
-  views: BigInt
+"Aggregate values calculated separately for each field." type PostMinAggregate {
+  "The aggregate value calculated for budget." budget: Decimal
+  "The aggregate value calculated for rating." rating: Float
+  "The aggregate value calculated for views." views: BigInt
 }
 
-input PostMinAggregateHavingInput {
-  budget: DecimalAnalyticsFilter
-  rating: FloatAnalyticsFilter
-  views: BigIntAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input PostMinAggregateHavingInput {
+  "Filters groups by the value of budget." budget: DecimalAnalyticsFilter
+  "Filters groups by the value of rating." rating: FloatAnalyticsFilter
+  "Filters groups by the value of views." views: BigIntAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input PostMinAggregateOrderByInput {
-  "Sets the ordering direction for this field." budget: SortOrder
-  "Sets the ordering direction for this field." rating: SortOrder
-  "Sets the ordering direction for this field." views: SortOrder
+  "Sets the group ordering by budget." budget: SortOrder
+  "Sets the group ordering by rating." rating: SortOrder
+  "Sets the group ordering by views." views: SortOrder
 }
 
-type PostMaxAggregate {
-  budget: Decimal
-  rating: Float
-  views: BigInt
+"Aggregate values calculated separately for each field." type PostMaxAggregate {
+  "The aggregate value calculated for budget." budget: Decimal
+  "The aggregate value calculated for rating." rating: Float
+  "The aggregate value calculated for views." views: BigInt
 }
 
-input PostMaxAggregateHavingInput {
-  budget: DecimalAnalyticsFilter
-  rating: FloatAnalyticsFilter
-  views: BigIntAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input PostMaxAggregateHavingInput {
+  "Filters groups by the value of budget." budget: DecimalAnalyticsFilter
+  "Filters groups by the value of rating." rating: FloatAnalyticsFilter
+  "Filters groups by the value of views." views: BigIntAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input PostMaxAggregateOrderByInput {
-  "Sets the ordering direction for this field." budget: SortOrder
-  "Sets the ordering direction for this field." rating: SortOrder
-  "Sets the ordering direction for this field." views: SortOrder
+  "Sets the group ordering by budget." budget: SortOrder
+  "Sets the group ordering by rating." rating: SortOrder
+  "Sets the group ordering by views." views: SortOrder
 }
 
-type PostAggregate {
-  count: BigInt!
-  countFields: PostCountAggregate!
-  sum: PostSumAggregate!
-  avg: PostAvgAggregate!
-  min: PostMinAggregate!
-  max: PostMaxAggregate!
+"Aggregate values for the matching records." type PostAggregate {
+  "The number of matching records." count: BigInt!
+  "The countFields aggregate values for matching records." countFields: PostCountAggregate!
+  "The sum aggregate values for matching records." sum: PostSumAggregate!
+  "The avg aggregate values for matching records." avg: PostAvgAggregate!
+  "The min aggregate values for matching records." min: PostMinAggregate!
+  "The max aggregate values for matching records." max: PostMaxAggregate!
 }
 
-enum PostGroupField {
-  authorID
-  published
-  visibility
+"A field available for grouping matching records." enum PostGroupField {
+  "Groups records by authorID." authorID
+  "Groups records by published." published
+  "Groups records by visibility." visibility
 }
 
-type PostGroupKey {
-  authorID: UUID!
-  published: Boolean!
-  visibility: Visibility!
+"Field values that identify a group of matching records." type PostGroupKey {
+  "The authorID value used to group records." authorID: UUID!
+  "The published value used to group records." published: Boolean!
+  "The visibility value used to group records." visibility: Visibility!
 }
 
-input PostGroupKeyHavingInput {
-  authorID: UUIDAnalyticsFilter
-  published: BooleanAnalyticsFilter
-  visibility: VisibilityAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input PostGroupKeyHavingInput {
+  "Filters groups by the value of authorID." authorID: UUIDAnalyticsFilter
+  "Filters groups by the value of published." published: BooleanAnalyticsFilter
+  "Filters groups by the value of visibility." visibility: VisibilityAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input PostGroupKeyOrderByInput {
-  "Sets the ordering direction for this field." authorID: SortOrder
-  "Sets the ordering direction for this field." published: SortOrder
-  "Sets the ordering direction for this field." visibility: SortOrder
+  "Sets the group ordering by authorID." authorID: SortOrder
+  "Sets the group ordering by published." published: SortOrder
+  "Sets the group ordering by visibility." visibility: SortOrder
 }
 
-type PostGroup {
-  key: PostGroupKey!
-  count: BigInt!
-  countFields: PostCountAggregate!
-  sum: PostSumAggregate!
-  avg: PostAvgAggregate!
-  min: PostMinAggregate!
-  max: PostMaxAggregate!
+"A group of matching records and its aggregate values." type PostGroup {
+  "The values shared by the records in this group." key: PostGroupKey!
+  "The number of matching records." count: BigInt!
+  "The countFields aggregate values for matching records." countFields: PostCountAggregate!
+  "The sum aggregate values for matching records." sum: PostSumAggregate!
+  "The avg aggregate values for matching records." avg: PostAvgAggregate!
+  "The min aggregate values for matching records." min: PostMinAggregate!
+  "The max aggregate values for matching records." max: PostMaxAggregate!
 }
 
-input PostGroupHavingInput {
-  AND: [PostGroupHavingInput!]
-  OR: [PostGroupHavingInput!]
-  NOT: PostGroupHavingInput
-  key: PostGroupKeyHavingInput
-  count: BigIntAnalyticsFilter
-  countFields: PostCountAggregateHavingInput
-  sum: PostSumAggregateHavingInput
-  avg: PostAvgAggregateHavingInput
-  min: PostMinAggregateHavingInput
-  max: PostMaxAggregateHavingInput
+"Filters groups by their grouping keys or aggregate values." input PostGroupHavingInput {
+  "Matches records that satisfy every listed predicate." AND: [PostGroupHavingInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [PostGroupHavingInput!]
+  "Excludes records that satisfy any listed predicate." NOT: PostGroupHavingInput
+  "Filters groups by the value of key." key: PostGroupKeyHavingInput
+  "Filters groups by the value of count." count: BigIntAnalyticsFilter
+  "Filters groups by the value of countFields." countFields: PostCountAggregateHavingInput
+  "Filters groups by the value of sum." sum: PostSumAggregateHavingInput
+  "Filters groups by the value of avg." avg: PostAvgAggregateHavingInput
+  "Filters groups by the value of min." min: PostMinAggregateHavingInput
+  "Filters groups by the value of max." max: PostMaxAggregateHavingInput
 }
 
 "Specifies fields and directions for ordering results." input PostGroupOrderByInput {
-  key: PostGroupKeyOrderByInput
-  "Sets the ordering direction for this field." count: SortOrder
-  countFields: PostCountAggregateOrderByInput
-  sum: PostSumAggregateOrderByInput
-  avg: PostAvgAggregateOrderByInput
-  min: PostMinAggregateOrderByInput
-  max: PostMaxAggregateOrderByInput
+  "Sets the group ordering by key." key: PostGroupKeyOrderByInput
+  "Sets the group ordering by count." count: SortOrder
+  "Sets the group ordering by countFields." countFields: PostCountAggregateOrderByInput
+  "Sets the group ordering by sum." sum: PostSumAggregateOrderByInput
+  "Sets the group ordering by avg." avg: PostAvgAggregateOrderByInput
+  "Sets the group ordering by min." min: PostMinAggregateOrderByInput
+  "Sets the group ordering by max." max: PostMaxAggregateOrderByInput
 }
 
-enum PostRelationGroupField {
-  authorHandle
-  authorID
-  published
-  visibility
+"A field available for grouping matching records." enum PostRelationGroupField {
+  "Groups records by authorHandle." authorHandle
+  "Groups records by authorID." authorID
+  "Groups records by published." published
+  "Groups records by visibility." visibility
 }
 
-type PostRelationGroupKey {
-  authorHandle: String!
-  authorID: UUID!
-  published: Boolean!
-  visibility: Visibility!
+"Field values that identify a group of matching records." type PostRelationGroupKey {
+  "The authorHandle value used to group records." authorHandle: String!
+  "The authorID value used to group records." authorID: UUID!
+  "The published value used to group records." published: Boolean!
+  "The visibility value used to group records." visibility: Visibility!
 }
 
-input PostRelationGroupKeyHavingInput {
-  authorHandle: StringAnalyticsFilter
-  authorID: UUIDAnalyticsFilter
-  published: BooleanAnalyticsFilter
-  visibility: VisibilityAnalyticsFilter
+"Filters groups by their grouping keys or aggregate values." input PostRelationGroupKeyHavingInput {
+  "Filters groups by the value of authorHandle." authorHandle: StringAnalyticsFilter
+  "Filters groups by the value of authorID." authorID: UUIDAnalyticsFilter
+  "Filters groups by the value of published." published: BooleanAnalyticsFilter
+  "Filters groups by the value of visibility." visibility: VisibilityAnalyticsFilter
 }
 
 "Specifies fields and directions for ordering results." input PostRelationGroupKeyOrderByInput {
-  "Sets the ordering direction for this field." authorHandle: SortOrder
-  "Sets the ordering direction for this field." authorID: SortOrder
-  "Sets the ordering direction for this field." published: SortOrder
-  "Sets the ordering direction for this field." visibility: SortOrder
+  "Sets the group ordering by authorHandle." authorHandle: SortOrder
+  "Sets the group ordering by authorID." authorID: SortOrder
+  "Sets the group ordering by published." published: SortOrder
+  "Sets the group ordering by visibility." visibility: SortOrder
 }
 
-type PostRelationGroup {
-  key: PostRelationGroupKey!
-  count: BigInt!
-  countFields: PostCountAggregate!
-  sum: PostSumAggregate!
-  avg: PostAvgAggregate!
-  min: PostMinAggregate!
-  max: PostMaxAggregate!
+"A group of matching records and its aggregate values." type PostRelationGroup {
+  "The values shared by the records in this group." key: PostRelationGroupKey!
+  "The number of matching records." count: BigInt!
+  "The countFields aggregate values for matching records." countFields: PostCountAggregate!
+  "The sum aggregate values for matching records." sum: PostSumAggregate!
+  "The avg aggregate values for matching records." avg: PostAvgAggregate!
+  "The min aggregate values for matching records." min: PostMinAggregate!
+  "The max aggregate values for matching records." max: PostMaxAggregate!
 }
 
-input PostRelationGroupHavingInput {
-  AND: [PostRelationGroupHavingInput!]
-  OR: [PostRelationGroupHavingInput!]
-  NOT: PostRelationGroupHavingInput
-  key: PostRelationGroupKeyHavingInput
-  count: BigIntAnalyticsFilter
-  countFields: PostCountAggregateHavingInput
-  sum: PostSumAggregateHavingInput
-  avg: PostAvgAggregateHavingInput
-  min: PostMinAggregateHavingInput
-  max: PostMaxAggregateHavingInput
+"Filters groups by their grouping keys or aggregate values." input PostRelationGroupHavingInput {
+  "Matches records that satisfy every listed predicate." AND: [PostRelationGroupHavingInput!]
+  "Matches records that satisfy at least one listed predicate." OR: [PostRelationGroupHavingInput!]
+  "Excludes records that satisfy any listed predicate." NOT: PostRelationGroupHavingInput
+  "Filters groups by the value of key." key: PostRelationGroupKeyHavingInput
+  "Filters groups by the value of count." count: BigIntAnalyticsFilter
+  "Filters groups by the value of countFields." countFields: PostCountAggregateHavingInput
+  "Filters groups by the value of sum." sum: PostSumAggregateHavingInput
+  "Filters groups by the value of avg." avg: PostAvgAggregateHavingInput
+  "Filters groups by the value of min." min: PostMinAggregateHavingInput
+  "Filters groups by the value of max." max: PostMaxAggregateHavingInput
 }
 
 "Specifies fields and directions for ordering results." input PostRelationGroupOrderByInput {
-  key: PostRelationGroupKeyOrderByInput
-  "Sets the ordering direction for this field." count: SortOrder
-  countFields: PostCountAggregateOrderByInput
-  sum: PostSumAggregateOrderByInput
-  avg: PostAvgAggregateOrderByInput
-  min: PostMinAggregateOrderByInput
-  max: PostMaxAggregateOrderByInput
+  "Sets the group ordering by key." key: PostRelationGroupKeyOrderByInput
+  "Sets the group ordering by count." count: SortOrder
+  "Sets the group ordering by countFields." countFields: PostCountAggregateOrderByInput
+  "Sets the group ordering by sum." sum: PostSumAggregateOrderByInput
+  "Sets the group ordering by avg." avg: PostAvgAggregateOrderByInput
+  "Sets the group ordering by min." min: PostMinAggregateOrderByInput
+  "Sets the group ordering by max." max: PostMaxAggregateOrderByInput
 }
 
 "PostTag associates a post with a tag." type PostTag {
@@ -2663,7 +2663,7 @@ input PostRelationGroupHavingInput {
   "TagName is the name of the assigned tag." tagName: String
   "Post is the tagged post." post: Post
   "Tag is the label assigned to the post." tag: Tag
-  _version: String!
+  "The current record version to supply when a write requires an expected version." _version: String!
 }
 
 "Restricts records using field predicates and logical combinations." input PostTagWhereInput {
@@ -2682,7 +2682,7 @@ input PostRelationGroupHavingInput {
   "TagName is the name of the assigned tag." tagName: SortOrder
 }
 
-enum PostTagScalarField {
+"A model field available for scalar field selection." enum PostTagScalarField {
   "PostID identifies the tagged post." postID
   "TagName is the name of the assigned tag." tagName
 }
@@ -2753,7 +2753,7 @@ enum PostTagScalarField {
   "Name is the unique topic label." name: SortOrder
 }
 
-enum TagScalarField {
+"A model field available for scalar field selection." enum TagScalarField {
   "ID identifies the tag." id
   "Name is the unique topic label." name
 }
@@ -2813,7 +2813,7 @@ enum TagScalarField {
   "CreatedAt records when the account was created." createdAt: SortOrder
 }
 
-enum UserScalarField {
+"A model field available for scalar field selection." enum UserScalarField {
   "ID identifies the user." id
   "Handle is the unique name shown in the feed." handle
   "Email is the email address associated with the account." email
@@ -2865,7 +2865,7 @@ enum UserScalarField {
   "Version advances with edits and lets clients detect stale writes." version: SortOrder
 }
 
-enum VersionedNoteScalarField {
+"A model field available for scalar field selection." enum VersionedNoteScalarField {
   "ID identifies the note." id
   "Body contains the note’s text." body
   "Version advances with edits and lets clients detect stale writes." version
@@ -2886,22 +2886,22 @@ enum VersionedNoteScalarField {
 }
 
 "Requires a known record version or an absent record before the write." input VersionedNoteConcurrencyExpectationInput {
-  version: BigInt
-  absent: Boolean
+  "Requires a record with this version before the write." version: BigInt
+  "Requires the record to be absent before the write." absent: Boolean
 }
 
-input CommentCreateWithoutPostInput {
-  id: UUID
-  body: String!
-  author: CommentAuthorCreateRelationInput!
-  parent: CommentParentCreateRelationInput
+"Supplies values to create a related record." input CommentCreateWithoutPostInput {
+  "ID identifies the comment." id: UUID
+  "Body contains the text of the comment." body: String!
+  "Author is the user who wrote the comment." author: CommentAuthorCreateRelationInput!
+  "Parent is the comment this reply addresses." parent: CommentParentCreateRelationInput
 }
 
-input CommentUpdateWithoutPostInput {
-  id: UUIDUpdateOperationsInput
-  body: StringUpdateOperationsInput
-  author: CommentAuthorUpdateRelationInput
-  parent: CommentParentUpdateRelationInput
+"Supplies changes to an existing related record." input CommentUpdateWithoutPostInput {
+  "ID identifies the comment." id: UUIDUpdateOperationsInput
+  "Body contains the text of the comment." body: StringUpdateOperationsInput
+  "Author is the user who wrote the comment." author: CommentAuthorUpdateRelationInput
+  "Parent is the comment this reply addresses." parent: CommentParentUpdateRelationInput
 }
 
 "Restricts records based on which related records match a predicate." input CommentListRelationFilter {

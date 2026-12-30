@@ -28,7 +28,7 @@ type CommentResolver interface {
 	Author(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
 	Parent(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
 	Replies(ctx context.Context, obj graphql1.PreparedObject, where *CommentWhereInput, orderBy []*CommentOrderByInput, cursor *CommentWhereUniqueInput, distinct []CommentScalarField, skip *int, take *int) ([]graphql1.PreparedObject, error)
-	GolemRowVersionField(ctx context.Context, obj graphql1.PreparedObject) (string, error)
+	Version(ctx context.Context, obj graphql1.PreparedObject) (string, error)
 	Count(ctx context.Context, obj graphql1.PreparedObject) (graphql1.PreparedObject, error)
 }
 type CommentCountOutputResolver interface {
@@ -398,7 +398,7 @@ func (ec *executionContext) _Comment__version(ctx context.Context, field graphql
 			return ec.fieldContext_Comment__version(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Comment().GolemRowVersionField(ctx, obj)
+			return ec.Resolvers.Comment().Version(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {

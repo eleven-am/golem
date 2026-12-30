@@ -28,7 +28,7 @@ func ExportNotes(context.Context, *Caller[Principal], PrivateExportArgs) ([]byte
 }
 
 func DefineOperations(operations *golem.Operations) {
-	golem.Mutation(operations, "exportNotes", ExportNotes, golem.MCP("", "Export notes as a downloadable document."))
+	golem.Mutation(operations, "exportNotes", ExportNotes, golem.MCP("", "Export notes as a downloadable document."), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Export notes", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))
 }
 `
 	fixture := newKernelModeFixture(t)
@@ -42,18 +42,15 @@ func DefineOperations(operations *golem.Operations) {
 		t.Fatal(err)
 	}
 	var findings *DiagnosticsError
-	if err := analysis.CheckDocumentation(); !errors.As(err, &findings) || len(findings.Diagnostics) != 2 {
-		t.Fatalf("documentation check = %v, want private argument and resolver diagnostics", err)
+	if err := analysis.CheckDocumentation(); !errors.As(err, &findings) || len(findings.Diagnostics) != 1 {
+		t.Fatalf("documentation check = %v, want a private argument diagnostic", err)
 	}
-	for index, expected := range []string{"MCP.exportNotes(format)", "MCP.exportNotes needs"} {
-		finding := findings.Diagnostics[index]
-		if finding.Code != "P5_SCHEMA_DESCRIPTION" || !strings.Contains(finding.Message, expected) || !strings.HasSuffix(finding.Primary.RelativeFile, "private_export.go") {
-			t.Fatalf("unexpected documentation finding: %#v", finding)
-		}
+	finding := findings.Diagnostics[0]
+	if finding.Code != "P5_SCHEMA_DESCRIPTION" || !strings.Contains(finding.Message, "MCP.exportNotes(format)") || !strings.HasSuffix(finding.Primary.RelativeFile, "private_export.go") {
+		t.Fatalf("unexpected documentation finding: %#v", finding)
 	}
 
 	documented := strings.Replace(source, "\tFormat string", "\t// Format selects the output representation.\n\tFormat string", 1)
-	documented = strings.Replace(documented, "func ExportNotes(", "// ExportNotes renders the caller's notes as a downloadable document.\nfunc ExportNotes(", 1)
 	writePipelineAcceptanceFile(t, fixture.root, "app/private_export.go", documented)
 	analysis, err = Analyze(ctx, request)
 	if err != nil {

@@ -59,10 +59,12 @@ type schemaEncoder struct {
 	listBounds                map[string]int
 	listDimensions            map[string][]int
 	requireBounds             bool
+	requireDocumentation      bool
 	requireSingleMutationRoot bool
 	definitions               map[string]JSONSchema
 	variableDescriptions      map[string]string
 	selections                int
+	singleRootDescription     string
 }
 
 func object(properties map[string]JSONSchema, required []string) JSONSchema {
@@ -85,9 +87,10 @@ func (encoder *schemaEncoder) variables(variables ast.VariableDefinitionList) (J
 	properties := make(map[string]JSONSchema, len(variables))
 	var required []string
 	for _, variable := range variables {
-		value, err := encoder.input(variable.Type, "$"+variable.Variable)
+		path := "$" + variable.Variable
+		value, err := encoder.input(variable.Type, path)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("line %d, variable %s: %w", variable.Position.Line, path, err)
 		}
 		if err := setDefault(value, variable.DefaultValue, variable.Type, "$"+variable.Variable); err != nil {
 			return nil, err
@@ -96,9 +99,10 @@ func (encoder *schemaEncoder) variables(variables ast.VariableDefinitionList) (J
 		if description == "" {
 			description = encoder.variableDescriptions[variable.Variable]
 		}
-		if description != "" {
-			value["description"] = description
+		if err := encoder.checkDescription(description, variable.Variable, path, variable.Position); err != nil {
+			return nil, err
 		}
+		describeShape(value, description)
 		properties[variable.Variable] = value
 		if variable.Type.NonNull && variable.DefaultValue == nil {
 			required = append(required, variable.Variable)
@@ -121,11 +125,14 @@ func (encoder *schemaEncoder) input(typ *ast.Type, path string) (JSONSchema, err
 	}
 	definition := encoder.schema.Types[typ.NamedType]
 	if definition.Kind != ast.InputObject {
-		return scalar(definition, path, !typ.NonNull)
+		return encoder.scalar(definition, path, !typ.NonNull)
 	}
 	value := JSONSchema{"$ref": "#/$defs/" + definition.Name}
 	if _, found := encoder.definitions[definition.Name]; found {
 		return nullable(value, !typ.NonNull), nil
+	}
+	if err := encoder.checkDescription(definition.Description, definition.Name, definition.Name, nil); err != nil {
+		return nil, err
 	}
 	encoder.definitions[definition.Name] = nil
 	properties := make(map[string]JSONSchema, len(definition.Fields))
@@ -133,6 +140,9 @@ func (encoder *schemaEncoder) input(typ *ast.Type, path string) (JSONSchema, err
 	oneOf := definition.Directives.ForName("oneOf") != nil
 	for _, field := range definition.Fields {
 		fieldPath := path + "." + field.Name
+		if err := encoder.checkDescription(field.Description, field.Name, definition.Name+"."+field.Name, nil); err != nil {
+			return nil, err
+		}
 		fieldType := *field.Type
 		if oneOf {
 			fieldType.NonNull = true
@@ -144,9 +154,7 @@ func (encoder *schemaEncoder) input(typ *ast.Type, path string) (JSONSchema, err
 		if err := setDefault(fieldValue, field.DefaultValue, &fieldType, fieldPath); err != nil {
 			return nil, err
 		}
-		if field.Description != "" {
-			fieldValue["description"] = field.Description
-		}
+		describeShape(fieldValue, field.Description)
 		properties[field.Name] = fieldValue
 		if !oneOf && fieldType.NonNull && field.DefaultValue == nil {
 			required = append(required, field.Name)
@@ -228,13 +236,29 @@ func defaultValue(value *ast.Value, typ *ast.Type) (any, error) {
 	}
 }
 
-func scalar(definition *ast.Definition, path string, allowNull bool) (JSONSchema, error) {
+func (encoder *schemaEncoder) scalar(definition *ast.Definition, path string, allowNull bool) (JSONSchema, error) {
 	if definition.Kind == ast.Enum {
-		values := make([]string, len(definition.EnumValues))
-		for index, value := range definition.EnumValues {
-			values[index] = value.Name
+		if err := encoder.checkDescription(definition.Description, definition.Name, definition.Name, nil); err != nil {
+			return nil, err
 		}
-		return nullable(JSONSchema{"type": "string", "enum": values}, allowNull), nil
+		values := make([]string, len(definition.EnumValues))
+		choices := make([]JSONSchema, len(definition.EnumValues))
+		var documented bool
+		for index, value := range definition.EnumValues {
+			if err := encoder.checkDescription(value.Description, value.Name, definition.Name+"."+value.Name, nil); err != nil {
+				return nil, err
+			}
+			values[index] = value.Name
+			choices[index] = JSONSchema{"const": value.Name}
+			describeShape(choices[index], value.Description)
+			documented = documented || value.Description != ""
+		}
+		shape := JSONSchema{"type": "string", "enum": values}
+		if documented {
+			shape["oneOf"] = choices
+		}
+		describeShape(shape, definition.Description)
+		return nullable(shape, allowNull), nil
 	}
 	var shape JSONSchema
 	switch definition.Name {

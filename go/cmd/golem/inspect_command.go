@@ -116,7 +116,7 @@ func runInspect(ctx context.Context, directory string, args []string, stdout, st
 			return writeBuildFailure(stdout, stderr, module.directory, err)
 		}
 		if *mcp || toolRequested {
-			catalog, err := analysis.MCPCatalog()
+			catalog, err := analysis.MCPInspection()
 			if err != nil {
 				return writeBuildFailure(stdout, stderr, module.directory, err)
 			}

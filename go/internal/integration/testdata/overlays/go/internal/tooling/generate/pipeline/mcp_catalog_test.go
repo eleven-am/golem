@@ -21,11 +21,11 @@ func TestRegisteredMCPDocumentBuildsCatalogOutsidePublicFingerprint(t *testing.T
 	}
 	source := strings.Replace(kernelModeSchema, "DECLARATION", "", 1) + `
 func DefineOperations(operations *golem.Operations) {
-	golem.MCPDocument(operations, "tools/list.graphql", "ListNotes")
+	golem.MCPDocument(operations, "tools/list.graphql", "ListNotes", golem.MCPMetadata(golem.MCPToolMetadata{Title: "List notes", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false}))
 }
 `
 	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
-	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes { notes { id } }\n")
+	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes($includeID: Boolean!) { notes { id @include(if: $includeID) } }\n")
 	result, err := Build(ctx, request)
 	if err != nil {
 		t.Fatal(err)
@@ -45,15 +45,26 @@ func DefineOperations(operations *golem.Operations) {
 		published.Tools[0].Name != "list_notes" || len(published.Tools[0].OutputSchema) == 0 {
 		t.Fatalf("published MCP catalog = %#v", published)
 	}
+	input := published.Tools[0].InputSchema["properties"].(map[string]any)
+	includeID, _ := input["includeID"].(map[string]any)
+	if got := includeID["description"]; got != "Includes the conditional selection when true." {
+		t.Fatalf("registered document directive variable description = %v", got)
+	}
 	check := publication.Request{ModuleDir: t.TempDir(), Prospective: result.Prospective, Mode: publication.ModePublish}
+	preview, err := publication.Apply(ctx, check)
+	if err == nil || len(preview.MCPReviews) != 1 {
+		t.Fatalf("initial MCP publication should require review: %v", err)
+	}
+	check.AcceptMCP = preview.MCPReviews[0].Digest
 	if _, err := publication.Apply(ctx, check); err != nil {
 		t.Fatal(err)
 	}
 	check.Mode = publication.ModeCheck
+	check.AcceptMCP = ""
 	if _, err := publication.Apply(ctx, check); err != nil {
 		t.Fatalf("check rejected the generated catalog: %v", err)
 	}
-	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes { notes { noteID: id } }\n")
+	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes($includeID: Boolean!) { notes { noteID: id @include(if: $includeID) } }\n")
 	changed, err := Build(ctx, request)
 	if err != nil {
 		t.Fatal(err)
@@ -90,12 +101,12 @@ func DefineOperations(operations *golem.Operations) {
 `
 	source := strings.Replace(kernelModeSchema, "DECLARATION", "", 1) + template
 	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer(
-		" EXPOSURE", ", golem.MCP()", "DOCUMENT", "",
+		" EXPOSURE", ", golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: \"Count notes\", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false})", "DOCUMENT", "",
 	).Replace(source))
 	goCatalog := readCatalogFixture(t, ctx, request)
 
 	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer(
-		" EXPOSURE", "", "DOCUMENT", `golem.MCPDocument(operations, "tools/count.graphql", "countNotes")`,
+		" EXPOSURE", "", "DOCUMENT", `golem.MCPDocument(operations, "tools/count.graphql", "countNotes", golem.MCPMetadata(golem.MCPToolMetadata{Title: "Count notes", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false}))`,
 	).Replace(source))
 	writePipelineAcceptanceFile(t, fixture.root, "tools/count.graphql",
 		"# CountNotes returns the number of notes visible to the caller.\nquery countNotes { countNotes }\n")
