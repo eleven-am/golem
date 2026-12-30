@@ -2755,6 +2755,8 @@ golem.MCPFindOne const MCPOperation = "findOne"
 golem.MCPFlatResponse func() mcpDocumentOption
 golem.MCPGroupBy const MCPOperation = "groupBy"
 golem.MCPInput func[M any](...Column[M]) MCPOption
+golem.MCPIntegerRange func(string, int32, int32) mcpDocumentOption
+golem.MCPJSONWire func() mcpDocumentOption
 golem.MCPMetadata func(MCPToolMetadata) mcpMetadataOption
 golem.MCPOperation comparable
 golem.MCPOperation type string

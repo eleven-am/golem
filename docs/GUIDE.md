@@ -8400,6 +8400,16 @@ budget. Wrapped responses and ordinary GraphQL limits remain the defaults.
 Upgrade the optional adapter to `go/mcp/v0.1.1` for private, zero-TTL discovery
 and tool listings. HTTP responses retain `no-store`.
 
+With adapter v0.1.1 or later, opt a fixed read into `golem.MCPJSONWire()`
+through `golem.MCPDocumentOptions`. Its published output and both success
+payloads use declared enum values and exact JSON integers for BigInt. Null
+object fields are omitted. Nullable list elements keep their positions.
+An omitted argument remains optional where GraphQL permits it, and an
+explicit null argument is refused. Use `golem.MCPIntegerRange("take", 1, 100)`
+for an inclusive Int variable bound. The tool advertises and enforces the
+bound before execution. Adapter validation failures carry a code and reason,
+plus the field when available, in the MCP error text. GraphQL keeps its own wire shape.
+
 ### go/v0.14.0
 
 Upgrade the core, selected provider and CLI together. Use the same CLI and

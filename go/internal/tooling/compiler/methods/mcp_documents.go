@@ -3,7 +3,9 @@ package methods
 import (
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/types"
+	"math"
 	"regexp"
 	"strings"
 
@@ -22,6 +24,8 @@ type MCPDocumentDeclaration struct {
 	Metadata       *catalog.ToolMetadata
 	FlatResponse   bool
 	ReadComplexity uint32
+	JSONWire       bool
+	IntegerRanges  map[string]catalog.IntegerRange
 }
 
 func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var, seen map[[2]string]bool) (MCPDocumentDeclaration, bool) {
@@ -70,7 +74,7 @@ func (in *interpreter) mcpDocumentOptions(expressions []ast.Expr, declaration *M
 			return false
 		}
 		name := in.callOperation(option)
-		if seen[name] {
+		if name != "MCPIntegerRange" && seen[name] {
 			in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument repeats "+name, expression)
 			return false
 		}
@@ -93,10 +97,50 @@ func (in *interpreter) mcpDocumentOptions(expressions []ast.Expr, declaration *M
 				return false
 			}
 			declaration.ReadComplexity = budget
+		case "MCPJSONWire":
+			if len(option.Args) != 0 {
+				in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPJSONWire takes no arguments", option)
+				return false
+			}
+			declaration.JSONWire = true
+		case "MCPIntegerRange":
+			if !in.mcpIntegerRange(option, declaration) {
+				return false
+			}
 		default:
-			in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument expects MCPFlatResponse or MCPReadComplexity options", expression)
+			in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument expects an MCP document option", expression)
 			return false
 		}
 	}
 	return true
+}
+
+func (in *interpreter) mcpIntegerRange(option *ast.CallExpr, declaration *MCPDocumentDeclaration) bool {
+	const message = "MCPIntegerRange requires a unique variable name and ordered Int constants"
+	if len(option.Args) != 3 {
+		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", message, option)
+		return false
+	}
+	name, nameOK := in.constString(option.Args[0])
+	minimum, minOK := in.mcpInt32(option.Args[1])
+	maximum, maxOK := in.mcpInt32(option.Args[2])
+	_, repeated := declaration.IntegerRanges[name]
+	if !nameOK || !mcpDocumentOperationName.MatchString(name) || !minOK || !maxOK || minimum > maximum || repeated {
+		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", message, option)
+		return false
+	}
+	if declaration.IntegerRanges == nil {
+		declaration.IntegerRanges = make(map[string]catalog.IntegerRange)
+	}
+	declaration.IntegerRanges[name] = catalog.IntegerRange{Minimum: minimum, Maximum: maximum}
+	return true
+}
+
+func (in *interpreter) mcpInt32(expression ast.Expr) (int32, bool) {
+	value := in.pkg.TypesInfo.Types[expression].Value
+	if value == nil || value.Kind() != constant.Int {
+		return 0, false
+	}
+	number, exact := constant.Int64Val(value)
+	return int32(number), exact && number >= math.MinInt32 && number <= math.MaxInt32
 }

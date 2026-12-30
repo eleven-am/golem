@@ -24,6 +24,15 @@ type Document struct {
 	Description    string
 	FlatResponse   bool
 	ReadComplexity uint32
+	JSONWire       bool
+	IntegerRanges  map[string]IntegerRange
+	EnumWireValues map[string]map[string]string
+}
+
+// IntegerRange is an inclusive bound on a fixed read Int variable.
+type IntegerRange struct {
+	Minimum int32
+	Maximum int32
 }
 
 // DocumentTool describes one fixed operation. OutputSchema describes the
@@ -88,6 +97,12 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	if document.ReadComplexity != 0 && operation.Operation != ast.Query {
 		return DocumentTool{}, fmt.Errorf("MCP document %q: a fixed read complexity requires a query", document.SourceName)
 	}
+	if (document.JSONWire || len(document.IntegerRanges) != 0) && operation.Operation != ast.Query {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: JSON wire options require a query", document.SourceName)
+	}
+	if len(document.IntegerRanges) != 0 && !document.JSONWire {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: integer ranges require MCPJSONWire", document.SourceName)
+	}
 	if root == nil {
 		return DocumentTool{}, fmt.Errorf("MCP document %q: GraphQL schema has no %s root", operation.Name, operation.Operation)
 	}
@@ -98,7 +113,7 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 		return DocumentTool{}, fmt.Errorf("MCP document %q: introspection is unsupported", operation.Name)
 	}
 	encoder := schemaEncoder{
-		schema: schema, listBounds: listBounds, listDimensions: listDimensions, requireBounds: publish,
+		schema: schema, jsonWire: document.JSONWire, integerRanges: document.IntegerRanges, enumWireValues: document.EnumWireValues, listBounds: listBounds, listDimensions: listDimensions, requireBounds: publish,
 		requireDocumentation:      publish,
 		requireSingleMutationRoot: publish && operation.Operation == ast.Mutation,
 		definitions:               make(map[string]JSONSchema),

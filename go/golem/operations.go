@@ -39,3 +39,11 @@ func MCPFlatResponse() mcpDocumentOption { return mcpDocumentOption{} }
 // must be a positive compile-time constant within Golem's fixed-read ceiling.
 // This option leaves the application's GraphQL and other execution limits intact.
 func MCPReadComplexity(_ uint32) mcpDocumentOption { return mcpDocumentOption{} }
+
+// MCPJSONWire uses the application's enum values and JSON integers for BigInt
+// in a fixed read, omits null response fields, and rejects explicit null
+// arguments. The ordinary GraphQL document and its coercion stay unchanged.
+func MCPJSONWire() mcpDocumentOption { return mcpDocumentOption{} }
+
+// MCPIntegerRange bounds a named Int variable in a fixed MCP JSON read.
+func MCPIntegerRange(_ string, _, _ int32) mcpDocumentOption { return mcpDocumentOption{} }

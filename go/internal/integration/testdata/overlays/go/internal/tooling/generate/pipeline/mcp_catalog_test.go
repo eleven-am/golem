@@ -143,7 +143,7 @@ type PersonView struct {
 	// ID identifies the person.
 	ID string
 	// DisplayName is the person's name as shown to the caller.
-	DisplayName string
+	DisplayName *string
 }
 
 type PersonArgs struct{}
@@ -171,7 +171,7 @@ func DefineOperations(operations *golem.Operations) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer("RESPONSE_START", "golem.MCPDocumentOptions(", "RESPONSE_END", ", golem.MCPFlatResponse(), golem.MCPReadComplexity(4_000_000))").Replace(source))
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer("RESPONSE_START", "golem.MCPDocumentOptions(", "RESPONSE_END", ", golem.MCPFlatResponse(), golem.MCPReadComplexity(4_000_000), golem.MCPJSONWire())").Replace(source))
 	projected, err := Build(ctx, request)
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func DefineOperations(operations *golem.Operations) {
 	}
 	catalogEntry := readCatalogFixture(t, ctx, request).Tools[0]
 	properties := catalogEntry.OutputSchema["properties"].(map[string]any)
-	if len(properties) != 2 || properties["id"] == nil || properties["displayName"] == nil || catalogEntry.FlatRoot != "current_person" || catalogEntry.ReadComplexity != 4_000_000 {
+	if len(properties) != 2 || properties["id"] == nil || properties["displayName"] == nil || catalogEntry.FlatRoot != "current_person" || catalogEntry.ReadComplexity != 4_000_000 || !catalogEntry.JSONWire || properties["displayName"].(map[string]any)["x-golem-omit-null"] != true {
 		t.Fatalf("flat output shape = %#v", catalogEntry.OutputSchema)
 	}
 	for _, artifact := range projected.Prospective.Artifacts {

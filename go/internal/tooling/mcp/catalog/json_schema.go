@@ -3,7 +3,9 @@ package catalog
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/vektah/gqlparser/v2/ast"
@@ -56,6 +58,9 @@ func portableDecimalPattern() string {
 
 type schemaEncoder struct {
 	schema                    *ast.Schema
+	jsonWire                  bool
+	integerRanges             map[string]IntegerRange
+	enumWireValues            map[string]map[string]string
 	listBounds                map[string]int
 	listDimensions            map[string][]int
 	requireBounds             bool
@@ -88,9 +93,29 @@ func (encoder *schemaEncoder) variables(variables ast.VariableDefinitionList) (J
 	var required []string
 	for _, variable := range variables {
 		path := "$" + variable.Variable
-		value, err := encoder.input(variable.Type, path)
+		inputType := *variable.Type
+		if encoder.jsonWire {
+			inputType.NonNull = true
+		}
+		value, err := encoder.input(&inputType, path)
 		if err != nil {
 			return nil, fmt.Errorf("line %d, variable %s: %w", variable.Position.Line, path, err)
+		}
+		if bounds, exists := encoder.integerRanges[variable.Variable]; exists {
+			if inputType.Elem != nil || inputType.NamedType != "Int" || bounds.Minimum > bounds.Maximum {
+				return nil, fmt.Errorf("MCP integer range %s requires an Int variable and an ordered range", path)
+			}
+			if variable.DefaultValue != nil {
+				number, err := strconv.ParseInt(variable.DefaultValue.Raw, 10, 32)
+				if err != nil || number < int64(bounds.Minimum) || number > int64(bounds.Maximum) {
+					return nil, fmt.Errorf("MCP integer range %s excludes its default", path)
+				}
+			}
+			value["minimum"], value["maximum"] = bounds.Minimum, bounds.Maximum
+			value["x-golem-integer-range"] = true
+		}
+		if encoder.jsonWire && variable.DefaultValue != nil && variable.DefaultValue.Kind == ast.NullValue {
+			return nil, fmt.Errorf("MCP JSON wire argument %s cannot default to null", path)
 		}
 		if err := setDefault(value, variable.DefaultValue, variable.Type, "$"+variable.Variable); err != nil {
 			return nil, err
@@ -108,7 +133,19 @@ func (encoder *schemaEncoder) variables(variables ast.VariableDefinitionList) (J
 			required = append(required, variable.Variable)
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(encoder.integerRanges)) {
+		if properties[name] == nil {
+			return nil, fmt.Errorf("MCP integer range names unknown variable $%s", name)
+		}
+	}
 	result := object(properties, required)
+	if encoder.jsonWire && len(variables) != 0 {
+		order := make([]string, len(variables))
+		for index, variable := range variables {
+			order[index] = variable.Variable
+		}
+		result["x-golem-argument-order"] = order
+	}
 	if len(encoder.definitions) != 0 {
 		result["$defs"] = encoder.definitions
 	}

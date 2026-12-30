@@ -19,6 +19,8 @@ type DocumentRegistration struct {
 	OperationName  string
 	FlatResponse   bool
 	ReadComplexity uint32
+	JSONWire       bool
+	IntegerRanges  map[string]IntegerRange
 }
 
 // LoadReviewedDocuments reads only explicitly registered files and returns
@@ -62,7 +64,7 @@ func LoadReviewedDocuments(moduleDir string, registrations []DocumentRegistratio
 			}
 			loadedPath = registration.Path
 		}
-		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName, Metadata: registration.Metadata, FlatResponse: registration.FlatResponse, ReadComplexity: registration.ReadComplexity})
+		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName, Metadata: registration.Metadata, FlatResponse: registration.FlatResponse, ReadComplexity: registration.ReadComplexity, JSONWire: registration.JSONWire, IntegerRanges: registration.IntegerRanges})
 	}
 	return documents, nil
 }

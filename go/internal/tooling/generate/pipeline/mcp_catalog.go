@@ -60,7 +60,7 @@ func (analysis *Analysis) compileToolCatalog() (catalog.DocumentCatalogArtifact,
 		}
 		registrations := make([]catalog.DocumentRegistration, 0, len(compiled.MCPDocuments))
 		for _, document := range compiled.MCPDocuments {
-			registrations = append(registrations, catalog.DocumentRegistration{Path: document.Path, OperationName: document.OperationName, Metadata: document.Metadata, FlatResponse: document.FlatResponse, ReadComplexity: document.ReadComplexity})
+			registrations = append(registrations, catalog.DocumentRegistration{Path: document.Path, OperationName: document.OperationName, Metadata: document.Metadata, FlatResponse: document.FlatResponse, ReadComplexity: document.ReadComplexity, JSONWire: document.JSONWire, IntegerRanges: document.IntegerRanges})
 		}
 		documents, err := catalog.LoadReviewedDocuments(compiled.ModuleDir, registrations)
 		if err != nil {
@@ -72,7 +72,11 @@ func (analysis *Analysis) compileToolCatalog() (catalog.DocumentCatalogArtifact,
 		}
 		dimensions := publicToolListDimensions(analysis.compilation)
 		writeRoots := documentWriteRoots(analysis.compilation)
+		enumWireValues := mcpEnumWireValues(analysis.compilation)
 		for _, document := range documents {
+			if document.JSONWire {
+				document.EnumWireValues = enumWireValues
+			}
 			writable, err := reviewedDocumentWrites(analysis.graphqlSchema.SDL, document, writeRoots)
 			if err != nil {
 				return catalog.DocumentCatalogArtifact{}, fmt.Errorf("MCP document %s: %w", document.SourceName, err)
@@ -163,6 +167,26 @@ func publicToolListDimensions(compilation ir.CompilationIR) map[string][]int {
 				register(object.Name+"."+field.Name, field.Type)
 			}
 		}
+	}
+	return result
+}
+
+func mcpEnumWireValues(compilation ir.CompilationIR) map[string]map[string]string {
+	modelValues := make(map[ir.EnumValueID]string)
+	for _, enum := range compilation.Model.Enums {
+		for _, value := range enum.Values {
+			modelValues[value.ID] = value.WireValue
+		}
+	}
+	result := make(map[string]map[string]string)
+	for _, enum := range compilation.Contract.Enums {
+		values := make(map[string]string)
+		for _, value := range enum.Values {
+			if wire, exists := modelValues[value.ValueID]; exists {
+				values[value.GraphQLName] = wire
+			}
+		}
+		result[enum.GraphQLName] = values
 	}
 	return result
 }

@@ -73,12 +73,22 @@ func (encoder *schemaEncoder) selection(parent, path string, branches []selectio
 			if err := encoder.checkDescription(first.Definition.Description, first.Name, coordinate, first.Position); err != nil {
 				return nil, err
 			}
-			value, err := encoder.output(first.Definition.Type, fieldPath, children, depth, bounds)
+			outputType := *first.Definition.Type
+			if encoder.jsonWire {
+				outputType.NonNull = true
+			}
+			value, err := encoder.output(&outputType, fieldPath, children, depth, bounds)
 			if err != nil {
 				return nil, fmt.Errorf("%s:%d: %w", first.Position.Src.Name, first.Position.Line, err)
 			}
 			describeShape(value, first.Definition.Description)
+			if encoder.jsonWire && !first.Definition.Type.NonNull {
+				value["x-golem-omit-null"] = true
+			}
 			properties[alias] = value
+		}
+		if encoder.jsonWire && first.Name != "__typename" && !first.Definition.Type.NonNull {
+			continue
 		}
 		for _, selected := range fields {
 			if !selected.conditional {
@@ -122,7 +132,7 @@ func (encoder *schemaEncoder) output(typ *ast.Type, path string, branches []sele
 		describeShape(shape, definition.Description)
 		return nullable(shape, !typ.NonNull), nil
 	case ast.Scalar, ast.Enum:
-		return encoder.scalar(definition, path, !typ.NonNull)
+		return encoder.outputScalar(definition, path, !typ.NonNull)
 	default:
 		return nil, fmt.Errorf("MCP output %s: unsupported GraphQL type %s", path, definition.Name)
 	}

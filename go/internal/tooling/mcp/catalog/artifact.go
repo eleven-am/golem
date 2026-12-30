@@ -35,6 +35,7 @@ type DocumentCatalogEntry struct {
 	Page            *Page         `json:"page,omitempty"`
 	FlatRoot        string        `json:"flatRoot,omitempty"`
 	ReadComplexity  uint32        `json:"readComplexity,omitempty"`
+	JSONWire        bool          `json:"jsonWire,omitempty"`
 }
 
 // Page describes how a generated list translates its opaque continuation to
@@ -184,7 +185,7 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 		Name: name, Description: description, Operation: tool.Operation, ToolMetadata: *document.Metadata,
 		OperationDigest: "sha256:" + hex.EncodeToString(digest[:]),
 		InputSchema:     tool.InputSchema, OutputSchema: tool.OutputSchema, WritableFields: writable, Page: source.Page,
-		FlatRoot: tool.FlatRoot, ReadComplexity: document.ReadComplexity,
+		FlatRoot: tool.FlatRoot, ReadComplexity: document.ReadComplexity, JSONWire: document.JSONWire,
 	}
 	executable := ExecutableDocument{
 		Name: name, Description: description, OperationName: tool.OperationName,
