@@ -781,7 +781,7 @@ func beginBatchExecution(ctx context.Context, database *sqlx.DB, provider policy
 		if requirement != mutationbatch.SQLiteImmediateTransaction {
 			return batchExecutionScope{}, fmt.Errorf("SQLite batch has the wrong transaction requirement")
 		}
-		immediate, err := beginAdmittedSQLiteImmediate(ctx, database, admission.sqlite)
+		immediate, err := beginAdmittedSQLiteImmediate(ctx, database, admission)
 		if err != nil {
 			return batchExecutionScope{}, err
 		}
@@ -837,6 +837,9 @@ func publicBatchPreparationError(operation mutationir.Operation, model golem.Mod
 }
 
 func publicBatchExecutionError(program mutationbatch.Program, err error, faults providerfault.Classifier) error {
+	if stale := staleGenerationRefusal(err); stale != nil {
+		return stale
+	}
 	model := programModel(program)
 	if limited, ok := publicLimitError(batchOperationName(program.Operation()), model, err); ok {
 		return limited

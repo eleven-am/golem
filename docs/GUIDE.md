@@ -2085,6 +2085,7 @@ cannot repeat a committed effect. It does not imply the request will succeed.
 | `INPUT_LIMIT_EXCEEDED`, `LIMIT_EXCEEDED`, `QUERY_LIMIT_EXCEEDED` | No |
 | `CONFLICT` | No. Check the key, request scope or expected state |
 | `DEADLINE_EXCEEDED`, `MCP_WRITE_NOT_APPLIED` | Yes. No commit occurred |
+| `P9_SEMANTIC_GENERATION` | Reopen the application before retrying. No commit occurred |
 
 A provider or hook failure with a confirmed rollback, including a serialization
 conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the
@@ -6542,7 +6543,9 @@ PostgreSQL applications opened with the fence must reopen after any reviewed
 migration. PostgreSQL acquires shared writer admission before opening a
 transaction so a waiting writer sees the committed migration generation.
 Admission waits up to five seconds, or until an earlier caller deadline.
-A stale semantic query or mutation mark is refused with
+A reviewed generation also checks writes while it has no semantic indexes,
+so an app opened before an index was enabled must reopen before writing.
+A stale semantic query or write is refused with
 `P9_SEMANTIC_GENERATION`, and stale background jobs terminate. Startup schedules
 pending records under the new generation. An empty replacement still needs
 reconciliation to discover source rows.
@@ -8457,7 +8460,8 @@ the schema. Commit the catalog with the generated files. Review each new
 tool and writable field as a change to the application's tool contract.
 `golem check` reports a stale catalog. Regenerate it after changes to
 declarations or fixed operation documents. When tools or reachable fields are
-added, or a fixed operation changes, check reports the review and acceptance digest.
+added, or a fixed operation or schema validation changes, check reports the
+review and acceptance digest. It lists removed paths separately.
 Review the changes, then pass that digest to
 `golem generate --accept-mcp-catalog=<digest>` along with your usual arguments.
 This binds acceptance to the current and proposed catalogs. The catalog does

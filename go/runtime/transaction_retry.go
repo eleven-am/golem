@@ -23,6 +23,9 @@ func transactionBeginOptions(provider policyir.Provider, isolation golem.Isolati
 }
 
 func transactionBeginError(scope string, err error, faults providerfault.Classifier) error {
+	if stale := staleGenerationRefusal(err); stale != nil {
+		return stale
+	}
 	if providerInterference(err, faults) {
 		return transactionConflict("begin "+scope+" transaction conflicted with another transaction", err)
 	}

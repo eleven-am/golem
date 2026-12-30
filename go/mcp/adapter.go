@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/eleven-am/golem/go/graphql"
+	semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -233,7 +234,11 @@ func executeRead[P any](ctx context.Context, config Config[P], principal P, tool
 		return toolError("DEADLINE_EXCEEDED", "MCP tool request was cancelled or timed out")
 	}
 	if len(response.Errors) != 0 {
-		return toolError(publicErrorCode(response.Errors), "MCP tool execution failed")
+		code := publicErrorCode(response.Errors)
+		if code == semanticruntime.StaleGenerationCode {
+			return toolError(code, semanticruntime.StaleGenerationMessage)
+		}
+		return toolError(code, "MCP tool execution failed")
 	}
 	result := toolOutput(tool, response, config.MaxResponseBytes)
 	if result == nil {
@@ -292,6 +297,8 @@ func executeWrite[P any](ctx context.Context, config Config[P], writes WriteBack
 		code, message = graphql.MCPWriteDeniedCode(outcome.Response.Errors), "MCP write was not applied"
 		if len(outcome.Response.Errors) == 0 {
 			code, message = "FORBIDDEN", "MCP write consent was denied"
+		} else if code == semanticruntime.StaleGenerationCode {
+			message = semanticruntime.StaleGenerationMessage
 		} else if code == "FORBIDDEN" || code == "UNAUTHENTICATED" {
 			message = "MCP write was denied"
 		} else if len(outcome.Response.Errors) == 1 && outcome.Response.Errors[0].Extensions["code"] == "CONFLICT" {
@@ -415,7 +422,7 @@ func publicErrorCode(errors []graphql.Error) string {
 		code, _ := errors[0].Extensions["code"].(string)
 		switch code {
 		case "BAD_REQUEST", "BAD_USER_INPUT", "FORBIDDEN", "GRAPHQL_VALIDATION_FAILED",
-			"INPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED", "NOT_FOUND", "QUERY_LIMIT_EXCEEDED", "SERVICE_UNAVAILABLE", "UNAUTHENTICATED":
+			"INPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED", "NOT_FOUND", "QUERY_LIMIT_EXCEEDED", "SERVICE_UNAVAILABLE", "UNAUTHENTICATED", semanticruntime.StaleGenerationCode:
 			return code
 		}
 	}

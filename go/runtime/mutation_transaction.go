@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -55,12 +56,22 @@ func resolveMutationTransactionPlan(provider policyir.Provider, isolation golem.
 }
 
 type mutationTransactionAdmission struct {
-	sqlite     providerhandle.MutationWriterAdmission
-	postgresql func(context.Context, *sql.TxOptions) (*sqlx.Tx, func(), error)
+	sqlite           providerhandle.MutationWriterAdmission
+	sqliteGeneration func(context.Context, sqlx.QueryerContext) error
+	postgresql       func(context.Context, *sql.TxOptions) (*sqlx.Tx, func(), error)
 }
 
 func (app *App[P, A]) mutationAdmission() mutationTransactionAdmission {
-	return mutationTransactionAdmission{sqlite: app.writerAdmission, postgresql: app.semantic.PostgreSQLWriter()}
+	return mutationTransactionAdmission{
+		sqlite: app.writerAdmission, sqliteGeneration: app.semantic.SQLiteWriteGeneration(), postgresql: app.semantic.PostgreSQLWriter(),
+	}
+}
+
+func (admission mutationTransactionAdmission) checkSQLite(ctx context.Context, executor sqlx.QueryerContext) error {
+	if admission.sqliteGeneration == nil {
+		return nil
+	}
+	return admission.sqliteGeneration(ctx, executor)
 }
 
 // beginAdmittedMutationTransaction admits a writer before opening the outer
@@ -72,7 +83,7 @@ func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, pl
 	if admission.postgresql != nil {
 		return beginReviewedPostgreSQLMutation(ctx, database, plan, admission.postgresql)
 	}
-	if admission.sqlite == nil {
+	if admission.sqlite == nil && admission.sqliteGeneration == nil {
 		return beginMutationTransaction(ctx, database, plan)
 	}
 	lease, release, err := providerhandle.AcquireScopedMutationWriter(ctx, database, admission.sqlite)
@@ -97,6 +108,11 @@ func beginAdmittedMutationTransaction(ctx context.Context, database *sqlx.DB, pl
 		_ = connection.Close()
 		release()
 	}
+	if err := admission.checkSQLite(ctx, binding.transaction); err != nil {
+		_ = binding.transaction.Rollback()
+		binding.releaseMutationWriter()
+		return nil, err
+	}
 	return binding, nil
 }
 
@@ -114,8 +130,8 @@ func beginReviewedPostgreSQLMutation(ctx context.Context, database *sqlx.DB, pla
 	return binding, nil
 }
 
-func beginAdmittedSQLiteImmediate(ctx context.Context, database *sqlx.DB, admission providerhandle.MutationWriterAdmission) (*sqliteImmediateMutation, error) {
-	lease, release, err := providerhandle.AcquireScopedMutationWriter(ctx, database, admission)
+func beginAdmittedSQLiteImmediate(ctx context.Context, database *sqlx.DB, admission mutationTransactionAdmission) (*sqliteImmediateMutation, error) {
+	lease, release, err := providerhandle.AcquireScopedMutationWriter(ctx, database, admission.sqlite)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +147,11 @@ func beginAdmittedSQLiteImmediate(ctx context.Context, database *sqlx.DB, admiss
 	}
 	binding := scopedExecution(database, connection)
 	binding.writerLease = lease
-	return &sqliteImmediateMutation{connection: connection, binding: binding, releaseWriter: release}, nil
+	immediate := &sqliteImmediateMutation{connection: connection, binding: binding, releaseWriter: release}
+	if err := admission.checkSQLite(ctx, connection); err != nil {
+		return nil, errors.Join(err, immediate.rollback(ctx))
+	}
+	return immediate, nil
 }
 
 // beginMutationTransaction is the only issuer of a PostgreSQL history

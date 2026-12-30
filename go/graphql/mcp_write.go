@@ -12,6 +12,7 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/commitreport"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
+	semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
 )
 
 // MCPWriteState describes the durable outcome known for one tool invocation.
@@ -138,6 +139,9 @@ func runMCPWrite[P, Tx any](ctx context.Context, principal P, caller CallerExecu
 	if errors.Is(err, providerhandle.ErrMutationWriterReentry) {
 		return MCPWriteResult{State: MCPWriteDenied, internalError: err, Response: Response{Errors: []Error{PresentError(ctx, err, nil, nil)}}}
 	}
+	if errors.Is(err, semanticruntime.ErrStaleGeneration) {
+		return mcpWriteRefusal(semanticruntime.StaleGenerationCode, semanticruntime.StaleGenerationMessage)
+	}
 	if claimError != nil && errors.Is(err, claimError) {
 		return MCPWriteResult{State: MCPWriteDenied, Response: Response{Errors: []Error{PresentError(ctx, claimError, nil, nil)}}}
 	}
@@ -225,7 +229,7 @@ func MCPWriteDeniedCode(failures []Error) string {
 		switch code {
 		case "FORBIDDEN", "UNAUTHENTICATED", "NOT_FOUND", "CONFLICT", "BAD_REQUEST", "BAD_USER_INPUT",
 			"GRAPHQL_PARSE_FAILED", "GRAPHQL_VALIDATION_FAILED", "INPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED",
-			"QUERY_LIMIT_EXCEEDED", "DEADLINE_EXCEEDED", "MCP_WRITE_NOT_APPLIED":
+			"QUERY_LIMIT_EXCEEDED", "DEADLINE_EXCEEDED", "MCP_WRITE_NOT_APPLIED", semanticruntime.StaleGenerationCode:
 			return code
 		}
 	}

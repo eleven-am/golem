@@ -395,7 +395,7 @@ func (backend sqlxUpsertBackend) Begin(ctx context.Context, requirement mutation
 		if requirement != mutationsql.SQLiteImmediateTransaction {
 			return nil, fmt.Errorf("SQLite upsert has the wrong transaction requirement")
 		}
-		immediate, err := beginAdmittedSQLiteImmediate(ctx, backend.database, backend.mutation.admission.sqlite)
+		immediate, err := beginAdmittedSQLiteImmediate(ctx, backend.database, backend.mutation.admission)
 		if err != nil {
 			return nil, err
 		}
@@ -816,6 +816,9 @@ func executePreparedRootUpsert[P, A, M any](ctx context.Context, app *App[P, A],
 }
 
 func publicRootUpsertError(model golem.ModelID, err error, faults providerfault.Classifier) error {
+	if stale := staleGenerationRefusal(err); stale != nil {
+		return stale
+	}
 	if limited, ok := publicLimitError("upsert", model, err); ok {
 		return limited
 	}

@@ -1,8 +1,11 @@
 package catalog
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -19,11 +22,16 @@ type Change struct {
 	AddedInputs      []string `json:"addedInputs,omitempty"`
 	AddedOutputs     []string `json:"addedOutputs,omitempty"`
 	AddedWritable    []string `json:"addedWritable,omitempty"`
+	RemovedInputs    []string `json:"removedInputs,omitempty"`
+	RemovedOutputs   []string `json:"removedOutputs,omitempty"`
+	RemovedWritable  []string `json:"removedWritable,omitempty"`
+	InputChanged     bool     `json:"inputValidationChanged,omitempty"`
+	OutputChanged    bool     `json:"outputValidationChanged,omitempty"`
 }
 
 // RequiresAcceptance identifies new tools, effects, or reachable paths.
 func (change Change) RequiresAcceptance() bool {
-	return change.Added || change.OperationChanged || len(change.AddedInputs)+len(change.AddedOutputs)+len(change.AddedWritable) > 0
+	return change.Added || change.OperationChanged || change.InputChanged || change.OutputChanged || len(change.AddedInputs)+len(change.AddedOutputs)+len(change.AddedWritable) > 0
 }
 
 // Compare returns a deterministic diff of the reachable catalog paths.
@@ -39,14 +47,22 @@ func Compare(previous, prospective []byte) ([]Change, error) {
 	var changes []Change
 	for name, next := range after {
 		old, exists := before[name]
+		oldInputs, inputs := schemaPaths(old.InputSchema), schemaPaths(next.InputSchema)
+		oldOutputs, outputs := schemaPaths(old.OutputSchema), schemaPaths(next.OutputSchema)
+		oldWritable, writable := fieldSet(old.WritableFields), fieldSet(next.WritableFields)
 		change := Change{
 			Tool: name, Added: !exists,
 			OperationChanged: exists && (old.Operation != next.Operation || old.OperationDigest != next.OperationDigest),
-			AddedInputs:      addedPaths(schemaPaths(old.InputSchema), schemaPaths(next.InputSchema)),
-			AddedOutputs:     addedPaths(schemaPaths(old.OutputSchema), schemaPaths(next.OutputSchema)),
-			AddedWritable:    addedPaths(fieldSet(old.WritableFields), fieldSet(next.WritableFields)),
+			AddedInputs:      addedPaths(oldInputs, inputs),
+			AddedOutputs:     addedPaths(oldOutputs, outputs),
+			AddedWritable:    addedPaths(oldWritable, writable),
+			RemovedInputs:    addedPaths(inputs, oldInputs),
+			RemovedOutputs:   addedPaths(outputs, oldOutputs),
+			RemovedWritable:  addedPaths(writable, oldWritable),
+			InputChanged:     exists && !reflect.DeepEqual(validationShape(old.InputSchema), validationShape(next.InputSchema)),
+			OutputChanged:    exists && !reflect.DeepEqual(validationShape(old.OutputSchema), validationShape(next.OutputSchema)),
 		}
-		if change.RequiresAcceptance() {
+		if change.RequiresAcceptance() || len(change.RemovedInputs)+len(change.RemovedOutputs)+len(change.RemovedWritable) > 0 {
 			changes = append(changes, change)
 		}
 	}
@@ -65,10 +81,12 @@ func catalogTools(source []byte) (map[string]DocumentCatalogEntry, error) {
 		return tools, nil
 	}
 	var decoded DocumentCatalog
-	if err := json.Unmarshal(source, &decoded); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(source))
+	decoder.UseNumber()
+	if err := decoder.Decode(&decoded); err != nil {
 		return nil, err
 	}
-	if decoded.FormatVersion != DocumentCatalogFormatVersion || decoded.Tools == nil {
+	if decoder.Decode(new(any)) != io.EOF || decoded.FormatVersion != DocumentCatalogFormatVersion || decoded.Tools == nil {
 		return nil, fmt.Errorf("invalid or unsupported MCP catalog")
 	}
 	for _, entry := range decoded.Tools {
@@ -134,4 +152,42 @@ func addedPaths(previous, prospective map[string]bool) []string {
 	}
 	slices.Sort(added)
 	return added
+}
+
+func validationShape(schema map[string]any) map[string]any {
+	if schema == nil {
+		return nil
+	}
+	shape := make(map[string]any, len(schema))
+	for key, value := range schema {
+		switch key {
+		case "description", "title", "$comment", "examples":
+			continue
+		case "properties", "$defs":
+			children, _ := value.(map[string]any)
+			normalized := make(map[string]any, len(children))
+			for name, child := range children {
+				normalized[name] = validationNode(child)
+			}
+			value = normalized
+		case "items":
+			value = validationNode(value)
+		case "anyOf", "allOf", "oneOf":
+			children, _ := value.([]any)
+			normalized := make([]any, len(children))
+			for index, child := range children {
+				normalized[index] = validationNode(child)
+			}
+			value = normalized
+		}
+		shape[key] = value
+	}
+	return shape
+}
+
+func validationNode(value any) any {
+	if schema, ok := value.(map[string]any); ok {
+		return validationShape(schema)
+	}
+	return value
 }

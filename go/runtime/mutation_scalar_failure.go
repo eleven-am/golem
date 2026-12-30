@@ -73,6 +73,9 @@ func scalarMutationError(operation mutationir.Operation, kind scalarMutationFail
 }
 
 func publicScalarMutationError(model golem.ModelID, err error) error {
+	if stale := staleGenerationRefusal(err); stale != nil {
+		return stale
+	}
 	var hook *mutationHookFailure
 	if errors.As(err, &hook) {
 		return golem.RuntimeOperationError(golem.CodeBadUserInput, string(hook.operation), model, golem.FieldID{}, "mutation hook rejected the operation", err)

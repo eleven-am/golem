@@ -26,6 +26,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/observeexec"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
+	semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
 	"github.com/eleven-am/golem/go/observe"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/gqlerror"
@@ -737,6 +738,9 @@ func publicError(code, message string) Error {
 func PresentError(ctx context.Context, err error, path []any, report func(context.Context, error)) Error {
 	if response, rooted := compileerr.RootOf(err); rooted && path == nil {
 		path = []any{response}
+	}
+	if errors.Is(err, semanticruntime.ErrStaleGeneration) {
+		return Error{Message: semanticruntime.StaleGenerationMessage, Path: append([]any(nil), path...), Extensions: map[string]any{"code": semanticruntime.StaleGenerationCode}}
 	}
 	// Re-entry is an application integration error even when a mutation
 	// boundary wraps the cause in a generic client-input error.

@@ -866,3 +866,11 @@ func (app *App[P, A]) enqueueSemanticJobWith(ctx context.Context, executor queue
 	}
 	return stored, nil
 }
+
+// staleGenerationRefusal retains the reopen signal at public mutation boundaries.
+func staleGenerationRefusal(err error) error {
+	if errors.Is(err, semanticruntime.ErrStaleGeneration) {
+		return semanticruntime.ErrStaleGeneration
+	}
+	return nil
+}

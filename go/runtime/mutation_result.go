@@ -499,6 +499,9 @@ func executeCallerRootScalar[P, A, M any](ctx context.Context, caller *Caller[P,
 }
 
 func publicNestedMutationExecutionError(operation mutationir.Operation, model golem.ModelID, err error, faults providerfault.Classifier) error {
+	if stale := staleGenerationRefusal(err); stale != nil {
+		return stale
+	}
 	if limited, ok := publicLimitError(scalarMutationOperationName(operation), model, err); ok {
 		return limited
 	}
@@ -722,6 +725,9 @@ func verifyScalarMutationProjectionImage(planned readplan.Plan, source scalarMut
 }
 
 func publicMutationPreparationError(operation mutationir.Operation, model golem.ModelID, err error) error {
+	if stale := staleGenerationRefusal(err); stale != nil {
+		return stale
+	}
 	if refused, ok := policyUnavailableOperationError(scalarMutationOperationName(operation), model, err); ok {
 		return refused
 	}

@@ -11,8 +11,14 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+// StaleGenerationCode identifies a reviewed generation that must reopen.
+const StaleGenerationCode = "P9_SEMANTIC_GENERATION"
+
+// StaleGenerationMessage tells the operator how to recover.
+const StaleGenerationMessage = "migration generation changed; reopen the application"
+
 // ErrStaleGeneration means the reviewed migration generation no longer matches.
-var ErrStaleGeneration = errors.New("P9_SEMANTIC_GENERATION: migration generation changed; reopen the application")
+var ErrStaleGeneration = errors.New(StaleGenerationCode + ": " + StaleGenerationMessage)
 
 func (manager *Manager) generationMatchesSQL(position int) string {
 	ledger := manager.quote(manager.schema.System.Namespace.Name) + "." + manager.quote("_golem_migrations")
@@ -75,12 +81,20 @@ func (manager *Manager) execStateWrite(ctx context.Context, statement string, ar
 }
 
 // PostgreSQLWriter returns the shared migration-admitted transaction opener
-// for a reviewed PostgreSQL application with semantic indexes.
+// for a reviewed PostgreSQL application, including an index-free generation.
 func (manager *Manager) PostgreSQLWriter() func(context.Context, *sql.TxOptions) (*sqlx.Tx, func(), error) {
-	if manager == nil || manager.provider != ir.PostgreSQL || manager.reviewedGeneration == "" || len(manager.indexes) == 0 {
+	if manager == nil || manager.provider != ir.PostgreSQL || manager.reviewedGeneration == "" {
 		return nil
 	}
 	return manager.beginPostgreSQLWrite
+}
+
+// SQLiteWriteGeneration returns the generation check used after BEGIN IMMEDIATE.
+func (manager *Manager) SQLiteWriteGeneration() func(context.Context, sqlx.QueryerContext) error {
+	if manager == nil || manager.provider != ir.SQLite || manager.reviewedGeneration == "" {
+		return nil
+	}
+	return manager.checkGeneration
 }
 
 func (manager *Manager) beginPostgreSQLWrite(ctx context.Context, options *sql.TxOptions) (*sqlx.Tx, func(), error) {

@@ -1181,7 +1181,7 @@ func (boundary *systemNestedBoundary[P, A]) BeginNested(ctx context.Context) (mu
 			}}, nil
 	}
 	if boundary.app.provider == policyir.ProviderSQLite {
-		immediate, err := beginAdmittedSQLiteImmediate(ctx, boundary.app.database, boundary.app.writerAdmission)
+		immediate, err := beginAdmittedSQLiteImmediate(ctx, boundary.app.database, boundary.app.mutationAdmission())
 		if err != nil {
 			return nil, err
 		}

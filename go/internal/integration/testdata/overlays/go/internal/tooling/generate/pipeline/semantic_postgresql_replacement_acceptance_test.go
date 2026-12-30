@@ -58,7 +58,11 @@ func DefineSchema(schema *golem.Schema) {
 	}
 	writeModel := func(modelDir, field string) {
 		t.Helper()
-		source := strings.NewReplacer("§", "`", "{{FIELD}}", field, "{{MODEL_DIR}}", modelDir).Replace(`package {{MODEL_DIR}}
+		var options string
+		if field != "" {
+			options = `golem.SemanticIndex("related", "content", Posts.` + field + `)`
+		}
+		source := strings.NewReplacer("§", "`", "{{OPTIONS}}", options, "{{MODEL_DIR}}", modelDir).Replace(`package {{MODEL_DIR}}
 
 import (
   "github.com/eleven-am/golem/go/golem"
@@ -73,7 +77,7 @@ type Post struct {
 }
 
 func (Post) GolemModel() golem.ModelSpec[Post] {
-  return golem.DefineModel(golem.SemanticIndex("related", "content", Posts.{{FIELD}}))
+  return golem.DefineModel[Post]({{OPTIONS}})
 }
 
 func (Post) DefinePolicy(rules *golem.Rules[Post], _ actor.Actor) {
@@ -82,8 +86,8 @@ func (Post) DefinePolicy(rules *golem.Rules[Post], _ actor.Actor) {
 `)
 		writePipelineAcceptanceFile(t, root, modelDir+"/models.go", source)
 	}
-	writeSchema("initialmodels")
-	writeModel("initialmodels", "Title")
+	writeSchema("unindexedmodels")
+	writeModel("unindexedmodels", "")
 	tidy := exec.Command("go", "mod", "tidy")
 	tidy.Dir = root
 	tidy.Env = append(os.Environ(), "GOWORK=off")
@@ -110,9 +114,18 @@ func (Post) DefinePolicy(rules *golem.Rules[Post], _ actor.Actor) {
 	}
 	writePipelineAcceptanceFile(t, root, "initialapp/doc.go", "package initialapp\n")
 	writePipelineAcceptanceFile(t, root, "replacementapp/doc.go", "package replacementapp\n")
+	writePipelineAcceptanceFile(t, root, "unindexedapp/doc.go", "package unindexedapp\n")
+	unindexed := build("unindexedapp")
+	withoutIndex := unindexed.Providers[0].Schema
+	history := initialPostgreSQLSemanticHistory(t, unindexed.ModelFingerprint, withoutIndex)
+	boundUnindexed := build("unindexedapp", history)
+	writeP5ScalarGeneratedArtifacts(t, root, boundUnindexed.Prospective.Artifacts)
+
+	writeSchema("initialmodels")
+	writeModel("initialmodels", "Title")
 	initial := build("initialapp")
 	before := initial.Providers[0].Schema
-	history := initialPostgreSQLSemanticHistory(t, initial.ModelFingerprint, before)
+	history = appendPostgreSQLSemanticMigration(t, history, "0002_enable_semantic_index", initial.ModelFingerprint, withoutIndex, before)
 	bound := build("initialapp", history)
 	writeP5ScalarGeneratedArtifacts(t, root, bound.Prospective.Artifacts)
 
@@ -137,7 +150,7 @@ func (Post) DefinePolicy(rules *golem.Rules[Post], _ actor.Actor) {
 		t.Fatalf("fixture did not replace the field of the same semantic index: before=%+v after=%+v", oldIndex, newIndex)
 	}
 
-	history = appendPostgreSQLSemanticReplacement(t, history, replacement.ModelFingerprint, before, after)
+	history = appendPostgreSQLSemanticMigration(t, history, "0003_replace_semantic_index", replacement.ModelFingerprint, before, after)
 	bound = build("replacementapp", history)
 	writeP5ScalarGeneratedArtifacts(t, root, bound.Prospective.Artifacts)
 	encoded, err := migration.EncodeManifest(history.Manifest, history.Files)
@@ -162,7 +175,7 @@ func (Post) DefinePolicy(rules *golem.Rules[Post], _ actor.Actor) {
 	}
 }
 
-func appendPostgreSQLSemanticReplacement(t *testing.T, history ReviewedMigration, model compilerir.Fingerprint, before, after physical.PhysicalSchema) ReviewedMigration {
+func appendPostgreSQLSemanticMigration(t *testing.T, history ReviewedMigration, id migration.MigrationID, model compilerir.Fingerprint, before, after physical.PhysicalSchema) ReviewedMigration {
 	t.Helper()
 	plan, err := migration.Diff(before, after)
 	if err != nil {
@@ -172,9 +185,9 @@ func appendPostgreSQLSemanticReplacement(t *testing.T, history ReviewedMigration
 	if err != nil {
 		t.Fatal(err)
 	}
-	parent := history.Manifest.Entries[0]
+	parent := history.Manifest.Entries[len(history.Manifest.Entries)-1]
 	entry := migration.ManifestEntry{
-		ID: "0002_replace_semantic_index", ParentID: parent.ID, ParentChainHash: parent.ChainHash,
+		ID: id, ParentID: parent.ID, ParentChainHash: parent.ChainHash,
 		BeforeModel: parent.AfterModel, AfterModel: migration.Digest(model),
 		BeforePhysical: plan.BeforeFingerprint, AfterPhysical: plan.AfterFingerprint,
 		BeforeSnapshot: before, AfterSnapshot: after,
@@ -199,7 +212,7 @@ func appendPostgreSQLSemanticReplacement(t *testing.T, history ReviewedMigration
 		}
 		return encoded
 	}
-	const base = "migrations/postgresql/0002_replace_semantic_index"
+	base := "migrations/postgresql/" + string(id)
 	for _, file := range []struct {
 		path    string
 		content []byte
@@ -228,6 +241,7 @@ import (
   "time"
 
   "github.com/eleven-am/golem/go/embedding"
+  "github.com/eleven-am/golem/go/golem"
   "github.com/eleven-am/golem/go/internal/integration/testproviders"
   "github.com/eleven-am/golem/go/internal/migration"
   semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
@@ -237,6 +251,8 @@ import (
   "github.com/eleven-am/golem/go/semanticreplacementprobe/actor"
   "github.com/eleven-am/golem/go/semanticreplacementprobe/initialapp"
   "github.com/eleven-am/golem/go/semanticreplacementprobe/replacementapp"
+  "github.com/eleven-am/golem/go/semanticreplacementprobe/unindexedapp"
+  "github.com/eleven-am/golem/go/semanticreplacementprobe/unindexedmodels"
 )
 
 type callbackEmbedder struct {
@@ -303,6 +319,39 @@ func TestReviewedReplacementFencesPausedRefresh(t *testing.T) {
     }
   }
   resolve := func(_ context.Context, _ string) (actor.Actor, error) { return actor.Actor{}, nil }
+  unindexedDatabase, err := providerpostgresql.Open(ctx, providerpostgresql.Config{DataSourceName: dsn})
+  if err != nil { t.Fatal(err) }
+  defer unindexedDatabase.Close()
+  unindexedApp, err := unindexedapp.Open(ctx, unindexedapp.Config[string]{
+    Database: unindexedDatabase,
+    ResolvePrincipal: resolve,
+  })
+  if err != nil { t.Fatalf("start index-free app: %v", err) }
+  if err := backend.ApplyMigration(ctx, admin, history, files); err != nil {
+    t.Fatalf("apply reviewed semantic index enablement: %v", err)
+  }
+  if err := backend.Verify(ctx, admin, history.Entries[1].AfterSnapshot); err != nil {
+    t.Fatalf("verify reviewed semantic index enablement: %v", err)
+  }
+  id, err := golem.ParseUUID("10000000-0000-0000-0000-000000000001")
+  if err != nil { t.Fatal(err) }
+  _, err = unindexedApp.System().Posts.Update(ctx, unindexedmodels.Posts.ByID.Value(id),
+    unindexedmodels.Posts.Update(unindexedmodels.Posts.Title.Set("stale writer")))
+  if err == nil || !strings.Contains(err.Error(), "P9_SEMANTIC_GENERATION") {
+    t.Errorf("index-free app write after enablement returned %v, want P9_SEMANTIC_GENERATION", err)
+  }
+  var title string
+  if err := admin.GetContext(ctx, &title, "SELECT title FROM semantic_pg_replacement.posts WHERE id=$1", id.String()); err != nil {
+    t.Fatal(err)
+  }
+  if title != "retiring title" {
+    t.Errorf("source after stale write: title=%q, want retiring title", title)
+    // Keep the remaining assertions independent of the stale writer failure.
+    if _, err := admin.ExecContext(ctx, "UPDATE semantic_pg_replacement.posts SET title='retiring title' WHERE id=$1", id.String()); err != nil {
+      t.Fatal(err)
+    }
+  }
+
   oldDatabase, err := providerpostgresql.Open(ctx, providerpostgresql.Config{DataSourceName: dsn})
   if err != nil { t.Fatal(err) }
   defer oldDatabase.Close()
@@ -318,7 +367,7 @@ func TestReviewedReplacementFencesPausedRefresh(t *testing.T) {
       if err := backend.ApplyMigration(ctx, admin, history, files); err != nil {
         t.Fatalf("apply reviewed same-name semantic replacement: %v", err)
       }
-      if err := backend.Verify(ctx, admin, history.Entries[1].AfterSnapshot); err != nil {
+      if err := backend.Verify(ctx, admin, history.Entries[2].AfterSnapshot); err != nil {
         t.Fatalf("verify reviewed semantic replacement: %v", err)
       }
       replaced = true

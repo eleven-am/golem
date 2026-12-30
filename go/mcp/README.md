@@ -34,6 +34,7 @@ cannot repeat a committed effect. It does not imply the request will succeed.
 | `INPUT_LIMIT_EXCEEDED`, `LIMIT_EXCEEDED`, `QUERY_LIMIT_EXCEEDED` | No |
 | `CONFLICT` | No. Check the key, request scope or expected state |
 | `DEADLINE_EXCEEDED`, `MCP_WRITE_NOT_APPLIED` | Yes. No commit occurred |
+| `P9_SEMANTIC_GENERATION` | Reopen the application before retrying. No commit occurred |
 
 A provider or hook failure with a confirmed rollback, including a serialization
 conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the
