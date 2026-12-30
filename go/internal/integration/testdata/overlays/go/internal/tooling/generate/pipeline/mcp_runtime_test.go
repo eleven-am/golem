@@ -25,12 +25,16 @@ type BoardScoresArgs struct {
 	Zero int32
 	Null golem.InputValue[string]
 	Omitted golem.InputValue[string]
+	ID golem.UUID
+	Payload golem.JSON[any]
 }
 
 // Scores returns flags that let the client verify the fixed argument bindings.
 func (Board) Scores(_ context.Context, _ golem.Row[Board], args BoardScoresArgs) ([][]string, error) {
 	falseValue, falseSet := args.False.Get()
-	if falseSet && !falseValue && args.Zero == 0 && args.Null.IsNull() && !args.Omitted.IsSet() {
+	if falseSet && !falseValue && args.Zero == 0 && args.Null.IsNull() && !args.Omitted.IsSet() &&
+		args.ID.String() == "de305d54-75b4-431b-adb2-eb6b9e546014" &&
+		string(args.Payload.Bytes()) == "{\"large\":9223372036854775808123,\"precise\":10000000000000001e-16}" {
 		return [][]string{{"fixed arguments"}}, nil
 	}
 	return [][]string{{"incorrect arguments"}}, nil
@@ -50,6 +54,8 @@ func (Board) GolemModel() golem.ModelSpec[Board] {
 			})),
 			golem.MCPSelect(Boards.All(), golem.MCPComputedField[Board, BoardScoresArgs]("scores").Select(BoardScoresArgs{
 				False: golem.InputValueOf(false), Zero: 0, Null: golem.NullInputValue[string](),
+				ID: golem.MCPScalar[golem.UUID]("de305d54-75b4-431b-adb2-eb6b9e546014"),
+				Payload: golem.MCPScalar[golem.JSON[any]]("{\"large\":9223372036854775808123,\"precise\":1.0000000000000001}"),
 			})),
 		),
 	))

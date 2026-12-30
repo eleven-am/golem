@@ -1,6 +1,8 @@
 package selectset
 
 import (
+	"encoding/json"
+
 	compileerr "github.com/eleven-am/golem/go/internal/bindingerr"
 	"github.com/vektah/gqlparser/v2/ast"
 )
@@ -16,7 +18,7 @@ func ArgumentValues(arguments ast.ArgumentList, variables map[string]any) (map[s
 			return nil, compileerr.New(compileerr.KindDuplicate, compileerr.DuplicateArgument, compileerr.Path(argument.Name))
 		}
 		seen[argument.Name] = true
-		value, present, err := inputLiteralValue(argument.Value, variables)
+		value, present, err := inputLiteralValue(argument.Value, variables, false)
 		if err != nil {
 			return nil, compileerr.New(compileerr.KindInvalidValue, compileerr.ValueWrongShape, compileerr.Path(argument.Name))
 		}
@@ -27,9 +29,12 @@ func ArgumentValues(arguments ast.ArgumentList, variables map[string]any) (map[s
 	return result, nil
 }
 
-func inputLiteralValue(value *ast.Value, variables map[string]any) (any, bool, error) {
+func inputLiteralValue(value *ast.Value, variables map[string]any, jsonLiteral bool) (any, bool, error) {
 	if value == nil {
 		return nil, true, nil
+	}
+	if expected := value.ExpectedType; expected != nil && expected.Elem == nil && expected.NamedType == "JSON" {
+		jsonLiteral = true
 	}
 	switch value.Kind {
 	case ast.Variable:
@@ -37,13 +42,13 @@ func inputLiteralValue(value *ast.Value, variables map[string]any) (any, bool, e
 			return supplied, true, nil
 		}
 		if value.VariableDefinition != nil && value.VariableDefinition.DefaultValue != nil {
-			return inputLiteralValue(value.VariableDefinition.DefaultValue, variables)
+			return inputLiteralValue(value.VariableDefinition.DefaultValue, variables, jsonLiteral)
 		}
 		return nil, false, nil
 	case ast.ObjectValue:
 		result := make(map[string]any, len(value.Children))
 		for _, child := range value.Children {
-			item, present, err := inputLiteralValue(child.Value, variables)
+			item, present, err := inputLiteralValue(child.Value, variables, jsonLiteral)
 			if err != nil {
 				return nil, false, err
 			}
@@ -55,15 +60,17 @@ func inputLiteralValue(value *ast.Value, variables map[string]any) (any, bool, e
 	case ast.ListValue:
 		result := make([]any, len(value.Children))
 		for i, child := range value.Children {
-			item, _, err := inputLiteralValue(child.Value, variables)
+			item, _, err := inputLiteralValue(child.Value, variables, jsonLiteral)
 			if err != nil {
 				return nil, false, err
 			}
 			result[i] = item
 		}
 		return result, true, nil
-	default:
-		result, err := value.Value(variables)
-		return result, true, err
 	}
+	if jsonLiteral && (value.Kind == ast.IntValue || value.Kind == ast.FloatValue) {
+		return json.Number(value.Raw), true, nil
+	}
+	result, err := value.Value(variables)
+	return result, true, err
 }

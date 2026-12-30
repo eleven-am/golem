@@ -8454,6 +8454,14 @@ To select a computed model field in Go, pass a typed computed-field selection
 to `MCPSelect`, for example `golem.MCPComputedField[Message, PreviewArgs]("preview").Select(PreviewArgs{WordLimit: 25})`.
 The field name and argument type must match the registered resolver. The
 compiler freezes the arguments and checks the result selection and list bounds.
+For a fixed UUID, Decimal, Date, Time, DateTime, or JSON argument, use
+`golem.MCPScalar[golem.Date]("2026-12-30")` as the value in the argument struct.
+The type must match the field's Go scalar type. Pass a constant string in the
+GraphQL scalar's input format. The compiler runs the GraphQL scalar codec on
+the literal without evaluating application code. Use `MCPScalar` only inside
+fixed computed MCP selections. For JSON, pass JSON text with
+object keys that are valid GraphQL names. Use `NullInputValue` for an explicit
+null argument.
 Fixed GraphQL documents can also select computed fields with declared arguments.
 `All()` continues to select stored scalar and enum fields.
 

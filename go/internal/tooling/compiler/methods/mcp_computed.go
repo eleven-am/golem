@@ -117,9 +117,12 @@ func (in *interpreter) staticComputedObject(expression ast.Expr, value types.Typ
 			}
 			continue
 		}
+		before := len(in.diagnostics)
 		frozen, ok := in.staticComputedValue(element, field.Type(), wire, depth+1)
 		if !ok {
-			in.errorAt("P14_MCP_COMPUTED_ARGUMENT", fmt.Sprintf("computed argument %s must have a static GraphQL value", name), element)
+			if len(in.diagnostics) == before {
+				in.errorAt("P14_MCP_COMPUTED_ARGUMENT", fmt.Sprintf("computed argument %s must have a static GraphQL value", name), element)
+			}
 			valid = false
 		} else if frozen != nil {
 			members = append(members, &gql.ChildValue{Name: name, Value: frozen})
@@ -166,6 +169,9 @@ func (in *interpreter) staticComputedValue(expression ast.Expr, typ types.Type, 
 			}
 		}
 		return nil, false
+	}
+	if call, ok := expression.(*ast.CallExpr); ok && in.callOperation(call) == "MCPScalar" {
+		return in.staticMCPScalar(call, typ, wire)
 	}
 	if wire.Name == "Bytes" {
 		literal, ok := expression.(*ast.CompositeLit)

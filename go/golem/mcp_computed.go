@@ -20,3 +20,8 @@ func (MCPComputedSelection[M, A]) Select(_ A, _ ...mcpResultSelection) Selection
 func (MCPComputedSelection[M, A]) readSelection(M) readSelectionNode {
 	return readSelectionNode{kind: readSelectionMCPComputed}
 }
+
+// MCPScalar supplies a textual scalar literal in a fixed computed MCP selection.
+// T must be the resolver's UUID, Decimal, Date, Time, DateTime, or JSON Go type.
+// The compiler validates the string constant with the GraphQL scalar codec.
+func MCPScalar[T any](_ string) (zero T) { return zero }

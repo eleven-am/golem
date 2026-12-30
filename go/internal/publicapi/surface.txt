@@ -2760,6 +2760,7 @@ golem.MCPOperations func(...MCPOperation) MCPOption
 golem.MCPOption type interface {} sealed
 golem.MCPRelationGroupBy const MCPOperation = "relationGroupBy"
 golem.MCPResultField func[R any, F any](func(R) F, ...mcpResultSelection) mcpResultFieldOption
+golem.MCPScalar func[T any](string) T
 golem.MCPSelect func[M any](...Selection[M]) mcpSelectionOption
 golem.MCPToolMetadata comparable
 golem.MCPToolMetadata type struct
