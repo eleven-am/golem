@@ -21,9 +21,6 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 )
 
-// MaxFixedMCPReadComplexity is the hard ceiling for reviewed fixed MCP queries.
-const MaxFixedMCPReadComplexity = 5_000_000
-
 type Limits struct {
 	Bind      graphqlbind.Limits
 	Depth     int

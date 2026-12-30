@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
-	"github.com/eleven-am/golem/go/internal/graphql/operation"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	"github.com/eleven-am/golem/go/internal/tooling/mcp/catalog"
 )
 
@@ -88,8 +88,8 @@ func (in *interpreter) mcpDocumentOptions(expressions []ast.Expr, declaration *M
 				return false
 			}
 			budget, valid := in.uint32Constant(option.Args[0])
-			if !valid || budget > operation.MaxFixedMCPReadComplexity {
-				in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", fmt.Sprintf("MCPReadComplexity requires an integer constant from 1 to %d", operation.MaxFixedMCPReadComplexity), option)
+			if !valid || budget > graphqlschema.MaxFixedMCPReadComplexity {
+				in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", fmt.Sprintf("MCPReadComplexity requires an integer constant from 1 to %d", graphqlschema.MaxFixedMCPReadComplexity), option)
 				return false
 			}
 			declaration.ReadComplexity = budget

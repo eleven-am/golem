@@ -8,7 +8,7 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
-	graphqloperation "github.com/eleven-am/golem/go/internal/graphql/operation"
+	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/parser"
@@ -108,8 +108,8 @@ func newMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 			if kind != ast.Query || tool.Page != nil || readOptions.OperationDigest != digest {
 				return nil, fmt.Errorf("MCP tool %q read options must match the generated fixed query", tool.Name)
 			}
-			if readOptions.ReadComplexity > graphqloperation.MaxFixedMCPReadComplexity {
-				return nil, fmt.Errorf("MCP tool %q exceeds the fixed read complexity ceiling of %d", tool.Name, graphqloperation.MaxFixedMCPReadComplexity)
+			if readOptions.ReadComplexity > graphqlschema.MaxFixedMCPReadComplexity {
+				return nil, fmt.Errorf("MCP tool %q exceeds the fixed read complexity ceiling of %d", tool.Name, graphqlschema.MaxFixedMCPReadComplexity)
 			}
 			delete(options, tool.Name)
 		}

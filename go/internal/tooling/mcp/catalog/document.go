@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	graphqloperation "github.com/eleven-am/golem/go/internal/graphql/operation"
 	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 
 	"github.com/vektah/gqlparser/v2/ast"
@@ -83,8 +82,8 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	default:
 		return DocumentTool{}, fmt.Errorf("MCP document %q: operation %s is unsupported", operation.Name, operation.Operation)
 	}
-	if document.ReadComplexity > graphqloperation.MaxFixedMCPReadComplexity {
-		return DocumentTool{}, fmt.Errorf("MCP document %q: fixed read complexity exceeds %d", document.SourceName, graphqloperation.MaxFixedMCPReadComplexity)
+	if document.ReadComplexity > graphqlschema.MaxFixedMCPReadComplexity {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: fixed read complexity exceeds %d", document.SourceName, graphqlschema.MaxFixedMCPReadComplexity)
 	}
 	if document.ReadComplexity != 0 && operation.Operation != ast.Query {
 		return DocumentTool{}, fmt.Errorf("MCP document %q: a fixed read complexity requires a query", document.SourceName)
