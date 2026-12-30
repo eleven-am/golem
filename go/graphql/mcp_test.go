@@ -3,6 +3,8 @@ package graphql
 import (
 	"context"
 	"encoding/json"
+	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -120,3 +122,51 @@ func (flatReadTestExecutor) Execute(_ context.Context, principal string, _ Opera
 }
 
 func (flatReadTestExecutor) ListBounds() ListBounds { return ListBounds{} }
+
+func TestMCPFixedReadComplexityIsScopedAndStillBounded(t *testing.T) {
+	const sdl = "type Query { value(value: String!, extra: [Int!]): String }"
+	const query = "query Fixed($value: String!, $extra: [Int!]) { value(value: $value, extra: $extra) other: value(value: $value) }"
+	executor := &fixedToolTestExecutor{}
+	server, err := NewServer(sdl, Config[string]{
+		Limits:               Limits{MaxComplexity: 1, MaxListItems: 2, MaxResultBytes: 64},
+		PrincipalFromContext: func(context.Context) (string, bool) { return "", false },
+		ReportInternalError:  func(context.Context, error) {},
+	}, executor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime, err := NewMCPRuntime(nil, []MCPFixedTool{
+		{Name: "default", OperationName: "Fixed", Document: query},
+		{Name: "reviewed", OperationName: "Fixed", Document: query, ReadComplexity: 2},
+		{Name: "smaller", OperationName: "Fixed", Document: query, ReadComplexity: 1},
+	}, server, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	args := map[string]any{"value": "ok"}
+	assertLimit := func(response Response, code string) {
+		t.Helper()
+		if len(response.Errors) != 1 || response.Errors[0].Extensions["code"] != code {
+			t.Fatalf("response = %+v; want %s", response, code)
+		}
+	}
+	for _, name := range []string{"default", "smaller"} {
+		assertLimit(runtime.ExecuteMCPTool(ctx, "reader", name, args), "QUERY_LIMIT_EXCEEDED")
+	}
+	assertLimit(server.Execute(ctx, "reader", Request{Query: query, OperationName: "Fixed", Variables: args}), "QUERY_LIMIT_EXCEEDED")
+	assertLimit(runtime.ExecuteMCPTool(ctx, "reader", "reviewed", map[string]any{"value": "ok", "extra": []int{1, 2, 3}}), "INPUT_LIMIT_EXCEEDED")
+	if executor.calls != 0 {
+		t.Fatalf("rejected calls reached the resolver %d times", executor.calls)
+	}
+	allowed := runtime.ExecuteMCPTool(ctx, "reader", "reviewed", args)
+	if len(allowed.Errors) != 0 || !reflect.DeepEqual(allowed.Data, map[string]any{"value": "reader:ok"}) {
+		t.Fatalf("reviewed response = %+v", allowed)
+	}
+	assertLimit(server.Execute(ctx, "reader", Request{Query: query, OperationName: "Fixed", Variables: args}), "QUERY_LIMIT_EXCEEDED")
+	assertLimit(runtime.ExecuteMCPTool(ctx, "reader", "default", args), "QUERY_LIMIT_EXCEEDED")
+	tooLarge := runtime.ExecuteMCPTool(ctx, "reader", "reviewed", map[string]any{"value": strings.Repeat("x", 100)})
+	if len(tooLarge.Errors) != 1 || tooLarge.Data != nil || executor.calls != 2 {
+		t.Fatalf("reviewed response exceeding byte limit = %+v; calls=%d", tooLarge, executor.calls)
+	}
+}

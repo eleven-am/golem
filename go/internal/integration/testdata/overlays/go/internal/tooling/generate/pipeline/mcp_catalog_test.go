@@ -171,7 +171,7 @@ func DefineOperations(operations *golem.Operations) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.Replace(source, " RESPONSE", ", golem.MCPFlatResponse()", 1))
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.Replace(source, " RESPONSE", ", golem.MCPFlatResponse(), golem.MCPReadComplexity(4_000_000)", 1))
 	projected, err := Build(ctx, request)
 	if err != nil {
 		t.Fatal(err)
@@ -181,13 +181,13 @@ func DefineOperations(operations *golem.Operations) {
 	}
 	catalogEntry := readCatalogFixture(t, ctx, request).Tools[0]
 	properties := catalogEntry.OutputSchema["properties"].(map[string]any)
-	if len(properties) != 2 || properties["id"] == nil || properties["displayName"] == nil {
+	if len(properties) != 2 || properties["id"] == nil || properties["displayName"] == nil || catalogEntry.ReadComplexity != 4_000_000 {
 		t.Fatalf("flat output shape = %#v", catalogEntry.OutputSchema)
 	}
 	for _, artifact := range projected.Prospective.Artifacts {
 		if artifact.Path == "app/zz_golem_mcp.gen.go" {
-			if !strings.Contains(string(artifact.Content), `FlatRoot: "current_person"`) {
-				t.Fatal("generated MCP runtime omitted the compiled response key")
+			if !strings.Contains(string(artifact.Content), `FlatRoot: "current_person", ReadComplexity: 4000000`) {
+				t.Fatal("generated MCP runtime omitted the compiled response key or read budget")
 			}
 			return
 		}

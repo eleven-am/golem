@@ -47,3 +47,26 @@ func TestCatalogReviewReportsAuthoredMetadataWithoutCapabilityAcceptance(t *test
 		}
 	}
 }
+
+func TestCatalogReviewRequiresAcceptanceForFixedReadBudget(t *testing.T) {
+	const before = `{"formatVersion":2,"tools":[{"name":"search","operation":"query","operationDigest":"unchanged"}]}`
+	const after = `{"formatVersion":2,"tools":[{"name":"search","operation":"query","operationDigest":"unchanged","readComplexity":4000000}]}`
+	for _, pair := range [][2]string{{before, after}, {after, before}} {
+		changes, err := Compare([]byte(pair[0]), []byte(pair[1]))
+		if err != nil || len(changes) != 1 || !changes[0].ReadComplexityChanged ||
+			!changes[0].RequiresAcceptance() || changes[0].OperationChanged {
+			t.Fatalf("changed read budget review = %+v, %v", changes, err)
+		}
+	}
+}
+
+func TestDocumentRejectsFixedReadBudgetOnMutation(t *testing.T) {
+	const sdl = "type Query { status: String } type Mutation { reset: Boolean! }"
+	_, err := CompileDocument(sdl, Document{
+		SourceName: "reset.graphql", Source: "mutation Reset { reset }",
+		OperationName: "Reset", ReadComplexity: 100_001,
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "a fixed read complexity requires a query") {
+		t.Fatalf("compile error = %v", err)
+	}
+}

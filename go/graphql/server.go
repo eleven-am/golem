@@ -572,7 +572,11 @@ func (server *Server[P]) Execute(ctx context.Context, principal P, request Reque
 // request body and raw variables have already been bounded. Re-encoding those
 // values can add canonical JSON envelope/escaping bytes and must not turn an
 // accepted HTTP boundary into a second, representation-dependent refusal.
-func (server *Server[P]) execute(ctx context.Context, principal P, request Request, byteLimitsChecked bool, admitted *preparedRequest) (response Response) {
+func (server *Server[P]) execute(ctx context.Context, principal P, request Request, byteLimitsChecked bool, admitted *preparedRequest) Response {
+	return server.executeWithReadComplexity(ctx, principal, request, byteLimitsChecked, admitted, 0)
+}
+
+func (server *Server[P]) executeWithReadComplexity(ctx context.Context, principal P, request Request, byteLimitsChecked bool, admitted *preparedRequest, readComplexity int) (response Response) {
 	if server == nil || ctx == nil {
 		return Response{Errors: []Error{publicError("INTERNAL_SERVER_ERROR", "internal server error")}}
 	}
@@ -597,8 +601,12 @@ func (server *Server[P]) execute(ctx context.Context, principal P, request Reque
 	if admitted != nil {
 		preparedOperation = *admitted
 	} else {
+		policy := server.documentCheckPolicy
+		if readComplexity != 0 {
+			policy.limits.MaxComplexity = readComplexity
+		}
 		var failure *Response
-		preparedOperation, failure = server.prepareRequest(request, byteLimitsChecked)
+		preparedOperation, failure = policy.prepareRequest(request, byteLimitsChecked)
 		if failure != nil {
 			return *failure
 		}

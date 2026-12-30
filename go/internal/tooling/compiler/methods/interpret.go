@@ -241,7 +241,7 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 	if function, ok := scope.Lookup("FactTemplate").(*types.Func); ok {
 		result.functions[function] = "FactTemplate"
 	}
-	for _, name := range []string{"MCPDocument", "MCPFlatResponse"} {
+	for _, name := range []string{"MCPDocument", "MCPFlatResponse", "MCPReadComplexity"} {
 		if function, ok := scope.Lookup(name).(*types.Func); ok {
 			result.functions[function] = name
 		}

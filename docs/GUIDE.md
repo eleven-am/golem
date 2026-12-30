@@ -8484,6 +8484,14 @@ the unwrapped object, and the MCP adapter returns it in both structured content
 and text. GraphQL clients continue to receive the GraphQL response shape.
 Treat switching an existing tool to a flat result as a tool contract change.
 
+For a fixed query with a large reviewed projection, add
+`golem.MCPReadComplexity(maximum)` to its `MCPDocument` declaration. Supply a
+positive integer constant up to 5,000,000. Golem records the budget in the
+catalog and requires catalog acceptance for a change. The runtime still
+computes each call's cost against the fixed document and the enforced list
+bounds. The budget applies only to that tool. Input, execution, and response
+limits still apply, including on calls that fit the complexity budget.
+
 `Query`, `Mutation`, `Input` and `Output` have new generic signatures. Direct
 calls infer the destination type from the declaration block. When a function
 value or an explicit instantiation uses the old signature, specialize the

@@ -8,6 +8,7 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
+	graphqloperation "github.com/eleven-am/golem/go/internal/graphql/operation"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/parser"
@@ -23,14 +24,17 @@ type MCPFixedTool struct {
 	Page          *MCPPage
 	// FlatRoot is the generated response key to unwrap for a fixed read.
 	FlatRoot string
+	// ReadComplexity is the reviewed complexity budget for this fixed read.
+	ReadComplexity uint32
 }
 
 type mcpOperation[P any] struct {
-	server   *Server[P]
-	request  Request
-	page     *MCPPage
-	flatRoot string
-	digest   string
+	server         *Server[P]
+	request        Request
+	page           *MCPPage
+	flatRoot       string
+	readComplexity int
+	digest         string
 }
 
 // MCPRuntime dispatches fixed application operations for an MCP adapter.
@@ -70,6 +74,12 @@ func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 		if tool.FlatRoot != "" && (kind != ast.Query || tool.Page != nil) {
 			return nil, fmt.Errorf("MCP tool %q cannot flatten a mutation or a generated page", tool.Name)
 		}
+		if tool.ReadComplexity > graphqloperation.MaxFixedMCPReadComplexity {
+			return nil, fmt.Errorf("MCP tool %q exceeds the fixed read complexity ceiling of %d", tool.Name, graphqloperation.MaxFixedMCPReadComplexity)
+		}
+		if tool.ReadComplexity != 0 && (kind != ast.Query || tool.Page != nil) {
+			return nil, fmt.Errorf("MCP tool %q requires a fixed query for its read complexity budget", tool.Name)
+		}
 		if kind == ast.Mutation && runtime.writeBoundary == nil {
 			continue
 		}
@@ -87,7 +97,7 @@ func NewMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 		if err != nil {
 			return nil, fmt.Errorf("MCP tool %q: %w", tool.Name, err)
 		}
-		entry := mcpOperation[P]{server: server, request: Request{Query: tool.Document, OperationName: tool.OperationName}, page: page, flatRoot: tool.FlatRoot, digest: fixedMCPDigest([]byte(tool.Document))}
+		entry := mcpOperation[P]{server: server, request: Request{Query: tool.Document, OperationName: tool.OperationName}, page: page, flatRoot: tool.FlatRoot, readComplexity: int(tool.ReadComplexity), digest: fixedMCPDigest([]byte(tool.Document))}
 		if kind == ast.Mutation {
 			if page != nil {
 				return nil, fmt.Errorf("MCP mutation %q cannot page results", tool.Name)
@@ -128,7 +138,7 @@ func (runtime *MCPRuntime[P]) ExecuteMCPTool(ctx context.Context, principal P, n
 		return entry.page.response(name, count, entry.server.Execute(ctx, principal, request))
 	}
 	request.Variables = variables
-	response := entry.server.Execute(ctx, principal, request)
+	response := decodedResponse(entry.server.executeWithReadComplexity(ctx, principal, request, false, nil, entry.readComplexity))
 	if entry.flatRoot == "" || len(response.Errors) != 0 {
 		return response
 	}

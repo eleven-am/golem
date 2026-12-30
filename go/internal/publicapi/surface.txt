@@ -2759,6 +2759,7 @@ golem.MCPOperation comparable
 golem.MCPOperation type string
 golem.MCPOperations func(...MCPOperation) MCPOption
 golem.MCPOption type interface {} sealed
+golem.MCPReadComplexity func(uint32) mcpDocumentOption
 golem.MCPRelationGroupBy const MCPOperation = "relationGroupBy"
 golem.MCPResultField func[R any, F any](func(R) F, ...mcpResultSelection) mcpResultFieldOption
 golem.MCPScalar func[T any](string) T
@@ -3929,13 +3930,14 @@ graphql.Location.Column field int tag "json:\"column\""
 graphql.Location.Line field int tag "json:\"line\""
 graphql.MCPFixedTool comparable
 graphql.MCPFixedTool type struct
-graphql.MCPFixedTool unkeyed literal {Name, Document, OperationName, Private, Page, FlatRoot}
+graphql.MCPFixedTool unkeyed literal {Name, Document, OperationName, Private, Page, FlatRoot, ReadComplexity}
 graphql.MCPFixedTool.Document field string
 graphql.MCPFixedTool.FlatRoot field string
 graphql.MCPFixedTool.Name field string
 graphql.MCPFixedTool.OperationName field string
 graphql.MCPFixedTool.Page field *MCPPage
 graphql.MCPFixedTool.Private field bool
+graphql.MCPFixedTool.ReadComplexity field uint32
 graphql.MCPPage type struct
 graphql.MCPPage unkeyed literal {Root, Key, Fields, Default, Maximum}
 graphql.MCPPage.Default field uint32

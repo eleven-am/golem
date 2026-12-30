@@ -20,6 +20,7 @@ func TxOperation[Operation any](_ *Operations, _ string, _ Operation) {}
 // GraphQL file as an MCP tool. Use it inside DefineOperations. Pass the file
 // path, GraphQL operation name, and MCPMetadata after the operations destination.
 // Pass MCPFlatResponse to publish the selected object without its root field.
+// Pass MCPReadComplexity to set a reviewed budget for this fixed query.
 func MCPDocument(_ *Operations, path, operationName string, _ mcpMetadataOption, _ ...mcpDocumentOption) {
 }
 
@@ -29,3 +30,8 @@ type mcpDocumentOption struct{}
 // document as the tool result. The root must be selected unconditionally.
 // By default the result is wrapped under the root response key.
 func MCPFlatResponse() mcpDocumentOption { return mcpDocumentOption{} }
+
+// MCPReadComplexity sets a fixed MCP query's complexity limit. The maximum
+// must be a positive compile-time constant within Golem's fixed-read ceiling.
+// This option leaves the application's GraphQL and other execution limits intact.
+func MCPReadComplexity(_ uint32) mcpDocumentOption { return mcpDocumentOption{} }

@@ -1,12 +1,14 @@
 package methods
 
 import (
+	"fmt"
 	"go/ast"
 	"go/types"
 	"regexp"
 	"strings"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
+	"github.com/eleven-am/golem/go/internal/graphql/operation"
 	"github.com/eleven-am/golem/go/internal/tooling/mcp/catalog"
 )
 
@@ -14,11 +16,12 @@ var mcpDocumentOperationName = regexp.MustCompile(`^[_A-Za-z][_0-9A-Za-z]*$`)
 
 // MCPDocumentDeclaration records an explicitly reviewed GraphQL operation.
 type MCPDocumentDeclaration struct {
-	Path          string
-	OperationName string
-	Span          ir.SourceSpan
-	Metadata      *catalog.ToolMetadata
-	FlatResponse  bool
+	Path           string
+	OperationName  string
+	Span           ir.SourceSpan
+	Metadata       *catalog.ToolMetadata
+	FlatResponse   bool
+	ReadComplexity uint32
 }
 
 func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var, seen map[[2]string]bool) (MCPDocumentDeclaration, bool) {
@@ -26,17 +29,9 @@ func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var,
 		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument requires the operations destination, file path, operation name and MCPMetadata", call)
 		return MCPDocumentDeclaration{}, false
 	}
-	flatResponse := len(call.Args) == 5
-	if len(call.Args) > 5 || call.Ellipsis.IsValid() {
-		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument accepts at most one direct MCPFlatResponse option", call)
+	if call.Ellipsis.IsValid() {
+		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument options must be direct calls", call)
 		return MCPDocumentDeclaration{}, false
-	}
-	if flatResponse {
-		option, _ := unparen(call.Args[4]).(*ast.CallExpr)
-		if option == nil || in.callOperation(option) != "MCPFlatResponse" || len(option.Args) != 0 {
-			in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument expects a direct MCPFlatResponse() option", call.Args[4])
-			return MCPDocumentDeclaration{}, false
-		}
 	}
 	path, pathConstant := in.constString(call.Args[1])
 	operation, operationConstant := in.constString(call.Args[2])
@@ -58,5 +53,49 @@ func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var,
 	if metadata == nil {
 		return MCPDocumentDeclaration{}, false
 	}
-	return MCPDocumentDeclaration{Path: path, OperationName: operation, Span: in.span(call), Metadata: metadata, FlatResponse: flatResponse}, true
+	declaration := MCPDocumentDeclaration{Path: path, OperationName: operation, Span: in.span(call), Metadata: metadata}
+	if !in.mcpDocumentOptions(call.Args[4:], &declaration) {
+		return MCPDocumentDeclaration{}, false
+	}
+	return declaration, true
+}
+
+func (in *interpreter) mcpDocumentOptions(expressions []ast.Expr, declaration *MCPDocumentDeclaration) bool {
+	seen := map[string]bool{}
+	for _, expression := range expressions {
+		option, _ := unparen(expression).(*ast.CallExpr)
+		if option == nil {
+			in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument options must be direct calls", expression)
+			return false
+		}
+		name := in.callOperation(option)
+		if seen[name] {
+			in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument repeats "+name, expression)
+			return false
+		}
+		seen[name] = true
+		switch name {
+		case "MCPFlatResponse":
+			if len(option.Args) != 0 {
+				in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPFlatResponse takes no arguments", option)
+				return false
+			}
+			declaration.FlatResponse = true
+		case "MCPReadComplexity":
+			if len(option.Args) != 1 {
+				in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPReadComplexity takes one positive integer constant", option)
+				return false
+			}
+			budget, valid := in.uint32Constant(option.Args[0])
+			if !valid || budget > operation.MaxFixedMCPReadComplexity {
+				in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", fmt.Sprintf("MCPReadComplexity requires an integer constant from 1 to %d", operation.MaxFixedMCPReadComplexity), option)
+				return false
+			}
+			declaration.ReadComplexity = budget
+		default:
+			in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument expects MCPFlatResponse or MCPReadComplexity options", expression)
+			return false
+		}
+	}
+	return true
 }

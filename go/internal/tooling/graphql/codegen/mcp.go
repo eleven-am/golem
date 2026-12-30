@@ -114,6 +114,9 @@ func EmitMCP(request MCPRequest) ([]byte, error) {
 		if tool.FlatRoot != "" {
 			fmt.Fprintf(&members, ", FlatRoot: %q", tool.FlatRoot)
 		}
+		if tool.ReadComplexity != 0 {
+			fmt.Fprintf(&members, ", ReadComplexity: %d", tool.ReadComplexity)
+		}
 		if page := tool.Page; page != nil {
 			fmt.Fprintf(&members, ", Page: &golemgraphql.MCPPage{Root: %q, Key: %q, Default: %d, Maximum: %d, Fields: []golemgraphql.MCPPageField{", page.Root, page.Key, page.Default, page.Maximum)
 			for _, field := range page.Fields {

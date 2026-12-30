@@ -33,6 +33,7 @@ type DocumentCatalogEntry struct {
 	OutputSchema    JSONSchema    `json:"outputSchema"`
 	WritableFields  []string      `json:"writableFields"`
 	Page            *Page         `json:"page,omitempty"`
+	ReadComplexity  uint32        `json:"readComplexity,omitempty"`
 }
 
 // Page describes how a generated list translates its opaque continuation to
@@ -53,15 +54,16 @@ type PageField struct {
 // ExecutableDocument stays in tooling so the published catalog does not carry
 // executable GraphQL text or authorize execution.
 type ExecutableDocument struct {
-	Name          string
-	Description   string
-	OperationName string
-	Operation     ast.Operation
-	Source        string
-	Private       bool
-	MaxItems      uint32
-	Page          *Page
-	FlatRoot      string
+	Name           string
+	Description    string
+	OperationName  string
+	Operation      ast.Operation
+	Source         string
+	Private        bool
+	MaxItems       uint32
+	Page           *Page
+	FlatRoot       string
+	ReadComplexity uint32
 }
 
 type DocumentCatalogArtifact struct {
@@ -165,6 +167,9 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 		}
 	}
 	if source.Page != nil {
+		if document.ReadComplexity != 0 {
+			return DocumentCatalogEntry{}, ExecutableDocument{}, fmt.Errorf("a fixed read complexity cannot use generated pagination")
+		}
 		if tool.FlatRoot != "" {
 			return DocumentCatalogEntry{}, ExecutableDocument{}, fmt.Errorf("a flat response cannot use generated pagination")
 		}
@@ -177,10 +182,12 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 		Name: name, Description: description, Operation: tool.Operation, ToolMetadata: *document.Metadata,
 		OperationDigest: "sha256:" + hex.EncodeToString(digest[:]),
 		InputSchema:     tool.InputSchema, OutputSchema: tool.OutputSchema, WritableFields: writable, Page: source.Page,
+		ReadComplexity: document.ReadComplexity,
 	}
 	executable := ExecutableDocument{
 		Name: name, Description: description, OperationName: tool.OperationName,
 		Operation: tool.Operation, Source: frozen, Private: source.Private, MaxItems: source.MaxItems, Page: source.Page, FlatRoot: tool.FlatRoot,
+		ReadComplexity: document.ReadComplexity,
 	}
 	return entry, executable, nil
 }

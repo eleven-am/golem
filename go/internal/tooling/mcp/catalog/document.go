@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	graphqloperation "github.com/eleven-am/golem/go/internal/graphql/operation"
 	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 
 	"github.com/vektah/gqlparser/v2/ast"
@@ -17,12 +18,13 @@ const maxDocumentBytes = 1 << 20
 // Document is a reviewed GraphQL source file and the named operation to expose.
 // The caller owns registration and loading of the checked-in source.
 type Document struct {
-	Metadata      *ToolMetadata
-	SourceName    string
-	Source        string
-	OperationName string
-	Description   string
-	FlatResponse  bool
+	Metadata       *ToolMetadata
+	SourceName     string
+	Source         string
+	OperationName  string
+	Description    string
+	FlatResponse   bool
+	ReadComplexity uint32
 }
 
 // DocumentTool describes one fixed operation. OutputSchema describes the
@@ -80,6 +82,12 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 		root = schema.Mutation
 	default:
 		return DocumentTool{}, fmt.Errorf("MCP document %q: operation %s is unsupported", operation.Name, operation.Operation)
+	}
+	if document.ReadComplexity > graphqloperation.MaxFixedMCPReadComplexity {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: fixed read complexity exceeds %d", document.SourceName, graphqloperation.MaxFixedMCPReadComplexity)
+	}
+	if document.ReadComplexity != 0 && operation.Operation != ast.Query {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: a fixed read complexity requires a query", document.SourceName)
 	}
 	if root == nil {
 		return DocumentTool{}, fmt.Errorf("MCP document %q: GraphQL schema has no %s root", operation.Name, operation.Operation)
