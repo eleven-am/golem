@@ -123,7 +123,7 @@ func (Note) GolemModel() golem.ModelSpec[Note] {
 	detail := fields[0].(*ast.Field)
 	for name, want := range map[string]string{
 		"id": "de305d54-75b4-431b-adb2-eb6b9e546014", "amount": "1.25",
-		"date": "2026-12-30", "time": "13:14:15", "at": "2026-12-30T12:14:15Z",
+		"date": "2026-12-30", "time": "13:14:15", "at": "2026-12-30T13:14:15+01:00",
 	} {
 		got := detail.Arguments.ForName(name)
 		if got == nil || got.Value.Kind != ast.StringValue || got.Value.Raw != want {

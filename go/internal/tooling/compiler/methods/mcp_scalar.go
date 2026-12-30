@@ -58,15 +58,9 @@ func mcpGraphQLScalarLiteral(name, text string) (*gql.Value, error) {
 			return nil, err
 		}
 	case "DateTime":
-		value, err := graphqlscalar.DateTime(text)
-		if err != nil {
+		if _, err := graphqlscalar.DateTime(text); err != nil {
 			return nil, err
 		}
-		canonical := graphqlscalar.SerializeDateTime(value)
-		if _, err := graphqlscalar.DateTime(canonical); err != nil {
-			return nil, err
-		}
-		text = canonical
 	case "JSON":
 		value, err := graphqlscalar.JSON([]byte(text), graphqlscalar.JSONLimits{})
 		if err != nil {
@@ -74,6 +68,17 @@ func mcpGraphQLScalarLiteral(name, text string) (*gql.Value, error) {
 		}
 		if value == nil {
 			return nil, fmt.Errorf("use NullInputValue for an explicit null argument")
+		}
+		if _, err := golem.ParseJSON([]byte(text)); err != nil {
+			return nil, fmt.Errorf("invalid JSON document: object keys must be unique and numbers must be valid")
+		}
+		// Computed argument coercion checks this encoding after reading the literal.
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := graphqlscalar.JSON(encoded, graphqlscalar.JSONLimits{}); err != nil {
+			return nil, err
 		}
 		return mcpJSONLiteral(value)
 	default:
@@ -96,9 +101,6 @@ func mcpJSONLiteral(value any) (*gql.Value, error) {
 	case string:
 		return &gql.Value{Kind: gql.StringValue, Raw: value}, nil
 	case json.Number:
-		if _, err := golem.ParseJSONNumber(string(value)); err != nil {
-			return nil, err
-		}
 		kind := gql.IntValue
 		if strings.ContainsAny(string(value), ".eE") {
 			kind = gql.FloatValue

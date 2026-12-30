@@ -8459,7 +8459,10 @@ For a fixed UUID, Decimal, Date, Time, DateTime, or JSON argument, use
 The type must match the field's Go scalar type. Pass a constant string in the
 GraphQL scalar's input format. The compiler runs the GraphQL scalar codec on
 the literal without evaluating application code. Use `MCPScalar` only inside
-fixed computed MCP selections. For JSON, pass JSON text with
+fixed computed MCP selections. For an optional argument declared as
+`golem.InputValue[golem.Date]`, pass
+`golem.InputValueOf(golem.MCPScalar[golem.Date]("2026-12-30"))`.
+For JSON, pass JSON text with
 object keys that are valid GraphQL names. Use `NullInputValue` for an explicit
 null argument.
 Fixed GraphQL documents can also select computed fields with declared arguments.
