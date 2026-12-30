@@ -241,8 +241,10 @@ func buildVocabulary(pkg *packages.Package, golemPath string) (vocabulary, []ir.
 	if function, ok := scope.Lookup("FactTemplate").(*types.Func); ok {
 		result.functions[function] = "FactTemplate"
 	}
-	if function, ok := scope.Lookup("MCPDocument").(*types.Func); ok {
-		result.functions[function] = "MCPDocument"
+	for _, name := range []string{"MCPDocument", "MCPDocumentOptions", "MCPFlatResponse", "MCPReadComplexity", "MCPJSONWire", "MCPIntegerRange"} {
+		if function, ok := scope.Lookup(name).(*types.Func); ok {
+			result.functions[function] = name
+		}
 	}
 	for _, name := range []string{"DefineModel", "OptimisticConcurrency", "PrimaryKey", "Unique", "Index", "SemanticIndex", "FullTextIndex", "FullTextField", "TextFolding", "TextPrefix", "TextRanking", "IndexColumn", "IndexExpr", "Check", "Generated", "RelationOptions", "ForProvider", "SchemaValueOf", "Lower", "Upper", "Length", "Coalesce", "Cast", "GraphQL", "Expose", "ExposeGraphQL", "MCP", "MCPOperations", "MCPSelect", "MCPComputedField", "MCPScalar", "InputValueOf", "NullInputValue", "MCPResultField", "MCPInput", "MCPConfigure", "MCPMetadata", "GraphQLOperations", "GraphQLPlural", "GraphQLRoots", "GraphQLPageSizes", "GraphQLHidden", "GraphQLWithoutIndexSearch", "GraphQLHookOwned", "GraphQLNestedWrites", "Subscriptions", "DeleteSnapshot", "EventPayloadName", "Analytics", "AnalyticsDimensions", "AnalyticsMeasures", "AnalyticsRelationDimensions", "NamedRelationDimension", "DimensionField", "Via", "AnalyticsLimits", "ScopedReads", "ExtensionReceiver", "ComputedField", "BatchedComputedField", "BatchedComputedFieldWithCacheKey", "Requires", "Query", "Mutation", "MaxItems", "PageQuery", "PageLimits", "PageRevision", "InvalidateRows", "InvalidateFacts", "Output", "Input", "InputOneOf", "ObjectFieldMaxItems", "ObjectRowGate", "TxOperation", "GraphQLBoolean", "GraphQLInt", "GraphQLFloat", "GraphQLString", "GraphQLBigInt", "GraphQLDecimal", "GraphQLUUID", "GraphQLDate", "GraphQLTime", "GraphQLDateTime", "GraphQLBytes", "GraphQLJSON", "GraphQLObject", "GraphQLOutput", "GraphQLEnum", "GraphQLList"} {
 		if fn, ok := scope.Lookup(name).(*types.Func); ok {

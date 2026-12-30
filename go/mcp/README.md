@@ -4,7 +4,9 @@ This optional module serves a generated application's embedded tool catalog
 over Streamable HTTP. Mount the handler returned by `mcp.New` on an
 application endpoint and provide a principal resolver and eligibility rule.
 The adapter authenticates each HTTP request and applies eligibility to both
-listing and invoking a tool. It accepts format 2 catalogs. Every tool must
+listing and invoking a tool. Discovery and tool listings advertise private
+scope and a zero-millisecond TTL. HTTP responses carry the `no-store` cache directive.
+The adapter accepts format 2 catalogs. Every tool must
 provide a description, a human-readable title, and explicit `readOnlyHint`,
 `destructiveHint`, `idempotentHint` and `openWorldHint` values, including false.
 The hints are sent to clients and application policy governs execution.
@@ -24,7 +26,7 @@ The module pins the official MCP Go SDK v1.9.1 and JSON Schema Go v0.4.3.
 Their cached release metadata records December 7 and April 17, 2026,
 respectively. The adapter tests exercise the SDK's Streamable HTTP transport
 for MCP protocol revisions 2025-03-26, 2025-06-18, 2025-11-25 and 2026-07-28.
-Adapter v0.1.0 requires Golem core v0.14.0. See `THIRD_PARTY_NOTICES` for direct dependency
+Adapter v0.1.1 requires Golem core v0.14.1. See `THIRD_PARTY_NOTICES` for direct dependency
 licenses.
 
 A `denied` result always has an empty receipt. These are the possible codes

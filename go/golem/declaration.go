@@ -86,9 +86,10 @@ const (
 // from source; calling it has no run-time effect.
 func NestedWrites(_ *Schema, _ NestedWriteLevel) {}
 
-// EmbeddingSpace declares one schema-wide embedding space. Dimensions are
-// frozen into reviewed provider migrations; runtime configuration must supply
-// an embedding.Provider with the same dimensions.
+// EmbeddingSpace declares one schema-wide embedding space with a string literal
+// or a package-local string constant. Dimensions are frozen into reviewed
+// provider migrations; runtime configuration must supply an embedding.Provider
+// with the same dimensions.
 func EmbeddingSpace(_ *Schema, _ string, _ uint16) {}
 
 type (

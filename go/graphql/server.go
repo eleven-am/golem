@@ -23,6 +23,7 @@ import (
 	compileerr "github.com/eleven-am/golem/go/internal/bindingerr"
 	"github.com/eleven-am/golem/go/internal/commitreport"
 	"github.com/eleven-am/golem/go/internal/dataincarnation"
+	"github.com/eleven-am/golem/go/internal/mcpinput"
 	"github.com/eleven-am/golem/go/internal/observeexec"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
@@ -572,7 +573,11 @@ func (server *Server[P]) Execute(ctx context.Context, principal P, request Reque
 // request body and raw variables have already been bounded. Re-encoding those
 // values can add canonical JSON envelope/escaping bytes and must not turn an
 // accepted HTTP boundary into a second, representation-dependent refusal.
-func (server *Server[P]) execute(ctx context.Context, principal P, request Request, byteLimitsChecked bool, admitted *preparedRequest) (response Response) {
+func (server *Server[P]) execute(ctx context.Context, principal P, request Request, byteLimitsChecked bool, admitted *preparedRequest) Response {
+	return server.executeWithReadComplexity(ctx, principal, request, byteLimitsChecked, admitted, 0)
+}
+
+func (server *Server[P]) executeWithReadComplexity(ctx context.Context, principal P, request Request, byteLimitsChecked bool, admitted *preparedRequest, readComplexity int) (response Response) {
 	if server == nil || ctx == nil {
 		return Response{Errors: []Error{publicError("INTERNAL_SERVER_ERROR", "internal server error")}}
 	}
@@ -597,8 +602,12 @@ func (server *Server[P]) execute(ctx context.Context, principal P, request Reque
 	if admitted != nil {
 		preparedOperation = *admitted
 	} else {
+		policy := server.documentCheckPolicy
+		if readComplexity != 0 {
+			policy.limits.MaxComplexity = readComplexity
+		}
 		var failure *Response
-		preparedOperation, failure = server.prepareRequest(request, byteLimitsChecked)
+		preparedOperation, failure = policy.prepareRequest(request, byteLimitsChecked)
 		if failure != nil {
 			return *failure
 		}
@@ -755,6 +764,12 @@ func PresentError(ctx context.Context, err error, path []any, report func(contex
 	if errors.As(err, &failure) {
 		if report != nil && failure.Code == golem.CodeLimitExceeded && failure.Limit == golem.LimitListItems {
 			report(ctx, err)
+		}
+		if failure.Code == golem.CodeBadUserInput && failure.InputField != "" && failure.Reason != "" {
+			mcpinput.Record(ctx, mcpinput.Detail{
+				Code: string(failure.Code), Field: failure.InputField, Reason: string(failure.Reason),
+				Message: failure.Message, Path: path,
+			})
 		}
 		return Error{Message: failure.Message, Path: append([]any(nil), path...), Extensions: publicErrorExtensions(failure)}
 	}

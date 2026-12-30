@@ -28,11 +28,14 @@ type Change struct {
 	RemovedWritable  []string `json:"removedWritable,omitempty"`
 	InputChanged     bool     `json:"inputValidationChanged,omitempty"`
 	OutputChanged    bool     `json:"outputValidationChanged,omitempty"`
+
+	JSONWireChanged       bool `json:"jsonWireChanged,omitempty"`
+	ReadComplexityChanged bool `json:"readComplexityChanged,omitempty"`
 }
 
 // RequiresAcceptance identifies new tools, effects, or reachable paths.
 func (change Change) RequiresAcceptance() bool {
-	return change.Added || change.OperationChanged || change.InputChanged || change.OutputChanged || len(change.AddedInputs)+len(change.AddedOutputs)+len(change.AddedWritable) > 0
+	return change.Added || change.OperationChanged || change.InputChanged || change.OutputChanged || change.ReadComplexityChanged || change.JSONWireChanged || len(change.AddedInputs)+len(change.AddedOutputs)+len(change.AddedWritable) > 0
 }
 
 // Compare returns a deterministic diff of catalog metadata and reachable paths.
@@ -63,6 +66,9 @@ func Compare(previous, prospective []byte) ([]Change, error) {
 			RemovedWritable:  addedPaths(writable, oldWritable),
 			InputChanged:     exists && !reflect.DeepEqual(validationShape(old.InputSchema), validationShape(next.InputSchema)),
 			OutputChanged:    exists && !reflect.DeepEqual(validationShape(old.OutputSchema), validationShape(next.OutputSchema)),
+
+			JSONWireChanged:       exists && old.JSONWire != next.JSONWire,
+			ReadComplexityChanged: exists && old.ReadComplexity != next.ReadComplexity,
 		}
 		if change.RequiresAcceptance() || change.MetadataChanged || len(change.RemovedInputs)+len(change.RemovedOutputs)+len(change.RemovedWritable) > 0 {
 			changes = append(changes, change)

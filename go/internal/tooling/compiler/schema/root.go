@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"regexp"
 	"strconv"
 
@@ -76,6 +77,7 @@ func (c *compiler) extractRoot(pkg *load.Package) *ir.RawSchemaDecl {
 	seenProviders := false
 	seenWithoutGraphQL := false
 	embeddingSpaces := map[string]bool{}
+	var embeddingConstants, importedEmbeddingConstants *types.Scope
 	models := make(map[string]token.Pos)
 	for _, statement := range function.Body.List {
 		if _, ok := statement.(*ast.EmptyStmt); ok {
@@ -223,10 +225,22 @@ func (c *compiler) extractRoot(pkg *load.Package) *ir.RawSchemaDecl {
 				c.error(pkg, "P9_EMBEDDING_SPACE_CALL", "EmbeddingSpace requires (schema, name, dimensions)", call)
 				continue
 			}
-			name, nameOK := stringLiteral(call.Args[1])
+			name, nameOK := stringLiteral(ast.Unparen(call.Args[1]))
+			if identifier, ok := ast.Unparen(call.Args[1]).(*ast.Ident); ok && identifier.Name != parameter {
+				if embeddingConstants == nil {
+					embeddingConstants = packageConstantScope(pkg, nil)
+				}
+				name, nameOK = stringConstant(embeddingConstants, identifier.Name)
+				if _, declared := embeddingConstants.Lookup(identifier.Name).(*types.Const); !nameOK && declared {
+					if importedEmbeddingConstants == nil {
+						importedEmbeddingConstants = packageConstantScope(pkg, packageConstantImports(c.ctx, pkg))
+					}
+					name, nameOK = stringConstant(importedEmbeddingConstants, identifier.Name)
+				}
+			}
 			dimensions, dimensionOK := uint16Literal(call.Args[2])
 			if !nameOK || !embeddingSpaceNamePattern.MatchString(name) {
-				c.error(pkg, "P9_EMBEDDING_SPACE_NAME", "embedding space name must match [a-z][a-z0-9_-]{0,62}", call.Args[1])
+				c.error(pkg, "P9_EMBEDDING_SPACE_NAME", "embedding space name must be a string literal or package-local string constant matching [a-z][a-z0-9_-]{0,62}", call.Args[1])
 				continue
 			}
 			if !dimensionOK || dimensions < 1 || dimensions > 2000 {

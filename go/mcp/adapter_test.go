@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -210,4 +211,112 @@ func TestCatalogRejectsInvalidMetadataBeforeWriteRegistration(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCallerScopedMetadataIsPrivateWithZeroTTL(t *testing.T) {
+	handler, err := New(testConfig(&testBackend{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name      string
+		method    string
+		principal string
+		wantTools int
+	}{
+		{name: "discovery", method: "server/discover", principal: "reader"},
+		{name: "visible tools", method: "tools/list", principal: "reader", wantTools: 1},
+		{name: "filtered tools", method: "tools/list", principal: "denied"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			const metadata = `"io.modelcontextprotocol/protocolVersion":"2026-07-28",` +
+				`"io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},` +
+				`"io.modelcontextprotocol/clientCapabilities":{}`
+			body := `{"jsonrpc":"2.0","id":1,"method":"` + test.method + `","params":{"_meta":{` + metadata + `}}}`
+			request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+			request.Header.Set("Accept", "application/json, text/event-stream")
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("MCP-Protocol-Version", "2026-07-28")
+			request.Header.Set("Mcp-Method", test.method)
+			request.Header.Set("Authorization", test.principal)
+			reply := httptest.NewRecorder()
+			handler.ServeHTTP(reply, request)
+			var envelope struct {
+				Result struct {
+					CacheScope string            `json:"cacheScope"`
+					TTLMs      *int              `json:"ttlMs"`
+					Tools      []json.RawMessage `json:"tools"`
+				} `json:"result"`
+			}
+			if err := json.Unmarshal(reply.Body.Bytes(), &envelope); err != nil || reply.Code != http.StatusOK {
+				t.Fatalf("%s HTTP %d: %s (%v)", test.method, reply.Code, reply.Body.String(), err)
+			}
+			response := reply.Result()
+			defer response.Body.Close()
+			if got := response.Header.Get("Cache-Control"); got != "private, no-store, no-transform" {
+				t.Errorf("Cache-Control = %q, want private, no-store, no-transform", got)
+			}
+			result := envelope.Result
+			if result.CacheScope != "private" || result.TTLMs == nil || *result.TTLMs != 0 || len(result.Tools) != test.wantTools {
+				t.Fatalf("%s metadata or visibility: %s", test.method, reply.Body.String())
+			}
+		})
+	}
+}
+
+func TestCallerScopedCacheHeaderOnFirstFlush(t *testing.T) {
+	reply := httptest.NewRecorder()
+	writer := &noStoreWriter{ResponseWriter: reply}
+	writer.Header().Set("Cache-Control", "no-cache, no-transform")
+	if err := http.NewResponseController(writer).Flush(); err != nil {
+		t.Fatal(err)
+	}
+	response := reply.Result()
+	defer response.Body.Close()
+	if got := response.Header.Get("Cache-Control"); !reply.Flushed || got != "private, no-store, no-transform" {
+		t.Fatalf("first flush = %t, Cache-Control = %q", reply.Flushed, got)
+	}
+}
+
+func TestCallerScopedCacheHeaderOnSDKStream(t *testing.T) {
+	handler, err := New(testConfig(&testBackend{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	const body = `{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}`
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Accept", "application/json, text/event-stream")
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("MCP-Protocol-Version", "2026-07-28")
+	request.Header.Set("Mcp-Method", "subscriptions/listen")
+	request.Header.Set("Authorization", "reader")
+	response, err := server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if got := response.Header.Get("Content-Type"); response.StatusCode != http.StatusOK || !strings.HasPrefix(got, "text/event-stream") {
+		t.Fatalf("status = %d, Content-Type = %q", response.StatusCode, got)
+	}
+	if got := response.Header.Get("Cache-Control"); got != "private, no-store, no-transform" {
+		t.Fatalf("Cache-Control = %q", got)
+	}
+	scanner := bufio.NewScanner(response.Body)
+	for scanner.Scan() {
+		if data, ok := strings.CutPrefix(scanner.Text(), "data:"); ok {
+			var event struct{ Method string }
+			if err := json.Unmarshal([]byte(data), &event); err != nil || event.Method != "notifications/subscriptions/acknowledged" {
+				t.Fatalf("first event = %q (%v)", data, err)
+			}
+			return
+		}
+	}
+	t.Fatalf("stream ended before acknowledgement: %v", scanner.Err())
 }

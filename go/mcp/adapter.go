@@ -2,19 +2,17 @@
 package mcp
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/eleven-am/golem/go/graphql"
+	"github.com/eleven-am/golem/go/internal/mcpinput"
 	semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -77,6 +75,7 @@ type catalogTool struct {
 		OpenWorldHint   *bool `json:"openWorldHint"`
 	} `json:"annotations"`
 	Operation    string          `json:"operation"`
+	JSONWire     bool            `json:"jsonWire"`
 	InputSchema  json.RawMessage `json:"inputSchema"`
 	OutputSchema json.RawMessage `json:"outputSchema"`
 }
@@ -88,6 +87,7 @@ type compiledTool struct {
 	wire     sdk.Tool
 	input    *jsonschema.Resolved
 	output   *jsonschema.Resolved
+	jsonWire *jsonWire
 }
 
 type requestPrincipal[P any] struct{ value P }
@@ -131,6 +131,9 @@ func New[P any](config Config[P]) (http.Handler, error) {
 		server := sdk.NewServer(&sdk.Implementation{Name: config.Name, Version: config.Version}, &sdk.ServerOptions{
 			Capabilities:              &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
 			SupportedProtocolVersions: []string{"2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"},
+			SetCacheable: func(_ context.Context, _ sdk.Request, cache *sdk.Cacheable) {
+				*cache = sdk.Cacheable{CacheScope: "private", TTLMs: 0}
+			},
 		})
 		for _, tool := range tools {
 			if toolEligible(request.Context(), config, writes, principal, tool) {
@@ -154,10 +157,41 @@ func New[P any](config Config[P]) (http.Handler, error) {
 			http.Error(writer, "MCP authentication failed", http.StatusUnauthorized)
 			return
 		}
-		stream.ServeHTTP(writer, request.WithContext(context.WithValue(ctx, key, requestPrincipal[P]{value: principal})))
+		stream.ServeHTTP(&noStoreWriter{ResponseWriter: writer}, request.WithContext(context.WithValue(ctx, key, requestPrincipal[P]{value: principal})))
 	})
 	return http.NewCrossOriginProtection().Handler(handler), nil
 }
+
+// noStoreWriter enforces the cache policy at the first response write,
+// after the SDK has set its transport headers.
+type noStoreWriter struct {
+	http.ResponseWriter
+	started bool
+}
+
+func (writer *noStoreWriter) prepare() {
+	if !writer.started {
+		writer.Header().Set("Cache-Control", "private, no-store, no-transform")
+		writer.started = true
+	}
+}
+
+func (writer *noStoreWriter) WriteHeader(status int) {
+	writer.prepare()
+	writer.ResponseWriter.WriteHeader(status)
+}
+
+func (writer *noStoreWriter) Write(body []byte) (int, error) {
+	writer.prepare()
+	return writer.ResponseWriter.Write(body)
+}
+
+func (writer *noStoreWriter) FlushError() error {
+	writer.prepare()
+	return http.NewResponseController(writer.ResponseWriter).Flush()
+}
+
+func (writer *noStoreWriter) Unwrap() http.ResponseWriter { return writer.ResponseWriter }
 
 func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiledTool, error) {
 	var catalog struct {
@@ -183,6 +217,9 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 		if strings.TrimSpace(entry.Title) == "" || hints.ReadOnlyHint == nil || hints.DestructiveHint == nil || hints.IdempotentHint == nil || hints.OpenWorldHint == nil {
 			return nil, fmt.Errorf("MCP tool %q requires a nonblank title and all four boolean hints", entry.Name)
 		}
+		if write && entry.JSONWire {
+			return nil, fmt.Errorf("MCP JSON wire requires a read tool: %q", entry.Name)
+		}
 		if write && *hints.ReadOnlyHint {
 			return nil, fmt.Errorf("MCP mutation %q requires readOnlyHint: false", entry.Name)
 		}
@@ -207,6 +244,13 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 		if err != nil {
 			return nil, fmt.Errorf("invalid output schema for MCP tool %q: %w", entry.Name, err)
 		}
+		var wire *jsonWire
+		if entry.JSONWire {
+			wire, err = compileJSONWire(entry.InputSchema, entry.OutputSchema)
+			if err != nil {
+				return nil, fmt.Errorf("invalid JSON wire metadata for MCP tool %q: %w", entry.Name, err)
+			}
+		}
 		tools = append(tools, compiledTool{
 			metadata: entry.Tool, write: write, writeKey: keySource,
 			wire: sdk.Tool{Name: entry.Name, Title: entry.Title, Description: entry.Description,
@@ -215,7 +259,7 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 					ReadOnlyHint: *hints.ReadOnlyHint, DestructiveHint: hints.DestructiveHint,
 					IdempotentHint: *hints.IdempotentHint, OpenWorldHint: hints.OpenWorldHint,
 				}},
-			input: input, output: output,
+			input: input, output: output, jsonWire: wire,
 		})
 	}
 	if registeredKeys != len(writeKeys) {
@@ -244,7 +288,18 @@ func executeRead[P any](ctx context.Context, config Config[P], principal P, tool
 	}
 	input, err := toolInput(tool, raw)
 	if err != nil {
+		var failure *wireInputError
+		if errors.As(err, &failure) {
+			return wireFailure(failure.field, failure.reason, failure.message)
+		}
+		if tool.jsonWire != nil {
+			return wireFailure("", "INVALID_VALUE", "MCP tool arguments do not match its input schema")
+		}
 		return toolError("BAD_USER_INPUT", "MCP tool arguments do not match its input schema")
+	}
+	var inputFailure *mcpinput.Capture
+	if tool.jsonWire != nil {
+		ctx, inputFailure = mcpinput.Start(ctx)
 	}
 	response := config.Backend.ExecuteMCPTool(ctx, principal, tool.metadata.Name, input)
 	if ctx.Err() != nil {
@@ -252,6 +307,11 @@ func executeRead[P any](ctx context.Context, config Config[P], principal P, tool
 	}
 	if len(response.Errors) != 0 {
 		code := publicErrorCode(response.Errors)
+		if inputFailure != nil && code == "BAD_USER_INPUT" {
+			if result := tool.jsonWire.publicInputFailure(inputFailure, response.Errors[0]); result != nil {
+				return result
+			}
+		}
 		if code == semanticruntime.StaleGenerationCode {
 			return toolError(code, semanticruntime.StaleGenerationMessage)
 		}
@@ -352,86 +412,6 @@ func writeMetadata(result *sdk.CallToolResult, state graphql.MCPWriteState, rece
 	}
 	result.Meta = sdk.Meta{"golem": metadata}
 	return result
-}
-
-func toolInput(tool compiledTool, raw json.RawMessage) (map[string]any, error) {
-	input := map[string]any{}
-	if len(raw) != 0 {
-		if err := exactJSON(raw, &input); err != nil || input == nil {
-			return nil, errors.New("expected an arguments object")
-		}
-	}
-	return input, validateJSONValue(tool.input, input)
-}
-
-func toolOutput(tool compiledTool, response graphql.Response, maxBytes int) *sdk.CallToolResult {
-	encoded, err := json.Marshal(response.Data)
-	if err != nil || len(encoded) > maxBytes {
-		return nil
-	}
-	var output any
-	if err := exactJSON(encoded, &output); err != nil || validateJSONValue(tool.output, output) != nil {
-		return nil
-	}
-	return &sdk.CallToolResult{
-		StructuredContent: json.RawMessage(encoded),
-		Content:           []sdk.Content{&sdk.TextContent{Text: string(encoded)}},
-	}
-}
-
-func exactJSON(raw []byte, target any) error {
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	if err := decoder.Decode(target); err != nil {
-		return err
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return errors.New("expected one JSON value")
-	}
-	return nil
-}
-
-func validateJSONValue(schema *jsonschema.Resolved, value any) error {
-	normalized, err := validationValue(value)
-	if err != nil {
-		return err
-	}
-	return schema.Validate(normalized)
-}
-
-func validationValue(value any) (any, error) {
-	switch value := value.(type) {
-	case json.Number:
-		if number, err := value.Int64(); err == nil {
-			return number, nil
-		}
-		if number, err := strconv.ParseUint(value.String(), 10, 64); err == nil {
-			return number, nil
-		}
-		return value.Float64()
-	case map[string]any:
-		result := make(map[string]any, len(value))
-		for key, element := range value {
-			normalized, err := validationValue(element)
-			if err != nil {
-				return nil, err
-			}
-			result[key] = normalized
-		}
-		return result, nil
-	case []any:
-		result := make([]any, len(value))
-		for index, element := range value {
-			normalized, err := validationValue(element)
-			if err != nil {
-				return nil, err
-			}
-			result[index] = normalized
-		}
-		return result, nil
-	default:
-		return value, nil
-	}
 }
 
 func publicErrorCode(errors []graphql.Error) string {

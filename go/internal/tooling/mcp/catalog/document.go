@@ -17,21 +17,33 @@ const maxDocumentBytes = 1 << 20
 // Document is a reviewed GraphQL source file and the named operation to expose.
 // The caller owns registration and loading of the checked-in source.
 type Document struct {
-	Metadata      *ToolMetadata
-	SourceName    string
-	Source        string
-	OperationName string
-	Description   string
+	Metadata       *ToolMetadata
+	SourceName     string
+	Source         string
+	OperationName  string
+	Description    string
+	FlatResponse   bool
+	ReadComplexity uint32
+	JSONWire       bool
+	IntegerRanges  map[string]IntegerRange
+	EnumWireValues map[string][]EnumWireValue
+}
+
+// IntegerRange is an inclusive bound on a fixed read Int variable.
+type IntegerRange struct {
+	Minimum int32
+	Maximum int32
 }
 
 // DocumentTool describes one fixed operation. OutputSchema describes the
-// GraphQL data object on success, without the GraphQL response envelope.
+// GraphQL data object on success, or its selected root object for a flat read.
 type DocumentTool struct {
 	OperationName string
 	Operation     ast.Operation
 	Description   string
 	InputSchema   JSONSchema
 	OutputSchema  JSONSchema
+	FlatRoot      string
 }
 
 // JSONSchema is a tool's JSON Schema object.
@@ -79,6 +91,18 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	default:
 		return DocumentTool{}, fmt.Errorf("MCP document %q: operation %s is unsupported", operation.Name, operation.Operation)
 	}
+	if document.ReadComplexity > graphqlschema.MaxFixedMCPReadComplexity {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: fixed read complexity exceeds %d", document.SourceName, graphqlschema.MaxFixedMCPReadComplexity)
+	}
+	if document.ReadComplexity != 0 && operation.Operation != ast.Query {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: a fixed read complexity requires a query", document.SourceName)
+	}
+	if (document.JSONWire || len(document.IntegerRanges) != 0) && operation.Operation != ast.Query {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: JSON wire options require a query", document.SourceName)
+	}
+	if len(document.IntegerRanges) != 0 && !document.JSONWire {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: integer ranges require MCPJSONWire", document.SourceName)
+	}
 	if root == nil {
 		return DocumentTool{}, fmt.Errorf("MCP document %q: GraphQL schema has no %s root", operation.Name, operation.Operation)
 	}
@@ -89,7 +113,7 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 		return DocumentTool{}, fmt.Errorf("MCP document %q: introspection is unsupported", operation.Name)
 	}
 	encoder := schemaEncoder{
-		schema: schema, listBounds: listBounds, listDimensions: listDimensions, requireBounds: publish,
+		schema: schema, jsonWire: document.JSONWire, integerRanges: document.IntegerRanges, enumWireValues: document.EnumWireValues, listBounds: listBounds, listDimensions: listDimensions, requireBounds: publish,
 		requireDocumentation:      publish,
 		requireSingleMutationRoot: publish && operation.Operation == ast.Mutation,
 		definitions:               make(map[string]JSONSchema),
@@ -98,6 +122,17 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	output, err := encoder.selection(root.Name, "data", []selectionBranch{{selections: operation.SelectionSet}}, 0)
 	if err != nil {
 		return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: %w", operation.Name, document.SourceName, err)
+	}
+	var flatRoot string
+	if document.FlatResponse {
+		properties, _ := output["properties"].(map[string]JSONSchema)
+		required, _ := output["required"].([]string)
+		if operation.Operation != ast.Query || len(properties) != 1 || len(required) != 1 ||
+			properties[required[0]]["type"] != "object" {
+			return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: a flat response requires a query with one unconditional non-null object root", operation.Name, document.SourceName)
+		}
+		flatRoot = required[0]
+		output = properties[flatRoot]
 	}
 	input, err := encoder.variables(operation.VariableDefinitions)
 	if err != nil {
@@ -115,7 +150,7 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	}
 	return DocumentTool{
 		OperationName: operation.Name, Operation: operation.Operation, Description: description,
-		InputSchema: input, OutputSchema: output,
+		InputSchema: input, OutputSchema: output, FlatRoot: flatRoot,
 	}, nil
 }
 

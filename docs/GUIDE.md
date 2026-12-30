@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.14.0`
+**Go module:** `go/v0.14.1`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
-go get github.com/eleven-am/golem/go@v0.14.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.1
+go get github.com/eleven-am/golem/go@v0.14.1
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.0
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.1
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.14.0
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.0
+go get github.com/eleven-am/golem/go@v0.14.1
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.1
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -8385,6 +8385,33 @@ Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
 The selection still runs through the caller’s read policy and field masks.
 Review wildcard selections when adding fields to a model.
 
+### go/v0.14.1
+
+Upgrade the core, selected provider and CLI together.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.14.1 github.com/eleven-am/golem/go/provider/sqlite@v0.14.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.1
+```
+
+This patch accepts package-local string constants in `EmbeddingSpace`.
+Fixed MCP read documents can opt into a flat response or a reviewed complexity
+budget. Wrapped responses and ordinary GraphQL limits remain the defaults.
+Upgrade the optional adapter to `go/mcp/v0.1.1` for private, zero-TTL discovery
+and tool listings. HTTP responses retain `no-store`.
+
+With adapter v0.1.1 or later, opt a fixed read into `golem.MCPJSONWire()`
+through `golem.MCPDocumentOptions`. Its published output and both success
+payloads use declared enum values and exact JSON integers for BigInt. Null
+object fields are omitted. Nullable list elements keep their positions.
+An omitted argument remains optional where GraphQL permits it, and an
+explicit null argument is refused. Use `golem.MCPIntegerRange("take", 1, 100)`
+for an inclusive Int variable bound. The tool advertises and enforces the
+bound before execution. Adapter validation failures carry a code and reason,
+plus the field when available, in the MCP error text. A resolver can report a
+public business-input failure with `golem.InputError` on a declared tool
+argument. GraphQL keeps its own wire shape.
+
 ### go/v0.14.0
 
 Upgrade the core, selected provider and CLI together. Use the same CLI and
@@ -8475,6 +8502,23 @@ or as the fourth argument to `MCPDocument` for a registered document. Inherited
 model operations each need their own metadata. A GraphQL mutation cannot claim
 `ReadOnlyHint: true`. Hints describe effects for the client. Application policy
 still governs access, consent and retry behavior.
+
+A registered read document normally returns an object keyed by its GraphQL
+root response name. To publish the selected object itself, add
+`golem.MCPFlatResponse()` through `golem.MCPDocumentOptions(metadata, ...)` in
+`MCPDocument`. The query must
+select exactly one unconditional, non-null object root. The catalog describes
+the unwrapped object, and the MCP adapter returns it in both structured content
+and text. GraphQL clients continue to receive the GraphQL response shape.
+Treat switching an existing tool to a flat result as a tool contract change.
+
+For a fixed query with a large reviewed projection, add
+`golem.MCPReadComplexity(maximum)` through `golem.MCPDocumentOptions(metadata, ...)`. Supply a
+positive integer constant up to 5,000,000. Golem records the budget in the
+catalog and requires catalog acceptance for a change. The runtime still
+computes each call's cost against the fixed document and the enforced list
+bounds. The budget applies only to that tool. Input, execution, and response
+limits still apply, including on calls that fit the complexity budget.
 
 `Query`, `Mutation`, `Input` and `Output` have new generic signatures. Direct
 calls infer the destination type from the declaration block. When a function

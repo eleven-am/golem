@@ -107,7 +107,11 @@ func EmitMCP(request MCPRequest) ([]byte, error) {
 	if request.Private != nil {
 		members.WriteString("\tprivate, err = app.golemGeneratedMCPPrivateServer(config)\n\tif err != nil { return nil, err }\n")
 	}
-	fmt.Fprintf(&members, "\treturn golemgraphql.NewMCPRuntime([]byte(%q), []golemgraphql.MCPFixedTool{\n", request.Catalog.Published)
+	constructor := "NewMCPRuntime"
+	if request.Catalog.HasReadOptions {
+		constructor = "NewGeneratedMCPRuntime"
+	}
+	fmt.Fprintf(&members, "\treturn golemgraphql.%s([]byte(%q), []golemgraphql.MCPFixedTool{\n", constructor, request.Catalog.Published)
 	for _, tool := range request.Catalog.Executables {
 		fmt.Fprintf(&members, "\t\t{Name: %q, Document: %q, OperationName: %q, Private: %t",
 			tool.Name, tool.Source, tool.OperationName, tool.Private)

@@ -132,3 +132,65 @@ func readCatalogFixture(t *testing.T, ctx context.Context, request Request) cata
 	}
 	return result
 }
+
+func TestRegisteredMCPFlatResponseKeepsGraphQLContract(t *testing.T) {
+	fixture := newKernelModeFixture(t)
+	ctx := t.Context()
+	request := fixture.request(nil)
+	const template = `
+// PersonView describes the signed-in person.
+type PersonView struct {
+	// ID identifies the person.
+	ID string
+	// DisplayName is the person's name as shown to the caller.
+	DisplayName *string
+}
+
+type PersonArgs struct{}
+
+// CurrentPerson returns the signed-in person.
+func CurrentPerson(context.Context, *Caller[Principal], PersonArgs) (PersonView, error) {
+	return PersonView{}, nil
+}
+
+func DefineOperations(operations *golem.Operations) {
+	golem.MCPDocument(operations, "tools/current_person.graphql", "CurrentPerson",
+		RESPONSE_STARTgolem.MCPMetadata(golem.MCPToolMetadata{Title: "Current person", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false})RESPONSE_END)
+}
+`
+	source := strings.NewReplacer(
+		"DECLARATION", "",
+		"golem.Mutation(graphql, \"archiveNotes\", ArchiveNotes)", `
+	golem.Output[PersonView](graphql, "PersonView")
+	golem.Query(graphql, "currentPerson", CurrentPerson)`,
+	).Replace(kernelModeSchema) + template
+	writePipelineAcceptanceFile(t, fixture.root, "tools/current_person.graphql",
+		"# Return the signed-in person.\nquery CurrentPerson { current_person: currentPerson { id displayName } }\n")
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer("RESPONSE_START", "", "RESPONSE_END", "").Replace(source))
+	baseline, err := Build(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", strings.NewReplacer("RESPONSE_START", "golem.MCPDocumentOptions(", "RESPONSE_END", ", golem.MCPFlatResponse(), golem.MCPReadComplexity(4_000_000), golem.MCPJSONWire())").Replace(source))
+	projected, err := Build(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if projected.ContractFingerprint != baseline.ContractFingerprint || projected.ModelFingerprint != baseline.ModelFingerprint {
+		t.Fatal("flat tool changed the public GraphQL schema identity")
+	}
+	catalogEntry := readCatalogFixture(t, ctx, request).Tools[0]
+	properties := catalogEntry.OutputSchema["properties"].(map[string]any)
+	if len(properties) != 2 || properties["id"] == nil || properties["displayName"] == nil || catalogEntry.FlatRoot != "current_person" || catalogEntry.ReadComplexity != 4_000_000 || !catalogEntry.JSONWire || properties["displayName"].(map[string]any)["x-golem-omit-null"] != true {
+		t.Fatalf("flat output shape = %#v", catalogEntry.OutputSchema)
+	}
+	for _, artifact := range projected.Prospective.Artifacts {
+		if artifact.Path == "app/zz_golem_mcp.gen.go" {
+			if !strings.Contains(string(artifact.Content), `golemgraphql.NewGeneratedMCPRuntime`) {
+				t.Fatal("generated MCP runtime omitted the compiled response key or read budget")
+			}
+			return
+		}
+	}
+	t.Fatal("missing generated MCP executable")
+}

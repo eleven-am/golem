@@ -19,4 +19,31 @@ func TxOperation[Operation any](_ *Operations, _ string, _ Operation) {}
 // MCPDocument declares a named operation in a checked-in, module-relative
 // GraphQL file as an MCP tool. Use it inside DefineOperations. Pass the file
 // path, GraphQL operation name, and MCPMetadata after the operations destination.
+// Use MCPDocumentOptions to combine metadata with optional read settings.
 func MCPDocument(_ *Operations, path, operationName string, _ mcpMetadataOption) {}
+
+type mcpDocumentOption struct{}
+
+// MCPDocumentOptions combines mandatory metadata and optional settings for one
+// fixed MCP document. Pass it as the final argument to MCPDocument.
+func MCPDocumentOptions(_ mcpMetadataOption, _ ...mcpDocumentOption) mcpMetadataOption {
+	return mcpMetadataOption{}
+}
+
+// MCPFlatResponse publishes the single non-null object root of a fixed read
+// document as the tool result. The root must be selected unconditionally.
+// By default the result is wrapped under the root response key.
+func MCPFlatResponse() mcpDocumentOption { return mcpDocumentOption{} }
+
+// MCPReadComplexity sets a fixed MCP query's complexity limit. The maximum
+// must be a positive compile-time constant within Golem's fixed-read ceiling.
+// This option leaves the application's GraphQL and other execution limits intact.
+func MCPReadComplexity(_ uint32) mcpDocumentOption { return mcpDocumentOption{} }
+
+// MCPJSONWire uses the application's enum values and JSON integers for BigInt
+// in a fixed read, omits null response fields, and rejects explicit null
+// arguments. The ordinary GraphQL document and its coercion stay unchanged.
+func MCPJSONWire() mcpDocumentOption { return mcpDocumentOption{} }
+
+// MCPIntegerRange bounds a named Int variable in a fixed MCP JSON read.
+func MCPIntegerRange(_ string, _, _ int32) mcpDocumentOption { return mcpDocumentOption{} }

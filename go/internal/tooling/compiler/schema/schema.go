@@ -51,8 +51,8 @@ type PackageMetadata struct {
 	ModuleDir  string
 }
 
-// Extract performs the syntax/declaration pass. It never type-checks or runs
-// application code.
+// Extract performs the syntax/declaration pass. It evaluates schema constants
+// without checking function bodies or running application code.
 func Extract(ctx context.Context, config Config) Result {
 	rootName := config.Root
 	if rootName == "" {

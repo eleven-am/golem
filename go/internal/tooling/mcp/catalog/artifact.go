@@ -33,6 +33,9 @@ type DocumentCatalogEntry struct {
 	OutputSchema    JSONSchema    `json:"outputSchema"`
 	WritableFields  []string      `json:"writableFields"`
 	Page            *Page         `json:"page,omitempty"`
+	FlatRoot        string        `json:"flatRoot,omitempty"`
+	ReadComplexity  uint32        `json:"readComplexity,omitempty"`
+	JSONWire        bool          `json:"jsonWire,omitempty"`
 }
 
 // Page describes how a generated list translates its opaque continuation to
@@ -64,8 +67,9 @@ type ExecutableDocument struct {
 }
 
 type DocumentCatalogArtifact struct {
-	Published   []byte
-	Executables []ExecutableDocument
+	Published      []byte
+	Executables    []ExecutableDocument
+	HasReadOptions bool
 }
 
 // ToolSource is a reviewed or generated operation and the schema projection
@@ -117,6 +121,7 @@ func buildToolCatalog(sources []ToolSource, reserved []NameCandidate) (DocumentC
 		Tools:         make([]DocumentCatalogEntry, 0, len(sources)),
 	}
 	executables := make([]ExecutableDocument, 0, len(sources))
+	var hasReadOptions bool
 	for _, named := range registered {
 		source, exists := byCandidate[named.NameCandidate]
 		if !exists {
@@ -128,12 +133,13 @@ func buildToolCatalog(sources []ToolSource, reserved []NameCandidate) (DocumentC
 		}
 		published.Tools = append(published.Tools, entry)
 		executables = append(executables, executable)
+		hasReadOptions = hasReadOptions || entry.FlatRoot != "" || entry.ReadComplexity != 0
 	}
 	encoded, err := json.MarshalIndent(published, "", "  ")
 	if err != nil {
 		return DocumentCatalogArtifact{}, fmt.Errorf("encode MCP tool catalog: %w", err)
 	}
-	return DocumentCatalogArtifact{Published: append(encoded, '\n'), Executables: executables}, nil
+	return DocumentCatalogArtifact{Published: append(encoded, '\n'), Executables: executables, HasReadOptions: hasReadOptions}, nil
 }
 
 func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, ExecutableDocument, error) {
@@ -164,6 +170,12 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 		}
 	}
 	if source.Page != nil {
+		if document.ReadComplexity != 0 {
+			return DocumentCatalogEntry{}, ExecutableDocument{}, fmt.Errorf("a fixed read complexity cannot use generated pagination")
+		}
+		if tool.FlatRoot != "" {
+			return DocumentCatalogEntry{}, ExecutableDocument{}, fmt.Errorf("a flat response cannot use generated pagination")
+		}
 		if err := projectPageSchemas(tool, source.Page, source.MaxItems); err != nil {
 			return DocumentCatalogEntry{}, ExecutableDocument{}, err
 		}
@@ -173,6 +185,7 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 		Name: name, Description: description, Operation: tool.Operation, ToolMetadata: *document.Metadata,
 		OperationDigest: "sha256:" + hex.EncodeToString(digest[:]),
 		InputSchema:     tool.InputSchema, OutputSchema: tool.OutputSchema, WritableFields: writable, Page: source.Page,
+		FlatRoot: tool.FlatRoot, ReadComplexity: document.ReadComplexity, JSONWire: document.JSONWire,
 	}
 	executable := ExecutableDocument{
 		Name: name, Description: description, OperationName: tool.OperationName,
