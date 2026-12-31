@@ -6,7 +6,7 @@ github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/eleven-am/golem/go v0.14.3 h1:Tto7w368RP4jntYEuqelZgn/+F9qOsDN8qaBdTnTEYk=
 github.com/eleven-am/golem/go v0.14.3/go.mod h1:L3pkEtxE5r9n9CiY4B3l2KLYSmHbaDiko5YZbzlPIyU=
-github.com/eleven-am/golem/go/internal/tooling v0.14.3 h1:UNN86wL8y7kn1jicXipRbX7zLfV3hILLGpe3k6fOpEQ=
+github.com/eleven-am/golem/go/internal/tooling v0.14.3 h1:5/VQ/yFXb5PbbfLZEe0f2JO7M2FApv3FAXWuh8rTIlk=
 github.com/eleven-am/golem/go/internal/tooling v0.14.3/go.mod h1:Fb/8UFQdSWbuVZLY6QUMXSJCkpgCWGPFK1xKoe/2RzE=
 github.com/eleven-am/golem/go/provider/postgresql v0.14.3 h1:p8QFy+C89OSp01KZnhjCMXvV4gHZpDxXUyeL9dqCbPo=
 github.com/eleven-am/golem/go/provider/postgresql v0.14.3/go.mod h1:frhFNRu+Jn7p1Uzwgmab5fwYt/ST3EnlyXR+gTul+H8=

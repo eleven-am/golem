@@ -24,6 +24,8 @@ type ShellRequest struct {
 	Model           ir.ModelIR
 	Contract        ir.ContractIR
 	GolemImportPath string
+	// MCP includes the caller join method when the final registry exposes MCP.
+	MCP bool
 	// DeclarationDiscovery selects the deliberately permissive mutation
 	// signatures used by the first typed source pass. Optimistic-concurrency
 	// ownership is itself discovered by that pass, so the pre-discovery ModelIR
@@ -108,7 +110,9 @@ func EmitShell(request ShellRequest) (File, error) {
 		emitShellClient(&source, "SystemTx", model, aliases[model.Go.PackagePath], contextAlias, golemAlias, queryplanAlias, contract, request.DeclarationDiscovery)
 	}
 	fmt.Fprintf(&source, "\nfunc (caller *Caller[P]) Transaction(_ %s.Context, _ func(*CallerTx[P]) error, _ ...%s.TransactionOption) error { return nil }\n", contextAlias, golemAlias)
-	fmt.Fprintf(&source, "\nfunc (caller *Caller[P]) JoinMCPTransaction(_ %s.Context, _ func(%s.Context, *CallerTx[P]) error) (bool, error) { return false, nil }\n", contextAlias, contextAlias)
+	if request.MCP || request.DeclarationDiscovery {
+		fmt.Fprintf(&source, "\nfunc (caller *Caller[P]) JoinMCPTransaction(_ %s.Context, _ func(%s.Context, *CallerTx[P]) error) (bool, error) { return false, nil }\n", contextAlias, contextAlias)
+	}
 	fmt.Fprintf(&source, "func (transaction *CallerTx[P]) Enqueue(_ %s.Context, _ %s.Pending) (%s.JobID, error) { return \"\", nil }\n", contextAlias, queueAlias, queueAlias)
 	fmt.Fprintf(&source, "func (transaction *CallerTx[P]) CancelJob(_ %s.Context, _ %s.JobID) (bool, error) { return false, nil }\n", contextAlias, queueAlias)
 	fmt.Fprintf(&source, "func (transaction *CallerTx[P]) PromoteJob(_ %s.Context, _ %s.JobID, _ %s.Priority, _ ...%s.PromotionOption) (bool, error) { return false, nil }\n", contextAlias, queueAlias, queueAlias, queueAlias)

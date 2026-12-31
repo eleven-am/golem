@@ -217,7 +217,11 @@ func discoverBindings(ctx context.Context, request Request, compiled compile.Res
 	if err != nil {
 		return bindings.Result{}, fmt.Errorf("emit model bootstrap: %w", err)
 	}
-	registryShell, err := registry.EmitShell(registry.ShellRequest{AppPackage: request.AppPackage, Actor: compilation.Model.Schema.Actor, Model: compilation.Model, Contract: compilation.Contract, GolemImportPath: request.GolemImportPath})
+	registryShell, err := registry.EmitShell(registry.ShellRequest{
+		AppPackage: request.AppPackage, Actor: compilation.Model.Schema.Actor, Model: compilation.Model,
+		Contract: compilation.Contract, GolemImportPath: request.GolemImportPath,
+		MCP: len(compiled.MCPDocuments)+len(compiled.MCPCustom)+len(compiled.MCPModels) != 0,
+	})
 	if err != nil {
 		return bindings.Result{}, fmt.Errorf("emit registry bootstrap: %w", err)
 	}
