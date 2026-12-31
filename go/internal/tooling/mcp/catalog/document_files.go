@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/eleven-am/golem/go/internal/mcpcontract"
 )
 
 // DocumentRegistration identifies a reviewed operation in a checked-in file.
@@ -21,6 +23,9 @@ type DocumentRegistration struct {
 	ReadComplexity uint32
 	JSONWire       bool
 	IntegerRanges  map[string]IntegerRange
+	PublicErrors   map[string]string
+	ReceiptLookup  *mcpcontract.ReceiptLookup
+	KeepNull       []string
 }
 
 // LoadReviewedDocuments reads only explicitly registered files and returns
@@ -64,7 +69,7 @@ func LoadReviewedDocuments(moduleDir string, registrations []DocumentRegistratio
 			}
 			loadedPath = registration.Path
 		}
-		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName, Metadata: registration.Metadata, FlatResponse: registration.FlatResponse, ReadComplexity: registration.ReadComplexity, JSONWire: registration.JSONWire, IntegerRanges: registration.IntegerRanges})
+		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName, Metadata: registration.Metadata, FlatResponse: registration.FlatResponse, ReadComplexity: registration.ReadComplexity, JSONWire: registration.JSONWire, IntegerRanges: registration.IntegerRanges, PublicErrors: registration.PublicErrors, ReceiptLookup: registration.ReceiptLookup, KeepNull: registration.KeepNull})
 	}
 	return documents, nil
 }

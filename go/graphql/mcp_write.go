@@ -208,6 +208,9 @@ func (runtime *MCPRuntime[P]) ExecuteMCPWrite(ctx context.Context, principal P, 
 		result.State = MCPWriteDenied
 	}
 	result.Response = response
+	if result.State == MCPWriteCommitted && !result.Replayed && entry.flatRoot != "" {
+		result.Response = entry.projectResponse(ctx, decodedResponse(response))
+	}
 	if result.State == MCPWriteDenied {
 		result.Receipt = ""
 		code := MCPWriteDeniedCode(response.Errors)

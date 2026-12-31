@@ -11,6 +11,7 @@ import (
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
+	"github.com/eleven-am/golem/go/internal/mcpcontract"
 	"github.com/eleven-am/golem/go/internal/tooling/mcp/catalog"
 )
 
@@ -26,6 +27,9 @@ type MCPDocumentDeclaration struct {
 	ReadComplexity uint32
 	JSONWire       bool
 	IntegerRanges  map[string]catalog.IntegerRange
+	PublicErrors   map[string]string
+	ReceiptLookup  *mcpcontract.ReceiptLookup
+	KeepNull       []string
 }
 
 func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var, seen map[[2]string]bool) (MCPDocumentDeclaration, bool) {
@@ -74,7 +78,7 @@ func (in *interpreter) mcpDocumentOptions(expressions []ast.Expr, declaration *M
 			return false
 		}
 		name := in.callOperation(option)
-		if name != "MCPIntegerRange" && seen[name] {
+		if seen[name] && name != "MCPIntegerRange" && name != "MCPPublicError" && name != "MCPKeepNull" {
 			in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", "MCPDocument repeats "+name, expression)
 			return false
 		}
@@ -105,6 +109,10 @@ func (in *interpreter) mcpDocumentOptions(expressions []ast.Expr, declaration *M
 			declaration.JSONWire = true
 		case "MCPIntegerRange":
 			if !in.mcpIntegerRange(option, declaration) {
+				return false
+			}
+		case "MCPPublicError", "MCPReplayReceipt", "MCPKeepNull":
+			if !in.mcpTransportOption(name, option, declaration) {
 				return false
 			}
 		default:
@@ -143,4 +151,45 @@ func (in *interpreter) mcpInt32(expression ast.Expr) (int32, bool) {
 	}
 	number, exact := constant.Int64Val(value)
 	return int32(number), exact && number >= math.MinInt32 && number <= math.MaxInt32
+}
+
+func (in *interpreter) mcpTransportOption(name string, option *ast.CallExpr, declaration *MCPDocumentDeclaration) bool {
+	count := 2
+	if name == "MCPKeepNull" {
+		count = 1
+	}
+	values := make([]string, 0, count)
+	for _, expression := range option.Args {
+		if value, ok := in.constString(expression); ok {
+			values = append(values, value)
+		}
+	}
+	var err error
+	switch {
+	case len(option.Args) != count || len(values) != count:
+		err = fmt.Errorf("%s requires %d string constants", name, count)
+	case name == "MCPPublicError":
+		code, message := values[0], values[1]
+		if _, repeated := declaration.PublicErrors[code]; repeated {
+			err = fmt.Errorf("MCPPublicError repeats code %q", code)
+		} else if err = mcpcontract.ValidatePublicError(code, message); err == nil {
+			if declaration.PublicErrors == nil {
+				declaration.PublicErrors = make(map[string]string)
+			}
+			declaration.PublicErrors[code] = message
+		}
+	case name == "MCPReplayReceipt":
+		if values[0] == "" || !mcpDocumentOperationName.MatchString(values[1]) {
+			err = fmt.Errorf("MCPReplayReceipt requires a tool and an argument name")
+		} else {
+			declaration.ReceiptLookup = &mcpcontract.ReceiptLookup{Tool: values[0], Argument: values[1]}
+		}
+	case name == "MCPKeepNull":
+		declaration.KeepNull = append(declaration.KeepNull, values[0])
+	}
+	if err != nil {
+		in.errorAt("P14_MCP_DOCUMENT_REGISTRATION", err.Error(), option)
+		return false
+	}
+	return true
 }

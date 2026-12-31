@@ -7,6 +7,7 @@ import (
 
 	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 
+	"github.com/eleven-am/golem/go/internal/mcpcontract"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/parser"
 	"github.com/vektah/gqlparser/v2/validator"
@@ -27,6 +28,9 @@ type Document struct {
 	JSONWire       bool
 	IntegerRanges  map[string]IntegerRange
 	EnumWireValues map[string][]EnumWireValue
+	PublicErrors   map[string]string
+	ReceiptLookup  *mcpcontract.ReceiptLookup
+	KeepNull       []string
 }
 
 // IntegerRange is an inclusive bound on a fixed read Int variable.
@@ -97,8 +101,22 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	if document.ReadComplexity != 0 && operation.Operation != ast.Query {
 		return DocumentTool{}, fmt.Errorf("MCP document %q: a fixed read complexity requires a query", document.SourceName)
 	}
-	if (document.JSONWire || len(document.IntegerRanges) != 0) && operation.Operation != ast.Query {
-		return DocumentTool{}, fmt.Errorf("MCP document %q: JSON wire options require a query", document.SourceName)
+	if len(document.PublicErrors) != 0 && operation.Operation != ast.Query {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: public application errors require a query", document.SourceName)
+	}
+	for code, message := range document.PublicErrors {
+		if err := mcpcontract.ValidatePublicError(code, message); err != nil {
+			return DocumentTool{}, fmt.Errorf("MCP document %q: %w", document.SourceName, err)
+		}
+	}
+	if document.ReceiptLookup != nil && operation.Operation != ast.Mutation {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: a receipt lookup requires a mutation", document.SourceName)
+	}
+	if len(document.KeepNull) != 0 && !document.JSONWire {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: preserving null fields requires MCPJSONWire", document.SourceName)
+	}
+	if len(document.IntegerRanges) != 0 && operation.Operation != ast.Query {
+		return DocumentTool{}, fmt.Errorf("MCP document %q: integer ranges require a query", document.SourceName)
 	}
 	if len(document.IntegerRanges) != 0 && !document.JSONWire {
 		return DocumentTool{}, fmt.Errorf("MCP document %q: integer ranges require MCPJSONWire", document.SourceName)
@@ -112,7 +130,15 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	if containsIntrospection(operation.SelectionSet, make(map[string]bool)) {
 		return DocumentTool{}, fmt.Errorf("MCP document %q: introspection is unsupported", operation.Name)
 	}
+	keepNull := make(map[string]bool, len(document.KeepNull))
+	for _, field := range document.KeepNull {
+		if field == "" || keepNull["data."+field] {
+			return DocumentTool{}, fmt.Errorf("MCP document %q: invalid or repeated nullable output path %q", document.SourceName, field)
+		}
+		keepNull["data."+field] = true
+	}
 	encoder := schemaEncoder{
+		keepNull: keepNull, usedNullPaths: make(map[string]bool, len(keepNull)),
 		schema: schema, jsonWire: document.JSONWire, integerRanges: document.IntegerRanges, enumWireValues: document.EnumWireValues, listBounds: listBounds, listDimensions: listDimensions, requireBounds: publish,
 		requireDocumentation:      publish,
 		requireSingleMutationRoot: publish && operation.Operation == ast.Mutation,
@@ -123,13 +149,18 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 	if err != nil {
 		return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: %w", operation.Name, document.SourceName, err)
 	}
+	for _, field := range document.KeepNull {
+		if !encoder.usedNullPaths["data."+field] {
+			return DocumentTool{}, fmt.Errorf("MCP document %q: %q is not a selected nullable output field", document.SourceName, field)
+		}
+	}
 	var flatRoot string
 	if document.FlatResponse {
 		properties, _ := output["properties"].(map[string]JSONSchema)
 		required, _ := output["required"].([]string)
-		if operation.Operation != ast.Query || len(properties) != 1 || len(required) != 1 ||
+		if len(properties) != 1 || len(required) != 1 ||
 			properties[required[0]]["type"] != "object" {
-			return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: a flat response requires a query with one unconditional non-null object root", operation.Name, document.SourceName)
+			return DocumentTool{}, fmt.Errorf("MCP operation %q in %q: a flat response requires one unconditional non-null object root", operation.Name, document.SourceName)
 		}
 		flatRoot = required[0]
 		output = properties[flatRoot]

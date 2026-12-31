@@ -17,7 +17,9 @@ for each tool. The adapter rejects conflicting values from both locations.
 
 Tool calls accept only catalog-conforming JSON arguments. Successful responses
 provide the same JSON as structured content and text. Malformed results and
-backend errors are returned without application details. Mutation results
+backend errors are returned without application details by default. A fixed
+read can declare a safe code and static text with `golem.MCPPublicError`.
+The adapter uses that text only for a matching typed application error. Mutation results
 include the known state and receipt in `_meta.golem`. Pending, unknown and
 committed writes without a fresh response return state and receipt without
 mutation data. An application can expose status through a reviewed read tool.
@@ -26,7 +28,7 @@ The module pins the official MCP Go SDK v1.9.1 and JSON Schema Go v0.4.3.
 Their cached release metadata records December 7 and April 17, 2026,
 respectively. The adapter tests exercise the SDK's Streamable HTTP transport
 for MCP protocol revisions 2025-03-26, 2025-06-18, 2025-11-25 and 2026-07-28.
-Adapter v0.1.1 requires Golem core v0.14.1. See `THIRD_PARTY_NOTICES` for direct dependency
+Adapter v0.1.2 requires Golem core v0.14.2. See `THIRD_PARTY_NOTICES` for direct dependency
 licenses.
 
 A `denied` result always has an empty receipt. These are the possible codes
@@ -44,6 +46,8 @@ cannot repeat a committed effect. It does not imply the request will succeed.
 
 A provider or hook failure with a confirmed rollback, including a serialization
 conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the
-receipt and does not replay previous data. A fresh commit whose result could
-not be returned uses `COMMITTED_RESULT_UNAVAILABLE`. Use the application's
+receipt. A reviewed `golem.MCPReplayReceipt` can also return a fresh result
+under the caller’s current eligibility and read policies. The status read
+runs after the write transaction. A commit whose result could not be
+returned uses `COMMITTED_RESULT_UNAVAILABLE`. Use the application's
 status tool for `pending` or `unknown`.

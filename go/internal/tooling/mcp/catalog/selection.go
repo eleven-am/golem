@@ -50,6 +50,11 @@ func (encoder *schemaEncoder) selection(parent, path string, branches []selectio
 		fields := groups[alias]
 		first := fields[0].field
 		fieldPath := path + "." + alias
+		omitNull := encoder.jsonWire && first.Name != "__typename" && !first.Definition.Type.NonNull
+		if omitNull && encoder.keepNull[fieldPath] {
+			encoder.usedNullPaths[fieldPath] = true
+			omitNull = false
+		}
 		if first.Name == "__typename" {
 			properties[alias] = JSONSchema{"type": "string", "const": parent, "description": "Identifies the GraphQL type of the selected object."}
 		} else {
@@ -74,7 +79,7 @@ func (encoder *schemaEncoder) selection(parent, path string, branches []selectio
 				return nil, err
 			}
 			outputType := *first.Definition.Type
-			if encoder.jsonWire {
+			if omitNull {
 				outputType.NonNull = true
 			}
 			value, err := encoder.output(&outputType, fieldPath, children, depth, bounds)
@@ -82,12 +87,12 @@ func (encoder *schemaEncoder) selection(parent, path string, branches []selectio
 				return nil, fmt.Errorf("%s:%d: %w", first.Position.Src.Name, first.Position.Line, err)
 			}
 			describeShape(value, first.Definition.Description)
-			if encoder.jsonWire && !first.Definition.Type.NonNull {
+			if omitNull {
 				value["x-golem-omit-null"] = true
 			}
 			properties[alias] = value
 		}
-		if encoder.jsonWire && first.Name != "__typename" && !first.Definition.Type.NonNull {
+		if omitNull {
 			continue
 		}
 		for _, selected := range fields {

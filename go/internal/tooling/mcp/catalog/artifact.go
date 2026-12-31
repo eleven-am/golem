@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/eleven-am/golem/go/internal/mcpcontract"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/formatter"
 	"github.com/vektah/gqlparser/v2/parser"
@@ -25,17 +26,19 @@ type DocumentCatalog struct {
 
 type DocumentCatalogEntry struct {
 	ToolMetadata
-	Name            string        `json:"name"`
-	Description     string        `json:"description"`
-	Operation       ast.Operation `json:"operation"`
-	OperationDigest string        `json:"operationDigest"`
-	InputSchema     JSONSchema    `json:"inputSchema"`
-	OutputSchema    JSONSchema    `json:"outputSchema"`
-	WritableFields  []string      `json:"writableFields"`
-	Page            *Page         `json:"page,omitempty"`
-	FlatRoot        string        `json:"flatRoot,omitempty"`
-	ReadComplexity  uint32        `json:"readComplexity,omitempty"`
-	JSONWire        bool          `json:"jsonWire,omitempty"`
+	Name            string                     `json:"name"`
+	Description     string                     `json:"description"`
+	Operation       ast.Operation              `json:"operation"`
+	OperationDigest string                     `json:"operationDigest"`
+	InputSchema     JSONSchema                 `json:"inputSchema"`
+	OutputSchema    JSONSchema                 `json:"outputSchema"`
+	WritableFields  []string                   `json:"writableFields"`
+	Page            *Page                      `json:"page,omitempty"`
+	FlatRoot        string                     `json:"flatRoot,omitempty"`
+	ReadComplexity  uint32                     `json:"readComplexity,omitempty"`
+	JSONWire        bool                       `json:"jsonWire,omitempty"`
+	PublicErrors    map[string]string          `json:"publicErrors,omitempty"`
+	ReceiptLookup   *mcpcontract.ReceiptLookup `json:"receiptLookup,omitempty"`
 }
 
 // Page describes how a generated list translates its opaque continuation to
@@ -135,6 +138,9 @@ func buildToolCatalog(sources []ToolSource, reserved []NameCandidate) (DocumentC
 		executables = append(executables, executable)
 		hasReadOptions = hasReadOptions || entry.FlatRoot != "" || entry.ReadComplexity != 0
 	}
+	if err := validateReceiptLookups(published.Tools); err != nil {
+		return DocumentCatalogArtifact{}, err
+	}
 	encoded, err := json.MarshalIndent(published, "", "  ")
 	if err != nil {
 		return DocumentCatalogArtifact{}, fmt.Errorf("encode MCP tool catalog: %w", err)
@@ -185,7 +191,7 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 		Name: name, Description: description, Operation: tool.Operation, ToolMetadata: *document.Metadata,
 		OperationDigest: "sha256:" + hex.EncodeToString(digest[:]),
 		InputSchema:     tool.InputSchema, OutputSchema: tool.OutputSchema, WritableFields: writable, Page: source.Page,
-		FlatRoot: tool.FlatRoot, ReadComplexity: document.ReadComplexity, JSONWire: document.JSONWire,
+		FlatRoot: tool.FlatRoot, ReadComplexity: document.ReadComplexity, JSONWire: document.JSONWire, PublicErrors: document.PublicErrors, ReceiptLookup: document.ReceiptLookup,
 	}
 	executable := ExecutableDocument{
 		Name: name, Description: description, OperationName: tool.OperationName,

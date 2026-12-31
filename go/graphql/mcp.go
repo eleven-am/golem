@@ -105,8 +105,8 @@ func newMCPRuntime[P any](catalog []byte, tools []MCPFixedTool, public, private 
 		digest := fixedMCPDigest([]byte(tool.Document))
 		readOptions, configured := options[tool.Name]
 		if configured {
-			if kind != ast.Query || tool.Page != nil || readOptions.OperationDigest != digest {
-				return nil, fmt.Errorf("MCP tool %q read options must match the generated fixed query", tool.Name)
+			if tool.Page != nil || readOptions.OperationDigest != digest || kind != ast.Query && readOptions.ReadComplexity != 0 {
+				return nil, fmt.Errorf("MCP tool %q read options must match the generated fixed operation", tool.Name)
 			}
 			if readOptions.ReadComplexity > graphqlschema.MaxFixedMCPReadComplexity {
 				return nil, fmt.Errorf("MCP tool %q exceeds the fixed read complexity ceiling of %d", tool.Name, graphqlschema.MaxFixedMCPReadComplexity)
@@ -175,13 +175,17 @@ func (runtime *MCPRuntime[P]) ExecuteMCPTool(ctx context.Context, principal P, n
 	}
 	request.Variables = variables
 	response := decodedResponse(entry.server.executeWithReadComplexity(ctx, principal, request, false, nil, entry.readComplexity))
+	return entry.projectResponse(ctx, response)
+}
+
+func (entry mcpOperation[P]) projectResponse(ctx context.Context, response Response) Response {
 	if entry.flatRoot == "" || len(response.Errors) != 0 {
 		return response
 	}
 	data, _ := response.Data.(map[string]any)
 	value, object := data[entry.flatRoot].(map[string]any)
 	if len(data) != 1 || !object || value == nil {
-		entry.server.config.ReportInternalError(ctx, fmt.Errorf("MCP tool %q returned no object for response key %q", name, entry.flatRoot))
+		entry.server.config.ReportInternalError(ctx, fmt.Errorf("MCP tool %q returned no object for response key %q", entry.request.OperationName, entry.flatRoot))
 		return Response{Errors: []Error{publicError("INTERNAL_SERVER_ERROR", "internal server error")}}
 	}
 	response.Data = value
