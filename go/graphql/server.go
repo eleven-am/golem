@@ -765,12 +765,10 @@ func PresentError(ctx context.Context, err error, path []any, report func(contex
 		if report != nil && failure.Code == golem.CodeLimitExceeded && failure.Limit == golem.LimitListItems {
 			report(ctx, err)
 		}
-		if failure.Code == golem.CodeBadUserInput && failure.InputField != "" && failure.Reason != "" {
-			mcpinput.Record(ctx, mcpinput.Detail{
-				Code: string(failure.Code), Field: failure.InputField, Reason: string(failure.Reason),
-				Message: failure.Message, Path: path,
-			})
-		}
+		mcpinput.Record(ctx, mcpinput.Detail{
+			Code: string(failure.Code), Field: failure.InputField, Reason: string(failure.Reason),
+			Message: failure.Message, Path: path,
+		})
 		return Error{Message: failure.Message, Path: append([]any(nil), path...), Extensions: publicErrorExtensions(failure)}
 	}
 	if code, ok := events.CodeOf(err); ok {

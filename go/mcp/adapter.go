@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/eleven-am/golem/go/graphql"
+	"github.com/eleven-am/golem/go/internal/mcpcontract"
 	"github.com/eleven-am/golem/go/internal/mcpinput"
 	semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
 	"github.com/google/jsonschema-go/jsonschema"
@@ -74,20 +75,25 @@ type catalogTool struct {
 		IdempotentHint  *bool `json:"idempotentHint"`
 		OpenWorldHint   *bool `json:"openWorldHint"`
 	} `json:"annotations"`
-	Operation    string          `json:"operation"`
-	JSONWire     bool            `json:"jsonWire"`
-	InputSchema  json.RawMessage `json:"inputSchema"`
-	OutputSchema json.RawMessage `json:"outputSchema"`
+	Operation     string                     `json:"operation"`
+	JSONWire      bool                       `json:"jsonWire"`
+	PublicErrors  map[string]string          `json:"publicErrors"`
+	ReceiptLookup *mcpcontract.ReceiptLookup `json:"receiptLookup"`
+	InputSchema   json.RawMessage            `json:"inputSchema"`
+	OutputSchema  json.RawMessage            `json:"outputSchema"`
 }
 
 type compiledTool struct {
-	metadata Tool
-	write    bool
-	writeKey WriteKeySource
-	wire     sdk.Tool
-	input    *jsonschema.Resolved
-	output   *jsonschema.Resolved
-	jsonWire *jsonWire
+	metadata      Tool
+	write         bool
+	writeKey      WriteKeySource
+	wire          sdk.Tool
+	input         *jsonschema.Resolved
+	output        *jsonschema.Resolved
+	jsonWire      *jsonWire
+	publicErrors  map[string]string
+	receiptLookup *mcpcontract.ReceiptLookup
+	receiptRead   *compiledTool
 }
 
 type requestPrincipal[P any] struct{ value P }
@@ -217,8 +223,13 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 		if strings.TrimSpace(entry.Title) == "" || hints.ReadOnlyHint == nil || hints.DestructiveHint == nil || hints.IdempotentHint == nil || hints.OpenWorldHint == nil {
 			return nil, fmt.Errorf("MCP tool %q requires a nonblank title and all four boolean hints", entry.Name)
 		}
-		if write && entry.JSONWire {
-			return nil, fmt.Errorf("MCP JSON wire requires a read tool: %q", entry.Name)
+		if write && len(entry.PublicErrors) != 0 || !write && entry.ReceiptLookup != nil {
+			return nil, fmt.Errorf("invalid reviewed application errors or receipt lookup for MCP tool %q", entry.Name)
+		}
+		for code, message := range entry.PublicErrors {
+			if err := mcpcontract.ValidatePublicError(code, message); err != nil {
+				return nil, err
+			}
 		}
 		if write && *hints.ReadOnlyHint {
 			return nil, fmt.Errorf("MCP mutation %q requires readOnlyHint: false", entry.Name)
@@ -259,11 +270,14 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 					ReadOnlyHint: *hints.ReadOnlyHint, DestructiveHint: hints.DestructiveHint,
 					IdempotentHint: *hints.IdempotentHint, OpenWorldHint: hints.OpenWorldHint,
 				}},
-			input: input, output: output, jsonWire: wire,
+			input: input, output: output, jsonWire: wire, publicErrors: entry.PublicErrors, receiptLookup: entry.ReceiptLookup,
 		})
 	}
 	if registeredKeys != len(writeKeys) {
 		return nil, errors.New("MCP write key source names an unknown tool")
+	}
+	if err := bindReceiptReads(tools); err != nil {
+		return nil, err
 	}
 	return tools, nil
 }
@@ -298,8 +312,8 @@ func executeRead[P any](ctx context.Context, config Config[P], principal P, tool
 		return toolError("BAD_USER_INPUT", "MCP tool arguments do not match its input schema")
 	}
 	var inputFailure *mcpinput.Capture
-	if tool.jsonWire != nil {
-		ctx, inputFailure = mcpinput.Start(ctx)
+	if tool.jsonWire != nil || len(tool.publicErrors) != 0 {
+		ctx, inputFailure = mcpinput.Start(ctx, tool.publicErrors)
 	}
 	response := config.Backend.ExecuteMCPTool(ctx, principal, tool.metadata.Name, input)
 	if ctx.Err() != nil {
@@ -307,7 +321,13 @@ func executeRead[P any](ctx context.Context, config Config[P], principal P, tool
 	}
 	if len(response.Errors) != 0 {
 		code := publicErrorCode(response.Errors)
-		if inputFailure != nil && code == "BAD_USER_INPUT" {
+		if len(response.Errors) == 1 && len(tool.publicErrors) != 0 {
+			failure := responseErrorDetail(response.Errors[0])
+			if message := tool.publicErrors[failure.Code]; message != "" && inputFailure.Matches(failure) {
+				return publicWireFailure(failure.Code, "", "", message)
+			}
+		}
+		if tool.jsonWire != nil && code == "BAD_USER_INPUT" {
 			if result := tool.jsonWire.publicInputFailure(inputFailure, response.Errors[0]); result != nil {
 				return result
 			}
@@ -358,9 +378,12 @@ func executeWrite[P any](ctx context.Context, config Config[P], writes WriteBack
 	var code, message string
 	switch outcome.State {
 	case graphql.MCPWriteCommitted:
-		if outcome.Replayed && outcome.Receipt != "" {
-			result := &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "This write already committed. No previous result data was replayed."}}}
-			return writeMetadata(result, outcome.State, outcome.Receipt, "")
+		if outcome.Replayed {
+			if tool.receiptRead == nil && outcome.Receipt != "" {
+				result := &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "This write already committed. No previous result data was replayed."}}}
+				return writeMetadata(result, outcome.State, outcome.Receipt, "")
+			}
+			outcome.Response = readWriteReceipt(ctx, config, principal, tool, outcome.Receipt)
 		}
 		if ctx.Err() == nil && len(outcome.Response.Errors) == 0 && outcome.Response.Data != nil {
 			if result := toolOutput(tool, outcome.Response, config.MaxResponseBytes); result != nil {

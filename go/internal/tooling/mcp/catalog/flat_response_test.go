@@ -40,17 +40,23 @@ func TestDocumentFlatResponse(t *testing.T) {
 		flat.Description != wrapped.Description {
 		t.Fatalf("wrapped = %#v; flat = %#v", wrapped, flat)
 	}
+	mutation, err := CompileDocument(schema, Document{
+		OperationName: "UpdatePerson", Source: `mutation UpdatePerson { current_person: updatePerson { id displayName } }`,
+		FlatResponse: true, JSONWire: true,
+	}, nil)
+	if err != nil || mutation.FlatRoot != "current_person" {
+		t.Fatalf("flat mutation = %#v, %v", mutation, err)
+	}
 	for name, query := range map[string]string{
 		"multiple roots": `query CurrentPerson { currentPerson { id } otherPerson { id } }`,
 		"conditional":    `query CurrentPerson($show: Boolean!) { currentPerson @include(if: $show) { id } }`,
 		"nullable":       `query CurrentPerson { otherPerson { id } }`,
 		"list":           `query CurrentPerson { people { id } }`,
 		"scalar":         `query CurrentPerson { status }`,
-		"mutation":       `mutation CurrentPerson { updatePerson { id } }`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := CompileDocument(schema, Document{OperationName: "CurrentPerson", Source: query, FlatResponse: true}, nil)
-			if err == nil || !strings.Contains(err.Error(), "a flat response requires a query with one unconditional non-null object root") {
+			if err == nil || !strings.Contains(err.Error(), "a flat response requires one unconditional non-null object root") {
 				t.Fatalf("compile error = %v", err)
 			}
 		})

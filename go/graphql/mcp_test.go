@@ -98,7 +98,7 @@ func TestMCPRuntimeFlatReadUsesTheRecordedResponseKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = NewGeneratedMCPRuntime(catalog, []MCPFixedTool{{Name: "flat", Document: query + " ", OperationName: "CurrentPerson"}}, server, nil)
-	if err == nil || !strings.Contains(err.Error(), "must match the generated fixed query") {
+	if err == nil || !strings.Contains(err.Error(), "must match the generated fixed operation") {
 		t.Fatalf("mismatched document = %v", err)
 	}
 	for name, want := range map[string]string{

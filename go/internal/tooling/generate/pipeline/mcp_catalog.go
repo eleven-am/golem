@@ -60,7 +60,7 @@ func (analysis *Analysis) compileToolCatalog() (catalog.DocumentCatalogArtifact,
 		}
 		registrations := make([]catalog.DocumentRegistration, 0, len(compiled.MCPDocuments))
 		for _, document := range compiled.MCPDocuments {
-			registrations = append(registrations, catalog.DocumentRegistration{Path: document.Path, OperationName: document.OperationName, Metadata: document.Metadata, FlatResponse: document.FlatResponse, ReadComplexity: document.ReadComplexity, JSONWire: document.JSONWire, IntegerRanges: document.IntegerRanges})
+			registrations = append(registrations, catalog.DocumentRegistration{Path: document.Path, OperationName: document.OperationName, Metadata: document.Metadata, FlatResponse: document.FlatResponse, ReadComplexity: document.ReadComplexity, JSONWire: document.JSONWire, IntegerRanges: document.IntegerRanges, PublicErrors: document.PublicErrors, ReceiptLookup: document.ReceiptLookup, KeepNull: document.KeepNull})
 		}
 		documents, err := catalog.LoadReviewedDocuments(compiled.ModuleDir, registrations)
 		if err != nil {

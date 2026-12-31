@@ -253,19 +253,25 @@ func (shape wireShape) validateInteger(name string, number json.Number) *wireInp
 }
 
 func (wire *jsonWire) publicInputFailure(capture *mcpinput.Capture, failure graphql.Error) *sdk.CallToolResult {
+	detail := responseErrorDetail(failure)
+	if _, declared := wire.input.Properties[detail.Field]; !declared || !capture.Matches(detail) {
+		return nil
+	}
+	return wireFailure(detail.Field, detail.Reason, detail.Message)
+}
+
+func responseErrorDetail(failure graphql.Error) mcpinput.Detail {
 	code, _ := failure.Extensions["code"].(string)
 	field, _ := failure.Extensions["field"].(string)
 	reason, _ := failure.Extensions["reason"].(string)
-	if _, declared := wire.input.Properties[field]; !declared || !capture.Matches(mcpinput.Detail{
-		Code: code, Field: field, Reason: reason, Message: failure.Message, Path: failure.Path,
-	}) {
-		return nil
-	}
-	return wireFailure(field, reason, failure.Message)
+	return mcpinput.Detail{Code: code, Field: field, Reason: reason, Message: failure.Message, Path: failure.Path}
 }
 
 func wireFailure(field, reason, message string) *sdk.CallToolResult {
-	const code = "BAD_USER_INPUT"
+	return publicWireFailure("BAD_USER_INPUT", field, reason, message)
+}
+
+func publicWireFailure(code, field, reason, message string) *sdk.CallToolResult {
 	detail, _ := json.Marshal(struct {
 		Code   string `json:"code"`
 		Field  string `json:"field,omitempty"`

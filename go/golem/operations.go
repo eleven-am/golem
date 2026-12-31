@@ -30,7 +30,7 @@ func MCPDocumentOptions(_ mcpMetadataOption, _ ...mcpDocumentOption) mcpMetadata
 	return mcpMetadataOption{}
 }
 
-// MCPFlatResponse publishes the single non-null object root of a fixed read
+// MCPFlatResponse publishes the single non-null object root of a fixed operation
 // document as the tool result. The root must be selected unconditionally.
 // By default the result is wrapped under the root response key.
 func MCPFlatResponse() mcpDocumentOption { return mcpDocumentOption{} }
@@ -41,9 +41,22 @@ func MCPFlatResponse() mcpDocumentOption { return mcpDocumentOption{} }
 func MCPReadComplexity(_ uint32) mcpDocumentOption { return mcpDocumentOption{} }
 
 // MCPJSONWire uses the application's enum values and JSON integers for BigInt
-// in a fixed read, omits null response fields, and rejects explicit null
+// in a fixed operation, omits null response fields, and rejects explicit null
 // arguments. The ordinary GraphQL document and its coercion stay unchanged.
 func MCPJSONWire() mcpDocumentOption { return mcpDocumentOption{} }
 
 // MCPIntegerRange bounds a named Int variable in a fixed MCP JSON read.
 func MCPIntegerRange(_ string, _, _ int32) mcpDocumentOption { return mcpDocumentOption{} }
+
+// MCPPublicError declares an application error code and static public message
+// for a fixed read. Catalog review covers changes to both strings.
+func MCPPublicError(_ string, _ string) mcpDocumentOption { return mcpDocumentOption{} }
+
+// MCPReplayReceipt selects a fixed read that returns a committed write's
+// receipt under current caller policy. The argument receives the durable reference.
+func MCPReplayReceipt(_ string, _ string) mcpDocumentOption { return mcpDocumentOption{} }
+
+// MCPKeepNull preserves null for one JSON wire response field. The path uses
+// the response aliases from the document root, such as "receipt.completedAt".
+// Use [] after list aliases to refer to fields within their items.
+func MCPKeepNull(_ string) mcpDocumentOption { return mcpDocumentOption{} }

@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.14.1`
+**Go module:** `go/v0.14.2`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.1
-go get github.com/eleven-am/golem/go@v0.14.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.2
+go get github.com/eleven-am/golem/go@v0.14.2
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.1
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.2
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.14.1
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.1
+go get github.com/eleven-am/golem/go@v0.14.2
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.2
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -2089,8 +2089,9 @@ cannot repeat a committed effect. It does not imply the request will succeed.
 
 A provider or hook failure with a confirmed rollback, including a serialization
 conflict, uses `MCP_WRITE_NOT_APPLIED`. A `committed` replay succeeds with the
-receipt and does not replay previous data. A fresh commit whose result could
-not be returned uses `COMMITTED_RESULT_UNAVAILABLE`. Use the application's
+receipt. A tool with a reviewed receipt lookup can also return the current
+receipt data under caller policy. A commit whose result could not be returned
+uses `COMMITTED_RESULT_UNAVAILABLE`. Use the application's
 status tool for `pending` or `unknown`.
 
 An application action that saves a file or calls an external service can
@@ -8384,6 +8385,44 @@ Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
 
 The selection still runs through the caller’s read policy and field masks.
 Review wildcard selections when adding fields to a model.
+
+### go/v0.14.2
+
+Upgrade the core, selected provider and CLI together. Apps serving MCP can
+pair them with adapter `go/mcp/v0.1.2`.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.14.2 github.com/eleven-am/golem/go/provider/sqlite@v0.14.2
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.2
+```
+
+Declare a fixed read's safe application failure with
+`golem.MCPPublicError("EMBEDDING_UNAVAILABLE", "embedding provider is unavailable")`
+inside `golem.MCPDocumentOptions`. Return a typed `*golem.Error` with that code
+from the operation. For a single matching failure, the adapter emits the
+declared text and a JSON code. The resolver's message and provider details
+stay private in MCP. Review the code and text in the generated catalog before
+accepting the change.
+
+A fixed mutation with a single unconditional non-null object root can opt in
+to `golem.MCPFlatResponse()` and `golem.MCPJSONWire()`. Use
+`golem.MCPKeepNull("receipt.completedAt")` to preserve a selected nullable
+field in JSON wire output. Use the document's response aliases and append
+`[]` after a list alias to address its items.
+
+A fixed mutation can declare a receipt read with
+`golem.MCPReplayReceipt("calendar_write_status", "writeOpId")`. That tool
+must be a fixed query with one required string argument for the durable
+receipt reference and the same output shape and JSON wire projection.
+A retry that the app's claim already recognizes as committed reads the
+current receipt with the same caller and deadline, after the write
+transaction ends. Read eligibility and all application policies apply.
+A failed or forbidden lookup leaves the outcome committed and returns
+`COMMITTED_RESULT_UNAVAILABLE`. Choose an independently authorized status
+tool. Apps that compare stored catalog digests need a migration policy for
+previously issued keys because a catalog change alters the digest. Preserve
+the caller, tool and normalized request checks when recognizing a prior
+commit.
 
 ### go/v0.14.1
 

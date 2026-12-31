@@ -57,6 +57,8 @@ func portableDecimalPattern() string {
 }
 
 type schemaEncoder struct {
+	keepNull                  map[string]bool
+	usedNullPaths             map[string]bool
 	schema                    *ast.Schema
 	jsonWire                  bool
 	integerRanges             map[string]IntegerRange

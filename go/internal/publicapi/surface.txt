@@ -2757,13 +2757,16 @@ golem.MCPGroupBy const MCPOperation = "groupBy"
 golem.MCPInput func[M any](...Column[M]) MCPOption
 golem.MCPIntegerRange func(string, int32, int32) mcpDocumentOption
 golem.MCPJSONWire func() mcpDocumentOption
+golem.MCPKeepNull func(string) mcpDocumentOption
 golem.MCPMetadata func(MCPToolMetadata) mcpMetadataOption
 golem.MCPOperation comparable
 golem.MCPOperation type string
 golem.MCPOperations func(...MCPOperation) MCPOption
 golem.MCPOption type interface {} sealed
+golem.MCPPublicError func(string, string) mcpDocumentOption
 golem.MCPReadComplexity func(uint32) mcpDocumentOption
 golem.MCPRelationGroupBy const MCPOperation = "relationGroupBy"
+golem.MCPReplayReceipt func(string, string) mcpDocumentOption
 golem.MCPResultField func[R any, F any](func(R) F, ...mcpResultSelection) mcpResultFieldOption
 golem.MCPScalar func[T any](string) T
 golem.MCPSelect func[M any](...Selection[M]) mcpSelectionOption

@@ -1,4 +1,4 @@
-// Package mcpinput preserves provenance for public fixed-tool input errors.
+// Package mcpinput preserves provenance for public fixed-tool errors.
 package mcpinput
 
 import (
@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// Detail is the public part of a typed application input error.
+// Detail is the public part of a typed application error.
 type Detail struct {
 	Code    string
 	Field   string
@@ -16,8 +16,9 @@ type Detail struct {
 	Path    []any
 }
 
-// Capture records the only typed input error presented during one request.
+// Capture records the only typed public error presented during one request.
 type Capture struct {
+	codes     map[string]string
 	mutex     sync.Mutex
 	detail    Detail
 	recorded  bool
@@ -27,8 +28,8 @@ type Capture struct {
 type captureKey struct{}
 
 // Start attaches a fresh error capture to an opted-in fixed read.
-func Start(ctx context.Context) (context.Context, *Capture) {
-	capture := &Capture{}
+func Start(ctx context.Context, codes map[string]string) (context.Context, *Capture) {
+	capture := &Capture{codes: codes}
 	return context.WithValue(ctx, captureKey{}, capture), capture
 }
 
@@ -38,7 +39,7 @@ func Record(ctx context.Context, detail Detail) {
 		return
 	}
 	capture, _ := ctx.Value(captureKey{}).(*Capture)
-	if capture == nil {
+	if capture == nil || capture.codes[detail.Code] == "" && (detail.Code != "BAD_USER_INPUT" || detail.Field == "" || detail.Reason == "") {
 		return
 	}
 	capture.mutex.Lock()
