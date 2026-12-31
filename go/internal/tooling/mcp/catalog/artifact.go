@@ -26,19 +26,20 @@ type DocumentCatalog struct {
 
 type DocumentCatalogEntry struct {
 	ToolMetadata
-	Name            string                     `json:"name"`
-	Description     string                     `json:"description"`
-	Operation       ast.Operation              `json:"operation"`
-	OperationDigest string                     `json:"operationDigest"`
-	InputSchema     JSONSchema                 `json:"inputSchema"`
-	OutputSchema    JSONSchema                 `json:"outputSchema"`
-	WritableFields  []string                   `json:"writableFields"`
-	Page            *Page                      `json:"page,omitempty"`
-	FlatRoot        string                     `json:"flatRoot,omitempty"`
-	ReadComplexity  uint32                     `json:"readComplexity,omitempty"`
-	JSONWire        bool                       `json:"jsonWire,omitempty"`
-	PublicErrors    map[string]string          `json:"publicErrors,omitempty"`
-	ReceiptLookup   *mcpcontract.ReceiptLookup `json:"receiptLookup,omitempty"`
+	Name                 string                     `json:"name"`
+	Description          string                     `json:"description"`
+	Operation            ast.Operation              `json:"operation"`
+	OperationDigest      string                     `json:"operationDigest"`
+	InputSchema          JSONSchema                 `json:"inputSchema"`
+	OutputSchema         JSONSchema                 `json:"outputSchema"`
+	WritableFields       []string                   `json:"writableFields"`
+	Page                 *Page                      `json:"page,omitempty"`
+	FlatRoot             string                     `json:"flatRoot,omitempty"`
+	ReadComplexity       uint32                     `json:"readComplexity,omitempty"`
+	JSONWire             bool                       `json:"jsonWire,omitempty"`
+	PublicErrors         map[string]string          `json:"publicErrors,omitempty"`
+	EmbeddedResourceMIME string                     `json:"embeddedResourceMimeType,omitempty"`
+	ReceiptLookup        *mcpcontract.ReceiptLookup `json:"receiptLookup,omitempty"`
 }
 
 // Page describes how a generated list translates its opaque continuation to
@@ -191,7 +192,7 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 		Name: name, Description: description, Operation: tool.Operation, ToolMetadata: *document.Metadata,
 		OperationDigest: "sha256:" + hex.EncodeToString(digest[:]),
 		InputSchema:     tool.InputSchema, OutputSchema: tool.OutputSchema, WritableFields: writable, Page: source.Page,
-		FlatRoot: tool.FlatRoot, ReadComplexity: document.ReadComplexity, JSONWire: document.JSONWire, PublicErrors: document.PublicErrors, ReceiptLookup: document.ReceiptLookup,
+		FlatRoot: tool.FlatRoot, ReadComplexity: document.ReadComplexity, JSONWire: document.JSONWire, PublicErrors: document.PublicErrors, ReceiptLookup: document.ReceiptLookup, EmbeddedResourceMIME: document.EmbeddedResourceMIME,
 	}
 	executable := ExecutableDocument{
 		Name: name, Description: description, OperationName: tool.OperationName,

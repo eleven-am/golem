@@ -16,16 +16,17 @@ import (
 // DocumentRegistration identifies a reviewed operation in a checked-in file.
 // Path is a slash-separated path relative to the application module.
 type DocumentRegistration struct {
-	Metadata       *ToolMetadata
-	Path           string
-	OperationName  string
-	FlatResponse   bool
-	ReadComplexity uint32
-	JSONWire       bool
-	IntegerRanges  map[string]IntegerRange
-	PublicErrors   map[string]string
-	ReceiptLookup  *mcpcontract.ReceiptLookup
-	KeepNull       []string
+	Metadata             *ToolMetadata
+	Path                 string
+	OperationName        string
+	FlatResponse         bool
+	ReadComplexity       uint32
+	JSONWire             bool
+	IntegerRanges        map[string]IntegerRange
+	PublicErrors         map[string]string
+	ReceiptLookup        *mcpcontract.ReceiptLookup
+	KeepNull             []string
+	EmbeddedResourceMIME string
 }
 
 // LoadReviewedDocuments reads only explicitly registered files and returns
@@ -69,7 +70,7 @@ func LoadReviewedDocuments(moduleDir string, registrations []DocumentRegistratio
 			}
 			loadedPath = registration.Path
 		}
-		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName, Metadata: registration.Metadata, FlatResponse: registration.FlatResponse, ReadComplexity: registration.ReadComplexity, JSONWire: registration.JSONWire, IntegerRanges: registration.IntegerRanges, PublicErrors: registration.PublicErrors, ReceiptLookup: registration.ReceiptLookup, KeepNull: registration.KeepNull})
+		documents = append(documents, Document{SourceName: registration.Path, Source: source, OperationName: registration.OperationName, Metadata: registration.Metadata, FlatResponse: registration.FlatResponse, ReadComplexity: registration.ReadComplexity, JSONWire: registration.JSONWire, IntegerRanges: registration.IntegerRanges, PublicErrors: registration.PublicErrors, ReceiptLookup: registration.ReceiptLookup, KeepNull: registration.KeepNull, EmbeddedResourceMIME: registration.EmbeddedResourceMIME})
 	}
 	return documents, nil
 }

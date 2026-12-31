@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.14.2`
+**Go module:** `go/v0.14.3`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.2
-go get github.com/eleven-am/golem/go@v0.14.2
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.3
+go get github.com/eleven-am/golem/go@v0.14.3
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.2
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.3
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.14.2
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.2
+go get github.com/eleven-am/golem/go@v0.14.3
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.3
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -8385,6 +8385,39 @@ Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
 
 The selection still runs through the caller’s read policy and field masks.
 Review wildcard selections when adding fields to a model.
+
+### go/v0.14.3
+
+Upgrade the core, selected provider and CLI together. MCP applications use
+`go/mcp/v0.1.3` with this core release.
+
+```sh
+go get github.com/eleven-am/golem/go@v0.14.3 github.com/eleven-am/golem/go/provider/sqlite@v0.14.3
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.3
+```
+
+A fixed MCP query can use `golem.MCPEmbeddedResource("application/pdf")`
+with `golem.MCPFlatResponse()`. Select an unconditional, non-null
+`resource { uri mimeType blob }` alongside the ordinary result metadata.
+All three fields are non-null strings. The app supplies the authorized
+resource URI, exact declared MIME type, and standard padded base64.
+The reviewed catalog advertises the metadata as the tool's output schema.
+The adapter returns that metadata as structured content and the file as one
+embedded resource. GraphQL's `MaxResultBytes` still limits the serialized
+selection, including base64. MCP's `MaxResponseBytes` limits the combined
+decoded blob and structured metadata. Oversize replies carry
+`LIMIT_EXCEEDED` and contain no resource.
+
+In an app that generates MCP tools, a custom mutation can use
+`caller.JoinMCPTransaction(ctx, callback)` to run a typed `CallerTx`
+callback in the adapter's admitted transaction. Use the context supplied
+to the callback. The handle expires when the callback returns. It uses
+the resolver's existing permissions, and the adapter still owns claim,
+receipt and commit. Check the returned error first. A `false, nil` result
+means an ordinary caller and the callback did not run. The app can then
+use its existing `Caller.Transaction` path and retry options. A join
+never opens a transaction or retries a write. Keep standalone writers
+outside the callback.
 
 ### go/v0.14.2
 

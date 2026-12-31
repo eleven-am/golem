@@ -24,11 +24,19 @@ include the known state and receipt in `_meta.golem`. Pending, unknown and
 committed writes without a fresh response return state and receipt without
 mutation data. An application can expose status through a reviewed read tool.
 
+Fixed flat queries can opt into `golem.MCPEmbeddedResource`. Structured
+content keeps the generated metadata schema. An embedded resource carries the
+decoded bytes. The base64 GraphQL result still fits the GraphQL result budget,
+and the adapter checks decoded size against `MaxResponseBytes`.
+Custom writes can join the admitted transaction with
+`Caller.JoinMCPTransaction`. A `false, nil` result leaves transaction
+selection to the application.
+
 The module pins the official MCP Go SDK v1.9.1 and JSON Schema Go v0.4.3.
 Their cached release metadata records December 7 and April 17, 2026,
 respectively. The adapter tests exercise the SDK's Streamable HTTP transport
 for MCP protocol revisions 2025-03-26, 2025-06-18, 2025-11-25 and 2026-07-28.
-Adapter v0.1.2 requires Golem core v0.14.2. See `THIRD_PARTY_NOTICES` for direct dependency
+Adapter v0.1.3 requires Golem core v0.14.3. See `THIRD_PARTY_NOTICES` for direct dependency
 licenses.
 
 A `denied` result always has an empty receipt. These are the possible codes

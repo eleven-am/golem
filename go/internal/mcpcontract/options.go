@@ -3,6 +3,7 @@ package mcpcontract
 
 import (
 	"fmt"
+	"mime"
 	"regexp"
 	"strings"
 	"unicode"
@@ -29,6 +30,15 @@ func ValidatePublicError(code, message string) error {
 	}
 	if strings.TrimSpace(message) != message || message == "" || len(message) > 512 || strings.ContainsFunc(message, unicode.IsControl) {
 		return fmt.Errorf("MCP public error %q requires a nonblank single-line message of at most 512 bytes", code)
+	}
+	return nil
+}
+
+// ValidateResourceMIME checks the exact media type accepted by a fixed read.
+func ValidateResourceMIME(value string) error {
+	mediaType, params, err := mime.ParseMediaType(value)
+	if err != nil || mediaType != value || len(params) != 0 || !strings.Contains(value, "/") || strings.Contains(value, "*") {
+		return fmt.Errorf("MCP embedded resource requires a concrete lowercase MIME type without parameters")
 	}
 	return nil
 }

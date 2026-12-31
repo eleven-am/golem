@@ -19,17 +19,18 @@ var mcpDocumentOperationName = regexp.MustCompile(`^[_A-Za-z][_0-9A-Za-z]*$`)
 
 // MCPDocumentDeclaration records an explicitly reviewed GraphQL operation.
 type MCPDocumentDeclaration struct {
-	Path           string
-	OperationName  string
-	Span           ir.SourceSpan
-	Metadata       *catalog.ToolMetadata
-	FlatResponse   bool
-	ReadComplexity uint32
-	JSONWire       bool
-	IntegerRanges  map[string]catalog.IntegerRange
-	PublicErrors   map[string]string
-	ReceiptLookup  *mcpcontract.ReceiptLookup
-	KeepNull       []string
+	Path                 string
+	OperationName        string
+	Span                 ir.SourceSpan
+	Metadata             *catalog.ToolMetadata
+	FlatResponse         bool
+	ReadComplexity       uint32
+	JSONWire             bool
+	IntegerRanges        map[string]catalog.IntegerRange
+	PublicErrors         map[string]string
+	ReceiptLookup        *mcpcontract.ReceiptLookup
+	KeepNull             []string
+	EmbeddedResourceMIME string
 }
 
 func (in *interpreter) evalMCPDocument(call *ast.CallExpr, parameter *types.Var, seen map[[2]string]bool) (MCPDocumentDeclaration, bool) {
@@ -111,7 +112,7 @@ func (in *interpreter) mcpDocumentOptions(expressions []ast.Expr, declaration *M
 			if !in.mcpIntegerRange(option, declaration) {
 				return false
 			}
-		case "MCPPublicError", "MCPReplayReceipt", "MCPKeepNull":
+		case "MCPPublicError", "MCPReplayReceipt", "MCPKeepNull", "MCPEmbeddedResource":
 			if !in.mcpTransportOption(name, option, declaration) {
 				return false
 			}
@@ -155,7 +156,7 @@ func (in *interpreter) mcpInt32(expression ast.Expr) (int32, bool) {
 
 func (in *interpreter) mcpTransportOption(name string, option *ast.CallExpr, declaration *MCPDocumentDeclaration) bool {
 	count := 2
-	if name == "MCPKeepNull" {
+	if name == "MCPKeepNull" || name == "MCPEmbeddedResource" {
 		count = 1
 	}
 	values := make([]string, 0, count)
@@ -183,6 +184,11 @@ func (in *interpreter) mcpTransportOption(name string, option *ast.CallExpr, dec
 			err = fmt.Errorf("MCPReplayReceipt requires a tool and an argument name")
 		} else {
 			declaration.ReceiptLookup = &mcpcontract.ReceiptLookup{Tool: values[0], Argument: values[1]}
+		}
+	case name == "MCPEmbeddedResource":
+		err = mcpcontract.ValidateResourceMIME(values[0])
+		if err == nil {
+			declaration.EmbeddedResourceMIME = values[0]
 		}
 	case name == "MCPKeepNull":
 		declaration.KeepNull = append(declaration.KeepNull, values[0])

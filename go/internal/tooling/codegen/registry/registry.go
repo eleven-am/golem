@@ -248,7 +248,7 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 	subscribedPackages := subscriptionPackages(request.Schema.Model, request.Schema.Contract)
 	if bundle == nil {
 		emitSurfaceStubs(&source, golem, golemRuntime, actorType, len(subscribedPackages) != 0)
-		emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil, request.MCP)
+		emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil, true)
 		return formatRegistry(request, source)
 	}
 	fmt.Fprintf(&source, "func golemGeneratedGenerationDigest() %s.SchemaDigest {\n", golem)
@@ -658,6 +658,14 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 			fmt.Fprintf(source, "\tresult.%s = CallerTx%sClient[P]{runtime: inner}\n", pluralName(model.LogicalName), model.Go.Name)
 		}
 		source.WriteString("\treturn result\n}\n")
+	}
+	if mcp {
+		source.WriteString("\n// JoinMCPTransaction runs callback on the admitted MCP mutation transaction.\n// Ordinary callers return false and do not run callback.\n")
+		fmt.Fprintf(source, "func (caller *Caller[P]) JoinMCPTransaction(ctx %s.Context, callback func(%s.Context, *CallerTx[P]) error) (bool, error) {\n", contextAlias, contextAlias)
+		fmt.Fprintf(source, "\tvar inner *%s.Caller[P, %s]\n\tif caller != nil { inner = caller.runtime }\n", runtimeAlias, actorType)
+		fmt.Fprintf(source, "\tif callback == nil { return %s.JoinCallerMCPTransaction(ctx, inner, nil) }\n", runtimeAlias)
+		fmt.Fprintf(source, "\treturn %s.JoinCallerMCPTransaction(ctx, inner, func(ctx %s.Context, tx *%s.CallerTx[P, %s]) error {\n", runtimeAlias, contextAlias, runtimeAlias, actorType)
+		source.WriteString("\t\treturn callback(ctx, golemGeneratedOperationTx(tx))\n\t})\n}\n")
 	}
 	if transactionOperations {
 		fmt.Fprintf(source, "\nfunc Run[P, Args, R any](ctx %s.Context, tx *CallerTx[P], operation func(%s.Context, *CallerTx[P], Args) (R, error), arguments Args) (R, error) {\n", contextAlias, contextAlias)
