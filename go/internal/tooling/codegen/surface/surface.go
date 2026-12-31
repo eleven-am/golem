@@ -25,6 +25,7 @@ type Request struct {
 	AppPackage      modelcodegen.PackageSpec
 	GolemImportPath string
 	WithoutGraphQL  bool
+	MCP             bool
 }
 
 // Emit returns the model descriptors, event values, application registry, and
@@ -50,7 +51,7 @@ func Emit(request Request) (modelcodegen.Result, error) {
 	}
 	application, err := registry.EmitSurface(registry.SurfaceRequest{
 		AppPackage: request.AppPackage, ModelPackages: request.Packages, Actor: request.Compilation.Model.Schema.Actor,
-		Model: request.Compilation.Model, Contract: request.Compilation.Contract, GolemImportPath: request.GolemImportPath,
+		Model: request.Compilation.Model, Contract: request.Compilation.Contract, GolemImportPath: request.GolemImportPath, MCP: request.MCP,
 	})
 	if err != nil {
 		return modelcodegen.Result{}, err

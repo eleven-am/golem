@@ -87,6 +87,7 @@ type SurfaceRequest struct {
 	Model           ir.ModelIR
 	Contract        ir.ContractIR
 	GolemImportPath string
+	MCP             bool
 }
 
 // EmitSurface produces the application registry that Emit would publish for
@@ -116,7 +117,7 @@ func EmitSurface(request SurfaceRequest) (File, error) {
 	}
 	return emitRegistry(Request{
 		AppPackage: request.AppPackage, ModelPackages: packages, Actor: request.Actor, GolemImportPath: request.GolemImportPath,
-		Schema: SchemaInput{Model: request.Model, Contract: request.Contract},
+		MCP: request.MCP, Schema: SchemaInput{Model: request.Model, Contract: request.Contract},
 	}, nil)
 }
 
@@ -248,7 +249,7 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 	subscribedPackages := subscriptionPackages(request.Schema.Model, request.Schema.Contract)
 	if bundle == nil {
 		emitSurfaceStubs(&source, golem, golemRuntime, actorType, len(subscribedPackages) != 0)
-		emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil, true)
+		emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil, request.MCP)
 		return formatRegistry(request, source)
 	}
 	fmt.Fprintf(&source, "func golemGeneratedGenerationDigest() %s.SchemaDigest {\n", golem)
