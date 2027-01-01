@@ -32,6 +32,11 @@ directive @oneOf on INPUT_OBJECT
   "The current record version to supply when a write requires an expected version." _version: String!
 }
 
+type InviteListPage {
+  "Records visible to the caller in this page." items: [Invite!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
+}
+
 "Restricts records using field predicates and logical combinations." input InviteWhereInput {
   "Matches all records visible to the caller." all: Boolean
   "Matches records that satisfy every listed predicate." AND: [InviteWhereInput!]
@@ -53,15 +58,6 @@ directive @oneOf on INPUT_OBJECT
   "Email is the recipient’s address, subject to the invitation’s visibility rules." email: SortOrder
   "Status records the invitation’s current processing state, such as pending or accepted." status: SortOrder
   "Note is optional text stored with the invitation." note: SortOrder
-}
-
-"A model field available for scalar field selection." enum InviteScalarField {
-  "ID identifies the membership invitation." id
-  "TeamID identifies the team the recipient is invited to join." teamID
-  "Owner identifies the account that owns the invitation record." owner
-  "Email is the recipient’s address, subject to the invitation’s visibility rules." email
-  "Status records the invitation’s current processing state, such as pending or accepted." status
-  "Note is optional text stored with the invitation." note
 }
 
 "Selects a single record by one unique key." input InviteWhereUniqueInput @oneOf {
@@ -106,7 +102,7 @@ directive @oneOf on INPUT_OBJECT
 "Team is an owned group that can receive membership invitations." type Team {
   "ID identifies the team that invitations belong to." id: UUID
   "Owner identifies the account that owns and manages the team." owner: String
-  "Invites lists the membership invitations attached to the team." invites("Restricts the records considered by the operation." where: InviteWhereInput, "Specifies the ordering of matching records." orderBy: [InviteOrderByInput!], "Starts from the supplied unique record selector." cursor: InviteWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [InviteScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Invite!]
+  "Invites lists the membership invitations attached to the team." invites("Restricts the records considered by the operation." where: InviteWhereInput, "Specifies the ordering of matching records." orderBy: [InviteOrderByInput!], "Limits the number of items returned." take: Int = 50): [Invite!]
   "The current record version to supply when a write requires an expected version." _version: String!
   "NewestInvite returns the first invitation supplied by the team’s invite source and fails when none is available." newestInvite: Invite
   "OpenInvites returns the invitations supplied by the configured source for the team’s owner." openInvites: [Invite!]!
@@ -114,6 +110,11 @@ directive @oneOf on INPUT_OBJECT
   "SelfTeam returns the current team as a related result." selfTeam: Team!
   "SelfTeams returns a single-item list containing the current team." selfTeams: [Team!]!
   "Counts the visible records in each selected relation." _count: TeamCountOutput
+}
+
+type TeamListPage {
+  "Records visible to the caller in this page." items: [Team!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
 }
 
 "Counts of related records visible to the caller." type TeamCountOutput {
@@ -133,11 +134,6 @@ directive @oneOf on INPUT_OBJECT
 "Specifies fields and directions for ordering results." input TeamOrderByInput {
   "ID identifies the team that invitations belong to." id: SortOrder
   "Owner identifies the account that owns and manages the team." owner: SortOrder
-}
-
-"A model field available for scalar field selection." enum TeamScalarField {
-  "ID identifies the team that invitations belong to." id
-  "Owner identifies the account that owns and manages the team." owner
 }
 
 "Selects a single record by one unique key." input TeamWhereUniqueInput @oneOf {
@@ -172,9 +168,9 @@ directive @oneOf on INPUT_OBJECT
 
 "Read records and run application queries." type Query {
   "Find a Invite by a unique selector." invite("Restricts the records considered by the operation." where: InviteWhereUniqueInput!): Invite
-  "List matching Invite records visible to the caller." invites("Restricts the records considered by the operation." where: InviteWhereInput, "Specifies the ordering of matching records." orderBy: [InviteOrderByInput!], "Starts from the supplied unique record selector." cursor: InviteWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [InviteScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Invite!]!
+  "List matching Invite records visible to the caller." invites("Restricts the records considered by the operation." where: InviteWhereInput, "Specifies the ordering of matching records." orderBy: [InviteOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): InviteListPage!
   "Find a Team by a unique selector." team("Restricts the records considered by the operation." where: TeamWhereUniqueInput!): Team
-  "List matching Team records visible to the caller." teams("Restricts the records considered by the operation." where: TeamWhereInput, "Specifies the ordering of matching records." orderBy: [TeamOrderByInput!], "Starts from the supplied unique record selector." cursor: TeamWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [TeamScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Team!]!
+  "List matching Team records visible to the caller." teams("Restricts the records considered by the operation." where: TeamWhereInput, "Specifies the ordering of matching records." orderBy: [TeamOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): TeamListPage!
   "CappedInvites uses the owner’s invitation results with a declared two-item output limit." cappedInvites("Owner identifies the account whose records should be searched." owner: String!): [Invite!]!
   "FirstInvite returns the first visible invitation for the requested owner, or null when there are no results." firstInvite("Owner identifies the account whose records should be searched." owner: String!): Invite
   "GroupedInvites returns the owner’s visible invitations in consecutive groups of up to two." groupedInvites("Owner identifies the account whose records should be searched." owner: String!): [[Invite!]!]!

@@ -10,10 +10,8 @@ import (
 func TestGeneratedListManifestUsesContinuation(t *testing.T) {
 	compilation := shapeCompilation()
 	compilation.Contract.GraphQLABIVersion = ir.KeysetGraphQLABIVersion
-	compilation.Contract.Models[0].Operations = []ir.Operation{ir.OperationFindMany}
 	compilation.Contract.Models[0].Limits = ir.LimitContractIR{DefaultPageSize: 10, MaxPageSize: 10}
-	sdl := strings.Replace(shapeSDL, "posts(cursor: PostWhereUniqueInput): [Post!]!", "posts(first: Int = 9, after: String): PostListPage!", 1)
-	sdl += "\ntype PostListPage { items: [Post!]! next: String }\n"
+	sdl := strings.Replace(shapeSDL, "first: Int = 50", "first: Int = 9", 1)
 	manifest, err := Build(compilation, "contract", sdl)
 	if err != nil {
 		t.Fatal(err)

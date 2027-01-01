@@ -95,6 +95,11 @@ type User {
   metadata: TransportMetadata!
 }
 
+type UserListPage {
+  items: [User!]!
+  next: String
+}
+
 input UserWhereInput {
   all: Boolean
   AND: [UserWhereInput!]
@@ -107,11 +112,6 @@ input UserWhereInput {
 input UserOrderByInput {
   id: SortOrder
   name: SortOrder
-}
-
-enum UserScalarField {
-  id
-  name
 }
 
 input UserWhereUniqueInput @oneOf {
@@ -135,7 +135,7 @@ input UserUpdateManyInput {
 
 type Query {
   user(where: UserWhereUniqueInput!): User
-  users(where: UserWhereInput, orderBy: [UserOrderByInput!], cursor: UserWhereUniqueInput, distinct: [UserScalarField!], skip: Int, take: Int = 50): [User!]!
+  users(where: UserWhereInput, orderBy: [UserOrderByInput!], first: Int = 50, after: String): UserListPage!
   homeFeed(input: HomeInput!): HomeFeedPage!
   homeFeedList(take: Int!): [HomeFeedPage!]!
   inputState(patch: PatchInput!, tag: String): InputView!

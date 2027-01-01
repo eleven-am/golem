@@ -19,6 +19,7 @@ type documentCheckBound struct {
 	Field       string `json:"field"`
 	Maximum     int    `json:"maximum"`
 	TakeBounded *bool  `json:"takeBounded"`
+	PageRoot    string `json:"pageRoot,omitempty"`
 }
 
 type documentCheckProfileJSON struct {
@@ -47,10 +48,14 @@ func (profile DocumentCheckProfile) MarshalJSON() ([]byte, error) {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
+	pageRoots := make(map[string]string, len(policy.listBounds.pageItems))
+	for root, key := range policy.listBounds.pageItems {
+		pageRoots[key] = root
+	}
 	bounds := make([]documentCheckBound, 0, len(keys))
 	for _, key := range keys {
 		takeBounded := !policy.listBounds.fixed[key]
-		bounds = append(bounds, documentCheckBound{Field: key, Maximum: policy.listBounds.entries[key], TakeBounded: &takeBounded})
+		bounds = append(bounds, documentCheckBound{Field: key, Maximum: policy.listBounds.entries[key], TakeBounded: &takeBounded, PageRoot: pageRoots[key]})
 	}
 	return json.Marshal(documentCheckProfileJSON{
 		FormatVersion: DocumentCheckFormatVersion, Contract: policy.contractFingerprint.String(), SDL: policy.sdl,
@@ -82,7 +87,7 @@ func ParseDocumentCheckProfile(encoded []byte) (DocumentCheckProfile, error) {
 	if err != nil || limits != *wire.Limits {
 		return DocumentCheckProfile{}, fmt.Errorf("document check profile must contain valid resolved limits")
 	}
-	bounds := ListBounds{entries: map[string]int{}, fixed: map[string]bool{}}
+	bounds := ListBounds{entries: map[string]int{}, fixed: map[string]bool{}, pageItems: map[string]string{}}
 	for _, bound := range *wire.ListBounds {
 		if bound.TakeBounded == nil {
 			return DocumentCheckProfile{}, fmt.Errorf("document check profile is missing list narrowing policy")
@@ -91,6 +96,12 @@ func ParseDocumentCheckProfile(encoded []byte) (DocumentCheckProfile, error) {
 			return DocumentCheckProfile{}, fmt.Errorf("document check profile repeats a list bound")
 		}
 		bounds.entries[bound.Field], bounds.fixed[bound.Field] = bound.Maximum, !*bound.TakeBounded
+		if bound.PageRoot != "" {
+			if _, exists := bounds.pageItems[bound.PageRoot]; exists {
+				return DocumentCheckProfile{}, fmt.Errorf("document check profile repeats a generated page root")
+			}
+			bounds.pageItems[bound.PageRoot] = bound.Field
+		}
 	}
 	checker, err := NewDocumentChecker(DocumentCheckConfig{
 		SDL: wire.SDL, Limits: limits, ListBounds: bounds,

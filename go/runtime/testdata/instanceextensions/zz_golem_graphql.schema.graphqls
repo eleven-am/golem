@@ -28,6 +28,11 @@ directive @oneOf on INPUT_OBJECT
   "ScopedGreeting combines the profile name, caller label, and count of profiles returned by a bounded read." scopedGreeting: String!
 }
 
+type UserListPage {
+  "Records visible to the caller in this page." items: [User!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
+}
+
 "Restricts records using field predicates and logical combinations." input UserWhereInput {
   "Matches all records visible to the caller." all: Boolean
   "Matches records that satisfy every listed predicate." AND: [UserWhereInput!]
@@ -42,12 +47,6 @@ directive @oneOf on INPUT_OBJECT
   "ID identifies the profile and keys batched greetings." id: SortOrder
   "Owner identifies the account authorized to read or rename the profile." owner: SortOrder
   "Name is the profile display name, subject to the caller’s field permissions." name: SortOrder
-}
-
-"A model field available for scalar field selection." enum UserScalarField {
-  "ID identifies the profile and keys batched greetings." id
-  "Owner identifies the account authorized to read or rename the profile." owner
-  "Name is the profile display name, subject to the caller’s field permissions." name
 }
 
 "Selects a single record by one unique key." input UserWhereUniqueInput @oneOf {
@@ -74,7 +73,7 @@ directive @oneOf on INPUT_OBJECT
 
 "Read records and run application queries." type Query {
   "Find a User by a unique selector." user("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User
-  "List matching User records visible to the caller." users("Restricts the records considered by the operation." where: UserWhereInput, "Specifies the ordering of matching records." orderBy: [UserOrderByInput!], "Starts from the supplied unique record selector." cursor: UserWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [UserScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [User!]!
+  "List matching User records visible to the caller." users("Restricts the records considered by the operation." where: UserWhereInput, "Specifies the ordering of matching records." orderBy: [UserOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): UserListPage!
   "Greeting combines the application’s prefix, the caller’s identity, and the supplied message." greeting("Text supplies the caller’s message to include in the greeting." text: String!): String!
 }
 

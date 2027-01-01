@@ -35,8 +35,8 @@ func TestDTOManifestPublishesTypedStructureAndVersionWithoutModelIdentity(t *tes
 	if err := json.Unmarshal(encoded, &wire); err != nil {
 		t.Fatal(err)
 	}
-	if wire["formatVersion"] != float64(2) {
-		t.Fatalf("DTO manifest has no version: %s", encoded)
+	if wire["formatVersion"] != float64(ir.PageClientManifestVersion) {
+		t.Fatalf("DTO manifest with a generated page has wrong version: %s", encoded)
 	}
 	types, ok := wire["types"].(map[string]any)
 	if !ok {
@@ -78,7 +78,7 @@ func TestDTOManifestPublishesTypedStructureAndVersionWithoutModelIdentity(t *tes
 		"../../../../../client/core/test/fixtures/objects.manifest.ts":    clientSource,
 		"../../../../../client/core/test/fixtures/objects.schema.graphql": []byte(document.SDL),
 	} {
-		if os.Getenv("GOLEM_UPDATE_OBJECTS_MANIFEST_FIXTURE") == "1" && path == "../../../../../client/core/test/fixtures/objects.manifest.ts" {
+		if os.Getenv("GOLEM_UPDATE_OBJECTS_MANIFEST_FIXTURE") == "1" {
 			if err := os.WriteFile(path, want, 0644); err != nil {
 				t.Fatal(err)
 			}
@@ -93,8 +93,9 @@ func TestDTOManifestPublishesTypedStructureAndVersionWithoutModelIdentity(t *tes
 	}
 }
 
-func TestManifestsWithoutDTOsRetainTheirExistingFormat(t *testing.T) {
-	manifest, err := Build(shapeCompilation(), ir.Fingerprint("contract"), shapeSDL)
+func TestManifestsWithoutDTOsOrPagesRetainTheirExistingFormat(t *testing.T) {
+	compilation, sdl := shapeCompilationWithoutGeneratedList()
+	manifest, err := Build(compilation, ir.Fingerprint("contract"), sdl)
 	if err != nil {
 		t.Fatal(err)
 	}

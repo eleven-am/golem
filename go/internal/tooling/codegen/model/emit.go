@@ -128,7 +128,7 @@ func emitPackage(spec PackageSpec, models []ir.ModelDeclIR, modelByID map[ir.Mod
 		namespaces[namespace] = model.ID
 		members := map[string]string{
 			"Where": "read method", "OrderBy": "read method", "Take": "read method",
-			"Skip": "read method", "Distinct": "read method", "Cursor": "read method", "Select": "read method", "All": "read method", "Include": "read method", "Omit": "read method",
+			"Distinct": "read method", "Select": "read method", "All": "read method", "Include": "read method", "Omit": "read method",
 			"Create": "mutation input method", "Update": "mutation input method",
 			"CountAll": "analytics method", "Aggregate": "analytics method", "AggregateWhere": "analytics method", "AggregateSelect": "analytics method",
 			"GroupBy": "analytics method", "GroupDimensions": "analytics method", "GroupMeasures": "analytics method", "GroupWhere": "analytics method",
@@ -302,11 +302,8 @@ func emitPackage(spec PackageSpec, models []ir.ModelDeclIR, modelByID map[ir.Mod
 		fmt.Fprintf(&body, "func (%s) OrderBy(terms ...golem.OrderTerm[%s]) golem.ReadOption[%s] {\n", typeName, model.Go.Name, model.Go.Name)
 		fmt.Fprintf(&body, "\treturn golem.OrderBy(terms...)\n}\n\n")
 		fmt.Fprintf(&body, "func (%s) Take(value int) golem.ReadOption[%s] { return golem.Take[%s](value) }\n\n", typeName, model.Go.Name, model.Go.Name)
-		fmt.Fprintf(&body, "func (%s) Skip(value int) golem.ReadOption[%s] { return golem.Skip[%s](value) }\n\n", typeName, model.Go.Name, model.Go.Name)
 		fmt.Fprintf(&body, "func (%s) Distinct(fields ...golem.Column[%s]) golem.ReadOption[%s] {\n", typeName, model.Go.Name, model.Go.Name)
 		fmt.Fprintf(&body, "\treturn golem.Distinct(fields...)\n}\n\n")
-		fmt.Fprintf(&body, "func (%s) Cursor(selector golem.UniqueSelectorValue[%s]) golem.ReadOption[%s] {\n", typeName, model.Go.Name, model.Go.Name)
-		fmt.Fprintf(&body, "\treturn golem.Cursor(selector)\n}\n\n")
 		emitAllSelection(&body, model, contract, typeName)
 		fmt.Fprintf(&body, "func (%s) Select(fields ...golem.Selection[%s]) golem.Projection[%s] {\n", typeName, model.Go.Name, model.Go.Name)
 		fmt.Fprintf(&body, "\treturn golem.Select(fields...)\n}\n\n")

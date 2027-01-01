@@ -8395,6 +8395,12 @@ unchanged as `after`. The top-level list no longer accepts `cursor`,
 `skip`, or `distinct`. Clear retained infinite-query data at cutover. A model or GraphQL contract
 change, including an ordering-column migration, invalidates generated cursors.
 The maximum `first` is one below the fetch bound to reserve lookahead.
+Nested relations still return bounded lists with `take`. Generated top-level list
+orderings use persisted scalar fields followed by the primary key. Ascending
+order places nulls first and descending order places them last. `golem inspect`
+flags a missing declared index prefix for each individual ordering field and
+its key suffix. Check query plans for the full ordering and filters you use.
+The page size limits rows returned and the database can still sort more rows.
 
 Generated list cursors contain only client-readable ordering values. PageQuery
 checkpoints remain authenticated, encrypted, expiring and scope-bound because

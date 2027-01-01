@@ -202,9 +202,12 @@ func build(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) (M
 		if owner, ok := generatedRoots[name]; ok {
 			root := Root{Kind: RootGenerated, Models: owner.models, Shape: owner.shape, Nullable: nullable}
 			model := contracts[owner.owner]
-			if compilation.Contract.GraphQLABIVersion >= ir.KeysetGraphQLABIVersion && name == model.Roots.FindMany {
+			if name == model.Roots.FindMany {
 				_, maximum := model.Limits.GeneratedListPageSizes()
 				pageType := rootType(schema, name).Name()
+				if result.Types == nil || pageType != model.GraphQLName+"ListPage" {
+					return Manifest{}, nil, fmt.Errorf("client manifest: generated list %s has no page envelope", name)
+				}
 				item := ir.GraphQLTypeIR{Kind: ir.GraphQLTypeModel, Name: model.GraphQLName}
 				root.Shape = ShapeObject
 				root.Result = &ir.GraphQLTypeIR{Kind: ir.GraphQLTypeObject, Name: pageType}

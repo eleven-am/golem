@@ -64,3 +64,37 @@ func TestGeneratedListPageTypeRejectsNameCollision(t *testing.T) {
 		t.Fatalf("collision error = %v, want the duplicate NoteListPage type diagnostic", err)
 	}
 }
+
+func TestGeneratedListOrderOmitsValuesWithoutTypedSeek(t *testing.T) {
+	model, exposed := mcpTestModel("Note", true)
+	exposed.Operations = []ir.Operation{ir.OperationFindMany}
+	for index, kind := range []ir.LogicalTypeKind{ir.TypeBytes, ir.TypeJSON} {
+		field := model.Fields[0]
+		field.ID = ir.FieldID(string(field.ID) + string(kind))
+		field.DeclarationOrder += uint32(index + 1)
+		scalar := *field.Scalar
+		scalar.Type = ir.LogicalTypeIR{Kind: kind}
+		field.Scalar = &scalar
+		model.Fields = append(model.Fields, field)
+		contract := exposed.Fields[0]
+		contract.FieldID = field.ID
+		contract.GraphQLName = string(kind)
+		exposed.Fields = append(exposed.Fields, contract)
+	}
+	compilation := ir.CompilationIR{
+		Model:    ir.ModelIR{Models: []ir.ModelDeclIR{model}},
+		Contract: ir.ContractIR{FormatVersion: ir.ContractFormatVersion, GraphQLABIVersion: ir.KeysetGraphQLABIVersion, Models: []ir.ModelContractIR{exposed}},
+	}
+	document, err := Build(compilation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema, err := gqlparser.LoadSchema(&ast.Source{Input: document.SDL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	order := schema.Types["NoteOrderByInput"]
+	if order == nil || order.Fields.ForName(exposed.Fields[0].GraphQLName) == nil || order.Fields.ForName("bytes") != nil || order.Fields.ForName("json") != nil {
+		t.Fatalf("expected only seekable ordering fields, got %v", order)
+	}
+}

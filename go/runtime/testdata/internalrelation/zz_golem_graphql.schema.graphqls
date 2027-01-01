@@ -21,6 +21,11 @@ directive @oneOf on INPUT_OBJECT
   "The current record version to supply when a write requires an expected version." _version: String!
 }
 
+type ChildListPage {
+  "Records visible to the caller in this page." items: [Child!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
+}
+
 "Restricts records using field predicates and logical combinations." input ChildWhereInput {
   "Matches all records visible to the caller." all: Boolean
   "Matches records that satisfy every listed predicate." AND: [ChildWhereInput!]
@@ -33,11 +38,6 @@ directive @oneOf on INPUT_OBJECT
 "Specifies fields and directions for ordering results." input ChildOrderByInput {
   "ID uniquely identifies this child." id: SortOrder
   "ParentID identifies the associated parent record." parentID: SortOrder
-}
-
-"A model field available for scalar field selection." enum ChildScalarField {
-  "ID uniquely identifies this child." id
-  "ParentID identifies the associated parent record." parentID
 }
 
 "Selects a single record by one unique key." input ChildWhereUniqueInput @oneOf {
@@ -57,8 +57,13 @@ directive @oneOf on INPUT_OBJECT
 "Parent groups child records through a publicly readable relation." type Parent {
   "ID identifies the parent referenced by its children." id: UUID
   "Name stores the parent label used to distinguish parent records." name: String
-  "Children are the records whose parent identifier matches this parent." children("Restricts the records considered by the operation." where: ChildWhereInput, "Specifies the ordering of matching records." orderBy: [ChildOrderByInput!], "Starts from the supplied unique record selector." cursor: ChildWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [ChildScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Child!]
+  "Children are the records whose parent identifier matches this parent." children("Restricts the records considered by the operation." where: ChildWhereInput, "Specifies the ordering of matching records." orderBy: [ChildOrderByInput!], "Limits the number of items returned." take: Int = 50): [Child!]
   "Counts the visible records in each selected relation." _count: ParentCountOutput
+}
+
+type ParentListPage {
+  "Records visible to the caller in this page." items: [Parent!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
 }
 
 "Counts of related records visible to the caller." type ParentCountOutput {
@@ -80,11 +85,6 @@ directive @oneOf on INPUT_OBJECT
   "Name stores the parent label used to distinguish parent records." name: SortOrder
 }
 
-"A model field available for scalar field selection." enum ParentScalarField {
-  "ID identifies the parent referenced by its children." id
-  "Name stores the parent label used to distinguish parent records." name
-}
-
 "Selects a single record by one unique key." input ParentWhereUniqueInput @oneOf {
   "Selects a record using this unique key." ID: UUID
 }
@@ -102,9 +102,9 @@ directive @oneOf on INPUT_OBJECT
 
 "Read records and run application queries." type Query {
   "Find a Child by a unique selector." child("Restricts the records considered by the operation." where: ChildWhereUniqueInput!): Child
-  "List matching Child records visible to the caller." children("Restricts the records considered by the operation." where: ChildWhereInput, "Specifies the ordering of matching records." orderBy: [ChildOrderByInput!], "Starts from the supplied unique record selector." cursor: ChildWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [ChildScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Child!]!
+  "List matching Child records visible to the caller." children("Restricts the records considered by the operation." where: ChildWhereInput, "Specifies the ordering of matching records." orderBy: [ChildOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): ChildListPage!
   "Find a Parent by a unique selector." parent("Restricts the records considered by the operation." where: ParentWhereUniqueInput!): Parent
-  "List matching Parent records visible to the caller." parents("Restricts the records considered by the operation." where: ParentWhereInput, "Specifies the ordering of matching records." orderBy: [ParentOrderByInput!], "Starts from the supplied unique record selector." cursor: ParentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [ParentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Parent!]!
+  "List matching Parent records visible to the caller." parents("Restricts the records considered by the operation." where: ParentWhereInput, "Specifies the ordering of matching records." orderBy: [ParentOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): ParentListPage!
 }
 
 "Write records and run application mutations." type Mutation {

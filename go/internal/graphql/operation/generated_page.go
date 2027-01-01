@@ -116,9 +116,7 @@ func makeGeneratedKeyset(name, schemaRevision string, page graphqlbind.Generated
 	return pagecontract.KeysetRequest{Operation: name, Revision: revision, Arguments: canonical}, err
 }
 
-// EncodeGeneratedPage materializes the selected envelope around the authorized
-// rows and uses the last visible row's full order tuple for continuation.
-func (c *Compiler) EncodeGeneratedPage(ctx context.Context, root ReadRoot, rows []golem.RuntimeModelRow, resolve ComputedResolver) (any, []ComputedFieldFailure, error) {
+func (c *Compiler) encodeGeneratedPage(ctx context.Context, root ReadRoot, rows []golem.RuntimeModelRow, resolve ComputedResolver) (any, []ComputedFieldFailure, error) {
 	page := root.Page
 	model, contract, available := c.model(root.Model)
 	if page == nil || !available {

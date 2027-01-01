@@ -6,6 +6,7 @@ package operation
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -193,7 +194,9 @@ func New(compilation compilerir.CompilationIR, limits Limits) (*Compiler, error)
 		return nil, err
 	}
 	compiler := &Compiler{compilation: compilation, binder: binder, mutation: mutationBinder, custom: customRegistry, analytics: analyticsCompiler, limits: limits, queries: map[string]rootBinding{}, mutations: map[string]mutationRootBinding{}, subscriptions: map[string]compilerir.ModelID{}, invalidations: map[string]compilerir.ExtensionID{}}
-	if compilation.Contract.GraphQLABIVersion >= compilerir.KeysetGraphQLABIVersion {
+	if slices.ContainsFunc(compilation.Contract.Models, func(model compilerir.ModelContractIR) bool {
+		return model.Exposed && slices.Contains(model.Operations, compilerir.OperationFindMany)
+	}) {
 		contract, err := compilerir.ContractFingerprint(compilation.Contract)
 		if err != nil {
 			return nil, err
@@ -596,7 +599,7 @@ func (c *Compiler) compileQuery(document *ast.QueryDocument, definition *ast.Ope
 				return c.binder.Count(target, field, variables)
 			},
 		}
-		if binding.operation == readir.FindMany && c.compilation.Contract.GraphQLABIVersion >= compilerir.KeysetGraphQLABIVersion {
+		if binding.operation == readir.FindMany {
 			page, err := c.compileGeneratedPage(root, selectionRequest, variables)
 			if err != nil {
 				return Result{}, compileerr.Root(err, root.responseName)

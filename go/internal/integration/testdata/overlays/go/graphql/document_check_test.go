@@ -159,8 +159,8 @@ func TestDocumentCheckUsesGeneratedComputedBoundsWithoutOpeningAnApplication(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := checker.Check(Request{Query: `{ posts(take: 20) { id related { id } } }`})
-	if result.OK() || result.Cost == nil || *result.Cost != 2041 {
+	result := checker.Check(Request{Query: `{ posts(first: 20) { items { id related { id } } } }`})
+	if result.OK() || result.Cost == nil || *result.Cost != 2042 {
 		t.Fatalf("generated computed maximum was not counted: %+v", result)
 	}
 }

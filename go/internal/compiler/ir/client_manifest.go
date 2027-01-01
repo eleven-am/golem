@@ -19,12 +19,10 @@ func (contract ContractIR) RequiredClientManifestVersion() int {
 			return PageClientManifestVersion
 		}
 	}
-	if contract.GraphQLABIVersion >= KeysetGraphQLABIVersion {
-		for _, model := range contract.Models {
-			for _, operation := range model.Operations {
-				if model.Exposed && operation == OperationFindMany {
-					return PageClientManifestVersion
-				}
+	for _, model := range contract.Models {
+		for _, operation := range model.Operations {
+			if model.Exposed && operation == OperationFindMany {
+				return PageClientManifestVersion
 			}
 		}
 	}

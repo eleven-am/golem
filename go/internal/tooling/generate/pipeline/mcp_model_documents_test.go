@@ -24,11 +24,12 @@ func TestModelToolDocumentsBoundListAndRestrictUpdate(t *testing.T) {
 		Fields:    []ir.FieldContractIR{{FieldID: "title", GraphQLName: "title"}, {FieldID: "body", GraphQLName: "body"}},
 	}
 	const sdl = `type Todo { title: String!, body: String }
+type TodoListPage { items: [Todo!]!, next: String }
 input TodoWhereInput { title: String, AND: [TodoWhereInput!], owner: OwnerRelationFilter }
 input OwnerRelationFilter { name: String }
 input TodoWhereUniqueInput { byTitle: String }
 input TodoUpdateInput { title: String, body: String, owner: OwnerRelationFilter }
-type Query { "List visible todos." todos(where: TodoWhereInput, cursor: TodoWhereUniqueInput, skip: Int, take: Int = 25): [Todo!]! }
+type Query { "List visible todos." todos(where: TodoWhereInput, first: Int = 25, after: String): TodoListPage! }
 type Mutation { "Update one todo." updateTodo(where: TodoWhereUniqueInput!, data: TodoUpdateInput!): Todo! }`
 	exposure := &mcpExposure{compilation: ir.CompilationIR{Model: ir.ModelIR{Models: []ir.ModelDeclIR{model}}, Contract: ir.ContractIR{Models: []ir.ModelContractIR{contract}}}, schema: graphqlschema.Document{SDL: sdl}}
 	source := compile.Result{MCPModels: []compile.ModelMCPExposure{{ModelID: modelID,
@@ -44,12 +45,10 @@ type Mutation { "Update one todo." updateTodo(where: TodoWhereUniqueInput!, data
 		t.Fatalf("tools = %#v", tools)
 	}
 	list, update := tools[0], tools[1]
-	if list.Document.OperationName != "list_todos" || list.MaxItems != 11 || list.ListBounds["Query.todos"] != 11 || !strings.Contains(list.Document.Source, "Int! = 10") {
+	if list.Document.OperationName != "list_todos" || list.MaxItems != 10 || list.ListBounds["TodoListPage.items"] != 10 || !strings.Contains(list.Document.Source, "Int! = 10") {
 		t.Fatalf("list = %#v", list)
 	}
-	if list.Page == nil || list.Page.Root != "todos" || list.Page.Default != 10 || list.Page.Maximum != 10 ||
-		len(list.Page.Fields) != 1 || list.Page.Fields[0] != (catalog.PageField{Output: "title", Input: "byTitle"}) ||
-		!strings.Contains(list.Document.Source, "skip: $skip") {
+	if list.Page != nil || !list.Document.FlatResponse || !strings.Contains(list.Document.Source, "after: $after") {
 		t.Fatalf("list page = %#v, source = %s", list.Page, list.Document.Source)
 	}
 	if update.Document.OperationName != "update_todo" || len(update.WritableFields) != 1 || update.WritableFields[0] != "data.title" {
@@ -64,20 +63,28 @@ type Mutation { "Update one todo." updateTodo(where: TodoWhereUniqueInput!, data
 		name        string
 		configured  uint32
 		pageMaximum uint32
+		invalid     bool
 	}{
 		{name: "one item", configured: 1, pageMaximum: 1},
 		{name: "default", pageMaximum: 49},
-		{name: "model ceiling", configured: 50, pageMaximum: 49},
+		{name: "model ceiling", configured: 49, pageMaximum: 49},
+		{name: "exceeds reserved ceiling", configured: 50, invalid: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			decl := source.MCPModels[0]
 			decl.Configurations = []methods.MCPOperationConfiguration{{Operation: ir.OperationFindMany, MaxItems: test.configured}}
 			tool, err := modelToolDocument(exposure, model, contract, decl, ir.OperationFindMany)
+			if test.invalid {
+				if err == nil || !strings.Contains(err.Error(), "invalid first limit") {
+					t.Fatalf("expected invalid first limit, got %v", err)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tool.Page == nil || tool.Page.Maximum != test.pageMaximum || tool.MaxItems != test.pageMaximum+1 || tool.ListBounds["Query.todos"] != int(tool.MaxItems) {
-				t.Fatalf("generated page = %+v, execution bound = %d, want %d items with one lookahead", tool.Page, tool.MaxItems, test.pageMaximum)
+			if tool.Page != nil || tool.MaxItems != test.pageMaximum || tool.ListBounds["TodoListPage.items"] != int(tool.MaxItems) {
+				t.Fatalf("generated page = %+v, output bound = %d, want %d items with the server owning lookahead", tool.Page, tool.MaxItems, test.pageMaximum)
 			}
 		})
 	}

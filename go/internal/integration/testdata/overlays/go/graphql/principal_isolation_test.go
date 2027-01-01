@@ -31,6 +31,10 @@ func (caller *principalIsolationCaller) ExecuteFrozenRead(context.Context, golem
 	return []golem.RuntimeModelRow{caller.row}, nil
 }
 
+func (caller *principalIsolationCaller) ExecuteGeneratedListPage(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
+	return caller.ExecuteFrozenRead(ctx, request)
+}
+
 // The generated runtime Caller implements this same marker. Keeping it on the
 // spy proves that the instance shared by ordinary roots is also the exact
 // capability eligible for an operation-local custom-root scope; System-like
@@ -106,7 +110,7 @@ func TestGraphQLMissingInvalidPrincipalTouchesDatabaseZeroTimes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	query := `query { ` + fixture.contract.Roots.FindMany + `(take: 1) { id } }`
+	query := `query { ` + fixture.contract.Roots.FindMany + `(first: 1) { items { id } } }`
 
 	missing := httptest.NewRecorder()
 	server.Handler().ServeHTTP(missing, httptest.NewRequest(http.MethodPost, "/graphql", bytes.NewBufferString(`{"query":"`+query+`"}`)))
@@ -238,8 +242,8 @@ func principalIsolationServer(t *testing.T, fixture computedTestFixture) (*Serve
 func principalIsolationDocument(fixture computedTestFixture) string {
 	root := fixture.contract.Roots.FindMany
 	return `query Isolation($prefix: String!) {
-  first: ` + root + `(take: 1) { id name greeting(prefix: $prefix) batchGreeting(prefix: $prefix) }
-  second: ` + root + `(take: 1) { id name greeting(prefix: $prefix) batchGreeting(prefix: $prefix) }
+  first: ` + root + `(first: 1) { items { id name greeting(prefix: $prefix) batchGreeting(prefix: $prefix) } }
+  second: ` + root + `(first: 1) { items { id name greeting(prefix: $prefix) batchGreeting(prefix: $prefix) } }
 }`
 }
 
@@ -289,12 +293,16 @@ func principalIsolationResponseError(response Response, principal int) error {
 		return fmt.Errorf("principal %d data type = %T", principal, response.Data)
 	}
 	for _, alias := range []string{"first", "second"} {
-		rows, ok := data[alias].([]any)
+		page, ok := data[alias].(map[string]any)
+		if !ok {
+			return fmt.Errorf("principal %d alias %s page=%#v", principal, alias, data[alias])
+		}
+		rows, ok := page["items"].([]map[string]any)
 		if !ok || len(rows) != 1 {
 			return fmt.Errorf("principal %d alias %s rows=%#v", principal, alias, data[alias])
 		}
-		row, ok := rows[0].(map[string]any)
-		if !ok || row["name"] != want || row["greeting"] != want || row["batchGreeting"] != want {
+		row := rows[0]
+		if row["name"] != want || row["greeting"] != want || row["batchGreeting"] != want {
 			return fmt.Errorf("principal %d alias %s row=%#v want dependency %q", principal, alias, rows[0], want)
 		}
 	}

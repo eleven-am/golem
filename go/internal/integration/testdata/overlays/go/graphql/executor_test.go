@@ -39,6 +39,10 @@ func (caller *generatedTestCaller) ExecuteFrozenRead(_ context.Context, _ golem.
 	return caller.rows, caller.err
 }
 
+func (caller *generatedTestCaller) ExecuteGeneratedListPage(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
+	return caller.ExecuteFrozenRead(ctx, request)
+}
+
 func TestGeneratedExecutorCreatesOneCallerAndExecutesAllQueryRoots(t *testing.T) {
 	compilation, bundle := generatedTestCompilation(t)
 	document, err := graphqlschema.Build(compilation)
@@ -73,14 +77,14 @@ func TestGeneratedExecutorCreatesOneCallerAndExecutesAllQueryRoots(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	response := server.Execute(context.Background(), 7, Request{Query: `query { first: ` + post.Roots.FindMany + `(take: 1) { title } second: ` + post.Roots.FindMany + `(take: 2) { title } }`})
+	response := server.Execute(context.Background(), 7, Request{Query: `query { first: ` + post.Roots.FindMany + `(first: 1) { items { title } } second: ` + post.Roots.FindMany + `(first: 2) { items { title } } }`})
 	if len(response.Errors) != 0 || begins != 1 || caller.calls != 2 || reports != 0 {
 		t.Fatalf("response=%#v begins=%d calls=%d reports=%d", response, begins, caller.calls, reports)
 	}
 	data := response.Data.(map[string]any)
 	for _, name := range []string{"first", "second"} {
-		items := data[name].([]any)
-		if len(items) != 1 || items[0].(map[string]any)["title"] != "visible" {
+		items := data[name].(map[string]any)["items"].([]map[string]any)
+		if len(items) != 1 || items[0]["title"] != "visible" {
 			t.Fatalf("%s=%#v", name, data[name])
 		}
 	}

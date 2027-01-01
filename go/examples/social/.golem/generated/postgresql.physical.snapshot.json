@@ -2,11 +2,11 @@
   "kind": "physical_snapshot",
   "formatVersion": 1,
   "modelFingerprint": "3b3c0128b088920701aeafc961c848ca90227d6acd2d4eaacd6108b10c0ce641",
-  "contractFingerprint": "84d4404d108895d867a3645a11af0afe2b731fecbe9e72d7f88634fc5bd0fd76",
+  "contractFingerprint": "85a1b33da06af180a647378a4b8a7e7ba8dae7de567eaf47429fa59c3083ec4e",
   "provider": "postgresql",
   "physicalFingerprint": "52616e6e5b86782c77b1ab95c5f3affe00b7fc780dffaaf74d1009dad7d11361",
   "systemFingerprint": "a8acfafea2807bf7220a2374057669178362f33eca8a9b1a3284159db81c4eb6",
-  "generationDigest": "8b4f83116b5cf1f26fd3da0403c57b3e069dd4d514189466e71fe9a89c722982",
+  "generationDigest": "aa929268ee04eeac86a2b1ef7d9afb00a7d951b60443f816a0ed98770b154e47",
   "generatorVersion": "p1-v1",
   "templateAbiVersion": "p8-go-abi-v8",
   "payload": {

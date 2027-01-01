@@ -144,6 +144,9 @@ func (c *Compiler) EncodeReadWithComputedPartial(ctx context.Context, root ReadR
 	if c == nil || resolve == nil {
 		return nil, nil, fmt.Errorf("P5_COMPUTED_ENCODE: compiler and resolver are required")
 	}
+	if root.Page != nil {
+		return c.encodeGeneratedPage(ctx, root, rows, resolve)
+	}
 	paths := make([][]any, len(rows))
 	for index := range rows {
 		paths[index] = []any{root.ResponseName}

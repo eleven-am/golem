@@ -179,7 +179,7 @@ func assemble(compilation ir.CompilationIR, allowMutationOnly bool) (ownedSectio
 		sections.add(OwnerShared, section.String())
 	}
 	for _, view := range views {
-		section, relationInputs, err := renderModel(view, models, contractByModel, enumByID, compilation.Contract.GraphQLABIVersion >= ir.KeysetGraphQLABIVersion)
+		section, relationInputs, err := renderModel(view, models, contractByModel, enumByID)
 		if err != nil {
 			return ownedSections{}, err
 		}
@@ -406,7 +406,7 @@ func renderEnum(enum ir.EnumContractIR) string {
 	return out.String()
 }
 
-func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, enums map[ir.EnumID]ir.EnumContractIR, generatedPages bool) ([]string, []RelationInput, error) {
+func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, enums map[ir.EnumID]ir.EnumContractIR) ([]string, []RelationInput, error) {
 	name := view.contract.GraphQLName
 	versioned := view.model.OptimisticConcurrency != nil
 	relationCreateFields, relationUpdateFields, err := relationOwnedMutationFields(view.model, view.contract, view.relations, nil)
@@ -459,7 +459,7 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 			many := field.Relation.Kind == ir.RelationHasMany
 			if readable {
 				if many {
-					fmt.Fprintf(&output, "  %s(where: %sWhereInput, orderBy: [%sOrderByInput!], cursor: %sWhereUniqueInput, distinct: [%sScalarField!], skip: Int, take: Int = %d): [%s!]\n", fc.GraphQLName, target.GraphQLName, target.GraphQLName, target.GraphQLName, target.GraphQLName, target.Limits.DefaultTake(), target.GraphQLName)
+					fmt.Fprintf(&output, "  %s(where: %sWhereInput, orderBy: [%sOrderByInput!], take: Int = %d): [%s!]\n", fc.GraphQLName, target.GraphQLName, target.GraphQLName, target.Limits.DefaultTake(), target.GraphQLName)
 					countFields = append(countFields, fmt.Sprintf("  %s(where: %sWhereInput): Int", fc.GraphQLName, target.GraphQLName))
 					fmt.Fprintf(&where, "  %s: %sListRelationFilter\n", fc.GraphQLName, target.GraphQLName)
 				} else {
@@ -503,7 +503,9 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 		if readable {
 			fmt.Fprintf(&output, "  %s: %s\n", fc.GraphQLName, base)
 			fmt.Fprintf(&where, "  %s: %s\n", fc.GraphQLName, filter)
-			fmt.Fprintf(&order, "  %s: SortOrder\n", fc.GraphQLName)
+			if field.Scalar.Type.SupportsSeek() {
+				fmt.Fprintf(&order, "  %s: SortOrder\n", fc.GraphQLName)
+			}
 			fmt.Fprintf(&scalarEnum, "  %s\n", fc.GraphQLName)
 			readScalarCount++
 		}
@@ -602,7 +604,7 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 	}
 	sections := []string{output.String()}
 	for _, operation := range view.contract.Operations {
-		if generatedPages && operation == ir.OperationFindMany {
+		if operation == ir.OperationFindMany {
 			sections = append(sections, fmt.Sprintf("type %sListPage {\n  items: [%s!]!\n  next: String\n}", name, name))
 			break
 		}
@@ -656,15 +658,11 @@ func renderRoots(views []modelView, compilation ir.CompilationIR, allowMutationO
 			queryCount++
 		}
 		if enabled[ir.OperationFindMany] {
-			if compilation.Contract.GraphQLABIVersion >= ir.KeysetGraphQLABIVersion {
-				limit, maximum := view.contract.Limits.GeneratedListPageSizes()
-				if maximum == 0 {
-					return "", "", "", fmt.Errorf("P8_GRAPHQL_PAGE_LIMIT: model %s needs room for a page item and lookahead", name)
-				}
-				fmt.Fprintf(&query, "  %s(where: %sWhereInput, orderBy: [%sOrderByInput!], first: Int = %d, after: String): %sListPage!\n", roots.FindMany, name, name, limit, name)
-			} else {
-				fmt.Fprintf(&query, "  %s(where: %sWhereInput, orderBy: [%sOrderByInput!], cursor: %sWhereUniqueInput, distinct: [%sScalarField!], skip: Int, take: Int = %d): [%s!]!\n", roots.FindMany, name, name, name, name, view.contract.Limits.DefaultTake(), name)
+			limit, maximum := view.contract.Limits.GeneratedListPageSizes()
+			if maximum == 0 {
+				return "", "", "", fmt.Errorf("P8_GRAPHQL_PAGE_LIMIT: model %s needs room for a page item and lookahead", name)
 			}
+			fmt.Fprintf(&query, "  %s(where: %sWhereInput, orderBy: [%sOrderByInput!], first: Int = %d, after: String): %sListPage!\n", roots.FindMany, name, name, limit, name)
 			queryCount++
 		}
 		if enabled[ir.OperationAggregate] {

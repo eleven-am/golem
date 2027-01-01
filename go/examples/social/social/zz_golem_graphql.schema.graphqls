@@ -103,9 +103,14 @@ directive @oneOf on INPUT_OBJECT
   "Post is the post under discussion." post: Post
   "Author is the user who wrote the comment." author: User
   "Parent is the comment this reply addresses." parent: Comment
-  "Replies are the direct replies to this comment." replies("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
+  "Replies are the direct replies to this comment." replies("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Limits the number of items returned." take: Int = 50): [Comment!]
   "The current record version to supply when a write requires an expected version." _version: String!
   "Counts the visible records in each selected relation." _count: CommentCountOutput
+}
+
+type CommentListPage {
+  "Records visible to the caller in this page." items: [Comment!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
 }
 
 "Counts of related records visible to the caller." type CommentCountOutput {
@@ -136,15 +141,6 @@ directive @oneOf on INPUT_OBJECT
   "ParentID identifies the parent comment when this is a reply." parentID: SortOrder
   "Body contains the text of the comment." body: SortOrder
   "CreatedAt records when the comment was written." createdAt: SortOrder
-}
-
-"A model field available for scalar field selection." enum CommentScalarField {
-  "ID identifies the comment." id
-  "PostID identifies the post under discussion." postID
-  "AuthorID identifies the author of the comment." authorID
-  "ParentID identifies the parent comment when this is a reply." parentID
-  "Body contains the text of the comment." body
-  "CreatedAt records when the comment was written." createdAt
 }
 
 "Selects a single record by one unique key." input CommentWhereUniqueInput @oneOf {
@@ -220,12 +216,17 @@ directive @oneOf on INPUT_OBJECT
   "CreatedAt records when the post was created." createdAt: DateTime
   "UpdatedAt records the last update." updatedAt: DateTime
   "Author is the user who wrote the post." author: User
-  "Comments are the comments attached to the post." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
-  "PostTags links this post to its tags." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Starts from the supplied unique record selector." cursor: PostTagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostTagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [PostTag!]
+  "Comments are the comments attached to the post." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Limits the number of items returned." take: Int = 50): [Comment!]
+  "PostTags links this post to its tags." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Limits the number of items returned." take: Int = 50): [PostTag!]
   "The current record version to supply when a write requires an expected version." _version: String!
   "LoadPostDisplayCodes returns prefixed identifiers for the selected posts." displayCode("Prefix is prepended to the post ID in the display code." prefix: String!): String!
   "Excerpt returns the first part of the readable post body." excerpt("Maximum limits the returned excerpt length in runes." maximum: Int!): String
   "Counts the visible records in each selected relation." _count: PostCountOutput
+}
+
+type PostListPage {
+  "Records visible to the caller in this page." items: [Post!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
 }
 
 "Counts of related records visible to the caller." type PostCountOutput {
@@ -275,32 +276,9 @@ directive @oneOf on INPUT_OBJECT
   "Budget records the exact budget attached to the post." budget: SortOrder
   "LiveDate records the scheduled live date." liveDate: SortOrder
   "LiveTime records the scheduled live time." liveTime: SortOrder
-  "Metadata contains additional post attributes, including language and pin state." metadata: SortOrder
   "Visibility records the intended audience of the post." visibility: SortOrder
-  "Topics lists the topics assigned to the post." topics: SortOrder
   "CreatedAt records when the post was created." createdAt: SortOrder
   "UpdatedAt records the last update." updatedAt: SortOrder
-}
-
-"A model field available for scalar field selection." enum PostScalarField {
-  "ID identifies the post." id
-  "AuthorID identifies the author." authorID
-  "Title is the headline shown in the feed." title
-  "Body contains the full post text." body
-  "Published reports whether the post has been published." published
-  "Reactions counts reactions recorded for the post." reactions
-  "Priority sets the post’s relative priority." priority
-  "Views counts recorded views." views
-  "Momentum stores the post’s momentum score." momentum
-  "Rating stores the post’s rating score." rating
-  "Budget records the exact budget attached to the post." budget
-  "LiveDate records the scheduled live date." liveDate
-  "LiveTime records the scheduled live time." liveTime
-  "Metadata contains additional post attributes, including language and pin state." metadata
-  "Visibility records the intended audience of the post." visibility
-  "Topics lists the topics assigned to the post." topics
-  "CreatedAt records when the post was created." createdAt
-  "UpdatedAt records the last update." updatedAt
 }
 
 "Selects a single record by one unique key." input PostWhereUniqueInput @oneOf {
@@ -623,6 +601,11 @@ directive @oneOf on INPUT_OBJECT
   "The current record version to supply when a write requires an expected version." _version: String!
 }
 
+type PostTagListPage {
+  "Records visible to the caller in this page." items: [PostTag!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
+}
+
 "Restricts records using field predicates and logical combinations." input PostTagWhereInput {
   "Matches all records visible to the caller." all: Boolean
   "Matches records that satisfy every listed predicate." AND: [PostTagWhereInput!]
@@ -637,11 +620,6 @@ directive @oneOf on INPUT_OBJECT
 "Specifies fields and directions for ordering results." input PostTagOrderByInput {
   "PostID identifies the tagged post." postID: SortOrder
   "TagName is the name of the assigned tag." tagName: SortOrder
-}
-
-"A model field available for scalar field selection." enum PostTagScalarField {
-  "PostID identifies the tagged post." postID
-  "TagName is the name of the assigned tag." tagName
 }
 
 "Selects a single record by one unique key." input PostTagWhereUniqueInput @oneOf {
@@ -687,8 +665,13 @@ directive @oneOf on INPUT_OBJECT
 "Tag labels posts with a topic." type Tag {
   "ID identifies the tag." id: UUID
   "Name is the unique topic label." name: String
-  "PostTags links this tag to the posts that use it." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Starts from the supplied unique record selector." cursor: PostTagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostTagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [PostTag!]
+  "PostTags links this tag to the posts that use it." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Limits the number of items returned." take: Int = 50): [PostTag!]
   "Counts the visible records in each selected relation." _count: TagCountOutput
+}
+
+type TagListPage {
+  "Records visible to the caller in this page." items: [Tag!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
 }
 
 "Counts of related records visible to the caller." type TagCountOutput {
@@ -708,11 +691,6 @@ directive @oneOf on INPUT_OBJECT
 "Specifies fields and directions for ordering results." input TagOrderByInput {
   "ID identifies the tag." id: SortOrder
   "Name is the unique topic label." name: SortOrder
-}
-
-"A model field available for scalar field selection." enum TagScalarField {
-  "ID identifies the tag." id
-  "Name is the unique topic label." name
 }
 
 "Selects a single record by one unique key." input TagWhereUniqueInput @oneOf {
@@ -740,9 +718,14 @@ directive @oneOf on INPUT_OBJECT
   "Handle is the unique name shown in the feed." handle: String
   "Email is the email address associated with the account." email: String
   "CreatedAt records when the account was created." createdAt: DateTime
-  "Posts are the posts written by this user." posts("Restricts the records considered by the operation." where: PostWhereInput, "Specifies the ordering of matching records." orderBy: [PostOrderByInput!], "Starts from the supplied unique record selector." cursor: PostWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Post!]
-  "Comments are the comments written by this user." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]
+  "Posts are the posts written by this user." posts("Restricts the records considered by the operation." where: PostWhereInput, "Specifies the ordering of matching records." orderBy: [PostOrderByInput!], "Limits the number of items returned." take: Int = 50): [Post!]
+  "Comments are the comments written by this user." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Limits the number of items returned." take: Int = 50): [Comment!]
   "Counts the visible records in each selected relation." _count: UserCountOutput
+}
+
+type UserListPage {
+  "Records visible to the caller in this page." items: [User!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
 }
 
 "Counts of related records visible to the caller." type UserCountOutput {
@@ -768,13 +751,6 @@ directive @oneOf on INPUT_OBJECT
   "Handle is the unique name shown in the feed." handle: SortOrder
   "Email is the email address associated with the account." email: SortOrder
   "CreatedAt records when the account was created." createdAt: SortOrder
-}
-
-"A model field available for scalar field selection." enum UserScalarField {
-  "ID identifies the user." id
-  "Handle is the unique name shown in the feed." handle
-  "Email is the email address associated with the account." email
-  "CreatedAt records when the account was created." createdAt
 }
 
 "Selects a single record by one unique key." input UserWhereUniqueInput @oneOf {
@@ -806,6 +782,11 @@ directive @oneOf on INPUT_OBJECT
   "Version advances with edits and lets clients detect stale writes." version: BigInt
 }
 
+type VersionedNoteListPage {
+  "Records visible to the caller in this page." items: [VersionedNote!]!
+  "The continuation token for the next page, or null when the list is exhausted." next: String
+}
+
 "Restricts records using field predicates and logical combinations." input VersionedNoteWhereInput {
   "Matches all records visible to the caller." all: Boolean
   "Matches records that satisfy every listed predicate." AND: [VersionedNoteWhereInput!]
@@ -820,12 +801,6 @@ directive @oneOf on INPUT_OBJECT
   "ID identifies the note." id: SortOrder
   "Body contains the note’s text." body: SortOrder
   "Version advances with edits and lets clients detect stale writes." version: SortOrder
-}
-
-"A model field available for scalar field selection." enum VersionedNoteScalarField {
-  "ID identifies the note." id
-  "Body contains the note’s text." body
-  "Version advances with edits and lets clients detect stale writes." version
 }
 
 "Selects a single record by one unique key." input VersionedNoteWhereUniqueInput @oneOf {
@@ -901,20 +876,20 @@ directive @oneOf on INPUT_OBJECT
 
 "Read records and run application queries." type Query {
   "Find a Comment by a unique selector." comment("Restricts the records considered by the operation." where: CommentWhereUniqueInput!): Comment
-  "List matching Comment records visible to the caller." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Starts from the supplied unique record selector." cursor: CommentWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CommentScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Comment!]!
+  "List matching Comment records visible to the caller." comments("Restricts the records considered by the operation." where: CommentWhereInput, "Specifies the ordering of matching records." orderBy: [CommentOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): CommentListPage!
   "Find a Post by a unique selector." post("Restricts the records considered by the operation." where: PostWhereUniqueInput!): Post
-  "List matching Post records visible to the caller." posts("Restricts the records considered by the operation." where: PostWhereInput, "Specifies the ordering of matching records." orderBy: [PostOrderByInput!], "Starts from the supplied unique record selector." cursor: PostWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Post!]!
+  "List matching Post records visible to the caller." posts("Restricts the records considered by the operation." where: PostWhereInput, "Specifies the ordering of matching records." orderBy: [PostOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): PostListPage!
   "Summarize matching Post records." aggregatePosts("Restricts the records considered by the operation." where: PostWhereInput): PostAggregate!
   "Summarize groups of matching Post records by local fields." groupByPosts("Selects the fields used to form groups." by: [PostGroupField!]!, "Restricts the records considered by the operation." where: PostWhereInput, "Restricts the groups returned by the operation." having: PostGroupHavingInput, "Specifies the ordering of matching records." orderBy: [PostGroupOrderByInput!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int): [PostGroup!]!
   "Summarize groups of matching Post records using relation fields." relationGroupByPosts("Selects the fields used to form groups." by: [PostRelationGroupField!]!, "Restricts the records considered by the operation." where: PostWhereInput, "Restricts the groups returned by the operation." having: PostRelationGroupHavingInput, "Specifies the ordering of matching records." orderBy: [PostRelationGroupOrderByInput!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int): [PostRelationGroup!]!
   "Find a PostTag by a unique selector." postTag("Restricts the records considered by the operation." where: PostTagWhereUniqueInput!): PostTag
-  "List matching PostTag records visible to the caller." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Starts from the supplied unique record selector." cursor: PostTagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [PostTagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [PostTag!]!
+  "List matching PostTag records visible to the caller." postTags("Restricts the records considered by the operation." where: PostTagWhereInput, "Specifies the ordering of matching records." orderBy: [PostTagOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): PostTagListPage!
   "Find a Tag by a unique selector." tag("Restricts the records considered by the operation." where: TagWhereUniqueInput!): Tag
-  "List matching Tag records visible to the caller." tags("Restricts the records considered by the operation." where: TagWhereInput, "Specifies the ordering of matching records." orderBy: [TagOrderByInput!], "Starts from the supplied unique record selector." cursor: TagWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [TagScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Tag!]!
+  "List matching Tag records visible to the caller." tags("Restricts the records considered by the operation." where: TagWhereInput, "Specifies the ordering of matching records." orderBy: [TagOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): TagListPage!
   "Find a User by a unique selector." user("Restricts the records considered by the operation." where: UserWhereUniqueInput!): User
-  "List matching User records visible to the caller." users("Restricts the records considered by the operation." where: UserWhereInput, "Specifies the ordering of matching records." orderBy: [UserOrderByInput!], "Starts from the supplied unique record selector." cursor: UserWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [UserScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 25): [User!]!
+  "List matching User records visible to the caller." users("Restricts the records considered by the operation." where: UserWhereInput, "Specifies the ordering of matching records." orderBy: [UserOrderByInput!], "Maximum number of records to return in this page." first: Int = 25, "Continues from the cursor returned by a previous page." after: String): UserListPage!
   "Find a VersionedNote by a unique selector." versionedNote("Restricts the records considered by the operation." where: VersionedNoteWhereUniqueInput!): VersionedNote
-  "List matching VersionedNote records visible to the caller." versionedNotes("Restricts the records considered by the operation." where: VersionedNoteWhereInput, "Specifies the ordering of matching records." orderBy: [VersionedNoteOrderByInput!], "Starts from the supplied unique record selector." cursor: VersionedNoteWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [VersionedNoteScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [VersionedNote!]!
+  "List matching VersionedNote records visible to the caller." versionedNotes("Restricts the records considered by the operation." where: VersionedNoteWhereInput, "Specifies the ordering of matching records." orderBy: [VersionedNoteOrderByInput!], "Maximum number of records to return in this page." first: Int = 50, "Continues from the cursor returned by a previous page." after: String): VersionedNoteListPage!
   "SearchPosts returns matching visible posts, newest first." searchPosts("Take limits the number of matches returned." take: Int!, "Where restricts the posts eligible to appear in the results." where: PostWhereInput!): [Post!]!
 }
 

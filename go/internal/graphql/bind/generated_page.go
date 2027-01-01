@@ -94,6 +94,21 @@ func (b *Binder) BindGeneratedPage(input QueryInput) (GeneratedPage, error) {
 	if err != nil {
 		return GeneratedPage{}, compileerr.On(compileerr.New(compileerr.KindInvalidValue, compileerr.DetailNone, compileerr.Path("orderBy")), contract.GraphQLName)
 	}
+	seekable := make(map[policyir.FieldID]bool, len(model.Fields))
+	for _, field := range model.Fields {
+		if field.Scalar != nil && field.Scalar.Type.SupportsSeek() {
+			id, err := policyFieldID(field.ID)
+			if err != nil {
+				return GeneratedPage{}, err
+			}
+			seekable[id] = true
+		}
+	}
+	for _, order := range orders {
+		if !seekable[order.FieldID()] {
+			return GeneratedPage{}, compileerr.On(compileerr.New(compileerr.KindInvalidValue, compileerr.DetailNone, compileerr.Path("orderBy")), contract.GraphQLName)
+		}
+	}
 	selections := plain.Selection()
 	readable := make(map[policyir.FieldID]bool, len(selections))
 	for _, selection := range selections {

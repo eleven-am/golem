@@ -16,7 +16,7 @@ import (
 
 func TestGraphQLComputedDependenciesAreSelectedMaskedAndWithheld(t *testing.T) {
 	fixture := computedFixture(t)
-	document := computedQuery(t, `{ `+fixture.contract.Roots.FindMany+` { id greeting(prefix: "hello") } }`)
+	document := computedQuery(t, `{ `+fixture.contract.Roots.FindMany+` { items { id greeting(prefix: "hello") } } }`)
 	compiler, err := graphqloperation.New(fixture.compilation, graphqloperation.Limits{})
 	if err != nil {
 		t.Fatal(err)
@@ -25,7 +25,7 @@ func TestGraphQLComputedDependenciesAreSelectedMaskedAndWithheld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(compiled.Reads[0].Request.Selection()) != 2 || len(compiled.Reads[0].Slots) != 2 {
+	if len(compiled.Reads[0].Request.Selection()) != 2 {
 		t.Fatalf("dependency was not selected and withheld: %#v", compiled.Reads[0])
 	}
 	observedMasked, observedWithheld := false, false
@@ -53,7 +53,7 @@ func TestGraphQLComputedDependenciesAreSelectedMaskedAndWithheld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item := encoded.([]any)[0].(map[string]any)
+	item := encoded.(map[string]any)["items"].([]map[string]any)[0]
 	if !observedMasked || !observedWithheld || item["greeting"] != "masked" {
 		t.Fatalf("masked=%v withheld=%v encoded=%#v", observedMasked, observedWithheld, item)
 	}
@@ -81,7 +81,7 @@ func TestGraphQLComputedDependenciesAreSelectedMaskedAndWithheld(t *testing.T) {
 
 func TestGraphQLBatchedComputedFieldKeysArgumentsLimitsFailuresAndWriteInvalidation(t *testing.T) {
 	fixture := computedFixture(t)
-	document := computedQuery(t, `{ `+fixture.contract.Roots.FindMany+` { first: batchGreeting(prefix: "hi") second: batchGreeting(prefix: "bye") } }`)
+	document := computedQuery(t, `{ `+fixture.contract.Roots.FindMany+` { items { first: batchGreeting(prefix: "hi") second: batchGreeting(prefix: "bye") } } }`)
 	compiler, err := graphqloperation.New(fixture.compilation, graphqloperation.Limits{})
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func TestGraphQLBatchedComputedFieldKeysArgumentsLimitsFailuresAndWriteInvalidat
 
 func TestGraphQLComputedBatchesNeverCrossPrincipalsOperationsOrCancellation(t *testing.T) {
 	fixture := computedFixture(t)
-	document := computedQuery(t, `{ `+fixture.contract.Roots.FindMany+` { batchGreeting(prefix: "isolated") } }`)
+	document := computedQuery(t, `{ `+fixture.contract.Roots.FindMany+` { items { batchGreeting(prefix: "isolated") } } }`)
 	batchCalls := 0
 	batch := fixture.batchBinding(t, nil, func(_ context.Context, ctxParents []ComputedBatchParent, arguments []ComputedArgument) (map[string]ComputedBatchResult, error) {
 		batchCalls++

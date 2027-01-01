@@ -12,12 +12,13 @@ const shapeSDL = `
 type Post {
   id: ID!
 }
+type PostListPage { items: [Post!]! next: String }
 input PostWhereUniqueInput {
   id: ID
 }
 type Query {
   post(where: PostWhereUniqueInput!): Post
-  posts(cursor: PostWhereUniqueInput): [Post!]!
+  posts(first: Int = 50, after: String): PostListPage!
   aggregatePost: Int!
   groupByPost: [Int!]!
   relationGroupByPost: [Int!]!
@@ -43,6 +44,7 @@ func shapeCompilation() ir.CompilationIR {
 		ModelID:     "post",
 		GraphQLName: "Post",
 		Exposed:     true,
+		Operations:  []ir.Operation{ir.OperationFindMany},
 		Roots: ir.GraphQLRootNamesIR{
 			FindOne:         "post",
 			FindMany:        "posts",
@@ -74,6 +76,13 @@ func shapeCompilation() ir.CompilationIR {
 	return compilation
 }
 
+func shapeCompilationWithoutGeneratedList() (ir.CompilationIR, string) {
+	compilation := shapeCompilation()
+	compilation.Contract.Models[0].Operations = []ir.Operation{ir.OperationFindOne}
+	sdl := strings.Replace(shapeSDL, "  posts(first: Int = 50, after: String): PostListPage!\n", "", 1)
+	return compilation, sdl
+}
+
 func TestRootShapes(t *testing.T) {
 	manifest, err := Build(shapeCompilation(), "contract", shapeSDL)
 	if err != nil {
@@ -85,7 +94,7 @@ func TestRootShapes(t *testing.T) {
 		"updatePost":          ShapeRow,
 		"upsertPost":          ShapeRow,
 		"deletePost":          ShapeDeletedRow,
-		"posts":               ShapeRows,
+		"posts":               ShapeObject,
 		"aggregatePost":       ShapeAggregate,
 		"groupByPost":         ShapeGroupBy,
 		"relationGroupByPost": ShapeGroupBy,
