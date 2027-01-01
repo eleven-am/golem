@@ -31,8 +31,6 @@ func PresentError(ctx context.Context, err error, path []any, report func(contex
 	if errors.Is(err, semanticruntime.ErrStaleGeneration) {
 		return Error{Message: semanticruntime.StaleGenerationMessage, Path: append([]any(nil), path...), Extensions: map[string]any{"code": semanticruntime.StaleGenerationCode}}
 	}
-	// Re-entry is an application integration error even when a mutation
-	// boundary wraps the cause in a generic client-input error.
 	if errors.Is(err, providerhandle.ErrMutationWriterReentry) {
 		return presentInternalError(ctx, err, path, report)
 	}

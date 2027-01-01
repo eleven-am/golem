@@ -290,38 +290,38 @@ func TestTodoCRUD(t *testing.T) {
 	}
 
 	type page struct {
-		Rows []map[string]any
+		Items []map[string]any
 		Next *string
 	}
 	list := func(principal string, next *string) page {
 		t.Helper()
-		args := map[string]any{"take": 2}
+		args := map[string]any{"first": 2}
 		if next != nil {
-			args["cursor"] = *next
+			args["after"] = *next
 		}
 		response := backend.ExecuteMCPTool(ctx, principal, "list_todos", args)
 		body, err := json.Marshal(response.Data)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var decoded struct{ Todos page }
-		if len(response.Errors) != 0 || json.Unmarshal(body, &decoded) != nil || decoded.Todos.Rows == nil {
+		var decoded page
+		if len(response.Errors) != 0 || json.Unmarshal(body, &decoded) != nil || decoded.Items == nil {
 			t.Fatalf("list page: %+v", response)
 		}
-		return decoded.Todos
+		return decoded
 	}
 	first := list("alice", nil)
 	want := []map[string]any{{"id": "a", "title": "first"}, {"id": "b", "title": "second"}}
-	if !reflect.DeepEqual(first.Rows, want) || first.Next == nil {
+	if !reflect.DeepEqual(first.Items, want) || first.Next == nil {
 		t.Fatalf("first page: %+v", first)
 	}
 	second := list("alice", first.Next)
 	want = []map[string]any{{"id": "c", "title": "third"}}
-	if !reflect.DeepEqual(second.Rows, want) || second.Next != nil {
+	if !reflect.DeepEqual(second.Items, want) || second.Next != nil {
 		t.Fatalf("second page: %+v", second)
 	}
 	blocked := list("bob", nil)
-	if len(blocked.Rows) != 0 || blocked.Next != nil {
+	if len(blocked.Items) != 0 || blocked.Next != nil {
 		t.Fatalf("unauthorized list revealed rows: %+v", blocked)
 	}
 

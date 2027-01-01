@@ -436,8 +436,6 @@ export class LiveSync {
       const generation = ++recovery.generation
       void this.clearQuery(query).then(() => {
         if (!this.state.current(stamp) || generation !== recovery.generation || this.client.getQueryCache().find({ queryKey, exact: true }) !== query) return
-        // Retry an explicitly fetched chain even when it has no active observers.
-        // Query.fetch publishes failures to the cache and observers before rejecting.
         void query.fetch(undefined, { cancelRefetch: false }).catch(() => undefined)
       })
       throw new CancelledError({ silent: true })

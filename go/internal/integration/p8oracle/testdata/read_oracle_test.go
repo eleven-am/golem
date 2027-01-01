@@ -392,10 +392,10 @@ func (f *fixture) crossEntryPoint() {
 	assertPosts(f.t, "caller transaction", normalizePostRows(transactionRows), expected)
 
 	ordinary := f.graphQL(`query {
-  posts(orderBy: [{id: asc}], take: 50) { id authorID title body published }
+  posts(orderBy: [{id: asc}], first: 50) { items { id authorID title body published } }
 }`)
 	assertNoGraphErrors(f.t, ordinary)
-	assertPosts(f.t, "generated GraphQL", graphPosts(f.t, ordinary, "posts"), expected)
+	assertPosts(f.t, "generated GraphQL", graphPosts(f.t, graphObject(f.t, graphRoot(f.t, ordinary)["posts"])["items"]), expected)
 
 	customRows, err := social.SearchPosts(f.ctx, f.caller, social.SearchPostsArgs{Where: golem.All[social.Post](), Take: 50})
 	if err != nil {
@@ -407,7 +407,7 @@ func (f *fixture) crossEntryPoint() {
   searchPosts(where: {all: true}, take: 50) { id authorID title body published }
 }`)
 	assertNoGraphErrors(f.t, custom)
-	assertPosts(f.t, "custom GraphQL", graphPosts(f.t, custom, "searchPosts"), customExpected)
+	assertPosts(f.t, "custom GraphQL", graphPosts(f.t, graphRoot(f.t, custom)["searchPosts"]), customExpected)
 
 	encoded, _ := json.Marshal(ordinary)
 	if bytes.Contains(encoded, []byte("charlie-"+protectedCanary)) || bytes.Contains(encoded, []byte(protectedCanary+" private body")) {
@@ -482,9 +482,9 @@ func (f *fixture) assertSuccessfulReadOperations(expected []oraclePost) {
 	}
 	assertPosts(f.t, "CallerTx findFirst", normalizePostRows([]golem.Row[social.Post]{txFirst}), []oraclePost{wantFirst})
 	assertSingleObservation(f.t, "CallerTx findFirst", f.observed.snapshot(), observe.KindRead, observe.OperationReadFindFirst, 1)
-	graphFirst := f.graphQL(`query { posts(orderBy: [{title: asc}, {id: asc}], take: 1) { id authorID title body published } }`)
+	graphFirst := f.graphQL(`query { posts(orderBy: [{title: asc}, {id: asc}], first: 1) { items { id authorID title body published } } }`)
 	assertNoGraphErrors(f.t, graphFirst)
-	assertPosts(f.t, "GraphQL first-row surface", graphPosts(f.t, graphFirst, "posts"), []oraclePost{wantFirst})
+	assertPosts(f.t, "GraphQL first-row surface", graphPosts(f.t, graphObject(f.t, graphRoot(f.t, graphFirst)["posts"])["items"]), []oraclePost{wantFirst})
 
 	f.observed.reset()
 	count, err := f.caller.Posts.Count(f.ctx)
@@ -502,9 +502,9 @@ func (f *fixture) assertSuccessfulReadOperations(expected []oraclePost) {
 		f.t.Fatalf("CallerTx count=%d want=%d error=%v", txCount, len(expected), err)
 	}
 	assertSingleObservation(f.t, "CallerTx count", f.observed.snapshot(), observe.KindRead, observe.OperationReadCount, 1)
-	graphCount := f.graphQL(`query { posts(orderBy: [{id: asc}], take: 50) { id } }`)
+	graphCount := f.graphQL(`query { posts(orderBy: [{id: asc}], first: 50) { items { id } } }`)
 	assertNoGraphErrors(f.t, graphCount)
-	if got := len(graphRoot(f.t, graphCount)["posts"].([]any)); got != len(expected) {
+	if got := len(graphObject(f.t, graphRoot(f.t, graphCount)["posts"])["items"].([]any)); got != len(expected) {
 		f.t.Fatalf("GraphQL authorized row count=%d want=%d", got, len(expected))
 	}
 
@@ -604,14 +604,15 @@ func (f *fixture) maskErrorPagination() {
 		f.t.Fatal(err)
 	}
 	assertUsers(f.t, "caller transaction", normalizeUserRows(txRows), expectedUsers)
-	response := f.graphQL(`query { users(orderBy: [{id: asc}], take: 25) { id handle email } }`)
+	response := f.graphQL(`query { users(orderBy: [{id: asc}], first: 25) { items { id handle email } } }`)
 	assertNoGraphErrors(f.t, response)
 	assertUsers(f.t, "generated GraphQL", graphUsers(f.t, response), expectedUsers)
 
-	expectedPage := f.expectedPostPage(1, 2)
+	firstPage := f.expectedPostPage(0, 2)
+	anchor, expectedPage := firstPage[1], f.expectedPostPage(2, 2)
 	page, err := f.caller.Posts.FindMany(f.ctx,
 		social.Posts.OrderBy(social.Posts.Title.Asc(), social.Posts.ID.Asc()),
-		social.Posts.Skip(1), social.Posts.Take(2),
+		golem.SeekAfter(golem.SeekValue(social.Posts.Title, anchor.Title), golem.SeekValue(social.Posts.ID, mustUUID(f.t, anchor.ID))), social.Posts.Take(2),
 		social.Posts.Select(social.Posts.ID, social.Posts.AuthorID, social.Posts.Title, social.Posts.Body, social.Posts.Published),
 	)
 	if err != nil {
@@ -623,7 +624,7 @@ func (f *fixture) maskErrorPagination() {
 		var txErr error
 		txPage, txErr = tx.Posts.FindMany(f.ctx,
 			social.Posts.OrderBy(social.Posts.Title.Asc(), social.Posts.ID.Asc()),
-			social.Posts.Skip(1), social.Posts.Take(2),
+			golem.SeekAfter(golem.SeekValue(social.Posts.Title, anchor.Title), golem.SeekValue(social.Posts.ID, mustUUID(f.t, anchor.ID))), social.Posts.Take(2),
 			social.Posts.Select(social.Posts.ID, social.Posts.AuthorID, social.Posts.Title, social.Posts.Body, social.Posts.Published),
 		)
 		return txErr
@@ -631,11 +632,18 @@ func (f *fixture) maskErrorPagination() {
 		f.t.Fatal(err)
 	}
 	assertPosts(f.t, "caller transaction page", normalizePostRows(txPage), expectedPage)
-	graphPage := f.graphQL(`query {
-  posts(orderBy: [{title: asc}, {id: asc}], skip: 1, take: 2) { id authorID title body published }
-}`)
+	const pageQuery = `query { posts(orderBy: [{title: asc}, {id: asc}], first: 2%s) { items { id authorID title body published } next } }`
+	initial := f.graphQL(fmt.Sprintf(pageQuery, ""))
+	assertNoGraphErrors(f.t, initial)
+	initialPage := graphObject(f.t, graphRoot(f.t, initial)["posts"])
+	assertPosts(f.t, "GraphQL first page", graphPosts(f.t, initialPage["items"]), firstPage)
+	graphPage := f.graphQL(fmt.Sprintf(pageQuery, fmt.Sprintf(", after: %q", stringField(f.t, initialPage, "next"))))
 	assertNoGraphErrors(f.t, graphPage)
-	assertPosts(f.t, "GraphQL page", graphPosts(f.t, graphPage, "posts"), expectedPage)
+	lastPage := graphObject(f.t, graphRoot(f.t, graphPage)["posts"])
+	assertPosts(f.t, "GraphQL last page", graphPosts(f.t, lastPage["items"]), expectedPage)
+	if next, exists := lastPage["next"]; !exists || next != nil {
+		f.t.Fatalf("unexpected continuation on last page: %v", lastPage)
+	}
 
 	f.observed.reset()
 	callerFailure := publicError(f.t, findManyNegativeTake(f.ctx, f.caller))
@@ -654,7 +662,7 @@ func (f *fixture) maskErrorPagination() {
 		f.t.Fatalf("stable caller errors differ: caller=%+v tx=%+v", callerFailure, txFailure)
 	}
 	assertObservation(f.t, "CallerTx preflight refusal", f.observed.snapshot(), observe.KindRead, observe.OperationReadFindMany, observe.OutcomeRefused, observe.ReasonInvalidInput, 0)
-	graphFailure := f.graphQL(`query { posts(take: -1) { id } }`)
+	graphFailure := f.graphQL(`query { posts(first: -1) { items { id } } }`)
 	if len(graphFailure.Errors) != 1 || graphFailure.Errors[0].Extensions["code"] != string(golem.CodeBadUserInput) {
 		f.t.Fatalf("GraphQL stable error=%+v", graphFailure.Errors)
 	}
@@ -674,7 +682,7 @@ func (f *fixture) customCapability() {
   searchPosts(where: {id: {equals: %q}}, take: 10) { id title body }
 }`, bobPrivateText))
 	assertNoGraphErrors(f.t, response)
-	if got := graphPosts(f.t, response, "searchPosts"); len(got) != 0 {
+	if got := graphPosts(f.t, graphRoot(f.t, response)["searchPosts"]); len(got) != 0 {
 		f.t.Fatalf("custom GraphQL bypass rows=%+v", got)
 	}
 	ordinary := f.graphQL(fmt.Sprintf(`query { post(where: {ID: %q}) { id title body } }`, bobPrivateText))
@@ -781,7 +789,7 @@ func (f *fixture) authorizeSQLPosts(rows []sqlPost) []oraclePost {
 	return result
 }
 
-func (f *fixture) expectedPostPage(skip, take int) []oraclePost {
+func (f *fixture) expectedPostPage(offset, count int) []oraclePost {
 	result := f.expectedVisiblePosts()
 	sort.Slice(result, func(i, j int) bool {
 		if result[i].Title == result[j].Title {
@@ -789,8 +797,7 @@ func (f *fixture) expectedPostPage(skip, take int) []oraclePost {
 		}
 		return result[i].Title < result[j].Title
 	})
-	result = append([]oraclePost(nil), result[skip:skip+take]...)
-	return result
+	return result[offset : offset+count]
 }
 
 func (f *fixture) expectedUsers() []oracleUser {
@@ -867,7 +874,7 @@ func (f *fixture) assertRejectedHookErrorParity() {
 			f.t.Fatalf("%s disclosed trusted hook cause", label)
 		}
 	}
-	ordinary := f.graphQLContext(ctx, `query { posts(take: 2) { id } }`)
+	ordinary := f.graphQLContext(ctx, `query { posts(first: 2) { items { id } } }`)
 	custom := f.graphQLContext(ctx, `query { searchPosts(where: {all: true}, take: 2) { id } }`)
 	for label, response := range map[string]graphResponse{"ordinary GraphQL": ordinary, "custom GraphQL": custom} {
 		if len(response.Errors) != 1 || response.Errors[0].Extensions["code"] != string(callerFailure.Code) {
@@ -974,7 +981,7 @@ func (f *fixture) assertSharedReadClassification(expectedRows int) {
 	ordinaryGraphTrace := &readTrace{}
 	ordinaryContext := social.WithPostReadHookObserver(f.ctx, ordinaryGraphTrace)
 	f.observed.reset()
-	response := f.graphQLContext(ordinaryContext, `query { posts(take: 50) { id } }`)
+	response := f.graphQLContext(ordinaryContext, `query { posts(first: 50) { items { id } } }`)
 	assertNoGraphErrors(f.t, response)
 	assertTrace("ordinary GraphQL", ordinaryGraphTrace, 1)
 	f.assertObservedGraphQLRead("ordinary GraphQL", false)
@@ -1150,12 +1157,20 @@ func graphRoot(t *testing.T, response graphResponse) map[string]any {
 	return root
 }
 
-func graphPosts(t *testing.T, response graphResponse, field string) []oraclePost {
+func graphObject(t *testing.T, value any) map[string]any {
 	t.Helper()
-	value := graphRoot(t, response)[field]
+	object, ok := value.(map[string]any)
+	if !ok {
+		t.Fatalf("GraphQL object is %T", value)
+	}
+	return object
+}
+
+func graphPosts(t *testing.T, value any) []oraclePost {
+	t.Helper()
 	items, ok := value.([]any)
 	if !ok {
-		t.Fatalf("GraphQL field %s is %T", field, value)
+		t.Fatalf("GraphQL posts are %T", value)
 	}
 	result := make([]oraclePost, 0, len(items))
 	for _, value := range items {
@@ -1219,7 +1234,7 @@ func graphRelation(t *testing.T, value any) relationSnapshot {
 
 func graphUsers(t *testing.T, response graphResponse) []oracleUser {
 	t.Helper()
-	value := graphRoot(t, response)["users"]
+	value := graphObject(t, graphRoot(t, response)["users"])["items"]
 	items, ok := value.([]any)
 	if !ok {
 		t.Fatalf("GraphQL users is %T", value)

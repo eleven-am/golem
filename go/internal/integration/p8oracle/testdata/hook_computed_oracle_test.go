@@ -476,9 +476,9 @@ func (fixture *fixture) assertReadHookSurfaces(id golem.UUID, bodyState string) 
 
 	graphTrace := &hookTrace{}
 	response := fixture.graphQLContext(social.WithPostReadHookObserver(fixture.ctx, graphTrace),
-		`query Read($id: UUID!) { posts(where: {id: {equals: $id}}, take: 1) { id body } }`, map[string]any{"id": id.String()})
+		`query Read($id: UUID!) { posts(where: {id: {equals: $id}}, first: 1) { items { id body } } }`, map[string]any{"id": id.String()})
 	assertNoGraphErrors(fixture.t, response)
-	graphRows, ok := graphRoot(fixture.t, response)["posts"].([]any)
+	graphRows, ok := graphObject(fixture.t, graphRoot(fixture.t, response)["posts"])["items"].([]any)
 	if !ok || len(graphRows) != 1 {
 		fixture.t.Fatalf("GraphQL read-hook rows=%v", graphRows)
 	}

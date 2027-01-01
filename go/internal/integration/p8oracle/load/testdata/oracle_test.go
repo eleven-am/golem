@@ -286,7 +286,7 @@ func (f *fixture) statementConnection() {
 	if err := json.Unmarshal(response.Data, &data); err != nil || len(data.Posts.Items) != 64 {
 		f.t.Fatalf("GraphQL rows=%d error=%v", len(data.Posts.Items), err)
 	}
-	assertReadPlan(f.t, f.trace.snapshot(), 65)
+	assertReadPlan(f.t, f.trace.snapshot(), 64)
 	assertOne(f.t, f.trace.snapshot(), observe.KindGraphQL, observe.OperationGraphQLQuery, 1)
 	assertPoolBound(f.t, f.database)
 	f.analyticsBounds()

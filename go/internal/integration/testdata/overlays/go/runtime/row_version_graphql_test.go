@@ -12,15 +12,16 @@ import (
 
 func TestRowVersionIsAStringOnReadsAndMutationsAcrossProviders(t *testing.T) {
 	forEachP10OperationProfile(t, func(t *testing.T, fixture *p10OperationFixture) {
-		read := fixture.graphql(t, "alpha", `{ teams { id owner _version } }`)
+		read := fixture.graphql(t, "alpha", `{ teams { items { id owner _version } next } }`)
 		if len(read.Errors) != 0 {
 			t.Fatalf("read errors=%#v", read.Errors)
 		}
-		teams, _ := read.Data["teams"].([]any)
+		page := p5ExtensionObject(t, read.Data["teams"])
+		teams := p5ExtensionRows(t, page["items"])
 		if len(teams) != 1 {
 			t.Fatalf("teams=%v", read.Data)
 		}
-		first := teams[0].(map[string]any)["_version"]
+		first := teams[0]["_version"]
 		text, isString := first.(string)
 		if !isString {
 			t.Fatalf("_version=%T %v, want a decimal string", first, first)
@@ -68,8 +69,8 @@ func TestRowVersionCannotBeFilteredOrWrittenThroughGraphQLAcrossProviders(t *tes
 			}
 		}
 		for name, query := range map[string]string{
-			"filter": `{ teams(where: {_version: {equals: "1"}}) { id } }`,
-			"order":  `{ teams(orderBy: [{_version: asc}]) { id } }`,
+			"filter": `{ teams(where: {_version: {equals: "1"}}) { items { id } } }`,
+			"order":  `{ teams(orderBy: [{_version: asc}]) { items { id } } }`,
 			"update": fmt.Sprintf(`mutation { updateTeam(where: {ID: "%s"}, data: {_version: {set: 9}}) { id } }`, fixture.alpha),
 			"create": fmt.Sprintf(`mutation { createTeam(data: {id: "%s", owner: "alpha", _version: 9}) { id } }`, p10OperationID(t, 7700)),
 			"upsert": fmt.Sprintf(`mutation { upsertTeam(where: {ID: "%s"}, create: {id: "%s", owner: "alpha"}, update: {_version: {set: 9}}) { id } }`, fixture.alpha, fixture.alpha),

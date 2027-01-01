@@ -36,10 +36,10 @@ func TestGeneratedServersHaveBoundForEveryUndefaultedList(t *testing.T) {
 		keys   []string
 	}{
 		{"hookvalues", hookvalues.GolemGeneratedSchemaBundle(), nil},
-		{"p5social", p5social.GolemGeneratedSchemaBundle(), []string{"Query.groupByPosts", "Query.relationGroupByPosts"}},
-		{"p5extensions", p5extensions.GolemGeneratedSchemaBundle(), []string{"Query.searchUsers", "User.counterSteps"}},
+		{"p5social", p5social.GolemGeneratedSchemaBundle(), []string{"CommentListPage.items", "FriendshipListPage.items", "PostListPage.items", "PostTagListPage.items", "Query.groupByPosts", "Query.relationGroupByPosts", "TagListPage.items", "UserListPage.items"}},
+		{"p5extensions", p5extensions.GolemGeneratedSchemaBundle(), []string{"Query.searchUsers", "User.counterSteps", "UserListPage.items"}},
 		{"p6metrics", p6metrics.GolemGeneratedSchemaBundle(), []string{"Query.groupByMetrics"}},
-		{"p10operations", p10operations.GolemGeneratedSchemaBundle(), []string{"Mutation.submitCappedInvites", "Mutation.submitInvites", "Query.cappedInvites", "Query.groupedInvites", "Query.searchInvites", "Query.searchTeams", "Team.openInvites", "Team.selfTeams"}},
+		{"p10operations", p10operations.GolemGeneratedSchemaBundle(), []string{"InviteListPage.items", "Mutation.submitCappedInvites", "Mutation.submitInvites", "Query.cappedInvites", "Query.groupedInvites", "Query.searchInvites", "Query.searchTeams", "Team.openInvites", "Team.selfTeams", "TeamListPage.items"}},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			compilation, err := policyschema.DecodeActive(fixture.bundle)

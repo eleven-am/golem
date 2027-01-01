@@ -17,6 +17,15 @@ type p5SocialGraphQLHarness struct {
 	contract compilerir.ContractIR
 }
 
+type p5SocialGraphQLExecution struct {
+	*CallerMutationExecution[graphMutationPrincipal, graphMutationActor]
+	caller *Caller[graphMutationPrincipal, graphMutationActor]
+}
+
+func (execution p5SocialGraphQLExecution) ExecuteGeneratedListPage(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
+	return execution.caller.ExecuteGeneratedListPage(ctx, request)
+}
+
 func newP5SocialGraphQLHarness(t testing.TB, fixture socialMutationFixture) p5SocialGraphQLHarness {
 	t.Helper()
 	return newP5SocialGraphQLHarnessWith(t, fixture, publicgraphql.Limits{}, nil, nil)
@@ -43,7 +52,7 @@ func newP5SocialGraphQLHarnessWith(t testing.TB, fixture socialMutationFixture, 
 			if callerErr != nil {
 				return nil, callerErr
 			}
-			return NewCallerMutationExecution(caller,
+			execution, err := NewCallerMutationExecution(caller,
 				CallerMutationModel[graphMutationPrincipal, graphMutationActor](fixture.userDescriptor),
 				CallerMutationModel[graphMutationPrincipal, graphMutationActor](fixture.postDescriptor),
 				CallerMutationModel[graphMutationPrincipal, graphMutationActor](fixture.commentDescriptor),
@@ -51,6 +60,10 @@ func newP5SocialGraphQLHarnessWith(t testing.TB, fixture socialMutationFixture, 
 				CallerMutationModel[graphMutationPrincipal, graphMutationActor](fixture.tagDescriptor),
 				CallerMutationModel[graphMutationPrincipal, graphMutationActor](fixture.postTagDescriptor),
 			)
+			if err != nil {
+				return nil, err
+			}
+			return p5SocialGraphQLExecution{CallerMutationExecution: execution, caller: caller}, nil
 		},
 		ReportInternalError: func(_ context.Context, err error) { report(err) },
 	})
