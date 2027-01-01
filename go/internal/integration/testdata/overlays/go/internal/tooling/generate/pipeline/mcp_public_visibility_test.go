@@ -160,7 +160,7 @@ func TestMCPPublicVisibility(t *testing.T) {
 			t.Errorf("private name %s reached emitted SDL or manifest", name)
 		}
 	}
-	publicQuery := "{ notes { id } boards { id } }"
+	publicQuery := "{ notes { items { id } } boards { items { id } } }"
 	if body := visibilityHTTP(t, server.Handler(), publicQuery, "application/json"); !strings.Contains(body, "\"id\":\"7\"") || strings.Contains(body, "\"errors\"") {
 		t.Fatalf("public control failed: %s", body)
 	}
@@ -193,7 +193,7 @@ func TestMCPPublicVisibility(t *testing.T) {
 		{"query { alias: vault(where: { ID: \"7\" }) { id } }", "internal compile failure: query root \"vault\" is not generated"},
 		{"query { alias: note(where: { ID: \"7\" }) { id } }", "internal compile failure: query root \"note\" is not generated"},
 		{"query { ...PrivateFields } fragment PrivateFields on Query { alias: inspectVault { entry { label } } }", "internal compile failure: query root \"inspectVault\" is not generated"},
-		{"query { notes { ...VaultFields } } fragment VaultFields on Vault { id }", ""},
+		{"query { notes { items { ...VaultFields } } } fragment VaultFields on Vault { id }", ""},
 	} {
 		query := operation.query
 		if body := visibilityHTTP(t, server.Handler(), query, "application/json"); !strings.Contains(body, "GRAPHQL_VALIDATION_FAILED") {
@@ -227,7 +227,7 @@ func TestMCPPublicVisibility(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	defer conn.Close()
 	conn.SetReadDeadline(time.Now().Add(5*time.Second))
-	if err := conn.WriteJSON(map[string]any{"type":"connection_init","payload":map[string]any{"golem":map[string]any{"protocol":1,"contract":server.ContractFingerprint().String()}}}); err != nil { t.Fatal(err) }
+	if err := conn.WriteJSON(map[string]any{"type":"connection_init","payload":map[string]any{"golem":map[string]any{"protocol":1,"contract":server.ContractFingerprint().String(),"manifestVersion":3}}}); err != nil { t.Fatal(err) }
 	var frame struct {
 		Type string
 		ID string

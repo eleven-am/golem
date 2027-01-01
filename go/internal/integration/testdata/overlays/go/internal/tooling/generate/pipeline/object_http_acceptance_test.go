@@ -348,9 +348,9 @@ func TestHomeFeed(t *testing.T) {
  config := app.GraphQLConfig[app.Principal]{PrincipalFromContext: func(context.Context)(app.Principal,bool){ return app.Principal{},true }, ReportInternalError: func(_ context.Context, err error){ t.Errorf("internal GraphQL failure: %v",err) }}
  server, err := application.GraphQL(config); if err != nil { t.Fatal(err) }
  if _,err:=application.System().Users.Create(context.Background(),app.Users.Create(app.Users.Name.Create("viewer")));err!=nil{t.Fatal(err)}
- computed:=request(t,server.Handler(),"{ users { metadata { id _version } } }",nil)
+ computed:=request(t,server.Handler(),"{ users { items { metadata { id _version } } } }",nil)
  if computed["errors"]!=nil{t.Fatalf("computed-only DTO: %#v",computed)}
- users:=computed["data"].(map[string]any)["users"].([]any)
+ users:=computed["data"].(map[string]any)["users"].(map[string]any)["items"].([]any)
  if len(users)!=1{t.Fatalf("computed-only parent identity: %#v",computed)}
  computedMetadata:=users[0].(map[string]any)["metadata"].(map[string]any)
  if computedMetadata["id"]!="opaque-id" || computedMetadata["_version"]!="9007199254740993"{t.Fatalf("computed DTO metadata names: %#v",computed)}
@@ -369,7 +369,7 @@ func TestHomeFeed(t *testing.T) {
  if metadataResponse["errors"] != nil { t.Fatalf("metadata response=%#v",metadataResponse) }
  for _, version := range []int{1,2,3} {
   negotiated:=request(t,server.Handler(),"{ transportMetadata { id } }",nil,map[string]any{"golem":map[string]any{"protocol":1,"contract":server.ContractFingerprint().String(),"manifestVersion":version}})
-  if version==2 {
+  if version==3 {
    if negotiated["errors"]!=nil || negotiated["data"].(map[string]any)["transportMetadata"].(map[string]any)["id"]!="opaque-id" { t.Fatalf("matching manifest refused: %#v",negotiated) }
   } else {
    if negotiated["errors"]==nil || negotiated["errors"].([]any)[0].(map[string]any)["extensions"].(map[string]any)["code"]!="GOLEM_PROTOCOL_MISMATCH" { t.Fatalf("unsupported manifest %d accepted: %#v",version,negotiated) }

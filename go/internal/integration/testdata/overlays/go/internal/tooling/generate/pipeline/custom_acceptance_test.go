@@ -96,7 +96,7 @@ func TestMixed(t *testing.T) {
  db, err := providersqlite.Open(context.Background(), providersqlite.Config{DataSourceName:%q}); if err != nil { t.Fatal(err) }; defer db.Close()
  application, err := app.Open(context.Background(), app.Config[app.Principal]{Database: db, ResolvePrincipal: func(context.Context, app.Principal)(app.Principal,error){ return app.Principal{ID:"p"},nil }}); if err != nil { t.Fatal(err) }
  server, err := application.GraphQL(app.GraphQLConfig[app.Principal]{PrincipalFromContext: func(context.Context)(app.Principal,bool){ return app.Principal{ID:"p"},true }, ReportInternalError: func(_ context.Context, err error){ t.Errorf("internal: %%v",err) }}); if err != nil { t.Fatal(err) }
- request := httptest.NewRequest(http.MethodPost, "/graphql", strings.NewReader(`+"`"+`{"query":"query { users { name greeting(prefix: \"hi:\") } echo(message: \"ok\") }"}`+"`"+`)); request.Header.Set("Content-Type","application/json")
+ request := httptest.NewRequest(http.MethodPost, "/graphql", strings.NewReader(`+"`"+`{"query":"query { users { items { name greeting(prefix: \"hi:\") } } echo(message: \"ok\") }"}`+"`"+`)); request.Header.Set("Content-Type","application/json")
  recorder := httptest.NewRecorder(); server.Handler().ServeHTTP(recorder, request); body := recorder.Body.String()
  if recorder.Code != 200 || !strings.Contains(body, `+"`"+`"name":"alice"`+"`"+`) || !strings.Contains(body, `+"`"+`"greeting":"hi:alice"`+"`"+`) || !strings.Contains(body, `+"`"+`"echo":"custom:ok"`+"`"+`) || strings.Contains(body, `+"`"+`"errors"`+"`"+`) { t.Fatalf("code=%%d body=%%s", recorder.Code, body) }
 }

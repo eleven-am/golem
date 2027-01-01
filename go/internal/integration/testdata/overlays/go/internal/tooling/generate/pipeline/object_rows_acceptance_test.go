@@ -59,10 +59,10 @@ func TestEmbeddedRows(t *testing.T) {
   if _,leaked:=item["b"].(map[string]any)["title"];leaked{t.Fatal("alias projection leaked title")}
  }
  if response["errors"]!=nil{t.Fatalf("nullable denial: %#v",response)}
- computedQuery:="{ movies(take: 10) { title metadata(input: {value: 7}) { text: label } optionalMetadata { label } watching { playhead media { title } episode { name } } batchWatching { playhead media { title } } } }"
+ computedQuery:="{ movies(first: 10) { items { title metadata(input: {value: 7}) { text: label } optionalMetadata { label } watching { playhead media { title } episode { name } } batchWatching { playhead media { title } } } } }"
  computed:=request(t,server.Handler(),computedQuery)
  if computed["errors"]!=nil{t.Fatalf("computed DTOs: %#v",computed)}
- parents:=computed["data"].(map[string]any)["movies"].([]any)
+ parents:=computed["data"].(map[string]any)["movies"].(map[string]any)["items"].([]any)
  if len(parents)!=2{t.Fatalf("computed parent authorization: %#v",computed)}
  for _,raw:=range parents{
   parent:=raw.(map[string]any)
@@ -120,7 +120,7 @@ func TestEmbeddedRows(t *testing.T) {
  if got:=other["data"].(map[string]any)["watching"].([]any);len(got)!=1 || got[0].(map[string]any)["playhead"]!="99"{t.Fatalf("actor isolation: %#v",other)}
  otherComputed:=request(t,server.Handler(),computedQuery)
  if otherComputed["errors"]!=nil{t.Fatalf("other actor computed DTO: %#v",otherComputed)}
- otherParents:=otherComputed["data"].(map[string]any)["movies"].([]any)
+ otherParents:=otherComputed["data"].(map[string]any)["movies"].(map[string]any)["items"].([]any)
  if len(otherParents)!=1{t.Fatalf("computed parent actor isolation: %#v",otherComputed)}
  otherParent:=otherParents[0].(map[string]any)
  for _,field:=range []string{"watching","batchWatching"}{items:=otherParent[field].([]any);if len(items)!=1 || items[0].(map[string]any)["playhead"]!="99"{t.Fatalf("computed row actor isolation: %#v",otherComputed)}}

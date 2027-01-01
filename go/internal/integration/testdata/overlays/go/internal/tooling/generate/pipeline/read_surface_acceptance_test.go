@@ -248,7 +248,7 @@ func TestGeneratedCallerAndSystemReads(t *testing.T) {
 	if server.SDL() == "" || server.Handler() == nil { t.Fatal("generated GraphQL server is incomplete") }
 	if server.ContractFingerprint() != app.GolemGeneratedSchemaBundle().Contract().Fingerprint() { t.Fatal("GraphQL contract fingerprint mismatch") }
 	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/graphql", strings.NewReader(`+"`"+`{"query":"query { users(take: 2) { id name } }"}`+"`"+`))
+	request := httptest.NewRequest(http.MethodPost, "/graphql", strings.NewReader(`+"`"+`{"query":"query { users(first: 2) { items { id name } } }"}`+"`"+`))
 	request.Header.Set("Content-Type", "application/json")
 	server.Handler().ServeHTTP(recorder, request)
 	body := recorder.Body.String()

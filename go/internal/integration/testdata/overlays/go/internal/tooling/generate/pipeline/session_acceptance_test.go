@@ -148,7 +148,7 @@ func runSharedSession(t *testing.T, expire bool) {
  }
  create:=func(name string){t.Helper();if _,err:=application.System().Users.Create(ctx,app.Users.Create(app.Users.Name.Create(name)));err!=nil{t.Fatal(err)}}
  create("private-before-login")
- anonymous:=post("{ users { name } }")
+ anonymous:=post("{ users { items { name } } }")
  if strings.Contains(fmt.Sprint(anonymous),"private-before-login"){t.Fatalf("anonymous disclosure: %#v",anonymous)}
  lifetime:=30*time.Second
  if expire { lifetime=12*time.Second }
@@ -160,11 +160,11 @@ func runSharedSession(t *testing.T, expire bool) {
  cookieURL,_:=url.Parse(host.URL)
  cookies:=jar.Cookies(cookieURL)
  if len(cookies)!=1||cookies[0].Name!="session"||cookies[0].Value!="fixture-session"{t.Fatalf("missing middleware login cookie: %#v",cookies)}
- authenticated:=post("{ users { name } }")
+ authenticated:=post("{ users { items { name } } }")
  if authenticated["errors"]!=nil||!strings.Contains(fmt.Sprint(authenticated),"private-before-login"){t.Fatalf("authenticated rows: %#v",authenticated)}
  bundle:=app.GolemGeneratedSchemaBundle()
- // This registered-object fixture requires the object-aware client manifest.
- protocol:=map[string]any{"golem":map[string]any{"protocol":1,"manifestVersion":2,"contract":bundle.Contract().Fingerprint().String()}}
+ // The generated list requires the page-aware client manifest.
+ protocol:=map[string]any{"golem":map[string]any{"protocol":1,"manifestVersion":3,"contract":bundle.Contract().Fingerprint().String()}}
  dial:=func()*websocket.Conn{
   t.Helper();headers:=http.Header{}
   for _,cookie:=range jar.Cookies(cookieURL){headers.Add("Cookie",cookie.String())}
@@ -248,7 +248,7 @@ func runSharedSession(t *testing.T, expire bool) {
  if rejected!=nil{rejected.Close()}
  if handshake!=nil{defer handshake.Body.Close()}
  if err==nil||handshake==nil||handshake.StatusCode!=http.StatusUnauthorized{t.Fatalf("invalid-session Pond reconnect: %v",err)}
- if response:=post("{ users { name } }");response["errors"]==nil{t.Fatalf("revoked HTTP session admitted: %#v",response)}
+ if response:=post("{ users { items { name } } }");response["errors"]==nil{t.Fatalf("revoked HTTP session admitted: %#v",response)}
  reconnect:=dial();reconnect.SetReadDeadline(time.Now().Add(3*time.Second))
  var frame sessionFrame
  err=reconnect.ReadJSON(&frame)

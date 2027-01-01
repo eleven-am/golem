@@ -199,15 +199,15 @@ func nullableUniqueResult(t *testing.T, response nullableUniqueResponse, root st
 
 func nullableUniqueRead(t *testing.T, handler http.Handler, root, selection, id string) map[string]any {
 	t.Helper()
-	response := nullableUniqueRequest(t, handler, "query { "+root+" { "+selection+" } }", nil)
+	response := nullableUniqueRequest(t, handler, "query { "+root+" { items { "+selection+" } } }", nil)
 	if len(response.Errors) != 0 {
 		t.Fatalf("%s read errors=%+v", root, response.Errors)
 	}
-	var rows []map[string]any
-	if err := json.Unmarshal(response.Data[root], &rows); err != nil {
+	var page struct{ Items []map[string]any }
+	if err := json.Unmarshal(response.Data[root], &page); err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range rows {
+	for _, row := range page.Items {
 		if row["id"] == id {
 			return row
 		}
