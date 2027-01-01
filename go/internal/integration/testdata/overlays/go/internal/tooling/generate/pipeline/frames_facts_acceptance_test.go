@@ -84,7 +84,7 @@ func framesGraphQLResponse(t *testing.T, ctx context.Context, handler http.Handl
 	return response
 }
 
-func framesGraphQLData(t *testing.T, ctx context.Context, handler http.Handler, principal app.Principal, query string) map[string]any {
+func framesGraphQLPageItems(t *testing.T, ctx context.Context, handler http.Handler, principal app.Principal, query string) map[string]any {
 	t.Helper()
 	response := framesGraphQLResponse(t, ctx, handler, principal, query)
 	if response["errors"] != nil {
@@ -93,6 +93,13 @@ func framesGraphQLData(t *testing.T, ctx context.Context, handler http.Handler, 
 	data, ok := response["data"].(map[string]any)
 	if !ok {
 		t.Fatalf("GraphQL data is not an object: %#v", response)
+	}
+	for root, result := range data {
+		page, ok := result.(map[string]any)
+		if next, exists := page["next"]; !ok || !exists || next != nil {
+			t.Fatalf("GraphQL root %s did not return an exhausted page: %#v", root, result)
+		}
+		data[root] = page["items"]
 	}
 	return data
 }
@@ -137,8 +144,8 @@ func framesGraphQLIDs(t *testing.T, label string, value any, expected []golem.UU
 func framesGraphQLSelections(t *testing.T, ctx context.Context, handler http.Handler, application *app.App[app.Principal]) {
 	t.Helper()
 	t.Run("nested-source-ownership", func(t *testing.T) {
-		query := fmt.Sprintf("{ medias(where: {id: {equals: %q}}, take: 1) { id videos(where: {id: {equals: %q}}, take: 1) { id watchProgresses(take: 3) { id } playlistVideos(take: 3) { id } } } }", framesID(1).String(), framesID(101).String())
-		data := framesGraphQLData(t, ctx, handler, "member", query)
+		query := fmt.Sprintf("{ medias(where: {id: {equals: %q}}, first: 1) { items { id videos(where: {id: {equals: %q}}, take: 1) { id watchProgresses(take: 3) { id } playlistVideos(take: 3) { id } } } next } }", framesID(1).String(), framesID(101).String())
+		data := framesGraphQLPageItems(t, ctx, handler, "member", query)
 		framesGraphQLIDs(t, "nested Media1", data["medias"], []golem.UUID{framesID(1)})
 		media := framesGraphQLRows(t, "nested Media1", data["medias"])[0]
 		framesGraphQLIDs(t, "nested Video101", media["videos"], []golem.UUID{framesID(101)})
@@ -150,12 +157,12 @@ func framesGraphQLSelections(t *testing.T, ctx context.Context, handler http.Han
 		// The readable scalar query succeeds through physical MISSING copy502.
 		// Selecting its deny-all target retains the ordinary NOT_GRANTED
 		// contract; the fact does not declassify target rows or their fields.
-		query := fmt.Sprintf("{ medias(where: {id: {equals: %q}}, take: 1) { id videos(where: {id: {equals: %q}}, take: 1) { id } } }", framesID(2).String(), framesID(102).String())
-		data := framesGraphQLData(t, ctx, handler, "member", query)
+		query := fmt.Sprintf("{ medias(where: {id: {equals: %q}}, first: 1) { items { id videos(where: {id: {equals: %q}}, take: 1) { id } } next } }", framesID(2).String(), framesID(102).String())
+		data := framesGraphQLPageItems(t, ctx, handler, "member", query)
 		framesGraphQLIDs(t, "MISSING-copy-granted Media2", data["medias"], []golem.UUID{framesID(2)})
 		media := framesGraphQLRows(t, "Media2", data["medias"])[0]
 		framesGraphQLIDs(t, "MISSING-copy-granted Video102", media["videos"], []golem.UUID{framesID(102)})
-		query = fmt.Sprintf("{ medias(where: {id: {equals: %q}}, take: 1) { id videos(where: {id: {equals: %q}}, take: 1) { id storageObjects(take: 1) { id } } } }", framesID(2).String(), framesID(102).String())
+		query = fmt.Sprintf("{ medias(where: {id: {equals: %q}}, first: 1) { items { id videos(where: {id: {equals: %q}}, take: 1) { id storageObjects(take: 1) { id } } } next } }", framesID(2).String(), framesID(102).String())
 		response := framesGraphQLResponse(t, ctx, handler, "member", query)
 		failures, ok := response["errors"].([]any)
 		if !ok || len(failures) != 1 || response["data"] != nil {
@@ -185,8 +192,8 @@ func framesGraphQLSelections(t *testing.T, ctx context.Context, handler http.Han
 		}
 	})
 	t.Run("ordinary-empty-some-keeps-target-authorization", func(t *testing.T) {
-		query := fmt.Sprintf("{ videos(where: {AND: [{id: {equals: %q}}, {storageObjects: {some: {}}}]}) { id } }", framesID(102).String())
-		data := framesGraphQLData(t, ctx, handler, "member", query)
+		query := fmt.Sprintf("{ videos(where: {AND: [{id: {equals: %q}}, {storageObjects: {some: {}}}]}) { items { id } next } }", framesID(102).String())
+		data := framesGraphQLPageItems(t, ctx, handler, "member", query)
 		framesGraphQLIDs(t, "ordinary hidden-target existence", data["videos"], nil)
 	})
 }
@@ -1041,7 +1048,7 @@ func TestFramesPhysicalFactsPreserveSixModelReadsAndPrivateWrites(t *testing.T) 
 			}
 			framesAssertReadSurface(t, ctx, "WatchProgress", caller.WatchProgresses, app.WatchProgresses.ID, app.WatchProgresses.ByID.Value, golem.Select[app.WatchProgress](app.WatchProgresses.ID), framesIDs(allVideos, 300, 600), progress)
 			framesAssertReadSurface(t, ctx, "PlaylistVideo", caller.PlaylistVideos, app.PlaylistVideos.ID, app.PlaylistVideos.ByID.Value, golem.Select[app.PlaylistVideo](app.PlaylistVideos.ID), framesIDs(allVideos, 400, 700, 800), framesIDs(test.videos, test.playlistBases...))
-			data := framesGraphQLData(t, ctx, server.Handler(), app.Principal(test.principal), "{ medias { id } videos { id } episodes { id } watchProgresses { id } playlistVideos { id } }")
+			data := framesGraphQLPageItems(t, ctx, server.Handler(), app.Principal(test.principal), "{ medias { items { id } next } videos { items { id } next } episodes { items { id } next } watchProgresses { items { id } next } playlistVideos { items { id } next } }")
 			framesGraphQLIDs(t, "HTTP Media", data["medias"], framesIDs(test.media, 0))
 			framesGraphQLIDs(t, "HTTP Video", data["videos"], framesIDs(test.videos, 100))
 			framesGraphQLIDs(t, "HTTP Episode", data["episodes"], framesIDs(test.videos, 200))
