@@ -201,6 +201,22 @@ func build(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) (M
 		}
 		if owner, ok := generatedRoots[name]; ok {
 			root := Root{Kind: RootGenerated, Models: owner.models, Shape: owner.shape, Nullable: nullable}
+			model := contracts[owner.owner]
+			if compilation.Contract.GraphQLABIVersion >= ir.KeysetGraphQLABIVersion && name == model.Roots.FindMany {
+				_, maximum := model.Limits.GeneratedListPageSizes()
+				pageType := rootType(schema, name).Name()
+				item := ir.GraphQLTypeIR{Kind: ir.GraphQLTypeModel, Name: model.GraphQLName}
+				root.Shape = ShapeObject
+				root.Result = &ir.GraphQLTypeIR{Kind: ir.GraphQLTypeObject, Name: pageType}
+				root.Pagination = &Pagination{Kind: "continuation", TakeArgument: "first", AfterArgument: "after", ItemsField: "items", NextField: "next"}
+				result.Types[pageType] = TypeDefinition{
+					Kind: ir.GraphQLTypeObject,
+					Fields: map[string]ir.GraphQLTypeIR{
+						"items": {Kind: ir.GraphQLTypeList, Element: &item, MaxItems: maximum},
+						"next":  {Kind: ir.GraphQLTypeScalar, Name: "String", Nullable: true},
+					},
+				}
+			}
 			if schema.Mutation != nil && schema.Mutation.Fields.ForName(name) != nil {
 				scope := mutationScopes[owner.owner]
 				root.MutationScope = &scope

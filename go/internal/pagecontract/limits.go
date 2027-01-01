@@ -4,6 +4,8 @@
 package pagecontract
 
 const (
+	DefaultItems       = 50
+	DefaultFetch       = 500
 	MaxItems           = 1000
 	MaxCandidates      = 10000
 	MaxCheckpointBytes = 2048

@@ -1,9 +1,10 @@
 package ir
 
 const (
-	BaseClientManifestVersion   = 1
-	ObjectClientManifestVersion = 2
-	PageClientManifestVersion   = 3
+	BaseClientManifestVersion          = 1
+	ObjectClientManifestVersion        = 2
+	PageClientManifestVersion          = 3
+	KeysetGraphQLABIVersion     uint16 = 7
 )
 
 // RequiredClientManifestVersion is shared by manifest emission and the runtime
@@ -16,6 +17,15 @@ func (contract ContractIR) RequiredClientManifestVersion() int {
 	for _, operation := range contract.CustomOperations {
 		if operation.Pagination != nil || operation.Invalidation != nil {
 			return PageClientManifestVersion
+		}
+	}
+	if contract.GraphQLABIVersion >= KeysetGraphQLABIVersion {
+		for _, model := range contract.Models {
+			for _, operation := range model.Operations {
+				if model.Exposed && operation == OperationFindMany {
+					return PageClientManifestVersion
+				}
+			}
 		}
 	}
 	if len(contract.GraphQLTypes) != 0 {

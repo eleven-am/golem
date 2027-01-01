@@ -182,14 +182,14 @@ function continuationToken(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= CONTINUATION_TOKEN_MAX_BYTES && new TextEncoder().encode(value).length <= CONTINUATION_TOKEN_MAX_BYTES
 }
 
-function validateContinuationTake(field: FieldNode, operation: OperationDefinitionNode, variables: Readonly<Record<string, unknown>>): void {
-  let value = field.arguments?.find((argument) => argument.name.value === 'take')?.value
+function validateContinuationSize(field: FieldNode, operation: OperationDefinitionNode, variables: Readonly<Record<string, unknown>>, sizeArgument: string): void {
+  let value = field.arguments?.find((argument) => argument.name.value === sizeArgument)?.value
   if (value?.kind === Kind.VARIABLE) {
     const name = value.name.value
     const supplied = variables[name]
     if (supplied !== undefined) {
       if (supplied !== null && (typeof supplied !== 'number' || !Number.isInteger(supplied) || supplied < 1)) {
-        throw new GolemConfigurationError(`a continuation query needs a positive integer take or null; got ${JSON.stringify(supplied)}`)
+        throw new GolemConfigurationError(`a continuation query needs a positive integer ${sizeArgument} or null; got ${JSON.stringify(supplied)}`)
       }
       return
     }
@@ -198,9 +198,9 @@ function validateContinuationTake(field: FieldNode, operation: OperationDefiniti
   // Null and omission both select the declaration's default. Explicit null
   // must not fall back to a GraphQL variable's default value.
   if (value === undefined || value.kind === Kind.NULL) return
-  if (value.kind !== Kind.INT) throw new GolemDocumentError(`${field.name.value} must give take an integer, null, or a variable`)
+  if (value.kind !== Kind.INT) throw new GolemDocumentError(`${field.name.value} must give ${sizeArgument} an integer, null, or a variable`)
   const take = Number(value.value)
-  if (!Number.isInteger(take) || take < 1) throw new GolemConfigurationError(`a continuation query needs a positive integer take or null; got ${value.value}`)
+  if (!Number.isInteger(take) || take < 1) throw new GolemConfigurationError(`a continuation query needs a positive integer ${sizeArgument} or null; got ${value.value}`)
 }
 
 function assertPageAliasAvailable(set: SelectionSetNode, document: DocumentNode, visiting = new Set<string>()): void {
@@ -221,8 +221,8 @@ function assertPageAliasAvailable(set: SelectionSetNode, document: DocumentNode,
   }
 }
 
-// Continuation pages use server-authenticated traversal state. The count of
-// visible items never determines whether another candidate batch exists.
+// Continuation pages use the next token returned by the server. Visible item
+// count does not determine whether another page exists.
 export function golemContinuationQuery(analysis: StaticDocumentAnalysis, variables: Readonly<Record<string, unknown>>, manifest: ClientManifest): ContinuationQueryPlan {
   if (analysis?.mode !== 'static') throw new GolemConfigurationError('a continuation query requires DocumentAnalyzer.analyzeStatic so model projections remain unchanged')
   return continuationQuery(analysis.document, variables, manifest)
@@ -257,7 +257,7 @@ function continuationQuery(document: DocumentNode, variables: Readonly<Record<st
     throw new GolemDocumentError(`the variable ${CONTINUATION_VARIABLE} belongs to the continuation client`)
   }
   if (CONTINUATION_VARIABLE in variables) throw new GolemConfigurationError(`the variable ${CONTINUATION_VARIABLE} belongs to the continuation client`)
-  validateContinuationTake(field, operation, variables)
+  validateContinuationSize(field, operation, variables, metadata.takeArgument)
   assertPageAliasAvailable(field.selectionSet, document)
   const selected: FieldNode = {
     ...field,

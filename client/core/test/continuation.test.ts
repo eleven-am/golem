@@ -17,6 +17,26 @@ fragment Segment on HomeSegment { kind index }`
 const response = (next: unknown, items: unknown[] = []) => ({ feed: { items, [CONTINUATION_RESPONSE_KEY]: next } })
 
 describe('custom continuation planning', () => {
+  it('uses the size argument declared by the page metadata', () => {
+    const firstManifest: ClientManifest = {
+      ...manifest,
+      roots: {
+        ...manifest.roots,
+        homeFeed: {
+          ...manifest.roots.homeFeed!,
+          pagination: { kind: 'continuation', takeArgument: 'first', afterArgument: 'after', itemsField: 'items', nextField: 'next' },
+        },
+      },
+    }
+    const source = 'query Feed($size: Int) { homeFeed(seed: 7, first: $size) { items { kind index } } }'
+    const analysis = new DocumentAnalyzer(firstManifest).analyzeStatic(source)
+    expect(() => golemContinuationQuery(analysis, { size: 0 }, firstManifest)).toThrow(/positive integer first/)
+    const next = golemContinuationQuery(analysis, { size: 2 }, firstManifest).requestFor('opaque-next')
+    expect(next.query).toContain('first: $size')
+    expect(next.query).toContain('after: $golemAfter')
+    expect(next.variables).toEqual({ size: 2, golemAfter: 'opaque-next' })
+  })
+
   it('requires static analysis rather than accepting a live-enriched document', () => {
     expectTypeOf(golemContinuationQuery).parameter(0).toEqualTypeOf<StaticDocumentAnalysis>()
     const live = analyzer.analyze(document)

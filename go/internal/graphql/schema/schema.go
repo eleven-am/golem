@@ -179,7 +179,7 @@ func assemble(compilation ir.CompilationIR, allowMutationOnly bool) (ownedSectio
 		sections.add(OwnerShared, section.String())
 	}
 	for _, view := range views {
-		section, relationInputs, err := renderModel(view, models, contractByModel, enumByID)
+		section, relationInputs, err := renderModel(view, models, contractByModel, enumByID, compilation.Contract.GraphQLABIVersion >= ir.KeysetGraphQLABIVersion)
 		if err != nil {
 			return ownedSections{}, err
 		}
@@ -406,7 +406,7 @@ func renderEnum(enum ir.EnumContractIR) string {
 	return out.String()
 }
 
-func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, enums map[ir.EnumID]ir.EnumContractIR) ([]string, []RelationInput, error) {
+func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts map[ir.ModelID]ir.ModelContractIR, enums map[ir.EnumID]ir.EnumContractIR, generatedPages bool) ([]string, []RelationInput, error) {
 	name := view.contract.GraphQLName
 	versioned := view.model.OptimisticConcurrency != nil
 	relationCreateFields, relationUpdateFields, err := relationOwnedMutationFields(view.model, view.contract, view.relations, nil)
@@ -601,6 +601,12 @@ func renderModel(view modelView, models map[ir.ModelID]ir.ModelDeclIR, contracts
 		return nil, nil, fmt.Errorf("model %s has no public unique selector", name)
 	}
 	sections := []string{output.String()}
+	for _, operation := range view.contract.Operations {
+		if generatedPages && operation == ir.OperationFindMany {
+			sections = append(sections, fmt.Sprintf("type %sListPage {\n  items: [%s!]!\n  next: String\n}", name, name))
+			break
+		}
+	}
 	if count.Len() > 0 {
 		sections = append(sections, count.String())
 	}
@@ -640,7 +646,7 @@ func renderRoots(views []modelView, compilation ir.CompilationIR, allowMutationO
 		for _, operation := range view.contract.Operations {
 			enabled[operation] = true
 		}
-		name, roots, limit := view.contract.GraphQLName, view.contract.Roots, view.contract.Limits.DefaultTake()
+		name, roots := view.contract.GraphQLName, view.contract.Roots
 		unavailable := unavailableMutationOperations(view.model, view.contract, view.relations)
 		if (enabled[ir.OperationCreate] || enabled[ir.OperationUpsert]) && unavailable[ir.OperationCreate] != "" {
 			return "", "", "", fmt.Errorf("P8_GRAPHQL_HOOK_OWNED_EMPTY_CREATE: model %s enables create or upsert but its GraphQL create input has no client-owned fields", name)
@@ -650,7 +656,15 @@ func renderRoots(views []modelView, compilation ir.CompilationIR, allowMutationO
 			queryCount++
 		}
 		if enabled[ir.OperationFindMany] {
-			fmt.Fprintf(&query, "  %s(where: %sWhereInput, orderBy: [%sOrderByInput!], cursor: %sWhereUniqueInput, distinct: [%sScalarField!], skip: Int, take: Int = %d): [%s!]!\n", roots.FindMany, name, name, name, name, limit, name)
+			if compilation.Contract.GraphQLABIVersion >= ir.KeysetGraphQLABIVersion {
+				limit, maximum := view.contract.Limits.GeneratedListPageSizes()
+				if maximum == 0 {
+					return "", "", "", fmt.Errorf("P8_GRAPHQL_PAGE_LIMIT: model %s needs room for a page item and lookahead", name)
+				}
+				fmt.Fprintf(&query, "  %s(where: %sWhereInput, orderBy: [%sOrderByInput!], first: Int = %d, after: String): %sListPage!\n", roots.FindMany, name, name, limit, name)
+			} else {
+				fmt.Fprintf(&query, "  %s(where: %sWhereInput, orderBy: [%sOrderByInput!], cursor: %sWhereUniqueInput, distinct: [%sScalarField!], skip: Int, take: Int = %d): [%s!]!\n", roots.FindMany, name, name, name, name, view.contract.Limits.DefaultTake(), name)
+			}
 			queryCount++
 		}
 		if enabled[ir.OperationAggregate] {
