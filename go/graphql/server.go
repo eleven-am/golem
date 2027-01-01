@@ -25,6 +25,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/dataincarnation"
 	"github.com/eleven-am/golem/go/internal/mcpinput"
 	"github.com/eleven-am/golem/go/internal/observeexec"
+	"github.com/eleven-am/golem/go/internal/pagecontract"
 	policyschema "github.com/eleven-am/golem/go/internal/policy/schema"
 	providerhandle "github.com/eleven-am/golem/go/internal/provider/handle"
 	semanticruntime "github.com/eleven-am/golem/go/internal/semantic/runtime"
@@ -748,6 +749,10 @@ func PresentError(ctx context.Context, err error, path []any, report func(contex
 	if response, rooted := compileerr.RootOf(err); rooted && path == nil {
 		path = []any{response}
 	}
+	var compileFailure *compileerr.Error
+	if errors.Is(err, pagecontract.ErrInvalidKeyset) || errors.As(err, &compileFailure) && errors.Is(compileFailure.Cause(), pagecontract.ErrInvalidKeyset) {
+		return Error{Message: "The list continuation is invalid. Restart from the first page.", Path: append([]any(nil), path...), Extensions: map[string]any{"code": "CURSOR_INVALID"}}
+	}
 	if errors.Is(err, semanticruntime.ErrStaleGeneration) {
 		return Error{Message: semanticruntime.StaleGenerationMessage, Path: append([]any(nil), path...), Extensions: map[string]any{"code": semanticruntime.StaleGenerationCode}}
 	}
@@ -756,7 +761,6 @@ func PresentError(ctx context.Context, err error, path []any, report func(contex
 	if errors.Is(err, providerhandle.ErrMutationWriterReentry) {
 		return presentInternalError(ctx, err, path, report)
 	}
-	var compileFailure *compileerr.Error
 	if errors.As(err, &compileFailure) && !compileFailure.Internal() {
 		return presentCompileError(compileFailure, path)
 	}

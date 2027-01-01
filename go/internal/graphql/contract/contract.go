@@ -15,7 +15,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/pagecontract"
 )
 
-const ABIVersion uint16 = 6
+const ABIVersion = ir.KeysetGraphQLABIVersion
 
 const (
 	DefaultPageSize    uint32 = pagecontract.DefaultItems

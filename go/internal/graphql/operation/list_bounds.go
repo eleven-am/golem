@@ -60,6 +60,10 @@ func (c *Compiler) listBounds(reachable map[string]bool) map[string]ListBound {
 		if !reachable[contract.GraphQLName] {
 			continue
 		}
+		if pageType := contract.GraphQLName + "ListPage"; c.compilation.Contract.GraphQLABIVersion >= compilerir.KeysetGraphQLABIVersion && reachable[pageType] {
+			_, maximum := contract.Limits.GeneratedListPageSizes()
+			bounds[pageType+".items"] = ListBound{Maximum: int(maximum)}
+		}
 		for _, field := range contract.Computed {
 			if capacity, _ := field.Result.CompositeListCapacity(); field.Result.Kind == compilerir.GraphQLTypeList {
 				bounds[contract.GraphQLName+"."+field.Name] = ListBound{Maximum: capacity}

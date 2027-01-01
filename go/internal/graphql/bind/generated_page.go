@@ -111,6 +111,15 @@ func (b *Binder) BindGeneratedPage(input QueryInput) (GeneratedPage, error) {
 		}
 		selections = append(selections, anchor)
 	}
+	request := generatedPageReadInput(plain, orders, selections)
+	bound, err := readir.NewRequest(request)
+	if err != nil {
+		return GeneratedPage{}, compileerr.Invariant(err)
+	}
+	return GeneratedPage{Request: bound, First: first, After: after}, nil
+}
+
+func generatedPageReadInput(plain readir.Request, orders []readir.Order, selections []readir.Selection) readir.RequestInput {
 	request := readir.RequestInput{
 		Operation: readir.FindMany, Model: plain.ModelID(), OrderBy: orders,
 		Selection: selections, Projection: plain.ProjectionMode(),
@@ -121,11 +130,7 @@ func (b *Binder) BindGeneratedPage(input QueryInput) (GeneratedPage, error) {
 	if take, ok := plain.Take(); ok {
 		request.Take = &take
 	}
-	bound, err := readir.NewRequest(request)
-	if err != nil {
-		return GeneratedPage{}, compileerr.Invariant(err)
-	}
-	return GeneratedPage{Request: bound, First: first, After: after}, nil
+	return request
 }
 
 func generatedPageOrder(order []readir.Order, primary []policyir.FieldID) ([]readir.Order, error) {

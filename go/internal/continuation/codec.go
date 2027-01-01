@@ -19,7 +19,7 @@ import (
 
 const (
 	MaxPositionBytes = pagecontract.MaxCheckpointBytes
-	MaxTokenBytes    = 8192
+	MaxTokenBytes    = pagecontract.MaxTokenBytes
 	MaxCandidates    = pagecontract.MaxCandidates
 	maxKeys          = 8
 	version          = 1

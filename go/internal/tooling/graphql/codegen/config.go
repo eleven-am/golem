@@ -27,7 +27,7 @@ import (
 const GQLGenVersion = gqlgraphql.Version
 
 const (
-	GraphQLABIVersion        = "p8-graphql-abi-v6"
+	GraphQLABIVersion        = "p8-graphql-abi-v7"
 	GoFilename               = adaptersurface.Filename
 	SDLFilename              = "zz_golem_graphql.schema.graphqls"
 	DefaultGolemImportPath   = "github.com/eleven-am/golem/go/golem"

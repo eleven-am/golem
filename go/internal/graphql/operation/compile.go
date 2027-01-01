@@ -37,6 +37,7 @@ type ReadRoot struct {
 	Request      readir.Request
 	Frozen       golem.FrozenReadRequest
 	Slots        []selectset.Slot
+	Page         *GeneratedPage
 }
 
 type Result struct {
@@ -565,7 +566,7 @@ func (c *Compiler) compileQuery(document *ast.QueryDocument, definition *ast.Ope
 			result.Order = append(result.Order, RootRef{Kind: RootCustomQuery, Index: len(result.Custom) - 1})
 			continue
 		}
-		selected, selectErr := selectset.Compile(selectset.Request{
+		selectionRequest := selectset.Request{
 			Compilation:  c.compilation,
 			Model:        binding.model,
 			Selections:   root.selections,
@@ -581,7 +582,17 @@ func (c *Compiler) compileQuery(document *ast.QueryDocument, definition *ast.Ope
 			Count: func(target compilerir.ModelID, field *ast.Field) (readir.Request, error) {
 				return c.binder.Count(target, field, variables)
 			},
-		})
+		}
+		if binding.operation == readir.FindMany && c.compilation.Contract.GraphQLABIVersion >= compilerir.KeysetGraphQLABIVersion {
+			page, err := c.compileGeneratedPage(root, selectionRequest, variables)
+			if err != nil {
+				return Result{}, compileerr.Root(err, root.responseName)
+			}
+			result.Reads = append(result.Reads, page)
+			result.Order = append(result.Order, RootRef{Kind: RootRead, Index: len(result.Reads) - 1})
+			continue
+		}
+		selected, selectErr := selectset.Compile(selectionRequest)
 		if selectErr != nil {
 			return Result{}, compileerr.Root(selectErr, root.responseName)
 		}

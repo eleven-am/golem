@@ -11,4 +11,5 @@ const (
 	MaxItems           = 1000
 	MaxCandidates      = 10000
 	MaxCheckpointBytes = 2048
+	MaxTokenBytes      = 8192
 )

@@ -266,6 +266,31 @@ func (executor *generatedExecutor[P]) executeCaller(ctx context.Context, caller 
 			continue
 		}
 		root := compiled.Reads[reference.Index]
+		if root.Page != nil {
+			pageCaller, ok := caller.(interface {
+				ExecuteGeneratedListPage(context.Context, golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error)
+			})
+			if !ok {
+				response.Errors = append(response.Errors, PresentError(ctx, fmt.Errorf("generated page caller is unavailable"), []any{root.ResponseName}, executor.report))
+				data[root.ResponseName] = nil
+				continue
+			}
+			rows, err := pageCaller.ExecuteGeneratedListPage(ctx, root.Frozen)
+			if err != nil {
+				response.Errors = append(response.Errors, PresentError(ctx, err, []any{root.ResponseName}, executor.report))
+				data[root.ResponseName] = nil
+				continue
+			}
+			value, failures, err := executor.compiler.EncodeGeneratedPage(ctx, root, rows, computed.resolve)
+			if err != nil {
+				response.Errors = append(response.Errors, PresentError(ctx, err, []any{root.ResponseName}, executor.report))
+				data[root.ResponseName] = nil
+				continue
+			}
+			data[root.ResponseName] = value
+			response.Errors = appendComputedFailures(ctx, response.Errors, failures, executor.report)
+			continue
+		}
 		rows, executeErr := caller.ExecuteFrozenRead(ctx, root.Frozen)
 		if executeErr != nil {
 			var failure *golem.Error

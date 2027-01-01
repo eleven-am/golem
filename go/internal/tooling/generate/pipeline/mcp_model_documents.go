@@ -100,6 +100,7 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 			override, maximum, metadata = config.Selection, config.MaxItems, config.Metadata
 		}
 	}
+	keyset := op == ir.OperationFindMany && exposure.compilation.Contract.GraphQLABIVersion >= ir.KeysetGraphQLABIVersion
 	var selection ast.SelectionSet
 	bounds := map[string]int{}
 	switch {
@@ -117,11 +118,25 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 	if err != nil {
 		return catalog.ToolSource{}, err
 	}
+	resultType := rootField.Type.Name()
+	if keyset {
+		resultType = model.GraphQLName
+	}
 	dimensions := map[string][]int{}
-	if err := modelSelectionBounds(schema, rootField.Type.Name(), selection, bounds, dimensions, declaredProjectionListDimensions(exposure.compilation)); err != nil {
+	if err := modelSelectionBounds(schema, resultType, selection, bounds, dimensions, declaredProjectionListDimensions(exposure.compilation)); err != nil {
 		return catalog.ToolSource{}, err
 	}
-	if list {
+	if keyset {
+		_, ceiling := model.Limits.GeneratedListPageSizes()
+		if maximum == 0 {
+			maximum = ceiling
+		}
+		if maximum == 0 || maximum > ceiling {
+			return catalog.ToolSource{}, fmt.Errorf("invalid first limit")
+		}
+		bounds[rootField.Type.Name()+".items"] = int(maximum)
+		selection = ast.SelectionSet{&ast.Field{Name: "items", SelectionSet: selection}, &ast.Field{Name: "next"}}
+	} else if list {
 		ceiling := model.Limits.PageMaximum()
 		if !rows {
 			if model.Aggregation == nil {
@@ -145,7 +160,7 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 		bounds[rootType+"."+root] = int(maximum)
 	}
 	var page *catalog.Page
-	if op == ir.OperationFindMany {
+	if op == ir.OperationFindMany && !keyset {
 		page, err = modelPage(logical, model, schema, rootField, selection, maximum)
 		if err != nil {
 			return catalog.ToolSource{}, err
@@ -159,13 +174,16 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 		if (arg.Name == "skip" && page == nil) || arg.Name == "distinct" {
 			continue
 		}
-		if arg.Name == "take" && list {
+		if (arg.Name == "take" && list) || (arg.Name == "first" && keyset) {
 			if arg.Type.NamedType != "Int" {
-				return catalog.ToolSource{}, fmt.Errorf("take must be Int")
+				return catalog.ToolSource{}, fmt.Errorf("%s must be Int", arg.Name)
 			}
 			argType = ast.NonNullNamedType("Int", nil)
 			take := min(model.Limits.DefaultTake(), maximum)
-			if page != nil {
+			if keyset {
+				size, _ := model.Limits.GeneratedListPageSizes()
+				take = min(size, maximum)
+			} else if page != nil {
 				take = page.Default
 			} else if take == 0 {
 				take = maximum
@@ -198,7 +216,7 @@ func modelToolDocument(exposure *mcpExposure, logical ir.ModelDeclIR, model ir.M
 	var source, sdl strings.Builder
 	formatter.NewFormatter(&source).FormatQueryDocument(&ast.QueryDocument{Operations: ast.OperationList{fixed}})
 	formatter.NewFormatter(&sdl).FormatSchemaDocument(schema)
-	return catalog.ToolSource{Document: catalog.Document{SourceName: "generated MCP tool " + name, Source: source.String(), OperationName: name, Metadata: metadata}, Description: rootField.Description, SDL: sdl.String(), ListBounds: bounds, ListDimensions: dimensions, WritableFields: slices.Compact(writable), MaxItems: maximum, Private: true, Page: page}, nil
+	return catalog.ToolSource{Document: catalog.Document{SourceName: "generated MCP tool " + name, Source: source.String(), OperationName: name, Metadata: metadata, FlatResponse: keyset}, Description: rootField.Description, SDL: sdl.String(), ListBounds: bounds, ListDimensions: dimensions, WritableFields: slices.Compact(writable), MaxItems: maximum, Private: true, Page: page}, nil
 }
 
 func modelPage(logical ir.ModelDeclIR, model ir.ModelContractIR, schema *ast.SchemaDocument, root *ast.FieldDefinition, selection ast.SelectionSet, maximum uint32) (*catalog.Page, error) {

@@ -126,3 +126,41 @@ type Mutation { "Create a default note." createNote(data: NoteCreateInput!): Not
 		t.Fatalf("required input diagnostic = %v", err)
 	}
 }
+
+func TestGeneratedMCPListsUseGraphQLKeysetEnvelope(t *testing.T) {
+	const id ir.ModelID = "note"
+	model := ir.ModelDeclIR{ID: id, Fields: []ir.FieldIR{
+		{ID: "title", Kind: ir.FieldScalar, Scalar: &ir.ScalarFieldIR{Type: ir.LogicalTypeIR{Kind: ir.TypeString}}},
+	}}
+	contract := ir.ModelContractIR{
+		ModelID: id, GraphQLName: "Note", GraphQLPlural: "Notes",
+		Roots: ir.GraphQLRootNamesIR{FindMany: "notes"}, Limits: ir.LimitContractIR{DefaultPageSize: 10, MaxPageSize: 10},
+		Fields: []ir.FieldContractIR{{FieldID: "title", GraphQLName: "title"}},
+	}
+	exposure := &mcpExposure{
+		compilation: ir.CompilationIR{Model: ir.ModelIR{Models: []ir.ModelDeclIR{model}}, Contract: ir.ContractIR{
+			GraphQLABIVersion: ir.KeysetGraphQLABIVersion, Models: []ir.ModelContractIR{contract},
+		}},
+		schema: graphqlschema.Document{SDL: `
+			type Note { title: String! }
+			type NoteListPage { items: [Note!]! next: String }
+			type Query { "List visible notes." notes(first: Int = 9, after: String): NoteListPage! }
+		`},
+	}
+	source, err := modelToolDocument(exposure, model, contract, compile.ModelMCPExposure{}, ir.OperationFindMany)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source.Page != nil || !source.Document.FlatResponse || source.ListBounds["NoteListPage.items"] != 9 ||
+		!strings.Contains(source.Document.Source, "first: $first") || !strings.Contains(source.Document.Source, "after: $after") ||
+		strings.Contains(source.Document.Source, "cursor") || !strings.Contains(source.Document.Source, "next") {
+		t.Fatalf("generated keyset document = %+v", source)
+	}
+	compiled, err := catalog.CompileDocument(source.SDL, source.Document, source.ListBounds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if compiled.FlatRoot != "notes" {
+		t.Fatalf("flat root = %q", compiled.FlatRoot)
+	}
+}

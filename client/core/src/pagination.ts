@@ -232,8 +232,9 @@ export function golemLiveContinuationQuery(analysis: DocumentAnalysis, variables
   assertLive(analysis)
   const operation = operationOf(analysis.document, OperationTypeNode.QUERY)
   const pageable = operation.selectionSet.selections.filter((selection): selection is FieldNode => selection.kind === Kind.FIELD && manifest.roots[selection.name.value]?.pagination?.kind === 'continuation')
-  if (pageable.length !== 1 || manifest.roots[pageable[0]!.name.value]?.invalidation?.kind !== 'operation') {
-    throw new GolemConfigurationError('live continuation pages require a declared operation invalidation subscription')
+  const root = pageable.length === 1 ? manifest.roots[pageable[0]!.name.value] : undefined
+  if (root === undefined || root.kind !== 'generated' && root.invalidation?.kind !== 'operation') {
+    throw new GolemConfigurationError('live continuation pages require a generated list or a declared operation invalidation subscription')
   }
   return continuationQuery(analysis.document, variables, manifest)
 }

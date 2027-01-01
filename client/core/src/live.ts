@@ -1139,7 +1139,7 @@ export class LiveSync {
     const plan = stream.plan
     if (plan.kind === 'invalidation') throw new GolemProtocolError('operation invalidations do not carry row events')
     if (plan.derived) {
-      if (frame.type === 'EXITED' || frame.type === 'DELETED') {
+      if (entry.meta.continuation || frame.type === 'EXITED' || frame.type === 'DELETED') {
         // A derived result cannot prove which slots remain authorized. Hide
         // uncertain data immediately; these still-live streams need no reopen.
         this.resetEntry(entry)

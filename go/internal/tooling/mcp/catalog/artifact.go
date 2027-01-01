@@ -171,9 +171,15 @@ func compileToolSource(name string, source ToolSource) (DocumentCatalogEntry, Ex
 		writable = []string{}
 	}
 	if source.MaxItems != 0 {
-		if properties, ok := tool.InputSchema["properties"].(map[string]JSONSchema); ok && properties["take"] != nil {
-			properties["take"]["minimum"] = 1
-			properties["take"]["maximum"] = source.MaxItems
+		if properties, ok := tool.InputSchema["properties"].(map[string]JSONSchema); ok {
+			size := properties["take"]
+			if size == nil && source.Document.FlatResponse {
+				size = properties["first"]
+			}
+			if size != nil {
+				size["minimum"] = 1
+				size["maximum"] = source.MaxItems
+			}
 		}
 	}
 	if source.Page != nil {

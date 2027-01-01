@@ -8386,6 +8386,19 @@ Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
 The selection still runs through the caller’s read policy and field masks.
 Review wildcard selections when adding fields to a model.
 
+### go/v0.14.5
+
+Regenerate and deploy the Go server, browser client and MCP catalog together.
+Top-level generated lists now return `{items, next}`. Select model fields
+under `items`, replace `take` with `first`, and pass the server's `next`
+unchanged as `after`. The top-level list no longer accepts `cursor`,
+`skip`, or `distinct`. Clear retained infinite-query data at cutover.
+The maximum `first` is one below the fetch bound to reserve lookahead.
+
+Generated list cursors contain only client-readable ordering values. PageQuery
+checkpoints remain authenticated, encrypted, expiring and scope-bound because
+their application-defined state can be confidential.
+
 ### go/v0.14.4
 
 Upgrade the Golem Go modules and CLI together. Use go/mcp v0.1.4 with this
