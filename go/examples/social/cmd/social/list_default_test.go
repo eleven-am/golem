@@ -26,17 +26,26 @@ func TestRelationListDefaultMatchesAdvertisedDefault(t *testing.T) {
 			continue
 		}
 		for _, field := range owner.Fields {
+			if owner.Name == "Query" {
+				size := field.Arguments.ForName("first")
+				page := document.Definitions.ForName(field.Type.NamedType)
+				if size == nil || size.Type.NamedType != "Int" || size.DefaultValue == nil ||
+					size.DefaultValue.Kind != ast.IntValue || page == nil {
+					continue
+				}
+				items := page.Fields.ForName("items")
+				if items != nil && items.Type.Elem != nil && items.Type.Elem.NonNull && items.Type.Elem.NamedType != "" {
+					rootDefaults[items.Type.Elem.NamedType] = size.DefaultValue.Raw
+				}
+				continue
+			}
 			take := field.Arguments.ForName("take")
 			element := field.Type.Elem
 			if take == nil || take.Type.NamedType != "Int" || take.DefaultValue == nil ||
 				take.DefaultValue.Kind != ast.IntValue || element == nil || !element.NonNull || element.NamedType == "" {
 				continue
 			}
-			if owner.Name == "Query" {
-				rootDefaults[element.NamedType] = take.DefaultValue.Raw
-			} else {
-				relations = append(relations, relation{owner.Name, field.Name, element.NamedType, take.DefaultValue.Raw})
-			}
+			relations = append(relations, relation{owner.Name, field.Name, element.NamedType, take.DefaultValue.Raw})
 		}
 	}
 	if len(rootDefaults) == 0 || len(relations) == 0 {

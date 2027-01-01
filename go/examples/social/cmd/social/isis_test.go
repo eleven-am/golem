@@ -238,8 +238,10 @@ func (world isisWorld) listPosts(t *testing.T, handler http.Handler, request *ht
 	}
 	var response struct {
 		Data struct {
-			Posts []struct {
-				ID string `json:"id"`
+			Posts struct {
+				Items []struct {
+					ID string `json:"id"`
+				} `json:"items"`
 			} `json:"posts"`
 		} `json:"data"`
 		Errors []map[string]any `json:"errors"`
@@ -247,15 +249,15 @@ func (world isisWorld) listPosts(t *testing.T, handler http.Handler, request *ht
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil || len(response.Errors) != 0 {
 		t.Fatalf("GraphQL response %s: %v", recorder.Body.String(), err)
 	}
-	posts := make([]string, 0, len(response.Data.Posts))
-	for _, post := range response.Data.Posts {
+	posts := make([]string, 0, len(response.Data.Posts.Items))
+	for _, post := range response.Data.Posts.Items {
 		posts = append(posts, post.ID)
 	}
 	return recorder.Code, challenges, posts
 }
 
 func postsQuery(target string) *http.Request {
-	request := httptest.NewRequest(http.MethodPost, target, strings.NewReader(`{"query":"query { posts { id } }"}`))
+	request := httptest.NewRequest(http.MethodPost, target, strings.NewReader(`{"query":"query { posts { items { id } } }"}`))
 	request.Header.Set("Content-Type", "application/json")
 	return request
 }

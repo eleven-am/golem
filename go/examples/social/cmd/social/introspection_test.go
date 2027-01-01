@@ -235,9 +235,9 @@ func (world introspectionWorld) assertEnabled(t *testing.T) {
 		{"schema", `{ __schema { queryType { name } mutationType { name } subscriptionType { name } } }`, `{"__schema":{"mutationType":{"name":"Mutation"},"queryType":{"name":"Query"},"subscriptionType":{"name":"Subscription"}}}`},
 		{"type", `{ __type(name: "BatchPayload") { name fields { name } } }`, `{"__type":{"fields":[{"name":"count"}],"name":"BatchPayload"}}`},
 		{"typename", `{ __typename }`, `{"__typename":"Query"}`},
-		{"schema beside a read", `{ __schema { queryType { name } } users { id } }`, `{"__schema":{"queryType":{"name":"Query"}},"users":[{"id":"` + user + `"}]}`},
-		{"typename beside a read", `{ __typename users { id } }`, `{"__typename":"Query","users":[{"id":"` + user + `"}]}`},
-		{"meta roots through fragments", `query Q { ...Meta users { ... on User { id } } } fragment Meta on Query { kind: __typename __type(name: "BatchPayload") { name } }`, `{"__type":{"name":"BatchPayload"},"kind":"Query","users":[{"id":"` + user + `"}]}`},
+		{"schema beside a read", `{ __schema { queryType { name } } users { items { id } } }`, `{"__schema":{"queryType":{"name":"Query"}},"users":{"items":[{"id":"` + user + `"}]}}`},
+		{"typename beside a read", `{ __typename users { items { id } } }`, `{"__typename":"Query","users":{"items":[{"id":"` + user + `"}]}}`},
+		{"meta roots through fragments", `query Q { ...Meta users { items { ... on User { id } } } } fragment Meta on Query { kind: __typename __type(name: "BatchPayload") { name } }`, `{"__type":{"name":"BatchPayload"},"kind":"Query","users":{"items":[{"id":"` + user + `"}]}}`},
 		{"mutation typename", `mutation { __typename }`, `{"__typename":"Mutation"}`},
 		{"mutation typename beside a mutation", `mutation { __typename updateManyComments(where: { body: { equals: "absent" } }, data: { body: { set: "never" } }) { count } }`, `{"__typename":"Mutation","updateManyComments":{"count":0}}`},
 	} {
@@ -276,7 +276,7 @@ func (world introspectionWorld) assertDisabled(t *testing.T) {
 	for _, query := range []string{
 		`{ __schema { queryType { name } } }`,
 		`{ __type(name: "BatchPayload") { name } }`,
-		`{ users { id } ...Meta } fragment Meta on Query { __schema { queryType { name } } }`,
+		`{ users { items { id } } ...Meta } fragment Meta on Query { __schema { queryType { name } } }`,
 		graphqlJSIntrospectionQuery,
 	} {
 		if code := introspectionErrorCode(graphqlHTTP(t, handler, "unused", query, nil)); code != "GRAPHQL_VALIDATION_FAILED" {
@@ -284,9 +284,9 @@ func (world introspectionWorld) assertDisabled(t *testing.T) {
 		}
 	}
 	for query, want := range map[string]string{
-		`{ __typename }`:              `{"__typename":"Query"}`,
-		`mutation { __typename }`:     `{"__typename":"Mutation"}`,
-		`{ __typename users { id } }`: `{"__typename":"Query","users":[{"id":"` + world.userID.String() + `"}]}`,
+		`{ __typename }`:                        `{"__typename":"Query"}`,
+		`mutation { __typename }`:               `{"__typename":"Mutation"}`,
+		`{ __typename users { items { id } } }`: `{"__typename":"Query","users":{"items":[{"id":"` + world.userID.String() + `"}]}}`,
 	} {
 		if got := introspectionJSON(t, graphqlHTTP(t, handler, "unused", query, nil)); got != want {
 			t.Fatalf("%s data=%s want=%s", query, got, want)

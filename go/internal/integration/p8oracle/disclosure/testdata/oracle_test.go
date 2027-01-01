@@ -366,7 +366,7 @@ func (fixture *fixture) callerGraphQLEvents() {
 		fixture.t.Fatalf("GraphQL event encoded masked body=%s", frame.Payload)
 	}
 
-	response := fixture.graphQL(`query { posts(orderBy: [{id: asc}], take: 20) { id title body } }`, nil)
+	response := fixture.graphQL(`query { posts(orderBy: [{id: asc}], first: 20) { items { id title body } } }`, nil)
 	assertNoGraphErrors(fixture.t, response)
 	assertNoCanary(fixture.t, "GraphQL read", mustJSONEncode(response), fixture.rowCanary, fixture.eventCanary, fixture.principalToken)
 	rows, err := fixture.caller.Posts.FindMany(fixture.ctx,
@@ -516,7 +516,7 @@ func (fixture *fixture) hookComputedCustomAnalytics() {
 	assertPublicErrorNoCanary(fixture.t, "caller hook", callerErr, fixture.errorCanary)
 	_, customErr := social.SearchPosts(ctx, fixture.caller, social.SearchPostsArgs{Where: golem.All[social.Post](), Take: 2})
 	assertPublicErrorNoCanary(fixture.t, "custom hook", customErr, fixture.errorCanary)
-	hookGraph := fixture.graphQLContext(ctx, `query { posts(take: 2) { id } searchPosts(where: {all: true}, take: 2) { id } }`, nil)
+	hookGraph := fixture.graphQLContext(ctx, `query { posts(first: 2) { items { id } } searchPosts(where: {all: true}, take: 2) { id } }`, nil)
 	assertNoCanary(fixture.t, "GraphQL hook", mustJSONEncode(hookGraph), fixture.errorCanary)
 	if len(hookGraph.Errors) == 0 {
 		fixture.t.Fatal("GraphQL hook rejection has no public errors")
@@ -577,7 +577,7 @@ func (fixture *fixture) fuzzPublicInput(t testing.TB, input []byte) {
 		assertNoCanary(t, "fuzz GraphQL document", mustJSONEncode(response), fixture.canaries()...)
 	case 1:
 		response := fixture.graphQLFor(t, `query Search($value: String!) {
-  posts(where: {title: {contains: $value}}, take: 3) { id title body }
+  posts(where: {title: {contains: $value}}, first: 3) { items { id title body } }
 }`, map[string]any{"value": value})
 		assertNoCanary(t, "fuzz GraphQL variable", mustJSONEncode(response), fixture.canaries()...)
 	case 2:
@@ -946,7 +946,7 @@ func mustJSON(t testing.TB, value string) golem.JSON[any] {
 }
 
 func liveInitPayload() map[string]any {
-	return map[string]any{"golem": map[string]any{"protocol": 1, "contract": social.GolemGeneratedSchemaBundle().Contract().Fingerprint().String()}}
+	return map[string]any{"golem": map[string]any{"protocol": 1, "manifestVersion": 3, "contract": social.GolemGeneratedSchemaBundle().Contract().Fingerprint().String()}}
 }
 
 func withCredentialDeadline(next http.Handler) http.Handler {

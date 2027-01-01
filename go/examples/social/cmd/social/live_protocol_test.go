@@ -5,5 +5,5 @@ import (
 )
 
 func liveExtensions() map[string]any {
-	return map[string]any{"golem": map[string]any{"protocol": 1, "contract": social.GolemGeneratedSchemaBundle().Contract().Fingerprint().String()}}
+	return map[string]any{"golem": map[string]any{"protocol": 1, "manifestVersion": 3, "contract": social.GolemGeneratedSchemaBundle().Contract().Fingerprint().String()}}
 }

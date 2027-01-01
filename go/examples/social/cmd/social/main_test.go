@@ -68,15 +68,15 @@ func TestSocialHostOpensExactConfigAndServesLifecycle(t *testing.T) {
 	}
 
 	handler := principalMiddleware(application, graph.Handler())
-	request := httptest.NewRequest(http.MethodPost, "/graphql", bytes.NewBufferString(`{"query":"query { posts { id } }"}`))
+	request := httptest.NewRequest(http.MethodPost, "/graphql", bytes.NewBufferString(`{"query":"query { posts { items { id } next } }"}`))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"posts":[]`) || strings.Contains(response.Body.String(), `"errors"`) {
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"posts":{"items":[],"next":null}`) || strings.Contains(response.Body.String(), `"errors"`) {
 		t.Fatalf("anonymous GraphQL status=%d body=%s", response.Code, response.Body.String())
 	}
 
-	invalid := httptest.NewRequest(http.MethodPost, "/graphql", bytes.NewBufferString(`{"query":"query { posts { id } }"}`))
+	invalid := httptest.NewRequest(http.MethodPost, "/graphql", bytes.NewBufferString(`{"query":"query { posts { items { id } next } }"}`))
 	invalid.Header.Set("Authorization", "Bearer invalid")
 	invalidResponse := httptest.NewRecorder()
 	handler.ServeHTTP(invalidResponse, invalid)
