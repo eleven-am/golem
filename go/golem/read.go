@@ -819,7 +819,7 @@ type RelationSelection[M, R any] struct {
 
 // RelationCountSelection is a typed projection of one to-many relation count.
 // Its child accepts only Where; the regular count request validator rejects all
-// ordering, paging, distinct, cursor, and projection options.
+// ordering, bounded reads, distinct, and projection options.
 type RelationCountSelection[M, R any] struct {
 	node readSelectionNode
 	_    func(M) R
@@ -894,7 +894,7 @@ func (field ToMany[M, R]) Select(fields ...Selection[R]) RelationSelection[M, R]
 }
 
 // Args selects this to-many relation with read options for the related rows,
-// such as Where, OrderBy, Take, Skip, Distinct, Cursor and one projection. The
+// such as Where, OrderBy, Take, SeekAfter, Distinct and one projection. The
 // options are validated as a findMany on the related model; an invalid
 // combination fails the read with CodeBadUserInput.
 func (field ToMany[M, R]) Args(options ...ReadOption[R]) RelationSelection[M, R] {
@@ -990,7 +990,7 @@ func GeneratedUniqueSelectorValue[M any](model ModelID, key KeyID, components ..
 }
 
 // ReadOption is one option of a read on model M, such as Where, OrderBy, Take,
-// Skip, Distinct, Cursor, SeekAfter or a Projection. It is sealed. Each option kind may appear
+// Distinct, SeekAfter or a Projection. It is sealed. Each option kind may appear
 // at most once in one read; a repeat, a nil option or an invalid value fails
 // the read with CodeBadUserInput.
 type ReadOption[M any] interface {
@@ -1097,12 +1097,6 @@ func Take[M any](value int) ReadOption[M] {
 	return readOptionValue[M]{node: readOptionNode{kind: readOptionTake, integer: value}}
 }
 
-// Skip skips the first value rows. A negative value fails the read with
-// CodeBadUserInput.
-func Skip[M any](value int) ReadOption[M] {
-	return readOptionValue[M]{node: readOptionNode{kind: readOptionSkip, integer: value}}
-}
-
 // Distinct keeps one row for each distinct combination of the values of
 // fields. An empty list or a repeated field fails the read with
 // CodeBadUserInput.
@@ -1114,16 +1108,6 @@ func Distinct[M any](fields ...Column[M]) ReadOption[M] {
 		}
 	}
 	return readOptionValue[M]{node: readOptionNode{kind: readOptionDistinct, fields: identities}}
-}
-
-// Cursor positions a findFirst or findMany request at one generated unique
-// selector. The active schema binder verifies the selector identity again.
-func Cursor[M any](selector UniqueSelectorValue[M]) ReadOption[M] {
-	components := make([]selectorComponent, len(selector.components))
-	for index, component := range selector.components {
-		components[index] = selectorComponent{field: component.field, operand: cloneFrozenOperand(component.operand)}
-	}
-	return readOptionValue[M]{node: readOptionNode{kind: readOptionCursor, selectorModel: selector.model, selectorKey: selector.key, selectorValues: components}}
 }
 
 // Select projects each row to exactly fields: scalar columns, relation
@@ -1513,7 +1497,7 @@ func (selector FrozenUniqueSelector) Fields() []FieldID {
 	return append([]FieldID(nil), selector.fields...)
 }
 
-// FrozenReadCursor is a frozen Cursor: its unique selector and the equality
+// FrozenReadCursor carries a runtime cursor selector and the equality
 // predicate on the selector's fields.
 type FrozenReadCursor struct {
 	selector  FrozenUniqueSelector

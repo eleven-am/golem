@@ -145,16 +145,16 @@ func TestInternalRelationIsRefusedOverGraphQLHTTPAndUsableFromGo(t *testing.T) {
 		t.Errorf("createChild with the foreign key scalar errors=%+v", child.Errors)
 	}
 
-	refused := harness.graphql(t, `{ children { id parent { id } } }`)
+	refused := harness.graphql(t, `{ children { items { id parent { id } } } }`)
 	if len(refused.Errors) == 0 || refused.Errors[0].Extensions["code"] != "GRAPHQL_VALIDATION_FAILED" {
 		t.Errorf("child.parent response=%+v, want GRAPHQL_VALIDATION_FAILED", refused)
 	}
-	refusedInput := harness.graphql(t, fmt.Sprintf(`{ children(where: {parent: {is: {id: {equals: %q}}}}) { id } }`, parentID))
+	refusedInput := harness.graphql(t, fmt.Sprintf(`{ children(where: {parent: {is: {id: {equals: %q}}}}) { items { id } } }`, parentID))
 	if len(refusedInput.Errors) == 0 || refusedInput.Errors[0].Extensions["code"] != "GRAPHQL_VALIDATION_FAILED" {
 		t.Errorf("ChildWhereInput.parent response=%+v, want GRAPHQL_VALIDATION_FAILED", refusedInput)
 	}
 
-	visible := harness.graphql(t, `{ parents { id children { id } } }`)
+	visible := harness.graphql(t, `{ parents { items { id children { id } } } }`)
 	if len(visible.Errors) != 0 {
 		t.Fatalf("Parent.children errors=%+v", visible.Errors)
 	}

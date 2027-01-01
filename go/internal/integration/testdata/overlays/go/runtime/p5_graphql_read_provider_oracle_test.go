@@ -42,11 +42,11 @@ func assertP5ConditionalMasksLocal(t *testing.T, h *p5ReadProviderHarness) {
 	h.trace.reset()
 	h.captured = nil
 	response := h.server.Execute(context.Background(), oraclePrincipal{}, publicgraphql.Request{Query: `query {
-  users(orderBy: [{id: asc}], take: 3) {
+  users(orderBy: [{id: asc}], first: 3) { items {
     id name
     posts(orderBy: [{id: asc}], take: 4) { id title author { id name } }
     _count { posts }
-  }
+  } }
 }`})
 	if len(response.Errors) != 0 {
 		t.Fatalf("conditional-mask GraphQL errors=%#v", response.Errors)
@@ -61,10 +61,10 @@ func assertP5ConditionalMasksLocal(t *testing.T, h *p5ReadProviderHarness) {
 			map[string]any{"id": mutationResultUUIDText(14), "title": "four-closed", "author": nil},
 		}, "_count": map[string]any{"posts": int32(1)}},
 	}
-	got := response.Data.(map[string]any)["users"]
-	if !reflect.DeepEqual(got, want) {
-		gotJSON, _ := json.Marshal(got)
-		wantJSON, _ := json.Marshal(want)
+	got := response.Data.(map[string]any)["users"].(map[string]any)["items"]
+	gotJSON, _ := json.Marshal(got)
+	wantJSON, _ := json.Marshal(want)
+	if string(gotJSON) != string(wantJSON) {
 		t.Fatalf("conditional masks escaped occurrence\ngot:  %s\nwant: %s", gotJSON, wantJSON)
 	}
 	if len(h.trace.snapshot()) == 0 {
@@ -130,14 +130,11 @@ fragment PostBits on Post { id title }
 	positionResponse := h.server.Execute(context.Background(), oraclePrincipal{}, publicgraphql.Request{Query: `query Positions {
   window: users(
     where: { AND: [{ name: { endsWith: "-open" } }, { posts: { some: { title: { startsWith: "one" } } } }] }
-    orderBy: [{name: asc}, {id: desc}]
-    cursor: { id: "00000000-0000-0000-0000-000000000001" }
-    distinct: [name]
-    skip: 0
-    take: 2
-  ) { id }
-  reverse: users(orderBy: [{id: asc}], cursor: { id: "00000000-0000-0000-0000-000000000003" }, take: -1) { id }
-  defaulted: users(orderBy: [{id: asc}]) { id }
+    orderBy: [{id: desc}]
+    first: 2
+  ) { items { id } }
+  reverse: users(orderBy: [{id: desc}], first: 1) { items { id } }
+  defaulted: users(orderBy: [{id: asc}]) { items { id } }
 }`})
 	if len(positionResponse.Errors) != 0 {
 		t.Fatalf("position GraphQL errors=%#v", positionResponse.Errors)
@@ -147,16 +144,14 @@ fragment PostBits on Post { id title }
 	}
 	window := h.captured[0]
 	_, where := window.Where()
-	_, cursor := window.Cursor()
 	take, hasTake := window.Take()
-	skip, hasSkip := window.Skip()
-	if !where || len(window.OrderBy()) != 2 || !cursor || len(window.Distinct()) != 1 || !hasTake || take != 2 || !hasSkip || skip != 0 {
+	if !where || len(window.OrderBy()) != 1 || !hasTake || take != 3 {
 		t.Fatalf("root query positions not preserved: %#v", window)
 	}
 	reverseTake, reversePresent := h.captured[1].Take()
 	defaultTake, defaultPresent := h.captured[2].Take()
-	if !reversePresent || reverseTake != -1 || !defaultPresent || defaultTake != 50 {
-		t.Fatalf("signed/default paging reverse=%d/%t default=%d/%t", reverseTake, reversePresent, defaultTake, defaultPresent)
+	if !reversePresent || reverseTake != 2 || !defaultPresent || defaultTake != 51 {
+		t.Fatalf("explicit/default paging reverse=%d/%t default=%d/%t", reverseTake, reversePresent, defaultTake, defaultPresent)
 	}
 	statements := h.trace.snapshot()
 	if len(statements) == 0 || !p5TraceContainsTable(statements, "users") || !p5TraceContainsTable(statements, "posts") {
@@ -170,9 +165,9 @@ func assertP5ReadRefusalsIssueZeroSQL(t *testing.T, h *p5ReadProviderHarness) {
 		name, query, code string
 		begins            int64
 	}{
-		{name: "ambiguous-where", query: `{ users(where: { all: true, name: { equals: "forged" } }) { id } }`, code: "BAD_USER_INPUT"},
-		{name: "unknown-input", query: `{ users(where: { forged: { equals: "x" } }) { id } }`, code: "GRAPHQL_VALIDATION_FAILED"},
-		{name: "conditional-order", query: `{ users(orderBy: [{name: asc}]) { id } }`, code: "FORBIDDEN", begins: 1},
+		{name: "ambiguous-where", query: `{ users(where: { all: true, name: { equals: "forged" } }) { items { id } } }`, code: "BAD_USER_INPUT"},
+		{name: "unknown-input", query: `{ users(where: { forged: { equals: "x" } }) { items { id } } }`, code: "GRAPHQL_VALIDATION_FAILED"},
+		{name: "conditional-order", query: `{ users(orderBy: [{name: asc}]) { items { id } } }`, code: "FORBIDDEN", begins: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			h.trace.reset()

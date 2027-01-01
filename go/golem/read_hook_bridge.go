@@ -269,7 +269,7 @@ func thawReadOptions[M any](request FrozenReadRequest, omitSelectorWhere bool) (
 		options = append(options, Take[M](value))
 	}
 	if value, ok := request.Skip(); ok {
-		options = append(options, Skip[M](value))
+		options = append(options, readOptionValue[M]{node: readOptionNode{kind: readOptionSkip, integer: value}})
 	}
 	if fields := request.Distinct(); len(fields) != 0 {
 		options = append(options, readOptionValue[M]{node: readOptionNode{kind: readOptionDistinct, fields: fields}})

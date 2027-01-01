@@ -2044,7 +2044,6 @@ golem.CreateHookRequest[M any] type struct
 golem.CreateHookResult[M any] type struct
 golem.CreateInput[M any] type struct
 golem.CreateValue[M any] type interface {} sealed
-golem.Cursor func[M any](UniqueSelectorValue[M]) ReadOption[M]
 golem.CustomOption type interface {} sealed
 golem.DBNull const dbNullSentinel = 1
 golem.DataIncarnation = internal/dataincarnation.Value
@@ -3534,7 +3533,6 @@ golem.Serializable const IsolationLevel = "serializable"
 golem.SetCreate func[M any, V any](*CreateHookRequest[M], CreateFieldCapability[M, V], V) error
 golem.SetDefault const ReferentialAction = "setDefault"
 golem.SetNull const ReferentialAction = "setNull"
-golem.Skip func[M any](int) ReadOption[M]
 golem.SortAscending const SortDirection = 1
 golem.SortDescending const SortDirection = 2
 golem.SortDirection comparable

@@ -7,6 +7,7 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
+	"github.com/eleven-am/golem/go/internal/integration/testdata/readposition"
 	policybind "github.com/eleven-am/golem/go/internal/policy/bind"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	"github.com/eleven-am/golem/go/internal/policy/normalize"
@@ -31,10 +32,10 @@ func TestCallerMergesPolicyBeforePagingAndPlansNestedProjection(t *testing.T) {
 	postID := golem.GeneratedEqualField[planPost, golem.UUID](fixture.PostID)
 	postTitle := golem.GeneratedTextField[planPost, string](fixture.PostTitle)
 	posts := golem.GeneratedToMany[planUser, planPost](fixture.UserPosts, fixture.Authorship, fixture.Post)
-	frozen, err := golem.FreezeFindMany(userDescriptor,
+	frozen, err := readposition.Freeze(userDescriptor, nil, new(2),
 		golem.Where(userName.Contains("r")),
 		golem.OrderBy(userName.Desc()),
-		golem.Skip[planUser](2), golem.Take[planUser](5),
+		golem.Take[planUser](5),
 		golem.Select[planUser](userName, posts.Args(golem.OrderBy(postID.Asc()), golem.Take[planPost](3), golem.Select[planPost](postID, postTitle))),
 	)
 	if err != nil {
@@ -114,8 +115,7 @@ func TestSystemExpandsIncludeOmitAndPreservesCursor(t *testing.T) {
 	selector := golem.GeneratedUniqueSelectorValue[planUser](fixture.User, fixture.UserKey,
 		golem.GeneratedSelectorComponent(fixture.UserID, golem.UUID{1}),
 	)
-	frozen, err := golem.FreezeFindMany(descriptor,
-		golem.Cursor(selector),
+	frozen, err := readposition.Freeze(descriptor, &selector, nil,
 		golem.Include[planUser](posts.Args(golem.Omit[planPost](postTitle))),
 		golem.Omit[planUser](userName),
 	)
@@ -333,8 +333,8 @@ func TestConditionalFieldDisclosureIsDischargedAtRootNestedAndCountPositions(t *
 	if _, err := Caller(uniqueRequest, fixture.Registry, identityPolicies, DefaultLimits()); err != nil {
 		t.Fatalf("selector predicate did not discharge its conditional identity: %v", err)
 	}
-	cursorFrozen, err := golem.FreezeFindMany(userDescriptor,
-		golem.Where(userID.Eq(allowedID)), golem.Cursor(selector), golem.OrderBy(userID.Asc()), golem.Select[planUser](userName),
+	cursorFrozen, err := readposition.Freeze(userDescriptor, &selector, nil,
+		golem.Where(userID.Eq(allowedID)), golem.OrderBy(userID.Asc()), golem.Select[planUser](userName),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -346,8 +346,8 @@ func TestConditionalFieldDisclosureIsDischargedAtRootNestedAndCountPositions(t *
 	if _, err := Caller(cursorRequest, fixture.Registry, identityPolicies, DefaultLimits()); err != nil {
 		t.Fatalf("cursor/order identity was not discharged by statement reach: %v", err)
 	}
-	undischargedCursor, err := golem.FreezeFindMany(userDescriptor,
-		golem.Cursor(selector), golem.OrderBy(userID.Asc()), golem.Select[planUser](userName),
+	undischargedCursor, err := readposition.Freeze(userDescriptor, &selector, nil,
+		golem.OrderBy(userID.Asc()), golem.Select[planUser](userName),
 	)
 	if err != nil {
 		t.Fatal(err)

@@ -1257,11 +1257,10 @@ checkpoint is application data: validate it and retain a stable ordering and
 population boundary for the traversal. This option does not freeze changing
 rows or create an authenticated continuation token.
 
-Do not combine a seek with `Cursor`, `Skip` (including zero), `Distinct`, a
-negative `Take`, counts or semantic search. Existing selector-based `Cursor`
-keeps its inclusive semantics and still resolves its anchor row. A custom
-`PageQuery` can use `SeekAfter` internally; its public token and candidate-budget
-contracts remain unchanged.
+`SeekAfter` works with a positive `Take`. Use it for traversal and keep
+`Distinct` for separate reporting reads. A custom `PageQuery` can use
+`SeekAfter` internally and keeps its public token and candidate-budget
+contracts.
 
 <a id="application-large-scalar-sets-and-relation-existence"></a>
 
@@ -8394,6 +8393,10 @@ unchanged as `after`. The top-level list no longer accepts `cursor`,
 `skip`, or `distinct`. Clear retained infinite-query data at cutover. A model or GraphQL contract
 change, including an ordering-column migration, invalidates generated cursors.
 The maximum `first` is one below the fetch bound to reserve lookahead.
+For typed Go `FindMany`, `FindFirst`, and relation reads, replace `Cursor` and
+`Skip` with `Take` and `SeekAfter`. `Distinct` remains available for non-paged
+Go reporting reads. A runtime `MaxPageSize` must leave one fetch slot beyond
+the advertised `first` default.
 Nested relations still return bounded lists with `take`. Generated top-level list
 orderings use persisted scalar fields followed by the primary key. Ascending
 order places nulls first and descending order places them last. `golem inspect`

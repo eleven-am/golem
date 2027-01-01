@@ -53,8 +53,8 @@ func TestSeekAfterAcceptsAnExplicitNullableBoundary(t *testing.T) {
 func TestSeekAfterRejectsAmbiguousPagination(t *testing.T) {
 	cursor := GeneratedUniqueSelectorValue[readPost](readPostModel, readPostKey, GeneratedSelectorComponent(readPostID, UUID{15: 7}))
 	for name, options := range map[string][]ReadOption[readPost]{
-		"cursor":        {Cursor(cursor)},
-		"skip":          {Skip[readPost](0)},
+		"cursor":        {testReadCursor(cursor)},
+		"skip":          {testReadSkip[readPost](0)},
 		"negative take": {Take[readPost](-2)},
 		"distinct":      {Distinct[readPost](readPosts.ID)},
 	} {

@@ -43,9 +43,7 @@ func (b *Binder) BindGeneratedPage(input QueryInput) (GeneratedPage, error) {
 		value := input.Arguments[name]
 		switch name {
 		case "where", "orderBy":
-			if value != nil {
-				arguments[name] = value
-			}
+			arguments[name] = value
 		case "first":
 			if value != nil {
 				first, err = exactInt(value)

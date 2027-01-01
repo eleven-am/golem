@@ -11,6 +11,7 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
+	"github.com/eleven-am/golem/go/internal/integration/testdata/readposition"
 	policybind "github.com/eleven-am/golem/go/internal/policy/bind"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	"github.com/eleven-am/golem/go/internal/policy/normalize"
@@ -115,17 +116,22 @@ func TestPortableOrderOperandCoversTextAndEnumOnly(t *testing.T) {
 
 func TestBoundedBatchSQLIsDeterministicPortableAndPerParent(t *testing.T) {
 	fixture := schematest.New(t)
-	userDescriptor := golem.GeneratedModelDescriptor[renderUser](fixture.User, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
 	title := golem.GeneratedTextField[renderPost, string](fixture.PostTitle)
-	posts := golem.GeneratedToMany[renderUser, renderPost](fixture.UserPosts, fixture.Authorship, fixture.Post)
 	cursorID, _ := golem.ParseUUID("00000000-0000-0000-0000-000000000011")
 	cursor := golem.GeneratedUniqueSelectorValue[renderPost](fixture.Post, fixture.PostKey, golem.GeneratedSelectorComponent(fixture.PostID, cursorID))
-	frozen, err := golem.FreezeFindMany(userDescriptor,
-		golem.Select[renderUser](posts.Args(
-			golem.OrderBy(title.Asc()), golem.Skip[renderPost](1), golem.Take[renderPost](-2),
-			golem.Distinct[renderPost](title), golem.Cursor(cursor), golem.Select[renderPost](title),
-		)),
-	)
+	postDescriptor := golem.GeneratedModelDescriptor[renderPost](fixture.Post, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
+	nested, err := readposition.Freeze(postDescriptor, &cursor, new(1), golem.OrderBy(title.Asc()), golem.Take[renderPost](-2),
+		golem.Distinct[renderPost](title), golem.Select[renderPost](title))
+	if err != nil {
+		t.Fatal(err)
+	}
+	frozen, err := golem.RuntimeFreezeReadRequest(golem.RuntimeReadRequestInput{
+		Operation: golem.ReadFindMany, Model: fixture.User, Projection: golem.ProjectionSelect,
+		Selection: []golem.RuntimeReadSelectionInput{{
+			Kind: golem.RuntimeReadRelation, Field: fixture.UserPosts, Relation: fixture.Authorship,
+			Target: fixture.Post, Request: &nested,
+		}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,8 +430,8 @@ func TestRenderedCursorIsInclusiveOrderedAndAuthorized(t *testing.T) {
 		t.Fatal(err)
 	}
 	selector := golem.GeneratedUniqueSelectorValue[renderUser](fixture.User, fixture.UserKey, golem.GeneratedSelectorComponent(fixture.UserID, cursorID))
-	frozen, err := golem.FreezeFindMany(descriptor,
-		golem.OrderBy(name.Asc()), golem.Cursor(selector), golem.Skip[renderUser](1), golem.Take[renderUser](2), golem.Select[renderUser](id),
+	frozen, err := readposition.Freeze(descriptor, &selector, new(1),
+		golem.OrderBy(name.Asc()), golem.Take[renderUser](2), golem.Select[renderUser](id),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -473,9 +479,9 @@ func TestRenderedCursorIsInclusiveOrderedAndAuthorized(t *testing.T) {
 	// filter. The cursor row is "b" and therefore does not match this Where,
 	// but it still defines the boundary from which the matching "c" row is
 	// returned.
-	narrowedFrozen, err := golem.FreezeFindMany(descriptor,
+	narrowedFrozen, err := readposition.Freeze(descriptor, &selector, nil,
 		golem.Where(name.StartsWith("c")), golem.OrderBy(name.Asc()),
-		golem.Cursor(selector), golem.Select[renderUser](id),
+		golem.Select[renderUser](id),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -582,7 +588,7 @@ func TestPostgreSQLCursorPlaceholdersAreDeterministicAndRebased(t *testing.T) {
 	name := golem.GeneratedTextField[renderUser, string](fixture.UserName)
 	cursorID, _ := golem.ParseUUID("00000000-0000-0000-0000-000000000002")
 	selector := golem.GeneratedUniqueSelectorValue[renderUser](fixture.User, fixture.UserKey, golem.GeneratedSelectorComponent(fixture.UserID, cursorID))
-	frozen, _ := golem.FreezeFindMany(descriptor, golem.Where(name.Contains("b")), golem.OrderBy(name.Asc()), golem.Cursor(selector), golem.Take[renderUser](2), golem.Select[renderUser](id))
+	frozen, _ := readposition.Freeze(descriptor, &selector, nil, golem.Where(name.Contains("b")), golem.OrderBy(name.Asc()), golem.Take[renderUser](2), golem.Select[renderUser](id))
 	request, _ := readbind.Request(frozen, fixture.Registry, policyir.PortableProviders())
 	planned, _ := readplan.System(request, fixture.Registry, readplan.DefaultLimits())
 	proof, err := policysql.NewCapabilityProof(policyir.ProviderPostgreSQL, [32]byte(fixture.Registry.ModelFingerprint()), policyir.CapabilityBinaryText, policyir.CapabilityASCIIInsensitiveText, policyir.CapabilityExactJSON, policyir.CapabilityScalarListJSON, policyir.CapabilityRelationCorrelation)
@@ -630,7 +636,7 @@ func TestRenderedSQLiteSkipWithoutTakeUsesNoLimitSentinel(t *testing.T) {
 	}
 	descriptor := golem.GeneratedModelDescriptor[renderUser](fixture.User, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
 	name := golem.GeneratedTextField[renderUser, string](fixture.UserName)
-	frozen, err := golem.FreezeFindMany(descriptor, golem.OrderBy(name.Asc()), golem.Skip[renderUser](1), golem.Select[renderUser](name))
+	frozen, err := readposition.Freeze(descriptor, nil, new(1), golem.OrderBy(name.Asc()), golem.Select[renderUser](name))
 	if err != nil {
 		t.Fatal(err)
 	}

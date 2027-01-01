@@ -7,6 +7,7 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
+	"github.com/eleven-am/golem/go/internal/integration/testdata/readposition"
 	policybind "github.com/eleven-am/golem/go/internal/policy/bind"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 )
@@ -24,7 +25,8 @@ func TestUniqueSelectorAndCursorRefuseSubMicrosecondDateTimeNamingTheField(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	cursor, err := golem.FreezeFindMany(descriptor, golem.Cursor(selector(at)))
+	cursorSelector := selector(at)
+	cursor, err := readposition.Freeze(descriptor, &cursorSelector, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -59,6 +59,11 @@ func (execution p5ReadProviderExecution) ExecuteFrozenRead(ctx context.Context, 
 	return execution.caller.ExecuteFrozenRead(ctx, request)
 }
 
+func (execution p5ReadProviderExecution) ExecuteGeneratedListPage(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
+	execution.harness.captured = append(execution.harness.captured, request)
+	return execution.caller.ExecuteGeneratedListPage(ctx, request)
+}
+
 func newP5ReadProviderHarness(t *testing.T, profile p5ReadProviderProfile) *p5ReadProviderHarness {
 	t.Helper()
 	ctx := context.Background()

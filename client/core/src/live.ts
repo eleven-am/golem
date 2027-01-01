@@ -1136,7 +1136,9 @@ export class LiveSync {
     if (plan.derived) {
       if (entry.meta.continuation || frame.type === 'EXITED' || frame.type === 'DELETED') {
         const current = entry.query.state.data as { pages?: unknown[] } | undefined
-        this.resetEntry(entry, entry.meta.continuation ? current?.pages?.length ?? entry.rebuildPages : 0)
+        const fetchingNext = entry.query.state.fetchStatus === 'fetching' && entry.query.state.fetchMeta?.fetchMore?.direction === 'forward'
+        const pages = Math.max(entry.rebuildPages, (current?.pages?.length ?? 0) + Number(fetchingNext))
+        this.resetEntry(entry, entry.meta.continuation ? pages : 0)
       } else {
         entry.derivedStale = entry.inFlight > 0
       }

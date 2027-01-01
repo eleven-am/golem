@@ -6,6 +6,7 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
+	"github.com/eleven-am/golem/go/internal/integration/testdata/readposition"
 	"github.com/eleven-am/golem/go/internal/physical"
 	policybind "github.com/eleven-am/golem/go/internal/policy/bind"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
@@ -78,7 +79,7 @@ func TestOrdinaryReadStatementPlanMapMergesPolicyRelationAliasesWithoutChangingR
 		t.Fatal(err)
 	}
 	cursor := golem.GeneratedUniqueSelectorValue[renderUser](fixture.User, fixture.UserKey, golem.GeneratedSelectorComponent(fixture.UserID, cursorID))
-	frozen, err := golem.FreezeFindMany(descriptor, golem.OrderBy(name.Asc()), golem.Cursor(cursor), golem.Select[renderUser](name))
+	frozen, err := readposition.Freeze(descriptor, &cursor, nil, golem.OrderBy(name.Asc()), golem.Select[renderUser](name))
 	if err != nil {
 		t.Fatal(err)
 	}

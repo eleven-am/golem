@@ -7,6 +7,7 @@ import (
 	"github.com/eleven-am/golem/go/golem"
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
+	"github.com/eleven-am/golem/go/internal/integration/testdata/readposition"
 	policybind "github.com/eleven-am/golem/go/internal/policy/bind"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	readir "github.com/eleven-am/golem/go/internal/read/ir"
@@ -129,8 +130,7 @@ func TestRequestBindsCursorIncludeAndOmit(t *testing.T) {
 	selector := golem.GeneratedUniqueSelectorValue[user](fixture.User, fixture.UserKey,
 		golem.GeneratedSelectorComponent(fixture.UserID, golem.UUID{1}),
 	)
-	frozen, err := golem.FreezeFindMany(descriptor,
-		golem.Cursor(selector),
+	frozen, err := readposition.Freeze(descriptor, &selector, nil,
 		golem.Include[user](posts.Select(postID)),
 		golem.Omit[user](userName),
 	)
@@ -233,7 +233,7 @@ func TestRequestRejectsNonPublicFieldsInEveryExplicitPosition(t *testing.T) {
 			return golem.FreezeFindUnique(descriptor, selector)
 		}},
 		{name: "cursor", field: fixture.UserID, make: func() (golem.FrozenReadRequest, error) {
-			return golem.FreezeFindMany(descriptor, golem.Cursor(selector))
+			return readposition.Freeze(descriptor, &selector, nil)
 		}},
 		{name: "include", field: fixture.UserPosts, make: func() (golem.FrozenReadRequest, error) {
 			return golem.FreezeFindMany(descriptor, golem.Include[user](posts))

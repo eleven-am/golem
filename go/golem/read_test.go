@@ -291,7 +291,7 @@ func TestFreezeFindManyOwnsNestedTypedReadShape(t *testing.T) {
 		Where(readPosts.Title.Contains("go")),
 		OrderBy(readPosts.Title.Desc(), readPosts.ID.Asc()),
 		Take[readPost](20),
-		Skip[readPost](2),
+		testReadSkip[readPost](2),
 		Distinct[readPost](readPosts.ID),
 		projection,
 	)
@@ -384,7 +384,7 @@ func TestFreezeCursorIncludeAndOmitOwnTheirModes(t *testing.T) {
 		GeneratedSelectorComponent(readPostID, UUID{1}),
 	)
 	request, err := FreezeFindMany(readPostDescriptor,
-		Cursor(cursorValue),
+		testReadCursor(cursorValue),
 		Include[readPost](readPosts.Comments),
 		Omit[readPost](readPosts.Body, readPosts.Payload),
 	)
@@ -425,7 +425,7 @@ func TestFreezeReadRequestRejectsStructuralAmbiguity(t *testing.T) {
 			return err
 		}},
 		{"negative skip", func() error {
-			_, err := FreezeFindMany(readPostDescriptor, Skip[readPost](-1))
+			_, err := FreezeFindMany(readPostDescriptor, testReadSkip[readPost](-1))
 			return err
 		}},
 		{"duplicate projection", func() error {
@@ -455,7 +455,7 @@ func TestFreezeReadRequestRejectsStructuralAmbiguity(t *testing.T) {
 		}},
 		{"cursor on count", func() error {
 			selector := GeneratedUniqueSelectorValue[readPost](readPostModel, readPostKey, GeneratedSelectorComponent(readPostID, UUID{1}))
-			_, err := FreezeCount(readPostDescriptor, Cursor(selector))
+			_, err := FreezeCount(readPostDescriptor, testReadCursor(selector))
 			return err
 		}},
 		{"empty where", func() error {
@@ -483,4 +483,16 @@ func TestRuntimeReadRowRejectsForgedCells(t *testing.T) {
 	if _, err := RuntimeReadRow(ModelDescriptor[readPost]{}, RuntimeNullReadCell(readPostID)); err == nil {
 		t.Fatal("zero model descriptor was accepted")
 	}
+}
+
+func testReadSkip[M any](value int) ReadOption[M] {
+	return readOptionValue[M]{node: readOptionNode{kind: readOptionSkip, integer: value}}
+}
+
+func testReadCursor[M any](selector UniqueSelectorValue[M]) ReadOption[M] {
+	components := make([]selectorComponent, len(selector.components))
+	for index, component := range selector.components {
+		components[index] = selectorComponent{field: component.field, operand: cloneFrozenOperand(component.operand)}
+	}
+	return readOptionValue[M]{node: readOptionNode{kind: readOptionCursor, selectorModel: selector.model, selectorKey: selector.key, selectorValues: components}}
 }

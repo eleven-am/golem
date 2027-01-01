@@ -38,7 +38,7 @@ func TestGraphQLEmptyRelationPredicatesUseReadableExistenceAcrossProviders(t *te
 				t.Run(test.name, func(t *testing.T) {
 					// The source predicate proves that its relation field is
 					// readable. The target policy independently hides other posts.
-					query := fmt.Sprintf(`{ users(where: {AND: [{name: {endsWith: "-open"}}, {posts: {%s: {}}}]}, orderBy: [{id: asc}]) { id } }`, test.quantifier)
+					query := fmt.Sprintf(`{ users(where: {AND: [{name: {endsWith: "-open"}}, {posts: {%s: {}}}]}, orderBy: [{id: asc} ]) { items { id } } }`, test.quantifier)
 					response := h.server.Execute(context.Background(), oraclePrincipal{PostPrefix: test.prefix}, publicgraphql.Request{Query: query})
 					if len(response.Errors) != 0 {
 						t.Fatalf("empty predicate refused: %#v", response.Errors)
@@ -47,14 +47,19 @@ func TestGraphQLEmptyRelationPredicatesUseReadableExistenceAcrossProviders(t *te
 					for _, id := range test.want {
 						want = append(want, map[string]any{"id": mutationResultUUIDText(byte(id))})
 					}
-					if got := response.Data.(map[string]any)["users"]; !reflect.DeepEqual(got, want) {
+					items := response.Data.(map[string]any)["users"].(map[string]any)["items"].([]map[string]any)
+					got := make([]any, len(items))
+					for index := range items {
+						got[index] = items[index]
+					}
+					if !reflect.DeepEqual(got, want) {
 						t.Fatalf("rows=%#v want=%#v", got, want)
 					}
 				})
 			}
 			for _, where := range []string{`{}`, `{AND: [{}]}`, `{posts: {}}`, `{posts: {some: {AND: [{}]}}}`} {
 				h.trace.reset()
-				response := h.server.Execute(context.Background(), oraclePrincipal{}, publicgraphql.Request{Query: `{ users(where: ` + where + `) { id } }`})
+				response := h.server.Execute(context.Background(), oraclePrincipal{}, publicgraphql.Request{Query: `{ users(where: ` + where + `) { items { id } } }`})
 				if len(response.Errors) != 1 || response.Errors[0].Extensions["code"] != "BAD_USER_INPUT" || len(h.trace.snapshot()) != 0 {
 					t.Fatalf("empty root/logical/envelope guard changed: %s => %#v", where, response)
 				}
@@ -67,7 +72,7 @@ func TestGraphQLOrderByObjectGivesUsableSchemaExample(t *testing.T) {
 	h := newP5ReadProviderHarness(t, p5ReadProviderProfile{name: "sqlite", provider: golem.SQLite})
 	h.seed(t)
 	h.trace.reset()
-	response := h.server.Execute(context.Background(), oraclePrincipal{}, publicgraphql.Request{Query: `{ users(orderBy: {id: asc}) { id } }`})
+	response := h.server.Execute(context.Background(), oraclePrincipal{}, publicgraphql.Request{Query: `{ users(orderBy: {id: asc}) { items { id } } }`})
 	if len(response.Errors) != 1 || response.Data != nil || h.begins.Load() != 0 || len(h.trace.snapshot()) != 0 {
 		t.Fatalf("invalid order reached execution: %#v", response)
 	}
@@ -77,25 +82,25 @@ func TestGraphQLOrderByObjectGivesUsableSchemaExample(t *testing.T) {
 		t.Fatalf("order diagnostic=%#v", failure)
 	}
 	// The suggested syntax must actually compile and execute.
-	accepted := h.server.Execute(context.Background(), oraclePrincipal{}, publicgraphql.Request{Query: `{ users(orderBy: ` + failure.Extensions["example"].(string) + `) { id } }`})
-	if len(accepted.Errors) != 0 || len(accepted.Data.(map[string]any)["users"].([]any)) != 3 {
+	accepted := h.server.Execute(context.Background(), oraclePrincipal{}, publicgraphql.Request{Query: `{ users(orderBy: ` + failure.Extensions["example"].(string) + `) { items { id } } }`})
+	if len(accepted.Errors) != 0 || len(accepted.Data.(map[string]any)["users"].(map[string]any)["items"].([]map[string]any)) != 3 {
 		t.Fatalf("suggested order syntax failed: %#v", accepted)
 	}
-	t.Run("omitted-skip-variable-is-an-omitted-argument", func(t *testing.T) {
+	t.Run("omitted-first-variable-uses-the-page-default", func(t *testing.T) {
 		h.captured = nil
 		h.trace.reset()
 		h.begins.Store(0)
 		response := h.server.Execute(context.Background(), oraclePrincipal{}, publicgraphql.Request{
-			Query: `query($k: Int) { users(skip: $k, orderBy: [{id: asc}]) { id } }`,
+			Query: `query($k: Int) { users(first: $k, orderBy: [{id: asc} ]) { items { id } } }`,
 		})
 		if len(response.Errors) != 0 || !reflect.DeepEqual(response.Data, accepted.Data) {
-			t.Fatalf("omitted skip did not preserve unpaged results: %#v", response)
+			t.Fatalf("omitted first did not preserve unpaged results: %#v", response)
 		}
 		if h.begins.Load() != 1 || len(h.captured) != 1 || len(h.trace.snapshot()) == 0 {
-			t.Fatalf("omitted skip did not execute one real read: begins=%d captured=%d", h.begins.Load(), len(h.captured))
+			t.Fatalf("omitted first did not execute one real read: begins=%d captured=%d", h.begins.Load(), len(h.captured))
 		}
-		if _, present := h.captured[0].Skip(); present {
-			t.Fatal("undefined variable was materialized into a skip argument")
+		if take, present := h.captured[0].Take(); !present || take != 51 {
+			t.Fatalf("omitted first did not use the default and lookahead: %d/%t", take, present)
 		}
 	})
 }
