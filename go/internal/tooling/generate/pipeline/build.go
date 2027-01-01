@@ -217,7 +217,11 @@ func discoverBindings(ctx context.Context, request Request, compiled compile.Res
 	if err != nil {
 		return bindings.Result{}, fmt.Errorf("emit model bootstrap: %w", err)
 	}
-	registryShell, err := registry.EmitShell(registry.ShellRequest{AppPackage: request.AppPackage, Actor: compilation.Model.Schema.Actor, Model: compilation.Model, Contract: compilation.Contract, GolemImportPath: request.GolemImportPath})
+	registryShell, err := registry.EmitShell(registry.ShellRequest{
+		AppPackage: request.AppPackage, Actor: compilation.Model.Schema.Actor, Model: compilation.Model,
+		Contract: compilation.Contract, GolemImportPath: request.GolemImportPath,
+		MCP: compiled.DeclaresMCP(),
+	})
 	if err != nil {
 		return bindings.Result{}, fmt.Errorf("emit registry bootstrap: %w", err)
 	}
@@ -231,7 +235,7 @@ func discoverBindings(ctx context.Context, request Request, compiled compile.Res
 	if !onlyBindingTypeErrors(discovered.Diagnostics) {
 		return discovered, nil
 	}
-	discovery.ModelBootstrap, err = surface.Emit(surface.Request{Compilation: compilation, Packages: compiled.Packages, AppPackage: request.AppPackage, GolemImportPath: request.GolemImportPath, WithoutGraphQL: !compiled.GraphQL})
+	discovery.ModelBootstrap, err = surface.Emit(surface.Request{Compilation: compilation, Packages: compiled.Packages, AppPackage: request.AppPackage, GolemImportPath: request.GolemImportPath, WithoutGraphQL: !compiled.GraphQL, MCP: compiled.DeclaresMCP()})
 	if err != nil {
 		return bindings.Result{}, fmt.Errorf("emit generated surface: %w", err)
 	}

@@ -87,6 +87,7 @@ type SurfaceRequest struct {
 	Model           ir.ModelIR
 	Contract        ir.ContractIR
 	GolemImportPath string
+	MCP             bool
 }
 
 // EmitSurface produces the application registry that Emit would publish for
@@ -116,7 +117,7 @@ func EmitSurface(request SurfaceRequest) (File, error) {
 	}
 	return emitRegistry(Request{
 		AppPackage: request.AppPackage, ModelPackages: packages, Actor: request.Actor, GolemImportPath: request.GolemImportPath,
-		Schema: SchemaInput{Model: request.Model, Contract: request.Contract},
+		MCP: request.MCP, Schema: SchemaInput{Model: request.Model, Contract: request.Contract},
 	}, nil)
 }
 
@@ -658,6 +659,14 @@ func emitRuntimeSurface(source *bytes.Buffer, actorType, contextAlias, fmtAlias,
 			fmt.Fprintf(source, "\tresult.%s = CallerTx%sClient[P]{runtime: inner}\n", pluralName(model.LogicalName), model.Go.Name)
 		}
 		source.WriteString("\treturn result\n}\n")
+	}
+	if mcp {
+		source.WriteString("\n// JoinMCPTransaction runs callback on the admitted MCP mutation transaction.\n// Ordinary callers return false and do not run callback.\n")
+		fmt.Fprintf(source, "func (caller *Caller[P]) JoinMCPTransaction(ctx %s.Context, callback func(%s.Context, *CallerTx[P]) error) (bool, error) {\n", contextAlias, contextAlias)
+		fmt.Fprintf(source, "\tvar inner *%s.Caller[P, %s]\n\tif caller != nil { inner = caller.runtime }\n", runtimeAlias, actorType)
+		fmt.Fprintf(source, "\tif callback == nil { return %s.JoinCallerMCPTransaction(ctx, inner, nil) }\n", runtimeAlias)
+		fmt.Fprintf(source, "\treturn %s.JoinCallerMCPTransaction(ctx, inner, func(ctx %s.Context, tx *%s.CallerTx[P, %s]) error {\n", runtimeAlias, contextAlias, runtimeAlias, actorType)
+		source.WriteString("\t\treturn callback(ctx, golemGeneratedOperationTx(tx))\n\t})\n}\n")
 	}
 	if transactionOperations {
 		fmt.Fprintf(source, "\nfunc Run[P, Args, R any](ctx %s.Context, tx *CallerTx[P], operation func(%s.Context, *CallerTx[P], Args) (R, error), arguments Args) (R, error) {\n", contextAlias, contextAlias)

@@ -75,25 +75,27 @@ type catalogTool struct {
 		IdempotentHint  *bool `json:"idempotentHint"`
 		OpenWorldHint   *bool `json:"openWorldHint"`
 	} `json:"annotations"`
-	Operation     string                     `json:"operation"`
-	JSONWire      bool                       `json:"jsonWire"`
-	PublicErrors  map[string]string          `json:"publicErrors"`
-	ReceiptLookup *mcpcontract.ReceiptLookup `json:"receiptLookup"`
-	InputSchema   json.RawMessage            `json:"inputSchema"`
-	OutputSchema  json.RawMessage            `json:"outputSchema"`
+	Operation            string                     `json:"operation"`
+	JSONWire             bool                       `json:"jsonWire"`
+	PublicErrors         map[string]string          `json:"publicErrors"`
+	EmbeddedResourceMIME string                     `json:"embeddedResourceMimeType,omitempty"`
+	ReceiptLookup        *mcpcontract.ReceiptLookup `json:"receiptLookup"`
+	InputSchema          json.RawMessage            `json:"inputSchema"`
+	OutputSchema         json.RawMessage            `json:"outputSchema"`
 }
 
 type compiledTool struct {
-	metadata      Tool
-	write         bool
-	writeKey      WriteKeySource
-	wire          sdk.Tool
-	input         *jsonschema.Resolved
-	output        *jsonschema.Resolved
-	jsonWire      *jsonWire
-	publicErrors  map[string]string
-	receiptLookup *mcpcontract.ReceiptLookup
-	receiptRead   *compiledTool
+	metadata             Tool
+	write                bool
+	writeKey             WriteKeySource
+	wire                 sdk.Tool
+	input                *jsonschema.Resolved
+	output               *jsonschema.Resolved
+	jsonWire             *jsonWire
+	publicErrors         map[string]string
+	embeddedResourceMIME string
+	receiptLookup        *mcpcontract.ReceiptLookup
+	receiptRead          *compiledTool
 }
 
 type requestPrincipal[P any] struct{ value P }
@@ -231,6 +233,14 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 				return nil, err
 			}
 		}
+		if entry.EmbeddedResourceMIME != "" {
+			if write {
+				return nil, fmt.Errorf("MCP embedded resource tool %q requires a query", entry.Name)
+			}
+			if err := mcpcontract.ValidateResourceMIME(entry.EmbeddedResourceMIME); err != nil {
+				return nil, fmt.Errorf("MCP tool %q: %w", entry.Name, err)
+			}
+		}
 		if write && *hints.ReadOnlyHint {
 			return nil, fmt.Errorf("MCP mutation %q requires readOnlyHint: false", entry.Name)
 		}
@@ -270,7 +280,7 @@ func readCatalog(source []byte, writeKeys map[string]WriteKeySource) ([]compiled
 					ReadOnlyHint: *hints.ReadOnlyHint, DestructiveHint: hints.DestructiveHint,
 					IdempotentHint: *hints.IdempotentHint, OpenWorldHint: hints.OpenWorldHint,
 				}},
-			input: input, output: output, jsonWire: wire, publicErrors: entry.PublicErrors, receiptLookup: entry.ReceiptLookup,
+			input: input, output: output, jsonWire: wire, publicErrors: entry.PublicErrors, receiptLookup: entry.ReceiptLookup, embeddedResourceMIME: entry.EmbeddedResourceMIME,
 		})
 	}
 	if registeredKeys != len(writeKeys) {
@@ -336,6 +346,9 @@ func executeRead[P any](ctx context.Context, config Config[P], principal P, tool
 			return toolError(code, semanticruntime.StaleGenerationMessage)
 		}
 		return toolError(code, "MCP tool execution failed")
+	}
+	if tool.embeddedResourceMIME != "" {
+		return resourceOutput(tool, response, config.MaxResponseBytes)
 	}
 	result := toolOutput(tool, response, config.MaxResponseBytes)
 	if result == nil {

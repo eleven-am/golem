@@ -46,6 +46,11 @@ type Result struct {
 	NestedWriteSources map[ir.FieldID]resolve.LevelSource `json:"-"`
 }
 
+// DeclaresMCP reports whether source declarations request MCP tools.
+func (result Result) DeclaresMCP() bool {
+	return len(result.MCPDocuments)+len(result.MCPCustom)+len(result.MCPModels) != 0
+}
+
 // Compile runs the accepted P1 passes using one generation-unit ID registry.
 // An error result never exposes a partially accepted CompilationIR.
 func Compile(ctx context.Context, config Config) Result {

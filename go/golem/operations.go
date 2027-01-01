@@ -56,6 +56,10 @@ func MCPPublicError(_ string, _ string) mcpDocumentOption { return mcpDocumentOp
 // receipt under current caller policy. The argument receives the durable reference.
 func MCPReplayReceipt(_ string, _ string) mcpDocumentOption { return mcpDocumentOption{} }
 
+// MCPEmbeddedResource declares the MIME type of a flat fixed read's embedded
+// resource. The selected resource object supplies uri, mimeType and base64 blob.
+func MCPEmbeddedResource(_ string) mcpDocumentOption { return mcpDocumentOption{} }
+
 // MCPKeepNull preserves null for one JSON wire response field. The path uses
 // the response aliases from the document root, such as "receipt.completedAt".
 // Use [] after list aliases to refer to fields within their items.

@@ -20,7 +20,7 @@ func validateReceiptLookups(tools []DocumentCatalogEntry) error {
 		}
 		lookup := tool.ReceiptLookup
 		read, exists := byName[lookup.Tool]
-		if !exists || read.Operation != ast.Query || read.Page != nil {
+		if !exists || read.Operation != ast.Query || read.Page != nil || read.EmbeddedResourceMIME != "" {
 			return fmt.Errorf("MCP tool %q requires a fixed receipt read %q", tool.Name, lookup.Tool)
 		}
 		properties, _ := read.InputSchema["properties"].(map[string]JSONSchema)

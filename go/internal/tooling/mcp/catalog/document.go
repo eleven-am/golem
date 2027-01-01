@@ -18,19 +18,20 @@ const maxDocumentBytes = 1 << 20
 // Document is a reviewed GraphQL source file and the named operation to expose.
 // The caller owns registration and loading of the checked-in source.
 type Document struct {
-	Metadata       *ToolMetadata
-	SourceName     string
-	Source         string
-	OperationName  string
-	Description    string
-	FlatResponse   bool
-	ReadComplexity uint32
-	JSONWire       bool
-	IntegerRanges  map[string]IntegerRange
-	EnumWireValues map[string][]EnumWireValue
-	PublicErrors   map[string]string
-	ReceiptLookup  *mcpcontract.ReceiptLookup
-	KeepNull       []string
+	Metadata             *ToolMetadata
+	SourceName           string
+	Source               string
+	OperationName        string
+	Description          string
+	FlatResponse         bool
+	ReadComplexity       uint32
+	JSONWire             bool
+	IntegerRanges        map[string]IntegerRange
+	EnumWireValues       map[string][]EnumWireValue
+	PublicErrors         map[string]string
+	ReceiptLookup        *mcpcontract.ReceiptLookup
+	KeepNull             []string
+	EmbeddedResourceMIME string
 }
 
 // IntegerRange is an inclusive bound on a fixed read Int variable.
@@ -154,6 +155,14 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 			return DocumentTool{}, fmt.Errorf("MCP document %q: %q is not a selected nullable output field", document.SourceName, field)
 		}
 	}
+	if document.EmbeddedResourceMIME != "" {
+		if operation.Operation != ast.Query || !document.FlatResponse {
+			return DocumentTool{}, fmt.Errorf("MCP document %q: an embedded resource requires a flat query", document.SourceName)
+		}
+		if err := mcpcontract.ValidateResourceMIME(document.EmbeddedResourceMIME); err != nil {
+			return DocumentTool{}, fmt.Errorf("MCP document %q: %w", document.SourceName, err)
+		}
+	}
 	var flatRoot string
 	if document.FlatResponse {
 		properties, _ := output["properties"].(map[string]JSONSchema)
@@ -164,6 +173,11 @@ func compileDocument(sdl string, document Document, listBounds map[string]int, l
 		}
 		flatRoot = required[0]
 		output = properties[flatRoot]
+		if document.EmbeddedResourceMIME != "" {
+			if err := removeResourceEnvelope(output); err != nil {
+				return DocumentTool{}, fmt.Errorf("MCP document %q: %w", document.SourceName, err)
+			}
+		}
 	}
 	input, err := encoder.variables(operation.VariableDefinitions)
 	if err != nil {

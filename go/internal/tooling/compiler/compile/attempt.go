@@ -177,7 +177,7 @@ func methodBootstrap(raw ir.RawDeclIR, compilation ir.CompilationIR, specs []mod
 		if !appFound {
 			return modelcodegen.Result{}, []ir.Diagnostic{ir.NewError("P1_METHOD_REGISTRY_SHELL_PACKAGE", fmt.Sprintf("schema-root application package %q is unavailable", compilation.Model.Schema.PackagePath), raw.Root.Span)}
 		}
-		bootstrap, err := surface.Emit(surface.Request{Compilation: *surfaceFrom, Packages: specs, AppPackage: appPackage, WithoutGraphQL: raw.Root.WithoutGraphQL})
+		bootstrap, err := surface.Emit(surface.Request{Compilation: *surfaceFrom, Packages: specs, AppPackage: appPackage, WithoutGraphQL: raw.Root.WithoutGraphQL, MCP: true})
 		if err != nil {
 			return modelcodegen.Result{}, []ir.Diagnostic{ir.NewError("P1_METHOD_EMIT", err.Error(), raw.Root.Span)}
 		}
@@ -222,7 +222,7 @@ func sameSurface(left, right ir.CompilationIR, specs []modelcodegen.PackageSpec,
 		if !found {
 			return modelcodegen.Result{}, fmt.Errorf("schema-root application package %q is unavailable", compilation.Model.Schema.PackagePath)
 		}
-		return surface.Emit(surface.Request{Compilation: compilation, Packages: specs, AppPackage: appPackage, WithoutGraphQL: withoutGraphQL})
+		return surface.Emit(surface.Request{Compilation: compilation, Packages: specs, AppPackage: appPackage, WithoutGraphQL: withoutGraphQL, MCP: true})
 	}
 	first, err := emit(left)
 	if err != nil {

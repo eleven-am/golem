@@ -31,7 +31,7 @@ func assertSurfaceDeclaresThePublishedABI(t *testing.T, application, pattern str
 			app = spec
 		}
 	}
-	emitted, err := surface.Emit(surface.Request{Compilation: *compiled.Compilation, Packages: compiled.Packages, AppPackage: app})
+	emitted, err := surface.Emit(surface.Request{Compilation: *compiled.Compilation, Packages: compiled.Packages, AppPackage: app, MCP: compiled.DeclaresMCP()})
 	if err != nil {
 		t.Fatal(err)
 	}

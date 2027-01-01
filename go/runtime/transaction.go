@@ -68,6 +68,36 @@ func CallerTransaction[P, A any](ctx context.Context, caller *Caller[P, A], call
 	return retryConflicts(ctx, attempts, jitteredRetryBackoff, func() error { return callerTransactionAttempt(ctx, caller, callback, isolation) })
 }
 
+// JoinCallerMCPTransaction gives generated mutation callers scoped access to
+// their admitted MCP transaction. An ordinary caller returns false without
+// running callback. The callback neither owns the transaction nor retries it.
+func JoinCallerMCPTransaction[P, A any](ctx context.Context, caller *Caller[P, A], callback func(context.Context, *CallerTx[P, A]) error) (bool, error) {
+	if ctx == nil || callback == nil || caller == nil || caller.app == nil || caller.policies == nil || caller.execution == 0 {
+		return false, fmt.Errorf("P4_RUNTIME_TRANSACTION: caller, context and callback are required")
+	}
+	binding := caller.executor
+	if binding == nil || !binding.holdResolverGrants {
+		return false, nil
+	}
+	if !binding.scoped {
+		return true, errTransactionOperationNotAdmitted
+	}
+	if err := binding.requireAdmitted(ctx); err != nil {
+		return true, err
+	}
+	if err := ctx.Err(); err != nil {
+		return true, err
+	}
+	ctx, finish, err := binding.beginCall(ctx)
+	if err != nil {
+		return true, err
+	}
+	defer finish()
+	tx := &CallerTx[P, A]{caller: caller, scope: (&usageGate{}).init()}
+	defer tx.scope.close()
+	return true, callback(CallerOperationContext(ctx, caller), tx)
+}
+
 // WithCallerMutationTransaction runs one generated mutation adapter attempt.
 // The supplied transaction, caller, and context are valid only in callback.
 // Application code opens caller transactions through CallerTransaction.

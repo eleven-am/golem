@@ -29,15 +29,16 @@ type Change struct {
 	InputChanged     bool     `json:"inputValidationChanged,omitempty"`
 	OutputChanged    bool     `json:"outputValidationChanged,omitempty"`
 
-	PublicErrorsChanged   bool `json:"publicErrorsChanged,omitempty"`
-	ReceiptLookupChanged  bool `json:"receiptLookupChanged,omitempty"`
-	JSONWireChanged       bool `json:"jsonWireChanged,omitempty"`
-	ReadComplexityChanged bool `json:"readComplexityChanged,omitempty"`
+	EmbeddedResourceChanged bool `json:"embeddedResourceChanged,omitempty"`
+	PublicErrorsChanged     bool `json:"publicErrorsChanged,omitempty"`
+	ReceiptLookupChanged    bool `json:"receiptLookupChanged,omitempty"`
+	JSONWireChanged         bool `json:"jsonWireChanged,omitempty"`
+	ReadComplexityChanged   bool `json:"readComplexityChanged,omitempty"`
 }
 
 // RequiresAcceptance identifies new tools, effects, or reachable paths.
 func (change Change) RequiresAcceptance() bool {
-	return change.Added || change.OperationChanged || change.InputChanged || change.OutputChanged || change.ReadComplexityChanged || change.JSONWireChanged || change.PublicErrorsChanged || change.ReceiptLookupChanged || len(change.AddedInputs)+len(change.AddedOutputs)+len(change.AddedWritable) > 0
+	return change.Added || change.OperationChanged || change.InputChanged || change.OutputChanged || change.ReadComplexityChanged || change.JSONWireChanged || change.PublicErrorsChanged || change.EmbeddedResourceChanged || change.ReceiptLookupChanged || len(change.AddedInputs)+len(change.AddedOutputs)+len(change.AddedWritable) > 0
 }
 
 // Compare returns a deterministic diff of catalog metadata and reachable paths.
@@ -69,10 +70,11 @@ func Compare(previous, prospective []byte) ([]Change, error) {
 			InputChanged:     exists && !reflect.DeepEqual(validationShape(old.InputSchema), validationShape(next.InputSchema)),
 			OutputChanged:    exists && !reflect.DeepEqual(validationShape(old.OutputSchema), validationShape(next.OutputSchema)),
 
-			PublicErrorsChanged:   exists && !reflect.DeepEqual(old.PublicErrors, next.PublicErrors),
-			ReceiptLookupChanged:  exists && !reflect.DeepEqual(old.ReceiptLookup, next.ReceiptLookup),
-			JSONWireChanged:       exists && old.JSONWire != next.JSONWire,
-			ReadComplexityChanged: exists && old.ReadComplexity != next.ReadComplexity,
+			EmbeddedResourceChanged: exists && old.EmbeddedResourceMIME != next.EmbeddedResourceMIME,
+			PublicErrorsChanged:     exists && !reflect.DeepEqual(old.PublicErrors, next.PublicErrors),
+			ReceiptLookupChanged:    exists && !reflect.DeepEqual(old.ReceiptLookup, next.ReceiptLookup),
+			JSONWireChanged:         exists && old.JSONWire != next.JSONWire,
+			ReadComplexityChanged:   exists && old.ReadComplexity != next.ReadComplexity,
 		}
 		if change.RequiresAcceptance() || change.MetadataChanged || len(change.RemovedInputs)+len(change.RemovedOutputs)+len(change.RemovedWritable) > 0 {
 			changes = append(changes, change)

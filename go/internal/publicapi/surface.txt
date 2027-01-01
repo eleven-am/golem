@@ -2750,6 +2750,7 @@ golem.MCPDelete const MCPOperation = "delete"
 golem.MCPDeleteMany const MCPOperation = "deleteMany"
 golem.MCPDocument func(*Operations, string, string, mcpMetadataOption)
 golem.MCPDocumentOptions func(mcpMetadataOption, ...mcpDocumentOption) mcpMetadataOption
+golem.MCPEmbeddedResource func(string) mcpDocumentOption
 golem.MCPFindMany const MCPOperation = "findMany"
 golem.MCPFindOne const MCPOperation = "findOne"
 golem.MCPFlatResponse func() mcpDocumentOption
@@ -4983,6 +4984,7 @@ runtime.EventFactoryRegistry type struct
 runtime.GeneratedEventFactoryRegistry func(golem.SchemaDigest, ...PackageEventFactories) (EventFactoryRegistry, error)
 runtime.GeneratedPackageEventFactories func(golem.SchemaDigest, ...EventFactory) PackageEventFactories
 runtime.JobFailed[P any, A any] type struct
+runtime.JoinCallerMCPTransaction func[P any, A any](context.Context, *Caller[P, A], func(context.Context, *CallerTx[P, A]) error) (bool, error)
 runtime.MaxBatchLoaderKeys const untyped int = 90000
 runtime.MaxMutationDeleteSnapshotBytes const untyped int = 1048576
 runtime.MaxMutationFacts const untyped int = 1000

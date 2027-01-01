@@ -20,7 +20,7 @@ func bindReceiptReads(tools []compiledTool) error {
 			continue
 		}
 		read := byName[lookup.Tool]
-		if read == nil || read.write {
+		if read == nil || read.write || read.embeddedResourceMIME != "" {
 			return fmt.Errorf("MCP write tool %q requires receipt read %q", tool.metadata.Name, lookup.Tool)
 		}
 		input := read.input.Schema()

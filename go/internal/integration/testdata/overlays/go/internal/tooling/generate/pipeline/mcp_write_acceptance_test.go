@@ -8,13 +8,14 @@ import (
 func TestGeneratedMCPWritesUseApplicationConsentAndReceipts(t *testing.T) {
 	runGeneratedDTOConsumer(t, "objecttypes", func(string) string {
 		return strings.ReplaceAll(mcpWriteAcceptanceSchema, "§", "`")
-	}, mcpWriteAcceptanceConsumer)
+	}, strings.ReplaceAll(mcpWriteAcceptanceConsumer, "§", "`"))
 }
 
 const mcpWriteAcceptanceSchema = `package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/eleven-am/golem/go/golem"
 )
@@ -81,8 +82,41 @@ type PublishArgs struct {
 
 // PublishNote creates a note through the approved publishing operation.
 func PublishNote(ctx context.Context, caller *Caller[string], args PublishArgs) (string, error) {
-	_, err := caller.Notes.Create(ctx, Notes.Create(Notes.ID.Create(args.Target)))
+	write := func(ctx context.Context, tx *CallerTx[string]) error {
+		if probe, ok := ctx.Value(joinProbeKey{}).(func(context.Context) error); ok {
+			return probe(ctx)
+		}
+		_, err := tx.Notes.Create(ctx, Notes.Create(Notes.ID.Create(args.Target)))
+		return err
+	}
+	var escaped *CallerTx[string]
+	joined, err := caller.JoinMCPTransaction(ctx, func(ctx context.Context, tx *CallerTx[string]) error {
+		escaped = tx
+		return write(ctx, tx)
+	})
+	if err != nil {
+		return "", err
+	}
+	if joined {
+		called := false
+		if active, err := caller.JoinMCPTransaction(context.Background(), func(context.Context, *CallerTx[string]) error { called = true; return nil }); !active || err == nil || called {
+			return "", errors.New("join without the admitted context did not fail closed")
+		}
+		_, err := escaped.Notes.Create(ctx, Notes.Create(Notes.ID.Create("escaped")))
+		if err == nil || err.Error() != "P5_CUSTOM_OPERATION: operation has ended" {
+			return "", errors.New("escaped join transaction was not rejected")
+		}
+		return args.Target, nil
+	}
+	err = caller.Transaction(ctx, func(tx *CallerTx[string]) error { return write(ctx, tx) })
 	return args.Target, err
+}
+
+type joinProbeKey struct{}
+
+// WithJoinProbe installs a test call to run inside the admitted transaction.
+func WithJoinProbe(ctx context.Context, probe func(context.Context) error) context.Context {
+	return context.WithValue(ctx, joinProbeKey{}, probe)
 }
 
 // ReceiptArgs identifies an app-owned receipt.
@@ -102,7 +136,7 @@ func WriteStatus(ctx context.Context, caller *Caller[string], args ReceiptArgs) 
 }
 
 func DefineOperations(operations *golem.Operations) {
-	golem.Mutation(operations, "publishNote", PublishNote, golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Publish note", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))
+	golem.Mutation(operations, "publishNote", PublishNote, golem.ExposeGraphQL(), golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Publish note", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))
 	golem.Query(operations, "writeStatus", WriteStatus, golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Check write status", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false}))
 }
 `
@@ -113,6 +147,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -272,7 +307,7 @@ func TestGeneratedMCPWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer public.Shutdown(context.Background())
-	for _, private := range []string{"createNote(", "publishNote(", "Consent"} {
+	for _, private := range []string{"createNote(", "Consent"} {
 		if strings.Contains(public.SDL(), private) {
 			t.Fatalf("public SDL exposes %s", private)
 		}
@@ -430,5 +465,35 @@ func TestGeneratedMCPWrites(t *testing.T) {
 	if state != "approved" || rows != 0 {
 		t.Fatalf("receipt re-entry retained state=%q rows=%d", state, rows)
 	}
+	seed("joined-reentry", "publish_note", "reentry")
+	withProbe := app.WithJoinProbe(ctx, reenter)
+	result := backend.ExecuteMCPWrite(withProbe, "alice", "publish_note", "joined-reentry", map[string]any{"target": "reentry"})
+	check(result, gql.MCPWriteDenied, "")
+	select {
+	case cause := <-reentryCause:
+		if cause == nil || !strings.Contains(cause.Error(), "standalone write would wait on the current SQLite transaction") { t.Fatalf("join re-entry: %v", cause) }
+	default:
+		t.Fatal("joined resolver did not reach the standby writer probe")
+	}
+	if records.Load() != 7 {
+		t.Fatalf("failed joined writer reached Record: %d", records.Load())
+	}
+
+	caller, err := application.ForPrincipal(ctx, "alice")
+	if err != nil { t.Fatal(err) }
+	joined, err := caller.JoinMCPTransaction(ctx, func(context.Context, *app.CallerTx[string]) error {
+		t.Fatal("ordinary caller unexpectedly ran the join callback")
+		return nil
+	})
+	if joined || err != nil { t.Fatalf("ordinary join = %v, %v", joined, err) }
+
+	request := httptest.NewRequest("POST", "/graphql", strings.NewReader(§{"query":"mutation { publishNote(target: \"public\") }"}§))
+	request.Header.Set("Content-Type","application/json")
+	recorder := httptest.NewRecorder()
+	public.Handler().ServeHTTP(recorder,request)
+	if recorder.Code != 200 || strings.TrimSpace(recorder.Body.String()) != §{"data":{"publishNote":"public"}}§ {
+		t.Fatalf("public mutation: %d %s", recorder.Code, recorder.Body.String())
+	}
+
 }
 `
