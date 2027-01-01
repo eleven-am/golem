@@ -20,7 +20,7 @@ func TestGeneratedListManifestUsesContinuation(t *testing.T) {
 	}
 	root := manifest.Roots["posts"]
 	if manifest.FormatVersion != ir.PageClientManifestVersion || root.Kind != RootGenerated || root.Shape != ShapeObject ||
-		root.Result == nil || root.Result.Name != "PostListPage" || root.Pagination == nil || root.Pagination.TakeArgument != "first" {
+		root.Result == nil || root.Result.Name != "PostListPage" || root.Pagination == nil || root.Pagination.SizeArgument != "first" {
 		t.Fatalf("generated root = %+v, manifest format = %d", root, manifest.FormatVersion)
 	}
 	items := manifest.Types["PostListPage"].Fields["items"]

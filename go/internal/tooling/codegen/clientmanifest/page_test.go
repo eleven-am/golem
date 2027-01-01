@@ -26,7 +26,7 @@ func TestPageManifestRequiresVersionThreeAndNamesProtocolFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := manifest.Roots["feed"]
-	want := Pagination{Kind: "continuation", TakeArgument: "take", AfterArgument: "after", ItemsField: "items", NextField: "next"}
+	want := Pagination{Kind: "continuation", SizeArgument: "take", AfterArgument: "after", ItemsField: "items", NextField: "next"}
 	if manifest.FormatVersion != 3 || len(manifest.RequiredCapabilities) != 1 || manifest.RequiredCapabilities[0] != "data-incarnation-v1" || root.Pagination == nil || *root.Pagination != want || root.Shape != ShapeObject || root.Result == nil || root.Result.Name != "FeedPage" {
 		t.Fatalf("manifest=%#v root=%#v", manifest, root)
 	}

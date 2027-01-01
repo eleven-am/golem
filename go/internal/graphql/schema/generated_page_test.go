@@ -2,6 +2,7 @@ package schema
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
@@ -44,5 +45,22 @@ func TestGeneratedFindManyExposesKeysetPage(t *testing.T) {
 	items, next := fields.ForName("items"), fields.ForName("next")
 	if len(fields) != 2 || items == nil || items.Type.String() != "[Note!]!" || next == nil || next.Type.String() != "String" {
 		t.Fatalf("findMany result fields = %v, want items: [Note!]! and next: String", fields)
+	}
+}
+
+func TestGeneratedListPageTypeRejectsNameCollision(t *testing.T) {
+	model, exposed := mcpTestModel("Note", true)
+	exposed.Operations = []ir.Operation{ir.OperationFindMany}
+	collision, collisionContract := mcpTestModel("NoteListPage", true)
+	compilation := ir.CompilationIR{
+		Model: ir.ModelIR{Models: []ir.ModelDeclIR{model, collision}},
+		Contract: ir.ContractIR{
+			FormatVersion: ir.ContractFormatVersion, GraphQLABIVersion: ir.KeysetGraphQLABIVersion,
+			Models: []ir.ModelContractIR{exposed, collisionContract},
+		},
+	}
+	_, err := Build(compilation)
+	if err == nil || !strings.Contains(err.Error(), "Cannot redeclare type NoteListPage") {
+		t.Fatalf("collision error = %v, want the duplicate NoteListPage type diagnostic", err)
 	}
 }

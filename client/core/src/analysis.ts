@@ -610,7 +610,7 @@ function operationInvalidationRoot(field: FieldNode, root: ManifestRoot, walk: W
   if (walk.sink !== null) {
     const subscription: FieldNode = {
       kind: Kind.FIELD, name: nameNode(root.invalidation!.subscriptionField),
-      arguments: (field.arguments ?? []).filter((argument) => root.pagination === undefined || argument.name.value !== root.pagination.takeArgument && argument.name.value !== root.pagination.afterArgument),
+      arguments: (field.arguments ?? []).filter((argument) => root.pagination === undefined || argument.name.value !== root.pagination.sizeArgument && argument.name.value !== root.pagination.afterArgument),
     }
     const body: SelectionSetNode = { kind: Kind.SELECTION_SET, selections: [subscription] }
     const used = collectVariables(body)

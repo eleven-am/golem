@@ -63,7 +63,7 @@ type Relation struct {
 
 type Pagination struct {
 	Kind          string `json:"kind"`
-	TakeArgument  string `json:"takeArgument"`
+	SizeArgument  string `json:"sizeArgument"`
 	AfterArgument string `json:"afterArgument"`
 	ItemsField    string `json:"itemsField"`
 	NextField     string `json:"nextField"`
@@ -181,7 +181,7 @@ func build(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) (M
 			root.Invalidation = &Invalidation{Kind: "operation", SubscriptionField: operation.Invalidation.SubscriptionField}
 		}
 		if operation.Pagination != nil {
-			root.Pagination = &Pagination{Kind: "continuation", TakeArgument: "take", AfterArgument: "after", ItemsField: "items", NextField: "next"}
+			root.Pagination = &Pagination{Kind: "continuation", SizeArgument: "take", AfterArgument: "after", ItemsField: "items", NextField: "next"}
 		}
 		if root.Shape == ShapeObject {
 			value := operation.Result
@@ -208,7 +208,7 @@ func build(compilation ir.CompilationIR, contract ir.Fingerprint, sdl string) (M
 				item := ir.GraphQLTypeIR{Kind: ir.GraphQLTypeModel, Name: model.GraphQLName}
 				root.Shape = ShapeObject
 				root.Result = &ir.GraphQLTypeIR{Kind: ir.GraphQLTypeObject, Name: pageType}
-				root.Pagination = &Pagination{Kind: "continuation", TakeArgument: "first", AfterArgument: "after", ItemsField: "items", NextField: "next"}
+				root.Pagination = &Pagination{Kind: "continuation", SizeArgument: "first", AfterArgument: "after", ItemsField: "items", NextField: "next"}
 				result.Types[pageType] = TypeDefinition{
 					Kind: ir.GraphQLTypeObject,
 					Fields: map[string]ir.GraphQLTypeIR{

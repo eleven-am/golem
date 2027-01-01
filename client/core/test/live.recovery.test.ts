@@ -19,7 +19,7 @@ const manifest = {
     posts: { kind: 'generated', shape: 'rows', nullable: false, models: ['Post'] },
     searchPosts: { kind: 'opaque', shape: 'rows', nullable: false, models: ['Post'] },
     users: { kind: 'generated', shape: 'rows', nullable: false, models: ['User'] },
-    feed: { kind: 'opaque', shape: 'object', nullable: false, models: [], result: { kind: 'object', name: 'Feed', nullable: false }, pagination: { kind: 'continuation', takeArgument: 'take', afterArgument: 'after', itemsField: 'items', nextField: 'next' } },
+    feed: { kind: 'opaque', shape: 'object', nullable: false, models: [], result: { kind: 'object', name: 'Feed', nullable: false }, pagination: { kind: 'continuation', sizeArgument: 'take', afterArgument: 'after', itemsField: 'items', nextField: 'next' } },
   },
   types: { Feed: { kind: 'object', fields: {
     items: { kind: 'list', nullable: false, maxItems: 25, element: { kind: 'model', name: 'Post', nullable: false } },

@@ -257,7 +257,7 @@ function continuationQuery(document: DocumentNode, variables: Readonly<Record<st
     throw new GolemDocumentError(`the variable ${CONTINUATION_VARIABLE} belongs to the continuation client`)
   }
   if (CONTINUATION_VARIABLE in variables) throw new GolemConfigurationError(`the variable ${CONTINUATION_VARIABLE} belongs to the continuation client`)
-  validateContinuationSize(field, operation, variables, metadata.takeArgument)
+  validateContinuationSize(field, operation, variables, metadata.sizeArgument)
   assertPageAliasAvailable(field.selectionSet, document)
   const selected: FieldNode = {
     ...field,

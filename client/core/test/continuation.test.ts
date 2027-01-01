@@ -24,7 +24,7 @@ describe('custom continuation planning', () => {
         ...manifest.roots,
         homeFeed: {
           ...manifest.roots.homeFeed!,
-          pagination: { kind: 'continuation', takeArgument: 'first', afterArgument: 'after', itemsField: 'items', nextField: 'next' },
+          pagination: { kind: 'continuation', sizeArgument: 'first', afterArgument: 'after', itemsField: 'items', nextField: 'next' },
         },
       },
     }

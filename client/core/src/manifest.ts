@@ -43,7 +43,7 @@ export type RootShape = 'rows' | 'row' | 'deletedRow' | 'aggregate' | 'groupBy' 
 
 export interface ManifestPagination {
   readonly kind: 'continuation'
-  readonly takeArgument: 'take' | 'first'
+  readonly sizeArgument: 'take' | 'first'
   readonly afterArgument: 'after'
   readonly itemsField: 'items'
   readonly nextField: 'next'
@@ -122,7 +122,7 @@ export function assertClientManifest(manifest: ClientManifest): void {
     if (root.pagination !== undefined) {
       if (version !== 3) throw new GolemConfigurationError('continuation pages require client manifest format 3')
       const page = root.pagination
-      if (page === null || page.kind !== 'continuation' || (page.takeArgument !== 'take' && page.takeArgument !== 'first') || page.afterArgument !== 'after' || page.itemsField !== 'items' || page.nextField !== 'next') {
+      if (page === null || page.kind !== 'continuation' || (page.sizeArgument !== 'take' && page.sizeArgument !== 'first') || page.afterArgument !== 'after' || page.itemsField !== 'items' || page.nextField !== 'next') {
         throw new GolemConfigurationError(`the manifest page ${name} has invalid continuation metadata`)
       }
       const result = root.result

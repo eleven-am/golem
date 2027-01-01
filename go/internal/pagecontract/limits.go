@@ -4,7 +4,9 @@
 package pagecontract
 
 const (
-	DefaultItems       = 50
+	// DefaultItems is the default number of rows requested from a generated list.
+	DefaultItems = 50
+	// DefaultFetch bounds fetched rows for a generated list, including lookahead.
 	DefaultFetch       = 500
 	MaxItems           = 1000
 	MaxCandidates      = 10000
