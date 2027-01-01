@@ -12,14 +12,6 @@ import (
 
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 	graphqlextension "github.com/eleven-am/golem/go/internal/graphql/extension"
-	"github.com/eleven-am/golem/go/internal/pagecontract"
-)
-
-const ABIVersion = ir.KeysetGraphQLABIVersion
-
-const (
-	DefaultPageSize    uint32 = pagecontract.DefaultItems
-	DefaultMaxPageSize uint32 = pagecontract.DefaultFetch
 )
 
 var ordinaryOperations = []ir.Operation{
