@@ -8395,7 +8395,9 @@ change, including an ordering-column migration, invalidates generated cursors.
 The maximum `first` is one below the fetch bound to reserve lookahead.
 For typed Go `FindMany`, `FindFirst`, and relation reads, replace `Cursor` and
 `Skip` with `Take` and `SeekAfter`. `Distinct` remains available for non-paged
-Go reporting reads. A runtime `MaxPageSize` must leave one fetch slot beyond
+Go reporting reads. Explicit scoped and grouped analytics offsets remain available.
+The frozen ordinary-read request no longer exposes an offset or unique-selector cursor.
+A runtime `MaxPageSize` must leave one fetch slot beyond
 the advertised `first` default.
 Nested relations still return bounded lists with `take`. Generated top-level list
 orderings use persisted scalar fields followed by the primary key. Ascending

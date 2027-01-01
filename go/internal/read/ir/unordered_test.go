@@ -28,28 +28,18 @@ func TestUnorderedRequestIsAPlainFindManyThatSurvivesCloning(t *testing.T) {
 	if err != nil || ordered.Unordered() {
 		t.Fatalf("a plain request is unordered: %v", err)
 	}
-	take, skip := 1, 1
-	cursor := Cursor{predicate: mustConstant(t, model)}
+	take := 1
+	seek := Seek{}
 	for name, input := range map[string]RequestInput{
-		"count":      {Operation: Count, Model: model, Unordered: true},
-		"findFirst":  {Operation: FindFirst, Model: model, Selection: []Selection{scalar}, Unordered: true},
-		"orderBy":    {Operation: FindMany, Model: model, Selection: []Selection{scalar}, OrderBy: []Order{order}, Unordered: true},
-		"take":       {Operation: FindMany, Model: model, Selection: []Selection{scalar}, Take: &take, Unordered: true},
-		"skip":       {Operation: FindMany, Model: model, Selection: []Selection{scalar}, Skip: &skip, Unordered: true},
-		"distinct":   {Operation: FindMany, Model: model, Selection: []Selection{scalar}, Distinct: []policyir.FieldID{field}, Unordered: true},
-		"withCursor": {Operation: FindMany, Model: model, Selection: []Selection{scalar}, Cursor: &cursor, Unordered: true},
+		"count":     {Operation: Count, Model: model, Unordered: true},
+		"findFirst": {Operation: FindFirst, Model: model, Selection: []Selection{scalar}, Unordered: true},
+		"orderBy":   {Operation: FindMany, Model: model, Selection: []Selection{scalar}, OrderBy: []Order{order}, Unordered: true},
+		"take":      {Operation: FindMany, Model: model, Selection: []Selection{scalar}, Take: &take, Unordered: true},
+		"distinct":  {Operation: FindMany, Model: model, Selection: []Selection{scalar}, Distinct: []policyir.FieldID{field}, Unordered: true},
+		"seek":      {Operation: FindMany, Model: model, Selection: []Selection{scalar}, Seek: &seek, Unordered: true},
 	} {
 		if _, err := NewRequest(input); err == nil {
-			t.Fatalf("%s: an unordered request carrying order, window, distinct or cursor was accepted", name)
+			t.Fatalf("%s: an unordered request carrying order, window, distinct or seek was accepted", name)
 		}
 	}
-}
-
-func mustConstant(t *testing.T, model policyir.ModelID) policyir.Condition {
-	t.Helper()
-	condition, err := policyir.NewConstant(model, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return condition
 }

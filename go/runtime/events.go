@@ -768,14 +768,8 @@ func eventRequestWithOriginalWhere(request readir.Request, original *policyir.Co
 	if take, present := request.Take(); present {
 		input.Take = &take
 	}
-	if skip, present := request.Skip(); present {
-		input.Skip = &skip
-	}
 	if selector, present := request.Selector(); present {
 		input.Selector = &selector
-	}
-	if cursor, present := request.Cursor(); present {
-		input.Cursor = &cursor
 	}
 	if seek, present := request.Seek(); present {
 		input.Seek = &seek

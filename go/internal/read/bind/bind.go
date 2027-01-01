@@ -98,24 +98,6 @@ func request(frozen golem.FrozenReadRequest, registry *schema.Registry, provider
 	} else if operation == readir.FindUnique {
 		return readir.Request{}, fail(CodeInput, model, golem.FieldID{}, "findUnique requires a unique selector", nil)
 	}
-	if publicCursor, present := frozen.Cursor(); present {
-		selector, err := bindSelector(publicCursor.Selector(), model, registry)
-		if err != nil {
-			return readir.Request{}, err
-		}
-		predicate, err := policybind.ExactPredicate(publicCursor.Predicate(), registry, providers)
-		if err != nil {
-			return readir.Request{}, fail(CodePolicy, model, golem.FieldID{}, "cursor predicate did not bind", err)
-		}
-		if err := validatePublicCondition(predicate, registry); err != nil {
-			return readir.Request{}, err
-		}
-		cursor, err := readir.NewCursor(selector, predicate)
-		if err != nil {
-			return readir.Request{}, fail(CodeInput, model, golem.FieldID{}, "cursor is invalid", err)
-		}
-		input.Cursor = &cursor
-	}
 	if publicWhere, present := frozen.Where(); present {
 		bindPredicate := policybind.Predicate
 		if input.Selector != nil {
@@ -174,9 +156,6 @@ func request(frozen golem.FrozenReadRequest, registry *schema.Registry, provider
 	}
 	if value, present := frozen.Take(); present {
 		input.Take = &value
-	}
-	if value, present := frozen.Skip(); present {
-		input.Skip = &value
 	}
 	for _, fieldID := range frozen.Distinct() {
 		field, err := scalarField(registry, model, fieldID)

@@ -5,7 +5,6 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
-	"github.com/eleven-am/golem/go/internal/integration/testdata/readposition"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 )
 
@@ -83,16 +82,11 @@ func TestIdentityHydrationRefusesUnboundedOrPagingBase(t *testing.T) {
 		"wrong take":    {golem.Take[user](2)},
 		"backward take": {golem.Take[user](-1), golem.OrderBy(id.Asc())},
 		"order":         {golem.Take[user](1), golem.OrderBy(id.Asc())},
-		"skip":          {golem.Take[user](1)},
 		"distinct":      {golem.Take[user](1), golem.Distinct[user](id)},
 	} {
 		t.Run(label, func(t *testing.T) {
 			options = append(options, golem.Select[user](name))
-			var skip *int
-			if label == "skip" {
-				skip = new(1)
-			}
-			base, err := readposition.Freeze(descriptor, nil, skip, options...)
+			base, err := golem.FreezeFindMany(descriptor, options...)
 			if err != nil {
 				t.Fatal(err)
 			}

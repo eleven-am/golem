@@ -11,7 +11,6 @@ import (
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/physical"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
-	"github.com/eleven-am/golem/go/internal/policy/normalize"
 	"github.com/eleven-am/golem/go/internal/policy/schema"
 	policysql "github.com/eleven-am/golem/go/internal/policy/sql"
 	postgresprovider "github.com/eleven-am/golem/go/internal/provider/postgresql"
@@ -164,34 +163,22 @@ func Render(plan readplan.Plan, registry *schema.Registry, provider policyir.Pro
 	if err != nil {
 		return Statement{}, fail(CodeSchema, plan.ModelID(), policyir.FieldID{}, "order did not render", err)
 	}
-	prefix := ""
 	from := dialect.Table(model) + " AS " + dialect.Quote(rootAlias)
 	rootWhere := fragment.SQL()
-	var cursorArgs []any
+	var seekArgs []any
 	var paginationBoundary string
-	if cursor, present := plan.Cursor(); present {
-		cursorPrefix, cursorJoin, boundary, values, cursorPlanMap, cursorErr := renderCursor(plan, cursor, registry, provider, capabilities, dialect, model, rootAlias, physicalColumns, orders, reverse, policyir.RelationID{}, PlanAliasPhysicalAccess, policyAliases)
-		if cursorErr != nil {
-			return Statement{}, cursorErr
-		}
-		prefix = cursorPrefix
-		cursorArgs = values
-		planMap.merge(cursorPlanMap)
-		from += cursorJoin
-		paginationBoundary = boundary
-	}
 	if seek, present := plan.Seek(); present {
 		boundary, values, seekErr := renderValueSeek(plan, seek, registry, dialect, physicalColumns, 0)
 		if seekErr != nil {
 			return Statement{}, seekErr
 		}
-		paginationBoundary, cursorArgs = boundary, values
+		paginationBoundary, seekArgs = boundary, values
 	}
 	countExpressions := make([]string, len(renderedCounts))
 	countColumns := make([]CountColumn, len(renderedCounts))
 	countArgs := make([]any, 0)
 	for index, count := range renderedCounts {
-		countExpressions[index] = policysql.RebasePlaceholders(count.expression, len(cursorArgs)+len(countArgs), provider)
+		countExpressions[index] = policysql.RebasePlaceholders(count.expression, len(seekArgs)+len(countArgs), provider)
 		countColumns[index] = count.column
 		countArgs = append(countArgs, count.args...)
 	}
@@ -199,16 +186,16 @@ func Render(plan readplan.Plan, registry *schema.Registry, provider policyir.Pro
 	correlatedColumns := make([]CorrelatedColumn, len(renderedRelations))
 	relationArgs := make([]any, 0)
 	for index, relation := range renderedRelations {
-		relationExpressions[index] = policysql.RebasePlaceholders(relation.expression, len(cursorArgs)+len(countArgs)+len(relationArgs), provider)
+		relationExpressions[index] = policysql.RebasePlaceholders(relation.expression, len(seekArgs)+len(countArgs)+len(relationArgs), provider)
 		correlatedColumns[index] = relation.column
 		relationArgs = append(relationArgs, relation.args...)
 	}
-	rootWhere = policysql.RebasePlaceholders(rootWhere, len(cursorArgs)+len(countArgs)+len(relationArgs), provider)
+	rootWhere = policysql.RebasePlaceholders(rootWhere, len(seekArgs)+len(countArgs)+len(relationArgs), provider)
 	if paginationBoundary != "" {
 		rootWhere = "(" + rootWhere + ") AND (" + paginationBoundary + ")"
 	}
-	args := make([]any, 0, len(cursorArgs)+len(countArgs)+len(relationArgs)+len(rootArgs)+2)
-	args = append(args, cursorArgs...)
+	args := make([]any, 0, len(seekArgs)+len(countArgs)+len(relationArgs)+len(rootArgs)+2)
+	args = append(args, seekArgs...)
 	args = append(args, countArgs...)
 	args = append(args, relationArgs...)
 	args = append(args, rootArgs...)
@@ -274,14 +261,6 @@ func Render(plan readplan.Plan, registry *schema.Registry, provider policyir.Pro
 		args = append(args, int64(limit))
 		text += " LIMIT " + dialect.Placeholder(len(args))
 	}
-	if skip, present := plan.Skip(); present {
-		if !limitPresent && provider == policyir.ProviderSQLite {
-			text += " LIMIT -1"
-		}
-		args = append(args, int64(skip))
-		text += " OFFSET " + dialect.Placeholder(len(args))
-	}
-	text = prefix + text
 	if err := enforceStatementParameterLimitWith(plan.ModelID(), args, plan.Limits().MaxStatementParameters); err != nil {
 		return Statement{}, err
 	}
@@ -344,57 +323,6 @@ func renderRelationCounts(plan readplan.Plan, registry *schema.Registry, provide
 		}
 	}
 	return result, nil
-}
-
-func renderCursor(plan readplan.Plan, cursor readir.Cursor, registry *schema.Registry, provider policyir.Provider, capabilities policysql.CapabilityProof, dialect policysql.Dialect, model policysql.Model, rootAlias physical.PhysicalName, physicalColumns map[policyir.FieldID]string, orders []readir.Order, reverse bool, relation policyir.RelationID, role PlanAliasRole, policyAliases *policysql.PolicyAliasAllocator) (string, string, string, []any, PlanMap, error) {
-	if len(orders) == 0 {
-		return "", "", "", nil, PlanMap{}, fail(CodeRender, plan.ModelID(), policyir.FieldID{}, "cursor requires a deterministic order", nil)
-	}
-	condition, err := policyir.NewLogical(plan.ModelID(), policyir.LogicalAnd, []policyir.Condition{plan.CursorAnchor(), cursor.Predicate()})
-	if err != nil {
-		return "", "", "", nil, PlanMap{}, fail(CodeRender, plan.ModelID(), policyir.FieldID{}, "cursor lookup predicate is invalid", err)
-	}
-	condition, err = normalize.Condition(condition)
-	if err != nil {
-		return "", "", "", nil, PlanMap{}, fail(CodeRender, plan.ModelID(), policyir.FieldID{}, "cursor lookup predicate did not normalize", err)
-	}
-	resolver := policysql.SchemaResolver(registry)
-	cursorTableAlias := physical.PhysicalName("golem_cp0")
-	var planMap planMapBuilder
-	planMap.add(string(cursorTableAlias), plan.ModelID(), relation, orderFieldIDs(orders), role)
-	fragment, err := policysql.CompileWithPolicyAliasAllocator(policysql.Request{Condition: condition, Provider: provider, Resolver: resolver, Dialect: dialect, Capabilities: capabilities, BoundFingerprint: resolver.SchemaFingerprint(), RootAlias: cursorTableAlias}, policyAliases)
-	if err != nil {
-		return "", "", "", nil, PlanMap{}, fail(CodeRender, plan.ModelID(), policyir.FieldID{}, "authorized cursor lookup did not render", err)
-	}
-	planMap.mergePolicy(fragment.PolicyRelationAliases())
-	cteName := physical.PhysicalName("golem_cursor0")
-	selects := make([]string, len(orders))
-	cursorColumns := make([]string, len(orders))
-	for index, order := range orders {
-		resolved, ok := resolver.Field(provider, plan.ModelID(), order.FieldID())
-		if !ok {
-			return "", "", "", nil, PlanMap{}, fail(CodeSchema, plan.ModelID(), order.FieldID(), "cursor order field is absent", nil)
-		}
-		alias := physical.PhysicalName(fmt.Sprintf("golem_o%d", index))
-		selects[index] = dialect.Quote(cursorTableAlias) + "." + dialect.Quote(resolved.Column) + " AS " + dialect.Quote(alias)
-		cursorColumns[index] = dialect.Quote(cteName) + "." + dialect.Quote(alias)
-	}
-	prefix := "WITH " + dialect.Quote(cteName) + " AS (SELECT " + strings.Join(selects, ", ") + " FROM " + dialect.Table(model) + " AS " + dialect.Quote(cursorTableAlias) + " WHERE (" + fragment.SQL() + ") LIMIT 1) "
-	join := " CROSS JOIN " + dialect.Quote(cteName)
-	boundary := cursorBoundary(orders, physicalColumns, cursorColumns, provider, logicalTypesByField(plan.Fields()), reverse)
-	if boundary == "" {
-		return "", "", "", nil, PlanMap{}, fail(CodeRender, plan.ModelID(), policyir.FieldID{}, "cursor boundary is empty", nil)
-	}
-	_ = rootAlias
-	return prefix, join, boundary, fragment.Args(), planMap.freeze(), nil
-}
-
-func orderFieldIDs(orders []readir.Order) []policyir.FieldID {
-	fields := make([]policyir.FieldID, len(orders))
-	for index, order := range orders {
-		fields[index] = order.FieldID()
-	}
-	return fields
 }
 
 func hasNonNullOrderValue(field readplan.Field) bool {

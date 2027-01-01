@@ -37,10 +37,7 @@ func generatedPageReadPreserved(original, transformed golem.FrozenReadRequest) b
 	if !bounded || !transformedBounded || first <= 1 || first != transformedTake {
 		return false
 	}
-	if _, skipped := transformed.Skip(); skipped || len(transformed.Distinct()) != 0 {
-		return false
-	}
-	if _, cursor := transformed.Cursor(); cursor {
+	if len(transformed.Distinct()) != 0 {
 		return false
 	}
 	before, beforeSeek := original.Seek()

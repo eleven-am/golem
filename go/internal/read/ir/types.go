@@ -32,75 +32,6 @@ func (selector Selector) Fields() []policyir.FieldID {
 	return append([]policyir.FieldID(nil), selector.fields...)
 }
 
-type Cursor struct {
-	selector  Selector
-	predicate policyir.Condition
-}
-
-func NewCursor(selector Selector, predicate policyir.Condition) (Cursor, error) {
-	if selector.key == (golem.KeyID{}) || len(selector.fields) == 0 || predicate.ModelID() == (policyir.ModelID{}) {
-		return Cursor{}, fmt.Errorf("P3_READ_IR_CURSOR: selector and predicate are required")
-	}
-	fields, err := cursorPredicateFields(predicate)
-	if err != nil || !sameFieldSet(fields, selector.fields) {
-		return Cursor{}, fmt.Errorf("P3_READ_IR_CURSOR: predicate must be equality on exactly the selector fields")
-	}
-	return Cursor{selector: Selector{key: selector.key, fields: selector.Fields()}, predicate: predicate}, nil
-}
-
-func cursorPredicateFields(condition policyir.Condition) ([]policyir.FieldID, error) {
-	switch condition.Kind() {
-	case policyir.ConditionScalar:
-		operator, _ := condition.Operator()
-		operand, _ := condition.Operand()
-		field, _ := condition.Field()
-		if operator != policyir.OperatorEqual || operand.Kind() != policyir.OperandOne || field == (policyir.FieldID{}) {
-			return nil, fmt.Errorf("cursor leaf is not scalar equality")
-		}
-		return []policyir.FieldID{field}, nil
-	case policyir.ConditionLogical:
-		operator, children, _ := condition.Logical()
-		if operator != policyir.LogicalAnd || len(children) == 0 {
-			return nil, fmt.Errorf("cursor logical predicate is not conjunction")
-		}
-		var fields []policyir.FieldID
-		for _, child := range children {
-			values, err := cursorPredicateFields(child)
-			if err != nil {
-				return nil, err
-			}
-			fields = append(fields, values...)
-		}
-		return fields, nil
-	default:
-		return nil, fmt.Errorf("cursor predicate has unsupported condition kind")
-	}
-}
-
-func sameFieldSet(left, right []policyir.FieldID) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	seen := make(map[policyir.FieldID]bool, len(left))
-	for _, field := range left {
-		if field == (policyir.FieldID{}) || seen[field] {
-			return false
-		}
-		seen[field] = true
-	}
-	for _, field := range right {
-		if !seen[field] {
-			return false
-		}
-	}
-	return true
-}
-
-func (cursor Cursor) Selector() Selector {
-	return Selector{key: cursor.selector.key, fields: cursor.selector.Fields()}
-}
-func (cursor Cursor) Predicate() policyir.Condition { return cursor.predicate }
-
 type Operation uint8
 
 const (
@@ -218,13 +149,11 @@ type RequestInput struct {
 	Where      *policyir.Condition
 	OrderBy    []Order
 	Take       *int
-	Skip       *int
 	Distinct   []policyir.FieldID
 	Selection  []Selection
 	Projection ProjectionMode
 	Omit       []policyir.FieldID
 	Selector   *Selector
-	Cursor     *Cursor
 	Seek       *Seek
 	Unordered  bool
 	Hydration  *IdentityHydration
@@ -236,13 +165,11 @@ type Request struct {
 	where      *policyir.Condition
 	orders     []Order
 	take       *int
-	skip       *int
 	distinct   []policyir.FieldID
 	selection  []Selection
 	projection ProjectionMode
 	omit       []policyir.FieldID
 	selector   *Selector
-	cursor     *Cursor
 	seek       *Seek
 	unordered  bool
 	hydration  *IdentityHydration
@@ -267,8 +194,8 @@ func NewRequest(input RequestInput) (Request, error) {
 	if projection < ProjectionDefault || projection > ProjectionInclude {
 		return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: projection mode is invalid")
 	}
-	if input.Unordered && (input.Operation != FindMany || len(input.OrderBy) != 0 || input.Take != nil || input.Skip != nil || len(input.Distinct) != 0 || input.Cursor != nil || input.Seek != nil) {
-		return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: an unordered request is a findMany without order, window, distinct, or cursor")
+	if input.Unordered && (input.Operation != FindMany || len(input.OrderBy) != 0 || input.Take != nil || len(input.Distinct) != 0 || input.Seek != nil) {
+		return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: an unordered request is a findMany without order, window, distinct, or seek")
 	}
 	result := Request{operation: input.Operation, model: input.Model, projection: projection, unordered: input.Unordered}
 	if input.Hydration != nil {
@@ -276,8 +203,8 @@ func NewRequest(input RequestInput) (Request, error) {
 			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: identity hydration cannot carry a seek boundary")
 		}
 		value := input.Hydration.clone()
-		if input.Operation != FindMany || value.count < 1 || value.condition.ModelID() != input.Model || input.Take == nil || *input.Take != value.count || len(input.OrderBy) != 0 || input.Skip != nil || len(input.Distinct) != 0 || input.Cursor != nil || input.Selector != nil || input.Unordered {
-			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: identity hydration requires an exact bounded lookup without ordering, skip, distinct, or cursor")
+		if input.Operation != FindMany || value.count < 1 || value.condition.ModelID() != input.Model || input.Take == nil || *input.Take != value.count || len(input.OrderBy) != 0 || len(input.Distinct) != 0 || input.Selector != nil || input.Seek != nil || input.Unordered {
+			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: identity hydration requires an exact bounded lookup without ordering, distinct, or seek")
 		}
 		result.hydration = &value
 	}
@@ -295,19 +222,9 @@ func NewRequest(input RequestInput) (Request, error) {
 		value := Selector{key: input.Selector.key, fields: input.Selector.Fields()}
 		result.selector = &value
 	}
-	if input.Cursor != nil {
-		if input.Operation != FindFirst && input.Operation != FindMany {
-			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: cursor is only valid for findFirst/findMany")
-		}
-		if input.Cursor.predicate.ModelID() != input.Model {
-			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: cursor model does not match request model")
-		}
-		value := Cursor{selector: input.Cursor.Selector(), predicate: input.Cursor.Predicate()}
-		result.cursor = &value
-	}
 	if input.Seek != nil {
-		if input.Operation != FindFirst && input.Operation != FindMany || input.Cursor != nil || input.Skip != nil || len(input.Distinct) != 0 || input.Take != nil && *input.Take < 0 {
-			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: seek requires findFirst/findMany without cursor, skip, distinct or negative take")
+		if input.Operation != FindFirst && input.Operation != FindMany || len(input.Distinct) != 0 || input.Take != nil && *input.Take < 0 {
+			return Request{}, fmt.Errorf("P3_READ_IR_REQUEST: seek requires findFirst/findMany without distinct or negative take")
 		}
 		value, err := NewSeek(input.Seek.Predicate())
 		if err != nil || value.Predicate().ModelID() != input.Model {
@@ -373,10 +290,6 @@ func NewRequest(input RequestInput) (Request, error) {
 		value := *input.Take
 		result.take = &value
 	}
-	if input.Skip != nil {
-		value := *input.Skip
-		result.skip = &value
-	}
 	return result, nil
 }
 
@@ -394,12 +307,6 @@ func (request Request) Take() (int, bool) {
 		return 0, false
 	}
 	return *request.take, true
-}
-func (request Request) Skip() (int, bool) {
-	if request.skip == nil {
-		return 0, false
-	}
-	return *request.skip, true
 }
 func (request Request) Distinct() []policyir.FieldID {
 	return append([]policyir.FieldID(nil), request.distinct...)
@@ -428,12 +335,6 @@ func (request Request) Selector() (Selector, bool) {
 	}
 	return Selector{key: request.selector.key, fields: request.selector.Fields()}, true
 }
-func (request Request) Cursor() (Cursor, bool) {
-	if request.cursor == nil {
-		return Cursor{}, false
-	}
-	return Cursor{selector: request.cursor.Selector(), predicate: request.cursor.Predicate()}, true
-}
 func (request Request) Seek() (Seek, bool) {
 	if request.seek == nil {
 		return Seek{}, false
@@ -441,7 +342,7 @@ func (request Request) Seek() (Seek, bool) {
 	return *request.seek, true
 }
 func (request Request) clone() Request {
-	input := RequestInput{Operation: request.operation, Model: request.model, Where: request.where, OrderBy: request.orders, Take: request.take, Skip: request.skip, Distinct: request.distinct, Selection: request.selection, Projection: request.projection, Omit: request.omit, Selector: request.selector, Cursor: request.cursor, Seek: request.seek, Unordered: request.unordered, Hydration: request.hydration}
+	input := RequestInput{Operation: request.operation, Model: request.model, Where: request.where, OrderBy: request.orders, Take: request.take, Distinct: request.distinct, Selection: request.selection, Projection: request.projection, Omit: request.omit, Selector: request.selector, Seek: request.seek, Unordered: request.unordered, Hydration: request.hydration}
 	result, _ := NewRequest(input)
 	return result
 }

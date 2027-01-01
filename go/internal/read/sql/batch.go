@@ -50,9 +50,7 @@ type batchContext struct {
 	whereArgs    []any
 	counts       []renderedRelationCount
 	countArgs    []any
-	prefix       string
 	from         string
-	cursorArgs   []any
 	orderSQL     string
 	reverse      bool
 	provider     policyir.Provider
@@ -62,14 +60,14 @@ type batchContext struct {
 }
 
 // BatchKeyCapacity returns the exact per-statement tuple capacity after
-// reserving binds used by the target policy, caller predicate, and cursor.
+// reserving binds used by the target policy, caller predicate and seek boundary.
 func BatchKeyCapacity(plan readplan.Plan, endpoint schema.RelationEndpoint, registry *schema.Registry, provider policyir.Provider, capabilities policysql.CapabilityProof) (int, error) {
 	context, err := prepareBatchContext(plan, endpoint, registry, provider, capabilities)
 	if err != nil {
 		return 0, err
 	}
 	width := len(context.keyFields)
-	available := plan.Limits().MaxStatementParameters - len(context.cursorArgs) - len(context.countArgs) - len(context.whereArgs)
+	available := plan.Limits().MaxStatementParameters - len(context.countArgs) - len(context.whereArgs)
 	if available < width {
 		return 0, fail(CodeRender, plan.ModelID(), policyir.FieldID{}, "authorized batch predicate leaves no correlation-key parameter capacity", nil)
 	}
@@ -82,7 +80,7 @@ func BatchKeyCapacity(plan readplan.Plan, endpoint schema.RelationEndpoint, regi
 
 // RenderBatch renders one target-policy-scoped relation page for a
 // chunk of distinct, non-null canonical parent keys. Pagination is performed
-// by ROW_NUMBER partitioned by correlation key, so take/skip are per parent.
+// by ROW_NUMBER partitioned by correlation key, so take is per parent.
 func RenderBatch(plan readplan.Plan, endpoint schema.RelationEndpoint, keys [][]policyir.Value, registry *schema.Registry, provider policyir.Provider, capabilities policysql.CapabilityProof) (BatchStatement, error) {
 	context, err := prepareBatchContext(plan, endpoint, registry, provider, capabilities)
 	if err != nil {
@@ -96,16 +94,14 @@ func RenderBatch(plan readplan.Plan, endpoint schema.RelationEndpoint, keys [][]
 		return BatchStatement{}, fail(CodeInput, plan.ModelID(), policyir.FieldID{}, "batch correlation-key chunk is empty or exceeds its hard bound", nil)
 	}
 
-	args := append([]any(nil), context.cursorArgs...)
+	var args []any
 	keyPredicates := make([]string, len(keys))
-	cursorKeyPredicates := make([]string, len(keys))
 	keyPlaceholders := make([][]string, len(keys))
 	for tupleIndex, tuple := range keys {
 		if len(tuple) != len(context.keyFields) {
 			return BatchStatement{}, fail(CodeInput, plan.ModelID(), policyir.FieldID{}, "batch correlation tuple width does not match the relation", nil)
 		}
 		parts := make([]string, len(tuple))
-		cursorParts := make([]string, len(tuple))
 		keyPlaceholders[tupleIndex] = make([]string, len(tuple))
 		for fieldIndex, value := range tuple {
 			resolved := context.keyFields[fieldIndex]
@@ -117,10 +113,8 @@ func RenderBatch(plan readplan.Plan, endpoint schema.RelationEndpoint, keys [][]
 			placeholder := context.dialect.Placeholder(len(args))
 			keyPlaceholders[tupleIndex][fieldIndex] = placeholder
 			parts[fieldIndex] = context.dialect.Quote(context.alias) + "." + context.dialect.Quote(resolved.Column) + " = " + placeholder
-			cursorParts[fieldIndex] = context.dialect.Quote("golem_cp0") + "." + context.dialect.Quote(resolved.Column) + " = " + placeholder
 		}
 		keyPredicates[tupleIndex] = "(" + strings.Join(parts, " AND ") + ")"
-		cursorKeyPredicates[tupleIndex] = "(" + strings.Join(cursorParts, " AND ") + ")"
 	}
 	countExpressions := make([]string, len(context.counts))
 	countColumns := make([]CountColumn, len(context.counts))
@@ -159,36 +153,8 @@ func RenderBatch(plan readplan.Plan, endpoint schema.RelationEndpoint, keys [][]
 		selects = append(selects, context.dialect.Quote(context.alias)+"."+context.dialect.Quote(resolved.Column)+" AS "+context.dialect.Quote(physical.PhysicalName(alias)))
 	}
 	baseWhere := "(" + whereSQL + ") AND (" + strings.Join(keyPredicates, " OR ") + ")"
-	prefix := context.prefix
-	if prefix != "" {
-		const suffix = " LIMIT 1) "
-		if !strings.HasSuffix(prefix, suffix) {
-			return BatchStatement{}, fail(CodeRender, plan.ModelID(), policyir.FieldID{}, "batch cursor anchor has an invalid statement shape", nil)
-		}
-		// The anchor is policy/field-guard scoped by renderCursor. Add only
-		// these trusted loader keys; caller where remains exclusively in the
-		// outer row predicate and cannot make a valid cursor disappear.
-		prefix = strings.TrimSuffix(prefix, suffix) + " AND (" + strings.Join(cursorKeyPredicates, " OR ") + ")" + suffix
-		// A single chunk can contain many parents but the cursor belongs to one
-		// correlation tuple. Project that tuple from the anchor and require the
-		// outer child to match it; otherwise the cursor boundary from parent A
-		// would incorrectly page parents B..N in the same chunk.
-		fromIndex := strings.Index(prefix, " FROM ")
-		if fromIndex < 0 {
-			return BatchStatement{}, fail(CodeRender, plan.ModelID(), policyir.FieldID{}, "batch cursor anchor has no FROM boundary", nil)
-		}
-		cursorKeySelects := make([]string, len(context.keyFields))
-		cursorOwnership := make([]string, len(context.keyFields))
-		for index, field := range context.keyFields {
-			alias := physical.PhysicalName(fmt.Sprintf("golem_cursor_key%d", index))
-			cursorKeySelects[index] = context.dialect.Quote("golem_cp0") + "." + context.dialect.Quote(field.Column) + " AS " + context.dialect.Quote(alias)
-			cursorOwnership[index] = context.dialect.Quote(context.alias) + "." + context.dialect.Quote(field.Column) + " = " + context.dialect.Quote("golem_cursor0") + "." + context.dialect.Quote(alias)
-		}
-		prefix = prefix[:fromIndex] + ", " + strings.Join(cursorKeySelects, ", ") + prefix[fromIndex:]
-		baseWhere += " AND (" + strings.Join(cursorOwnership, " AND ") + ")"
-	}
 	base := "SELECT " + strings.Join(selects, ", ") + " FROM " + context.from + " WHERE " + baseWhere
-	if bound, bounded := batchSeekBound(plan); bounded && context.prefix == "" {
+	if bound, bounded := batchSeekBound(plan); bounded {
 		seeked, seekErr := renderBatchSeekBase(plan, context, selects, whereSQL, keyPlaceholders, bound)
 		if seekErr != nil {
 			return BatchStatement{}, seekErr
@@ -266,22 +232,11 @@ func RenderBatch(plan readplan.Plan, endpoint schema.RelationEndpoint, keys [][]
 		outerSelect = append(outerSelect, context.dialect.Quote(rankAlias)+"."+alias+" AS "+alias)
 	}
 	text := "SELECT " + strings.Join(outerSelect, ", ") + " FROM (" + page + ") AS " + context.dialect.Quote(rankAlias)
-	filters := make([]string, 0, 2)
-	skip := 0
-	if value, ok := plan.Skip(); ok {
-		skip = value
-	}
-	if skip > 0 {
-		filters = append(filters, context.dialect.Quote(rankAlias)+"."+context.dialect.Quote("golem_page_rank")+" > "+fmt.Sprintf("%d", skip))
-	}
 	if take, ok := plan.Take(); ok {
 		if take < 0 {
 			take = -take
 		}
-		filters = append(filters, context.dialect.Quote(rankAlias)+"."+context.dialect.Quote("golem_page_rank")+" <= "+fmt.Sprintf("%d", skip+take))
-	}
-	if len(filters) != 0 {
-		text += " WHERE " + strings.Join(filters, " AND ")
+		text += " WHERE " + context.dialect.Quote(rankAlias) + "." + context.dialect.Quote("golem_page_rank") + " <= " + fmt.Sprintf("%d", take)
 	}
 	orderFinal := append([]string(nil), partition...)
 	orderFinal = append(orderFinal, context.dialect.Quote(rankAlias)+"."+context.dialect.Quote("golem_page_rank")+" ASC")
@@ -292,7 +247,6 @@ func RenderBatch(plan readplan.Plan, endpoint schema.RelationEndpoint, keys [][]
 		orderFinal[index] = portableOrderOperand(provider, keyTypes[field], expression) + " ASC"
 	}
 	text += " ORDER BY " + strings.Join(orderFinal, ", ")
-	text = prefix + text
 	if err := ValidateStatementComplexity(plan.ModelID(), text, plan.Limits().MaxStatementBytes, plan.Limits().MaxStatementAliases); err != nil {
 		return BatchStatement{}, err
 	}
@@ -311,11 +265,7 @@ func batchSeekBound(plan readplan.Plan) (int, bool) {
 	if take < 0 {
 		take = -take
 	}
-	skip := 0
-	if value, ok := plan.Skip(); ok {
-		skip = value
-	}
-	return skip + take, true
+	return take, true
 }
 
 func renderBatchSeekBase(plan readplan.Plan, context batchContext, selects []string, whereSQL string, keyPlaceholders [][]string, bound int) (string, error) {
@@ -430,21 +380,9 @@ func prepareBatchContext(plan readplan.Plan, endpoint schema.RelationEndpoint, r
 	if err != nil || rootOrder == "" {
 		return batchContext{}, fail(CodeSchema, plan.ModelID(), policyir.FieldID{}, "batch relation requires deterministic order", err)
 	}
-	prefix := ""
 	from := dialect.Table(model) + " AS " + dialect.Quote(alias)
 	whereSQL := fragment.SQL()
 	whereArgs := fragment.Args()
-	var cursorArgs []any
-	if cursor, present := plan.Cursor(); present {
-		cursorPrefix, cursorJoin, boundary, values, cursorPlanMap, cursorErr := renderCursor(plan, cursor, registry, provider, capabilities, dialect, model, alias, physicalColumns, plan.OrderBy(), reverse, policyir.RelationID(endpoint.RelationID()), PlanAliasPhysicalAccess, policyAliases)
-		if cursorErr != nil {
-			return batchContext{}, cursorErr
-		}
-		prefix, cursorArgs = cursorPrefix, values
-		planMap.merge(cursorPlanMap)
-		from += cursorJoin
-		whereSQL = "(" + whereSQL + ") AND (" + boundary + ")"
-	}
 	if seek, present := plan.Seek(); present {
 		boundary, values, seekErr := renderValueSeek(plan, seek, registry, dialect, physicalColumns, len(whereArgs))
 		if seekErr != nil {
@@ -467,7 +405,7 @@ func prepareBatchContext(plan readplan.Plan, endpoint schema.RelationEndpoint, r
 		}
 		keyFields[index], keyIDs[index] = resolved, id
 	}
-	return batchContext{dialect: dialect, resolver: resolver, model: model, alias: alias, fields: fields, physical: physicalColumns, keyFields: keyFields, keyIDs: keyIDs, whereSQL: whereSQL, whereArgs: whereArgs, counts: renderedCounts, countArgs: countArgs, prefix: prefix, from: from, cursorArgs: cursorArgs, orderSQL: rootOrder, reverse: reverse, provider: provider, registry: registry, capabilities: capabilities, planMap: planMap.freeze()}, nil
+	return batchContext{dialect: dialect, resolver: resolver, model: model, alias: alias, fields: fields, physical: physicalColumns, keyFields: keyFields, keyIDs: keyIDs, whereSQL: whereSQL, whereArgs: whereArgs, counts: renderedCounts, countArgs: countArgs, from: from, orderSQL: rootOrder, reverse: reverse, provider: provider, registry: registry, capabilities: capabilities, planMap: planMap.freeze()}, nil
 }
 
 func endpointChildFieldIDs(endpoint schema.RelationEndpoint) []policyir.FieldID {

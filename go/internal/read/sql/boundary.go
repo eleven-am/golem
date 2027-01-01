@@ -14,8 +14,7 @@ import (
 type boundaryPresence uint8
 
 const (
-	boundaryDynamic boundaryPresence = iota
-	boundaryNull
+	boundaryNull boundaryPresence = iota
 	boundaryPresent
 )
 
@@ -64,29 +63,21 @@ func renderValueSeek(plan readplan.Plan, seek readir.Seek, registry *schema.Regi
 		args = append(args, encoded)
 		positions[index] = boundaryOperand{expression: dialect.Placeholder(offset + len(args)), presence: boundaryPresent, rootRequired: required[order.FieldID()]}
 	}
-	boundary := orderedBoundary(orders, columns, positions, dialect.Provider(), logicalTypesByField(plan.Fields()), false, false)
+	boundary := orderedBoundary(orders, columns, positions, dialect.Provider(), logicalTypesByField(plan.Fields()))
 	if boundary == "" {
 		return "", nil, fail(CodeRender, plan.ModelID(), policyir.FieldID{}, "seek boundary is empty", nil)
 	}
 	return boundary, args, nil
 }
 
-func cursorBoundary(orders []readir.Order, roots map[policyir.FieldID]string, cursors []string, provider policyir.Provider, logicalTypes map[policyir.FieldID]compilerir.LogicalTypeIR, reverse bool) string {
-	positions := make([]boundaryOperand, len(cursors))
-	for index, expression := range cursors {
-		positions[index] = boundaryOperand{expression: expression, presence: boundaryDynamic}
-	}
-	return orderedBoundary(orders, roots, positions, provider, logicalTypes, reverse, true)
-}
-
-func orderedBoundary(orders []readir.Order, roots map[policyir.FieldID]string, positions []boundaryOperand, provider policyir.Provider, logicalTypes map[policyir.FieldID]compilerir.LogicalTypeIR, reverse, inclusive bool) string {
+func orderedBoundary(orders []readir.Order, roots map[policyir.FieldID]string, positions []boundaryOperand, provider policyir.Provider, logicalTypes map[policyir.FieldID]compilerir.LogicalTypeIR) string {
 	if len(orders) == 0 || len(orders) != len(positions) {
 		return ""
 	}
-	if tuple := orderedTupleBoundary(orders, roots, positions, provider, logicalTypes, reverse, inclusive); tuple != "" {
+	if tuple := orderedTupleBoundary(orders, roots, positions, provider, logicalTypes); tuple != "" {
 		return tuple
 	}
-	terms := make([]string, 0, len(orders)+1)
+	terms := make([]string, 0, len(orders))
 	equalPrefix := make([]string, 0, len(orders))
 	for index, order := range orders {
 		rawRoot := roots[order.FieldID()]
@@ -98,26 +89,15 @@ func orderedBoundary(orders []readir.Order, roots map[policyir.FieldID]string, p
 		if position.presence != boundaryNull {
 			position.expression = portableOrderOperand(provider, logicalTypes[order.FieldID()], position.expression)
 		}
-		direction := order.Direction()
-		if reverse {
-			if direction == readir.Ascending {
-				direction = readir.Descending
-			} else {
-				direction = readir.Ascending
-			}
-		}
-		comparison := compareOrderedBoundary(root, position, direction)
+		comparison := compareOrderedBoundary(root, position, order.Direction())
 		parts := append(append([]string(nil), equalPrefix...), comparison.after)
 		terms = append(terms, "("+strings.Join(parts, " AND ")+")")
 		equalPrefix = append(equalPrefix, comparison.equal)
 	}
-	if inclusive {
-		terms = append(terms, "("+strings.Join(equalPrefix, " AND ")+")")
-	}
 	return strings.Join(terms, " OR ")
 }
 
-func orderedTupleBoundary(orders []readir.Order, roots map[policyir.FieldID]string, positions []boundaryOperand, provider policyir.Provider, logicalTypes map[policyir.FieldID]compilerir.LogicalTypeIR, reverse, inclusive bool) string {
+func orderedTupleBoundary(orders []readir.Order, roots map[policyir.FieldID]string, positions []boundaryOperand, provider policyir.Provider, logicalTypes map[policyir.FieldID]compilerir.LogicalTypeIR) string {
 	direction := orders[0].Direction()
 	left, right := make([]string, len(orders)), make([]string, len(orders))
 	for index, order := range orders {
@@ -133,11 +113,8 @@ func orderedTupleBoundary(orders []readir.Order, roots map[policyir.FieldID]stri
 		right[index] = portableOrderOperand(provider, logicalTypes[order.FieldID()], position.expression)
 	}
 	operator := ">"
-	if (direction == readir.Descending) != reverse {
+	if direction == readir.Descending {
 		operator = "<"
-	}
-	if inclusive {
-		operator += "="
 	}
 	if len(left) == 1 {
 		return left[0] + " " + operator + " " + right[0]
@@ -153,18 +130,9 @@ func compareOrderedBoundary(root string, position boundaryOperand, direction rea
 		}
 		return boundaryComparison{equal: root + " IS NULL", after: after}
 	}
-	if position.presence == boundaryPresent {
-		after := "(" + root + " IS NULL OR " + root + " < " + position.expression + ")"
-		if direction == readir.Ascending {
-			after = "(" + root + " IS NOT NULL AND " + root + " > " + position.expression + ")"
-		}
-		return boundaryComparison{equal: root + " = " + position.expression, after: after}
-	}
-	value := position.expression
-	equal := "((" + root + " IS NULL AND " + value + " IS NULL) OR " + root + " = " + value + ")"
-	after := "(" + value + " IS NOT NULL AND (" + root + " IS NULL OR (" + root + " IS NOT NULL AND " + root + " < " + value + ")))"
+	after := "(" + root + " IS NULL OR " + root + " < " + position.expression + ")"
 	if direction == readir.Ascending {
-		after = "((" + value + " IS NULL AND " + root + " IS NOT NULL) OR (" + value + " IS NOT NULL AND " + root + " IS NOT NULL AND " + root + " > " + value + "))"
+		after = "(" + root + " IS NOT NULL AND " + root + " > " + position.expression + ")"
 	}
-	return boundaryComparison{equal: equal, after: after}
+	return boundaryComparison{equal: root + " = " + position.expression, after: after}
 }

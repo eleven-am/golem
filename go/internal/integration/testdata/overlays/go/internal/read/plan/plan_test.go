@@ -7,7 +7,6 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
-	"github.com/eleven-am/golem/go/internal/integration/testdata/readposition"
 	policybind "github.com/eleven-am/golem/go/internal/policy/bind"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	"github.com/eleven-am/golem/go/internal/policy/normalize"
@@ -32,7 +31,7 @@ func TestCallerMergesPolicyBeforePagingAndPlansNestedProjection(t *testing.T) {
 	postID := golem.GeneratedEqualField[planPost, golem.UUID](fixture.PostID)
 	postTitle := golem.GeneratedTextField[planPost, string](fixture.PostTitle)
 	posts := golem.GeneratedToMany[planUser, planPost](fixture.UserPosts, fixture.Authorship, fixture.Post)
-	frozen, err := readposition.Freeze(userDescriptor, nil, new(2),
+	frozen, err := golem.FreezeFindMany(userDescriptor,
 		golem.Where(userName.Contains("r")),
 		golem.OrderBy(userName.Desc()),
 		golem.Take[planUser](5),
@@ -52,9 +51,6 @@ func TestCallerMergesPolicyBeforePagingAndPlansNestedProjection(t *testing.T) {
 	}
 	if take, ok := planned.Take(); !ok || take != 5 {
 		t.Fatalf("take=%d present=%t", take, ok)
-	}
-	if skip, ok := planned.Skip(); !ok || skip != 2 {
-		t.Fatalf("skip=%d present=%t", skip, ok)
 	}
 	if len(planned.Fields()) != 2 || !planned.Fields()[0].Public() || planned.Fields()[1].Public() || len(planned.Relations()) != 1 {
 		t.Fatalf("fields=%#v relations=%#v", planned.Fields(), planned.Relations())
@@ -106,16 +102,14 @@ func TestPlannerPreservesAuthorizedRelationCountInsideNestedProjection(t *testin
 	}
 }
 
-func TestSystemExpandsIncludeOmitAndPreservesCursor(t *testing.T) {
+func TestSystemExpandsIncludeOmitAndPreservesSeek(t *testing.T) {
 	fixture := schematest.New(t)
 	descriptor := golem.GeneratedModelDescriptor[planUser](fixture.User, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
 	userName := golem.GeneratedTextField[planUser, string](fixture.UserName)
 	postTitle := golem.GeneratedTextField[planPost, string](fixture.PostTitle)
 	posts := golem.GeneratedToMany[planUser, planPost](fixture.UserPosts, fixture.Authorship, fixture.Post)
-	selector := golem.GeneratedUniqueSelectorValue[planUser](fixture.User, fixture.UserKey,
-		golem.GeneratedSelectorComponent(fixture.UserID, golem.UUID{1}),
-	)
-	frozen, err := readposition.Freeze(descriptor, &selector, nil,
+	frozen, err := golem.FreezeFindMany(descriptor,
+		golem.SeekAfter(golem.SeekValue(golem.GeneratedEqualField[planUser, golem.UUID](fixture.UserID), golem.UUID{1})),
 		golem.Include[planUser](posts.Args(golem.Omit[planPost](postTitle))),
 		golem.Omit[planUser](userName),
 	)
@@ -130,8 +124,8 @@ func TestSystemExpandsIncludeOmitAndPreservesCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := planned.Cursor(); !ok {
-		t.Fatal("cursor was not preserved in the provider-neutral plan")
+	if _, ok := planned.Seek(); !ok {
+		t.Fatal("seek was not preserved in the provider-neutral plan")
 	}
 	fields := planned.Fields()
 	if len(fields) != 1 || fields[0].FieldID() != policyir.FieldID(fixture.UserID) || !fields[0].Public() {
@@ -312,9 +306,6 @@ func TestConditionalFieldDisclosureIsDischargedAtRootNestedAndCountPositions(t *
 	)))
 	assertFieldFailure(t, err, fixture.PostTitle)
 
-	// A unique-selector predicate participates in the selecting reach. Cursor
-	// lookup additionally requires the same field to be readable for the page's
-	// deterministic order; the cursor tuple alone must not authorize every row.
 	identityRules := golem.NewRules[planUser]()
 	identityRules.CanRead(golem.All[planUser]())
 	identityRules.CannotReadFields(golem.All[planUser](), userID)
@@ -333,26 +324,27 @@ func TestConditionalFieldDisclosureIsDischargedAtRootNestedAndCountPositions(t *
 	if _, err := Caller(uniqueRequest, fixture.Registry, identityPolicies, DefaultLimits()); err != nil {
 		t.Fatalf("selector predicate did not discharge its conditional identity: %v", err)
 	}
-	cursorFrozen, err := readposition.Freeze(userDescriptor, &selector, nil,
+	seek := golem.SeekAfter(golem.SeekValue(userID, allowedID))
+	seekFrozen, err := golem.FreezeFindMany(userDescriptor, seek,
 		golem.Where(userID.Eq(allowedID)), golem.OrderBy(userID.Asc()), golem.Select[planUser](userName),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cursorRequest, err := readbind.Request(cursorFrozen, fixture.Registry, policyir.PortableProviders())
+	seekRequest, err := readbind.Request(seekFrozen, fixture.Registry, policyir.PortableProviders())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Caller(cursorRequest, fixture.Registry, identityPolicies, DefaultLimits()); err != nil {
-		t.Fatalf("cursor/order identity was not discharged by statement reach: %v", err)
+	if _, err := Caller(seekRequest, fixture.Registry, identityPolicies, DefaultLimits()); err != nil {
+		t.Fatalf("seek/order identity was not discharged by statement reach: %v", err)
 	}
-	undischargedCursor, err := readposition.Freeze(userDescriptor, &selector, nil,
+	undischargedSeek, err := golem.FreezeFindMany(userDescriptor, seek,
 		golem.OrderBy(userID.Asc()), golem.Select[planUser](userName),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	undischargedRequest, err := readbind.Request(undischargedCursor, fixture.Registry, policyir.PortableProviders())
+	undischargedRequest, err := readbind.Request(undischargedSeek, fixture.Registry, policyir.PortableProviders())
 	if err != nil {
 		t.Fatal(err)
 	}

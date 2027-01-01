@@ -261,13 +261,6 @@ func requestMentionsField(request readir.Request, field policyir.FieldID) bool {
 			}
 		}
 	}
-	if cursor, ok := request.Cursor(); ok {
-		for _, candidate := range cursor.Selector().Fields() {
-			if candidate == field {
-				return true
-			}
-		}
-	}
 	for _, selection := range request.Selection() {
 		if selection.FieldID() == field {
 			return true

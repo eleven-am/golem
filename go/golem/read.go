@@ -921,10 +921,8 @@ const (
 	readOptionWhere readOptionKind = iota + 1
 	readOptionOrderBy
 	readOptionTake
-	readOptionSkip
 	readOptionDistinct
 	readOptionSelect
-	readOptionCursor
 	readOptionInclude
 	readOptionOmit
 	readOptionSeek
@@ -937,9 +935,6 @@ type readOptionNode struct {
 	integer         int
 	fields          []FieldID
 	selection       []readSelectionNode
-	selectorModel   ModelID
-	selectorKey     KeyID
-	selectorValues  []selectorComponent
 }
 
 type selectorComponent struct {
@@ -1000,7 +995,7 @@ type ReadOption[M any] interface {
 // Projection is the projection-only subset of ReadOption accepted by
 // single-row mutation results: Select, Include and Omit. Every Projection is
 // still a ReadOption, while filters, ordering, pagination,
-// cursors, and distinct values cannot satisfy this sealed interface.
+// and distinct values cannot satisfy this sealed interface.
 type Projection[M any] interface {
 	ReadOption[M]
 	mutationProjection(M) readOptionNode
@@ -1184,11 +1179,6 @@ func projectionOption[M any](fields []Selection[M]) readOptionNode {
 func cloneReadOption(value readOptionNode) readOptionNode {
 	value.orders = append([]readOrderNode(nil), value.orders...)
 	value.fields = append([]FieldID(nil), value.fields...)
-	components := value.selectorValues
-	value.selectorValues = make([]selectorComponent, len(components))
-	for index, component := range components {
-		value.selectorValues[index] = selectorComponent{field: component.field, operand: cloneFrozenOperand(component.operand)}
-	}
 	selection := value.selection
 	value.selection = make([]readSelectionNode, len(selection))
 	for index, selection := range selection {
@@ -1467,19 +1457,16 @@ type FrozenReadRequest struct {
 	where      *FrozenPredicate
 	orders     []FrozenReadOrder
 	take       *int
-	skip       *int
 	distinct   []FieldID
 	selection  []FrozenReadSelection
 	projection ReadProjectionMode
 	omit       []FieldID
 	selector   *FrozenUniqueSelector
-	cursor     *FrozenReadCursor
 	seek       *FrozenPredicate
 	hydration  *frozenIdentityHydration
 }
 
-// FrozenUniqueSelector identifies the unique key used by a findUnique or a
-// Cursor.
+// FrozenUniqueSelector identifies the unique key used by findUnique.
 type FrozenUniqueSelector struct {
 	model  ModelID
 	key    KeyID
@@ -1496,23 +1483,6 @@ func (selector FrozenUniqueSelector) KeyID() KeyID { return selector.key }
 func (selector FrozenUniqueSelector) Fields() []FieldID {
 	return append([]FieldID(nil), selector.fields...)
 }
-
-// FrozenReadCursor carries a runtime cursor selector and the equality
-// predicate on the selector's fields.
-type FrozenReadCursor struct {
-	selector  FrozenUniqueSelector
-	predicate FrozenPredicate
-}
-
-// Selector returns a copy of the cursor's unique selector.
-func (cursor FrozenReadCursor) Selector() FrozenUniqueSelector {
-	value := cursor.selector
-	value.fields = value.Fields()
-	return value
-}
-
-// Predicate returns the equality predicate that locates the cursor row.
-func (cursor FrozenReadCursor) Predicate() FrozenPredicate { return cursor.predicate }
 
 // Operation returns the kind of read.
 func (request FrozenReadRequest) Operation() ReadOperation { return request.operation }
@@ -1552,14 +1522,6 @@ func (request FrozenReadRequest) Take() (int, bool) {
 	return *request.take, true
 }
 
-// Skip returns the Skip value and true, or false when the request has none.
-func (request FrozenReadRequest) Skip() (int, bool) {
-	if request.skip == nil {
-		return 0, false
-	}
-	return *request.skip, true
-}
-
 // Distinct returns a copy of the Distinct fields.
 func (request FrozenReadRequest) Distinct() []FieldID {
 	return append([]FieldID(nil), request.distinct...)
@@ -1579,17 +1541,6 @@ func (request FrozenReadRequest) ProjectionMode() ReadProjectionMode { return re
 
 // Omitted returns a copy of the Omit fields.
 func (request FrozenReadRequest) Omitted() []FieldID { return append([]FieldID(nil), request.omit...) }
-
-// Cursor returns a copy of the request's cursor and true, or false when it has
-// none.
-func (request FrozenReadRequest) Cursor() (FrozenReadCursor, bool) {
-	if request.cursor == nil {
-		return FrozenReadCursor{}, false
-	}
-	value := *request.cursor
-	value.selector.fields = value.selector.Fields()
-	return value, true
-}
 
 // Seek returns a copy of the request's seek boundary predicate and true, or
 // false when it has none.
@@ -1628,10 +1579,6 @@ func (request FrozenReadRequest) clone() FrozenReadRequest {
 		value := *request.take
 		result.take = &value
 	}
-	if request.skip != nil {
-		value := *request.skip
-		result.skip = &value
-	}
 	if request.where != nil {
 		value := *request.where
 		result.where = &value
@@ -1640,11 +1587,6 @@ func (request FrozenReadRequest) clone() FrozenReadRequest {
 		value := *request.selector
 		value.fields = value.Fields()
 		result.selector = &value
-	}
-	if request.cursor != nil {
-		value := *request.cursor
-		value.selector.fields = value.selector.Fields()
-		result.cursor = &value
 	}
 	return result
 }
@@ -1799,12 +1741,6 @@ func freezeReadNodes(operation ReadOperation, model ModelID, nodes []readOptionN
 		case readOptionTake:
 			value := node.integer
 			result.take = &value
-		case readOptionSkip:
-			if node.integer < 0 {
-				return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "skip must be non-negative")
-			}
-			value := node.integer
-			result.skip = &value
 		case readOptionDistinct:
 			if len(node.fields) == 0 {
 				return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "distinct is empty")
@@ -1824,16 +1760,6 @@ func freezeReadNodes(operation ReadOperation, model ModelID, nodes []readOptionN
 			}
 			result.selection = selection
 			result.projection = ProjectionSelect
-		case readOptionCursor:
-			metadata, predicate, err := freezeUniqueSelector[struct{}](operation, model, node.selectorModel, node.selectorKey, node.selectorValues)
-			if err != nil {
-				return FrozenReadRequest{}, err
-			}
-			frozen, err := predicate.freezeForModel(model)
-			if err != nil {
-				return FrozenReadRequest{}, invalidReadCause(operation, model, FieldID{}, "cursor selector is invalid", err)
-			}
-			result.cursor = &FrozenReadCursor{selector: metadata, predicate: frozen}
 		case readOptionInclude:
 			selection, err := freezeReadSelection(operation, model, node.selection, depth)
 			if err != nil {
@@ -1870,14 +1796,14 @@ func freezeReadNodes(operation ReadOperation, model ModelID, nodes []readOptionN
 		return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "negative take requires orderBy")
 	}
 	if operation == ReadCount {
-		if len(result.orders) != 0 || result.take != nil || result.skip != nil || len(result.distinct) != 0 || len(result.selection) != 0 || len(result.omit) != 0 || result.cursor != nil {
+		if len(result.orders) != 0 || result.take != nil || len(result.distinct) != 0 || len(result.selection) != 0 || len(result.omit) != 0 {
 			return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "count accepts only where")
 		}
 	}
-	if result.seek != nil && (operation != ReadFindMany && operation != ReadFindFirst || result.cursor != nil || result.skip != nil || len(result.distinct) != 0 || result.take != nil && *result.take < 0) {
-		return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "seek requires findFirst/findMany without cursor, skip, distinct or negative take")
+	if result.seek != nil && (operation != ReadFindMany && operation != ReadFindFirst || len(result.distinct) != 0 || result.take != nil && *result.take < 0) {
+		return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "seek requires findFirst/findMany without distinct or negative take")
 	}
-	if operation == ReadFindUnique && (len(result.orders) != 0 || result.take != nil || result.skip != nil || len(result.distinct) != 0 || result.cursor != nil) {
+	if operation == ReadFindUnique && (len(result.orders) != 0 || result.take != nil || len(result.distinct) != 0) {
 		return FrozenReadRequest{}, invalidRead(operation, model, FieldID{}, "findUnique accepts only its selector and projection")
 	}
 	return result, nil

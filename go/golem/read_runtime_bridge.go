@@ -20,21 +20,12 @@ type RuntimeReadOrderInput struct {
 	Direction SortDirection
 }
 
-// RuntimeReadSelectorInput names the unique key of a find-unique request or a
-// cursor by model, key, and key fields. It is used by the golem runtime;
-// applications do not use it directly.
+// RuntimeReadSelectorInput names a find-unique key by model, key, and fields.
+// It is used by the golem runtime.
 type RuntimeReadSelectorInput struct {
 	Model  ModelID
 	Key    KeyID
 	Fields []FieldID
-}
-
-// RuntimeReadCursorInput is the cursor of a RuntimeReadRequestInput: the
-// cursor row's unique key and the predicate carrying its key values.
-// It is used by the golem runtime; applications do not use it directly.
-type RuntimeReadCursorInput struct {
-	Selector RuntimeReadSelectorInput
-	Where    FrozenPredicate
 }
 
 // RuntimeReadSelectionInput is one selection of a RuntimeReadRequestInput: a
@@ -59,19 +50,17 @@ type RuntimeReadRequestInput struct {
 	Where      *FrozenPredicate
 	OrderBy    []RuntimeReadOrderInput
 	Take       *int
-	Skip       *int
 	Distinct   []FieldID
 	Selection  []RuntimeReadSelectionInput
 	Projection ReadProjectionMode
 	Omit       []FieldID
 	Selector   *RuntimeReadSelectorInput
-	Cursor     *RuntimeReadCursorInput
 	Seek       *FrozenPredicate
 }
 
 // RuntimeFreezeReadRequest validates input and returns the frozen read request,
 // failing when the operation or model is missing or any option, selection,
-// selector, or cursor is invalid. It is called by the golem runtime;
+// or selector is invalid. It is called by the golem runtime;
 // applications do not call it directly.
 func RuntimeFreezeReadRequest(input RuntimeReadRequestInput) (FrozenReadRequest, error) {
 	if input.Operation < ReadFindUnique || input.Operation > ReadCount || input.Model == (ModelID{}) {
@@ -106,9 +95,6 @@ func RuntimeFreezeReadRequest(input RuntimeReadRequestInput) (FrozenReadRequest,
 	if input.Take != nil {
 		nodes = append(nodes, readOptionNode{kind: readOptionTake, integer: *input.Take})
 	}
-	if input.Skip != nil {
-		nodes = append(nodes, readOptionNode{kind: readOptionSkip, integer: *input.Skip})
-	}
 	if len(input.Distinct) != 0 {
 		nodes = append(nodes, readOptionNode{kind: readOptionDistinct, fields: append([]FieldID(nil), input.Distinct...)})
 	}
@@ -135,13 +121,6 @@ func RuntimeFreezeReadRequest(input RuntimeReadRequestInput) (FrozenReadRequest,
 	}
 	if len(input.Omit) != 0 {
 		nodes = append(nodes, readOptionNode{kind: readOptionOmit, fields: append([]FieldID(nil), input.Omit...)})
-	}
-	if input.Cursor != nil {
-		components, err := selectorComponentsFromPredicate(input.Cursor.Where, input.Cursor.Selector.Fields)
-		if err != nil {
-			return FrozenReadRequest{}, fmt.Errorf("runtime read request: cursor: %w", err)
-		}
-		nodes = append(nodes, readOptionNode{kind: readOptionCursor, selectorModel: input.Cursor.Selector.Model, selectorKey: input.Cursor.Selector.Key, selectorValues: components})
 	}
 	request, err := freezeReadNodes(input.Operation, input.Model, nodes, 0)
 	if err != nil {

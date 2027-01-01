@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -110,8 +111,18 @@ func withDefaultPageSize(compilation compilerir.CompilationIR, size uint32) comp
 	return compilation
 }
 
+func withoutGeneratedLists(compilation compilerir.CompilationIR) compilerir.CompilationIR {
+	for index := range compilation.Contract.Models {
+		model := &compilation.Contract.Models[index]
+		model.Operations = slices.DeleteFunc(slices.Clone(model.Operations), func(operation compilerir.Operation) bool {
+			return operation == compilerir.OperationFindMany
+		})
+	}
+	return compilation
+}
+
 func TestSemanticCustomSearchBindsRuntimeLimitAndReloadsSelectedRelationsInRankOrder(t *testing.T) {
-	compilation := withDefaultPageSize(semanticSocial(t), 2)
+	compilation := withoutGeneratedLists(withDefaultPageSize(semanticSocial(t), 2))
 	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
@@ -1037,7 +1048,7 @@ func golemModelID(id compilerir.ModelID) (result golem.ModelID) {
 }
 
 func TestSemanticTakeOutsideItsMaximumNamesTheRootAndTheRange(t *testing.T) {
-	compilation := withDefaultPageSize(semanticSocial(t), 2)
+	compilation := withoutGeneratedLists(withDefaultPageSize(semanticSocial(t), 2))
 	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)

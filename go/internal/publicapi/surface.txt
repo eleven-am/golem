@@ -564,11 +564,8 @@ golem.(*FrozenPolicy).View func() FrozenPolicyView
 golem.(*FrozenPredicate).CanonicalBytes func() []uint8
 golem.(*FrozenPredicate).Version func() uint16
 golem.(*FrozenPredicate).View func() FrozenPredicateView
-golem.(*FrozenReadCursor).Predicate func() FrozenPredicate
-golem.(*FrozenReadCursor).Selector func() FrozenUniqueSelector
 golem.(*FrozenReadOrder).Direction func() SortDirection
 golem.(*FrozenReadOrder).FieldID func() FieldID
-golem.(*FrozenReadRequest).Cursor func() (FrozenReadCursor, bool)
 golem.(*FrozenReadRequest).Distinct func() []FieldID
 golem.(*FrozenReadRequest).ModelID func() ModelID
 golem.(*FrozenReadRequest).Omitted func() []FieldID
@@ -579,7 +576,6 @@ golem.(*FrozenReadRequest).RuntimeIdentityCorrelation func() (FrozenPredicate, [
 golem.(*FrozenReadRequest).Seek func() (FrozenPredicate, bool)
 golem.(*FrozenReadRequest).Selection func() []FrozenReadSelection
 golem.(*FrozenReadRequest).Selector func() (FrozenUniqueSelector, bool)
-golem.(*FrozenReadRequest).Skip func() (int, bool)
 golem.(*FrozenReadRequest).Take func() (int, bool)
 golem.(*FrozenReadRequest).Where func() (FrozenPredicate, bool)
 golem.(*FrozenReadSelection).FieldID func() FieldID
@@ -1341,11 +1337,8 @@ golem.(FrozenPolicy).View func() FrozenPolicyView
 golem.(FrozenPredicate).CanonicalBytes func() []uint8
 golem.(FrozenPredicate).Version func() uint16
 golem.(FrozenPredicate).View func() FrozenPredicateView
-golem.(FrozenReadCursor).Predicate func() FrozenPredicate
-golem.(FrozenReadCursor).Selector func() FrozenUniqueSelector
 golem.(FrozenReadOrder).Direction func() SortDirection
 golem.(FrozenReadOrder).FieldID func() FieldID
-golem.(FrozenReadRequest).Cursor func() (FrozenReadCursor, bool)
 golem.(FrozenReadRequest).Distinct func() []FieldID
 golem.(FrozenReadRequest).ModelID func() ModelID
 golem.(FrozenReadRequest).Omitted func() []FieldID
@@ -1356,7 +1349,6 @@ golem.(FrozenReadRequest).RuntimeIdentityCorrelation func() (FrozenPredicate, []
 golem.(FrozenReadRequest).Seek func() (FrozenPredicate, bool)
 golem.(FrozenReadRequest).Selection func() []FrozenReadSelection
 golem.(FrozenReadRequest).Selector func() (FrozenUniqueSelector, bool)
-golem.(FrozenReadRequest).Skip func() (int, bool)
 golem.(FrozenReadRequest).Take func() (int, bool)
 golem.(FrozenReadRequest).Where func() (FrozenPredicate, bool)
 golem.(FrozenReadSelection).FieldID func() FieldID
@@ -2305,7 +2297,6 @@ golem.FrozenPredicateView.CanonicalBytes func() []uint8
 golem.FrozenPredicateView.Root func() FrozenConditionView
 golem.FrozenPredicateView.RootModelID func() ModelID
 golem.FrozenPredicateView.Version func() uint16
-golem.FrozenReadCursor type struct
 golem.FrozenReadOrder comparable
 golem.FrozenReadOrder type struct
 golem.FrozenReadRequest type struct
@@ -3285,10 +3276,6 @@ golem.RuntimePresentRelationCountOccurrenceCell func(FieldID, RelationID, Runtim
 golem.RuntimePresentScopedCell func(FrozenScopedExpression, any) RuntimeScopedCell
 golem.RuntimeProjectionReadOption func[M any](Projection[M]) ReadOption[M]
 golem.RuntimeReadCell type struct
-golem.RuntimeReadCursorInput type struct
-golem.RuntimeReadCursorInput unkeyed literal {Selector, Where}
-golem.RuntimeReadCursorInput.Selector field RuntimeReadSelectorInput
-golem.RuntimeReadCursorInput.Where field FrozenPredicate
 golem.RuntimeReadError func(ErrorCode, string, ModelID, FieldID, string, error) error
 golem.RuntimeReadHookRequest type struct
 golem.RuntimeReadHookRequestFromFrozen func(FrozenReadRequest) (RuntimeReadHookRequest, error)
@@ -3302,8 +3289,7 @@ golem.RuntimeReadOrderInput.Field field FieldID
 golem.RuntimeReadRelation const RuntimeReadSelectionKind = 2
 golem.RuntimeReadRelationCount const RuntimeReadSelectionKind = 3
 golem.RuntimeReadRequestInput type struct
-golem.RuntimeReadRequestInput unkeyed literal {Operation, Model, Where, OrderBy, Take, Skip, Distinct, Selection, Projection, Omit, Selector, Cursor, Seek}
-golem.RuntimeReadRequestInput.Cursor field *RuntimeReadCursorInput
+golem.RuntimeReadRequestInput unkeyed literal {Operation, Model, Where, OrderBy, Take, Distinct, Selection, Projection, Omit, Selector, Seek}
 golem.RuntimeReadRequestInput.Distinct field []FieldID
 golem.RuntimeReadRequestInput.Model field ModelID
 golem.RuntimeReadRequestInput.Omit field []FieldID
@@ -3313,7 +3299,6 @@ golem.RuntimeReadRequestInput.Projection field ReadProjectionMode
 golem.RuntimeReadRequestInput.Seek field *FrozenPredicate
 golem.RuntimeReadRequestInput.Selection field []RuntimeReadSelectionInput
 golem.RuntimeReadRequestInput.Selector field *RuntimeReadSelectorInput
-golem.RuntimeReadRequestInput.Skip field *int
 golem.RuntimeReadRequestInput.Take field *int
 golem.RuntimeReadRequestInput.Where field *FrozenPredicate
 golem.RuntimeReadRow func[M any](ModelDescriptor[M], ...RuntimeReadCell) (Row[M], error)

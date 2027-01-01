@@ -8,7 +8,6 @@ import (
 
 	"github.com/eleven-am/golem/go/golem"
 	"github.com/eleven-am/golem/go/internal/integration/schematest"
-	"github.com/eleven-am/golem/go/internal/integration/testdata/readposition"
 	policybind "github.com/eleven-am/golem/go/internal/policy/bind"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	"github.com/eleven-am/golem/go/internal/policy/normalize"
@@ -48,7 +47,8 @@ func semanticCandidateFixture(t *testing.T, provider policyir.Provider, operatio
 	case "filtered":
 		frozen, err = golem.FreezeFindMany(descriptor, golem.Where(name.Eq("requested")), golem.Select[candidateUser](name))
 	case "paged":
-		frozen, err = readposition.Freeze(descriptor, nil, new(1), golem.Select[candidateUser](name))
+		frozen, err = golem.FreezeFindMany(descriptor, golem.Select[candidateUser](name),
+			golem.SeekAfter(golem.SeekValue(golem.GeneratedEqualField[candidateUser, golem.UUID](fixture.UserID), golem.UUID{1})))
 	case "taken":
 		frozen, err = golem.FreezeFindMany(descriptor, golem.Select[candidateUser](name), golem.Take[candidateUser](3))
 	default:
