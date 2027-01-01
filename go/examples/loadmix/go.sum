@@ -2,9 +2,9 @@ filippo.io/edwards25519 v1.1.0/go.mod h1:BxyFTGdWcka3PhytdK4V28tE5sGfRvvvRV7EaN4
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
-github.com/eleven-am/golem/go v0.14.5 h1:vd70kY2BTVk/k8BYqyrBVYq18Mdk9T3MLhSfvGDEoJo=
+github.com/eleven-am/golem/go v0.14.5 h1:0MyUM5OHNv0SZN77aNMYBHhAMF3hqs2damm1j+u3ce0=
 github.com/eleven-am/golem/go v0.14.5/go.mod h1:L3pkEtxE5r9n9CiY4B3l2KLYSmHbaDiko5YZbzlPIyU=
-github.com/eleven-am/golem/go/provider/postgresql v0.14.5 h1:cq677mEFhVY4nbvJITXnM15/8CpFH00453b6IohixKg=
+github.com/eleven-am/golem/go/provider/postgresql v0.14.5 h1:CZHMuu5E6TBevjrxPEmOaUoZe2FsqXGlrmMz2L9xwiI=
 github.com/eleven-am/golem/go/provider/postgresql v0.14.5/go.mod h1:3pw5SEdleqgL2O8AJRZUFoTKKdl0/gtWctELYip7+sI=
 github.com/go-sql-driver/mysql v1.11.0 h1:0dFnuu2mR7g+8Smo/rL18y1WnTLgVrHttzSahf20Gb4=
 github.com/go-sql-driver/mysql v1.11.0/go.mod h1:evJsoGjlO/9BFsnfXyjtluDYb3OSGzPNOnUaBl/2Dao=

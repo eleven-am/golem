@@ -8389,11 +8389,12 @@ Review wildcard selections when adding fields to a model.
 Upgrade the lockstep Go modules to v0.14.5, the MCP adapter to v0.1.5, and
 the browser packages to 0.3.9. Regenerate and deploy the Go server, browser
 client and MCP catalog together.
-Top-level generated lists now return `{items, next}`. Select model fields
-under `items`, replace `take` with `first`, and pass the server's `next`
-unchanged as `after`. The top-level list no longer accepts `cursor`,
-`skip`, or `distinct`. Clear retained infinite-query data at cutover. A model or GraphQL contract
-change, including an ordering-column migration, invalidates generated cursors.
+Top-level generated GraphQL lists and generated MCP list tools return
+`{items, next}`. Select GraphQL model fields under `items`, replace `take` with
+`first`, and pass the server's `next` unchanged as `after`. The top-level list no
+longer accepts `cursor`, `skip`, or `distinct`. Clear retained infinite-query data
+at cutover. A model or GraphQL contract change, including an ordering-column
+migration, invalidates generated cursors.
 The maximum `first` is one below the fetch bound to reserve lookahead.
 For typed Go `FindMany`, `FindFirst`, and relation reads, replace `Cursor` and
 `Skip` with `Take` and `SeekAfter`. `Distinct` remains available for non-paged
@@ -8408,9 +8409,9 @@ flags a missing declared index prefix for each individual ordering field and
 its key suffix. Check query plans for the full ordering and filters you use.
 The page size limits rows returned and the database can still sort more rows.
 
-Generated list cursors contain only client-readable ordering values. PageQuery
-checkpoints remain authenticated, encrypted, expiring and scope-bound because
-their application-defined state can be confidential.
+Generated list cursors contain only client-readable ordering values. `PageQuery`
+keeps its authenticated, encrypted, scope-bound and expiring continuations
+because its application-defined checkpoint can contain confidential state.
 
 ### go/v0.14.4
 

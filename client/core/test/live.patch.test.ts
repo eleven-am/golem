@@ -186,18 +186,16 @@ describe('selections that are not plain', () => {
     expect(comments[0]?.post.id).toBe('b')
   })
 
-  it('refetches an UPDATED row of a distinct selection instead of leaving two representatives', async () => {
+  it('refetches an updated generated page when its membership changes', async () => {
     let flipped = false
-    const view = await mount(socialManifest, '{ posts(distinct: [published]) { title published } }', () => ({
-      posts: flipped
-        ? [post('a', '2', { published: true })]
-        : [post('a', '1', { published: true }), post('b', '1', { published: false })],
+    const view = await mount(schemaManifest, '{ posts(first: 2, orderBy: [{ title: asc }]) { items { title } next } }', () => ({
+      posts: { items: flipped ? [{ title: 'a' }, { title: 'c' }] : [{ title: 'a' }, { title: 'b' }], next: flipped ? null : 'next' },
     }))
     flipped = true
-    view.emit('postEvents', { version: '2', type: 'UPDATED', id: 'b', entity: post('b', '2', { published: true }) })
+    view.emit('postEvents', { version: '2', type: 'UPDATED', id: 'b', entity: null })
     await until(() => view.transport.executes === 2)
-    const posts = (view.query.state.data as { posts: Array<{ published: boolean }> }).posts
-    expect(posts.map((row) => row.published)).toEqual([true])
+    const page = (view.query.state.data as { posts: { items: Array<{ title: string }>; next: string | null } }).posts
+    expect(page).toEqual({ items: [{ title: 'a' }, { title: 'c' }], next: null })
   })
 })
 

@@ -292,6 +292,31 @@ describe('continuation transport and manifest', () => {
     } finally { client.dispose(); queryClient.clear() }
   })
 
+  it('exposes a failed continuation restart and discards the old page', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const requested: unknown[] = []
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+      const { variables } = JSON.parse(String(init?.body))
+      requested.push(variables.golemAfter)
+      if (requested.length === 1) {
+        return new Response(JSON.stringify({ data: response('stale', [{ index: 1 }]) }))
+      }
+      const code = variables.golemAfter === 'stale' ? 'CURSOR_INVALID' : 'INTERNAL_SERVER_ERROR'
+      return new Response(JSON.stringify({ errors: [{ message: code, extensions: { code } }] }))
+    })
+    const client = new GolemClient({ queryClient, url: 'http://pages.test/graphql', manifest, fetch })
+    const options = client.staticContinuationQueryOptions(document, { seed: 7 })
+    const observer = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>(queryClient, { ...options, enabled: false })
+    const stop = observer.subscribe(() => undefined)
+    try {
+      await observer.refetch()
+      await observer.fetchNextPage()
+      await vi.waitFor(() => expect(observer.getCurrentResult().error).toMatchObject({ code: 'INTERNAL_SERVER_ERROR' }))
+      expect(observer.getCurrentResult().data).toBeUndefined()
+      expect(requested).toEqual([undefined, 'stale', undefined])
+    } finally { stop(); client.dispose(); queryClient.clear() }
+  })
+
   it('forwards AbortSignal and opaque page parameter through direct HTTP', async () => {
     const queryClient = new QueryClient()
     const controller = new AbortController()

@@ -55,7 +55,7 @@ it('shares a live stream across distinct selects and maps pushed snapshots', asy
   expect(subscribe).toHaveBeenCalledTimes(1)
 })
 
-const REFUSED = `{ posts { items { ${Array.from({ length: 2050 }, (_, index) => `f${index}:title`).join(' ')} } } }`
+const REFUSED = `{ post(where: { ID: "00000000-0000-0000-0000-000000000001" }) { ${Array.from({ length: 2050 }, (_, index) => `f${index}:title`).join(' ')} } }`
 
 function useRefusedQuery() {
   const query = useGolemQuery(REFUSED)

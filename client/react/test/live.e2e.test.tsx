@@ -146,10 +146,10 @@ describe('useGolemQuery against the social server', () => {
     await until(() => listed(one).includes(`${tag}-renamed`) && !listed(one).includes(`${tag}-keep`), 15_000, 'update')
 
     await one.run(UPDATE_POST, { id: exit, data: { published: { set: false } } })
-    await until(() => !listed(one).includes(`${tag}-exit`), 15_000, 'exit')
+    await until(() => listed(one).join() === [`${tag}-added`, `${tag}-renamed`].join(), 15_000, 'exit')
 
     await one.run(DELETE_POST, { id: added })
-    await until(() => !listed(one).includes(`${tag}-added`), 15_000, 'delete')
+    await until(() => listed(one).join() === `${tag}-renamed`, 15_000, 'delete')
     expect(listed(one)).toEqual([`${tag}-renamed`])
   })
 

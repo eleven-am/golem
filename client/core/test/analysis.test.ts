@@ -95,7 +95,7 @@ describe('identity injection for model rows', () => {
 
 describe('stream set', () => {
   it('opens the root stream with the list root filter and the selected scalars', () => {
-    const analysis = social.analyze('query($w: PostWhereInput) { posts(where: $w, take: 5) { title views } }')
+    const analysis = social.analyze('query($w: PostWhereInput) { posts(where: $w) { title views } }')
     expect(analysis.live).toBe(true)
     expect(analysis.streams).toHaveLength(1)
     const [stream] = analysis.streams
@@ -418,13 +418,17 @@ describe('patchable streams and nullable roots', () => {
 
   it.each([
     ['orderBy', '{ posts(orderBy: { priority: asc }) { title } }'],
-    ['distinct', '{ posts(distinct: [published]) { title published } }'],
-    ['take', '{ posts(take: 2) { title } }'],
-    ['skip', '{ posts(skip: 1) { title } }'],
-    ['cursor', '{ posts(cursor: { ID: "a" }) { title } }'],
     ['a custom root', '{ searchPosts(take: 5, where: {}) { title } }'],
   ])('refetches a stream under %s', (_name, document) => {
     expect(patchable(document)).toBe(false)
+  })
+
+  it.each([
+    '{ posts(first: 2) { items { title } next } }',
+    '{ posts(first: 2, after: "opaque-token") { items { title } next } }',
+  ])('refetches a generated page for %s', (document) => {
+    const analysis = new DocumentAnalyzer(schemaManifest).analyze(document)
+    expect(analysis.streams).toMatchObject([{ model: 'Post', patchable: false, derived: true }])
   })
 
   it('refetches the stream of a row that selects a relation, and of the relation itself', () => {
