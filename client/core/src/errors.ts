@@ -259,6 +259,7 @@ function failureKind(error: unknown): GolemFailureKind {
     case 'FORBIDDEN':
     case 'GOLEM_SUBSCRIPTION_FORBIDDEN': return 'forbidden'
     case 'NOT_FOUND': return 'notFound'
+    case 'CURSOR_INVALID':
     case 'BAD_USER_INPUT': return 'input'
     case 'QUERY_LIMIT_EXCEEDED':
     case 'INPUT_LIMIT_EXCEEDED':

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -80,9 +81,24 @@ func TestGeneratedKeysetRootContinuesAndRefusesChangedArguments(t *testing.T) {
 	if !ok || token == "" || len(page["entries"].([]map[string]any)) != 2 {
 		t.Fatalf("first envelope: %+v", page)
 	}
-	rejected := server.Execute(t.Context(), 2, Request{Query: query, Variables: map[string]any{"first": 3, "after": token}})
-	if len(rejected.Errors) != 1 || rejected.Errors[0].Extensions["code"] != "CURSOR_INVALID" {
-		t.Fatalf("changed size = %+v", rejected)
+	for _, invalid := range []struct {
+		name     string
+		cursor   string
+		first    int
+		argument string
+	}{
+		{name: "checksum", cursor: token[:len(token)-1], first: 2},
+		{name: "first", cursor: token, first: 3},
+		{name: "where", cursor: token, first: 2, argument: `,where:{title:{contains:"go"}}`},
+		{name: "order", cursor: token, first: 2, argument: `,orderBy:[{title:asc}]`},
+	} {
+		t.Run(invalid.name, func(t *testing.T) {
+			query := strings.Replace(query, "after:$after", "after:$after"+invalid.argument, 1)
+			rejected := server.Execute(t.Context(), 2, Request{Query: query, Variables: map[string]any{"first": invalid.first, "after": invalid.cursor}})
+			if len(rejected.Errors) != 1 || rejected.Errors[0].Extensions["code"] != "CURSOR_INVALID" {
+				t.Fatalf("changed cursor request = %+v", rejected)
+			}
+		})
 	}
 	second := decodedResponse(server.Execute(t.Context(), 2, Request{Query: query, Variables: map[string]any{"first": 2, "after": token}}))
 	if len(second.Errors) != 0 {

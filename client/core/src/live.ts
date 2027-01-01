@@ -448,6 +448,24 @@ export class LiveSync {
     return plan.getNextPageParam(lastPage, allPages, lastPageParam, allPageParams)
   }
 
+  private async fetchContinuation(queryKey: readonly unknown[], parameter: ContinuationPageParam, read: () => Promise<unknown>): Promise<unknown> {
+    try {
+      return await read()
+    } catch (error) {
+      if (parameter === null || !(error instanceof GolemError) || error.code !== 'CURSOR_INVALID') throw error
+      const query = this.client.getQueryCache().find({ queryKey, exact: true })
+      if (query === undefined) throw error
+      const stamp = this.state.capture()
+      const recovery = this.queryRecovery(query)
+      const generation = ++recovery.generation
+      void this.clearQuery(query).then(() => {
+        if (!this.state.current(stamp) || generation !== recovery.generation || this.client.getQueryCache().find({ queryKey, exact: true }) !== query) return
+        void query.fetch(undefined, { cancelRefetch: false }).catch(() => undefined)
+      })
+      throw new CancelledError({ silent: true })
+    }
+  }
+
   private resumeContinuationRefresh(query: Query): void {
     if (this.state.disposed || !readGolemMeta(query)?.continuation || query.state.fetchMeta?.fetchMore === undefined) return
     const data = query.state.data as { pages?: unknown[] } | undefined
@@ -679,7 +697,7 @@ export class LiveSync {
     const queryKey = ['golem', 'static', analysis.query, variables, 'continuation'] as const
     const meta: GolemStaticQueryMeta = { mode: 'static', analysis, variables, continuation: true, invalidate: this.invalidateRead }
     return { queryKey, meta: { golem: meta }, structuralSharing: this.structuralSharing, persister: this.readPersister<ContinuationPageParam>(queryKey, execution),
-      queryFn: (context: Pick<QueryFunctionContext<readonly unknown[], ContinuationPageParam>, 'signal' | 'pageParam'>) => this.fetchStatic(queryKey, { ...plan.requestFor(context.pageParam), signal: context.signal }),
+      queryFn: (context: Pick<QueryFunctionContext<readonly unknown[], ContinuationPageParam>, 'signal' | 'pageParam'>) => this.fetchContinuation(queryKey, context.pageParam, () => this.fetchStatic(queryKey, { ...plan.requestFor(context.pageParam), signal: context.signal })),
       initialPageParam: plan.initialPageParam,
       getNextPageParam: (lastPage: unknown, allPages: unknown[], lastPageParam: ContinuationPageParam, allPageParams: ContinuationPageParam[]) => this.nextContinuationPage(queryKey, plan, lastPage, allPages, lastPageParam, allPageParams) }
   }
@@ -719,7 +737,7 @@ export class LiveSync {
     const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, observesCommit: this.observesCommit, continuation: true }
     return {
       queryKey,
-      queryFn: (context: QueryFunctionContext<readonly unknown[], ContinuationPageParam>) => this.fetch(context, meta, plan.requestFor(context.pageParam)),
+      queryFn: (context: QueryFunctionContext<readonly unknown[], ContinuationPageParam>) => this.fetchContinuation(queryKey, context.pageParam, () => this.fetch(context, meta, plan.requestFor(context.pageParam))),
       initialPageParam: plan.initialPageParam,
       getNextPageParam: (lastPage: unknown, allPages: unknown[], lastPageParam: ContinuationPageParam, allPageParams: ContinuationPageParam[]) => this.nextContinuationPage(queryKey, plan, lastPage, allPages, lastPageParam, allPageParams),
       meta: { golem: meta },

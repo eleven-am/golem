@@ -438,7 +438,7 @@ func publicErrorCode(errors []graphql.Error) string {
 	if len(errors) == 1 {
 		code, _ := errors[0].Extensions["code"].(string)
 		switch code {
-		case "BAD_REQUEST", "BAD_USER_INPUT", "FORBIDDEN", "GRAPHQL_VALIDATION_FAILED",
+		case "BAD_REQUEST", "BAD_USER_INPUT", "CURSOR_INVALID", "FORBIDDEN", "GRAPHQL_VALIDATION_FAILED",
 			"INPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED", "NOT_FOUND", "QUERY_LIMIT_EXCEEDED", "SERVICE_UNAVAILABLE", "UNAUTHENTICATED", semanticruntime.StaleGenerationCode:
 			return code
 		}

@@ -2,6 +2,7 @@ package operation
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 
@@ -55,7 +56,7 @@ func (c *Compiler) compileGeneratedPage(root rootField, selection selectset.Requ
 	if err != nil {
 		return ReadRoot{}, err
 	}
-	keyset, err := makeGeneratedKeyset(root.field.Name, page)
+	keyset, err := makeGeneratedKeyset(root.field.Name, c.keysetRevision, page)
 	if err != nil {
 		return ReadRoot{}, err
 	}
@@ -87,7 +88,7 @@ func (c *Compiler) compileGeneratedPage(root rootField, selection selectset.Requ
 	return ReadRoot{ResponseName: root.responseName, Model: selection.Model, Operation: readir.FindMany, Request: request, Frozen: frozen, Page: envelope}, nil
 }
 
-func makeGeneratedKeyset(name string, page graphqlbind.GeneratedPage) (pagecontract.KeysetRequest, error) {
+func makeGeneratedKeyset(name, schemaRevision string, page graphqlbind.GeneratedPage) (pagecontract.KeysetRequest, error) {
 	type orderKey struct {
 		Field     policyir.FieldID
 		Direction readir.SortDirection
@@ -111,7 +112,8 @@ func makeGeneratedKeyset(name string, page graphqlbind.GeneratedPage) (pagecontr
 		Where []byte
 		First int
 	}{filter, page.First})
-	return pagecontract.KeysetRequest{Operation: name, Revision: "scalar-v1:" + string(order), Arguments: canonical}, err
+	revision := fmt.Sprintf("scalar-v1:%s:%x", schemaRevision, sha256.Sum256(order))
+	return pagecontract.KeysetRequest{Operation: name, Revision: revision, Arguments: canonical}, err
 }
 
 // EncodeGeneratedPage materializes the selected envelope around the authorized

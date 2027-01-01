@@ -269,6 +269,29 @@ describe('continuation transport and manifest', () => {
     } finally { client.dispose(); queryClient.clear() }
   })
 
+  it('restarts from the first page when a continuation is rejected', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const requested: unknown[] = []
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+      const { variables } = JSON.parse(String(init?.body))
+      requested.push(variables.golemAfter)
+      if (variables.golemAfter === 'stale') {
+        return new Response(JSON.stringify({ errors: [{ message: 'Invalid cursor', extensions: { code: 'CURSOR_INVALID' } }] }))
+      }
+      const firstRead = requested.length === 1
+      return new Response(JSON.stringify({ data: response(firstRead ? 'stale' : null, [{ index: firstRead ? 1 : 2 }]) }))
+    })
+    const client = new GolemClient({ queryClient, url: 'http://pages.test/graphql', manifest, fetch })
+    try {
+      const options = client.staticContinuationQueryOptions(document, { seed: 7 })
+      const observer = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>(queryClient, options)
+      await observer.refetch()
+      await observer.fetchNextPage()
+      await vi.waitFor(() => expect(queryClient.getQueryData(options.queryKey)).toEqual({ pages: [response(null, [{ index: 2 }])], pageParams: [null] }))
+      expect(requested).toEqual([undefined, 'stale', undefined])
+    } finally { client.dispose(); queryClient.clear() }
+  })
+
   it('forwards AbortSignal and opaque page parameter through direct HTTP', async () => {
     const queryClient = new QueryClient()
     const controller = new AbortController()

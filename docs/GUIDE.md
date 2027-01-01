@@ -8392,7 +8392,8 @@ Regenerate and deploy the Go server, browser client and MCP catalog together.
 Top-level generated lists now return `{items, next}`. Select model fields
 under `items`, replace `take` with `first`, and pass the server's `next`
 unchanged as `after`. The top-level list no longer accepts `cursor`,
-`skip`, or `distinct`. Clear retained infinite-query data at cutover.
+`skip`, or `distinct`. Clear retained infinite-query data at cutover. A model or GraphQL contract
+change, including an ordering-column migration, invalidates generated cursors.
 The maximum `first` is one below the fetch bound to reserve lookahead.
 
 Generated list cursors contain only client-readable ordering values. PageQuery

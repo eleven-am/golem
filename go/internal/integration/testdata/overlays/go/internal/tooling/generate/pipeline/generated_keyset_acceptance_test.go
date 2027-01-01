@@ -13,9 +13,12 @@ func TestFreshGeneratedKeysetPageHTTP(t *testing.T) {
 
 const generatedKeysetSchema = `package app
 
-import "github.com/eleven-am/golem/go/golem"
+import (
+ "context"
+ "github.com/eleven-am/golem/go/golem"
+)
 
-type Actor struct{ Name string }
+type Actor struct{ Name string; DeniedID int64 }
 
 // Note is a record visible to the owning caller.
 type Note struct {
@@ -36,7 +39,13 @@ func DefineSchema(schema *golem.Schema) {
 }
 
 func (Note) DefinePolicy(rules *golem.Rules[Note], actor Actor) {
-	rules.CanRead(Notes.Owner.Eq(actor.Name))
+	rules.CanRead(Notes.Owner.Eq(actor.Name).And(Notes.ID.Ne(actor.DeniedID)))
+}
+
+// BeforeFindMany narrows the browse operation without changing its order.
+func (Note) BeforeFindMany(_ context.Context, request *NoteFindManyRequest) error {
+	request.AppendOptions(Notes.Where(Notes.ID.Ne(6)))
+	return nil
 }
 `
 
@@ -64,15 +73,16 @@ func TestGeneratedKeysetHTTP(t *testing.T) {
 	defer db.Close()
 	transport, err := events.NewMemoryTransport(events.MemoryLimits{})
 	if err != nil { t.Fatal(err) }
+	var deniedID int64
 	application, err := app.Open(ctx, app.Config[string]{
 		Database: db, EventTransport: transport,
 		ReportEventOperator: func(context.Context, events.OperatorAuditRecord) {},
 		ResolvePrincipal: func(_ context.Context, principal string) (app.Actor, error) {
-			return app.Actor{Name:principal}, nil
+			return app.Actor{Name:principal, DeniedID:deniedID}, nil
 		},
 	})
 	if err != nil { t.Fatal(err) }
-	if _, err := db.UnsafeSQLX().ExecContext(ctx, "INSERT INTO notes (id, owner, score) VALUES (1, 'alice', NULL), (2, 'alice', 1), (3, 'alice', 1), (4, 'alice', 2), (5, 'bob', 1)"); err != nil {
+	if _, err := db.UnsafeSQLX().ExecContext(ctx, "INSERT INTO notes (id, owner, score) VALUES (1, 'alice', NULL), (2, 'alice', 1), (3, 'alice', 1), (4, 'alice', 2), (5, 'bob', 1), (6, 'alice', 3)"); err != nil {
 		t.Fatal(err)
 	}
 	graph, err := application.GraphQL(app.GraphQLConfig[string]{
@@ -109,8 +119,9 @@ func TestGeneratedKeysetHTTP(t *testing.T) {
 		t.Fatalf("first page = %v, next = %q",ids,next)
 	}
 	if _, err := db.UnsafeSQLX().ExecContext(ctx, "DELETE FROM notes WHERE id = 2"); err != nil { t.Fatal(err) }
+	deniedID = 3
 	ids, next = read(next)
-	if !reflect.DeepEqual(ids, []string{"3","4"}) || next != "" {
+	if !reflect.DeepEqual(ids, []string{"4"}) || next != "" {
 		t.Fatalf("last page = %v, next = %q", ids,next)
 	}
 }

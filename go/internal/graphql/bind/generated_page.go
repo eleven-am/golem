@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	compileerr "github.com/eleven-am/golem/go/internal/bindingerr"
+	"github.com/eleven-am/golem/go/internal/pagecontract"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
 	readir "github.com/eleven-am/golem/go/internal/read/ir"
 )
@@ -57,7 +58,7 @@ func (b *Binder) BindGeneratedPage(input QueryInput) (GeneratedPage, error) {
 				var ok bool
 				after, ok = value.(string)
 				if !ok || after == "" {
-					return GeneratedPage{}, compileerr.New(compileerr.KindInvalidValue, compileerr.DetailNone, compileerr.Path(name))
+					return GeneratedPage{}, pagecontract.ErrInvalidKeyset
 				}
 			}
 		default:

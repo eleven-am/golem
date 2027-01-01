@@ -134,16 +134,17 @@ type BatchSlot struct {
 }
 
 type Compiler struct {
-	compilation   compilerir.CompilationIR
-	binder        *graphqlbind.Binder
-	limits        Limits
-	queries       map[string]rootBinding
-	mutations     map[string]mutationRootBinding
-	mutation      *graphqlmutation.MapBinder
-	custom        *graphqlcustom.Registry
-	analytics     *graphqlanalytics.Compiler
-	subscriptions map[string]compilerir.ModelID
-	invalidations map[string]compilerir.ExtensionID
+	compilation    compilerir.CompilationIR
+	binder         *graphqlbind.Binder
+	limits         Limits
+	queries        map[string]rootBinding
+	mutations      map[string]mutationRootBinding
+	mutation       *graphqlmutation.MapBinder
+	custom         *graphqlcustom.Registry
+	analytics      *graphqlanalytics.Compiler
+	subscriptions  map[string]compilerir.ModelID
+	invalidations  map[string]compilerir.ExtensionID
+	keysetRevision string
 }
 
 type rootBinding struct {
@@ -192,6 +193,18 @@ func New(compilation compilerir.CompilationIR, limits Limits) (*Compiler, error)
 		return nil, err
 	}
 	compiler := &Compiler{compilation: compilation, binder: binder, mutation: mutationBinder, custom: customRegistry, analytics: analyticsCompiler, limits: limits, queries: map[string]rootBinding{}, mutations: map[string]mutationRootBinding{}, subscriptions: map[string]compilerir.ModelID{}, invalidations: map[string]compilerir.ExtensionID{}}
+	if compilation.Contract.GraphQLABIVersion >= compilerir.KeysetGraphQLABIVersion {
+		contract, err := compilerir.ContractFingerprint(compilation.Contract)
+		if err != nil {
+			return nil, err
+		}
+		model, err := compilerir.ModelFingerprint(compilation.Model)
+		if err != nil {
+			return nil, err
+		}
+		compiler.keysetRevision = string(model) + ":" + string(contract)
+	}
+
 	for _, contract := range compilation.Contract.Models {
 		if !contract.Exposed {
 			continue
