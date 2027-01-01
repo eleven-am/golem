@@ -2,7 +2,10 @@ import { QueryClient, QueryObserver, type Query } from '@tanstack/query-core'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DocumentAnalyzer, GolemNotFoundError, LiveSync, Mutations, type ClientManifest, type LiveTransport, type StreamHandlers, type SubscriptionRequest } from '../src/index.js'
 import { sleep, until } from './harness/live.js'
-import { socialManifest, socialStrictCommentPost } from './fixtures/manifests.js'
+import { flatRowManifest, socialManifest as schemaManifest, socialStrictCommentPost as strictCommentManifest } from './fixtures/manifests.js'
+
+const socialManifest = flatRowManifest(schemaManifest)
+const socialStrictCommentPost = flatRowManifest(strictCommentManifest)
 
 class ScriptedTransport implements LiveTransport {
   readonly streams: StreamHandlers[] = []

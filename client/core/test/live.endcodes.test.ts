@@ -153,22 +153,23 @@ describe('OVERFLOW', () => {
     const small = await server({ GOLEM_TEST_SUBSCRIBER_QUEUE: '1' })
     const { w, probe } = await live({ url: small.url })
     const mine = token()
-    const document = 'query($t: String!) { posts(where: { title: { contains: $t } }, take: 100) { title body } }'
-    const view = watch(w, document, { t: mine })
-    await until(() => w.live.statusOf(view.query)?.state === 'LIVE' && view.data() !== undefined)
+    const id = await w.createPost(mine)
+    const document = 'query($id: UUID!) { post(where: { ID: $id }) { title body } }'
+    const view = watch(w, document, { id })
+    const title = () => (view.data() as { post?: { title: string } } | undefined)?.post?.title
+    await until(() => w.live.statusOf(view.query)?.state === 'LIVE' && title() === mine)
     await idle(view)
     const bulk = 'x'.repeat(200_000)
     w.proxy.stall('downstream')
-    let created = 0
-    while (!probe.ends.includes('GOLEM_SUBSCRIPTION_OVERFLOW') && created < 80) {
-      await w.run(CREATE_POST, { data: { ...postInput(`${mine}-${created}`), body: bulk } })
-      created++
+    let updated = 0
+    while (!probe.ends.includes('GOLEM_SUBSCRIPTION_OVERFLOW') && updated < 80) {
+      updated++
+      await w.updatePost(id, { title: { set: `${mine}-${updated}` }, body: { set: bulk } })
       await sleep(40)
     }
     w.proxy.unstall('downstream')
     await until(() => probe.ends.includes('GOLEM_SUBSCRIPTION_OVERFLOW'), 20_000)
-    await until(() => titles(view.data()).length === created && w.live.statusOf(view.query)?.state === 'LIVE', 30_000)
-    expect(titles(view.data())).toHaveLength(created)
+    await until(() => title() === `${mine}-${updated}` && w.live.statusOf(view.query)?.state === 'LIVE', 30_000)
   }, 120_000)
 })
 

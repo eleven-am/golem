@@ -5,7 +5,7 @@ import { actor, CREATE_POST, headerSocket, manifest, postInput, signUp, socialUr
 
 export const analyzer = new DocumentAnalyzer(manifest)
 
-export const LIST = 'query($t: String!) { posts(where: { title: { contains: $t } }) { title } }'
+export const LIST = 'query($t: String!) { posts(where: { title: { contains: $t } }) { items { title } } }'
 
 export const POST_WITH_COMMENTS = 'query($id: UUID!) { post(where: { ID: $id }) { title comments { body } } }'
 
@@ -264,7 +264,7 @@ export function watch(w: World, document: string, variables: Record<string, unkn
 }
 
 export function titles(data: unknown): string[] {
-  const posts = (data as { posts?: Array<{ title: string }> } | undefined)?.posts ?? []
+  const posts = (data as { posts?: { items: Array<{ title: string }> } } | undefined)?.posts?.items ?? []
   return posts.map((post) => post.title).sort()
 }
 

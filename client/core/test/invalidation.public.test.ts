@@ -3,8 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { GolemClient, GolemConfigurationError, invalidateGolemQueries } from '../src/index.js'
 import { socialManifest as manifest } from './fixtures/manifests.js'
 
-const LIST = 'query($take: Int!) { posts(take: $take) { title } }'
-const otherDocument = 'query($take: Int!) { posts(take: $take) { views } }'
+const LIST = 'query($take: Int!) { posts(first: $take) { items { title } } }'
+const otherDocument = 'query($take: Int!) { posts(first: $take) { items { views } } }'
 const close: Array<() => void> = []
 afterEach(() => { for (const dispose of close.splice(0)) dispose() })
 
@@ -16,12 +16,12 @@ async function observedQueries() {
     const labels: Record<number, string> = { 1: 'live', 2: 'static', 3: 'other', 4: 'users' }
     const tag = labels[request.variables.take]!
     calls.set(tag, (calls.get(tag) ?? 0) + 1)
-    return new Response(JSON.stringify({ data: request.query.includes('users') ? { users: [] } : { posts: [{ id: '00000000-0000-0000-0000-000000000001', title: tag, views: 1, _version: '1', __typename: 'Post' }] } }))
+    return new Response(JSON.stringify({ data: request.query.includes('users') ? { users: { items: [], next: null } } : { posts: { items: [{ title: tag, views: 1 }], next: null } } }))
   } })
   const live = new QueryObserver(queryClient, client.queryOptions(LIST, { take: 1 }))
   const fixed = new QueryObserver(queryClient, client.staticQueryOptions(LIST, { take: 2 }))
   const other = new QueryObserver(queryClient, client.staticQueryOptions(otherDocument, { take: 3 }))
-  const users = new QueryObserver(queryClient, client.staticQueryOptions('query($take: Int!) { users(take: $take) { handle } }', { take: 4 }))
+  const users = new QueryObserver(queryClient, client.staticQueryOptions('query($take: Int!) { users(first: $take) { items { handle } } }', { take: 4 }))
   const ordinaryFetch = vi.fn(async () => 'ordinary')
   const ordinary = new QueryObserver(queryClient, { queryKey: ['ordinary'], queryFn: ordinaryFetch })
   const observers = [live, fixed, other, users, ordinary]

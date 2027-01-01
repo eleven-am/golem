@@ -6,7 +6,7 @@ import { actor, CREATE_POST, headerSocket, manifest, postInput, signUp, socialUr
 
 const analyzer = new DocumentAnalyzer(manifest)
 
-const LIST = 'query($t: String!) { posts(where: { title: { contains: $t } }) { items { title } } }'
+const LIST = 'query($t: String!) { posts(where: { title: { contains: $t } }) { items { id title } } }'
 const ORDERED = 'query($t: String!) { posts(where: { title: { contains: $t } }, orderBy: [{ title: asc } ]) { items { title } } }'
 const PAGED = 'query($t: String!, $first: Int!) { posts(where: { title: { contains: $t } }, orderBy: [{ title: asc }], first: $first) { items { title } } }'
 const SINGLE = 'query($id: UUID!) { post(where: { ID: $id }) { title } }'
@@ -127,7 +127,7 @@ describe('mutations on the real social server', () => {
       .catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(GolemPartialCommitError)
     expect(failure).toMatchObject({ retryable: false, path: ['duplicate'] })
-    await until(() => (active.data() as { posts: Array<{ title: string }> }).posts.map((row) => row.title).join() === `${tag}-b`)
+    await until(() => (active.data() as { posts: { items: Array<{ title: string }> } }).posts.items.map((row) => row.title).join() === `${tag}-b`)
     expect(idle.state()?.isInvalidated).toBe(true)
   })
 
@@ -141,7 +141,7 @@ describe('mutations on the real social server', () => {
     expect(failure).toBeInstanceOf(GolemError)
     expect(failure).not.toBeInstanceOf(GolemPartialCommitError)
     expect(list.state()?.isInvalidated).toBe(false)
-    expect((list.data() as { posts: Array<{ id: string }> }).posts.map((row) => row.id)).toEqual([id])
+    expect((list.data() as { posts: { items: Array<{ id: string }> } }).posts.items.map((row) => row.id)).toEqual([id])
   })
 
   it('invalidates the queries over the model after an updateMany and refetches the active ones', async () => {
@@ -156,7 +156,7 @@ describe('mutations on the real social server', () => {
     await idle.load()
     const result = await world.mutations.execute<{ updateManyPosts: { count: number } }>(RENAME_MANY, { t: tag, title: `${tag}-renamed` })
     expect(result.updateManyPosts.count).toBe(2)
-    await until(() => (active.data() as { posts: Array<{ title: string }> }).posts.every((row) => row.title === `${tag}-renamed`))
+    await until(() => (active.data() as { posts: { items: Array<{ title: string }> } }).posts.items.every((row) => row.title === `${tag}-renamed`))
     expect(idle.state()?.isInvalidated).toBe(true)
   })
 
@@ -171,7 +171,7 @@ describe('mutations on the real social server', () => {
     await until(() => active.data() !== undefined)
     const result = await world.mutations.execute<{ deleteManyPosts: { count: number } }>(REMOVE_MANY, { t: tag })
     expect(result.deleteManyPosts.count).toBe(2)
-    await until(() => (active.data() as { posts: unknown[] }).posts.length === 0)
+    await until(() => (active.data() as { posts: { items: unknown[] } }).posts.items.length === 0)
   })
 
   it('raises an unknown commit unchanged and invalidates the queries over the models it may have written', async () => {

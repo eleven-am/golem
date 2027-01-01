@@ -12,14 +12,14 @@ describe('registered transport objects', () => {
   })
   it('traverses computed DTOs with their registered shape and keeps them static', () => {
     const analyzer = new DocumentAnalyzer(manifest)
-    const analysis = analyzer.analyze('{ users { data: metadata { identity: id version: _version items { kind } } } }')
+    const analysis = analyzer.analyze('{ user(where: { ID: "00000000-0000-0000-0000-000000000001" }) { data: metadata { identity: id version: _version items { kind } } } }')
     const schema = buildSchema(readFileSync(new URL('./fixtures/objects.schema.graphql', import.meta.url), 'utf8'))
     expect(validate(schema, parse(analysis.query))).toEqual([])
     expect(analysis.notLive.map((error) => [error.reason, error.subject])).toContainEqual(['non-row-root', 'User.metadata'])
     expect(analysis.streams).toEqual([])
     expect(analysis.query).toContain('identity: id')
     expect(analysis.query).toContain('version: _version')
-    expect(() => analyzer.analyze('{ users { metadata { missing } } }')).toThrow(GolemDocumentError)
+    expect(() => analyzer.analyze('{ user(where: { ID: "00000000-0000-0000-0000-000000000001" }) { metadata { missing } } }')).toThrow(GolemDocumentError)
   })
 
   it('preserves DTO metadata names, aliases, fragments and directives without injecting row metadata', () => {
@@ -44,8 +44,8 @@ describe('registered transport objects', () => {
     expect(() => analyzer.analyze('{ homeFeed(input: {}) { ...A } } fragment A on HomeFeedPage { ...A }')).toThrow(GolemDocumentError)
   })
 
-  it('declares format 2 in the shared HTTP/socket handshake', () => {
-    expect(golemBlock(manifest)).toEqual({ protocol: 1, contract: manifest.contract, manifestVersion: 2 })
+  it('declares format 3 in the shared HTTP/socket handshake', () => {
+    expect(golemBlock(manifest)).toEqual({ protocol: 1, contract: manifest.contract, manifestVersion: 3 })
     expect(golemBlock({ contract: 'existing-contract' })).toEqual({ protocol: 1, contract: 'existing-contract' })
   })
 
