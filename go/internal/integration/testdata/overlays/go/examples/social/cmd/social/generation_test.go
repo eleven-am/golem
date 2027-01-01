@@ -111,7 +111,7 @@ func TestExternalSocialApplicationGenerateCheckBuildAndRun(t *testing.T) {
 	baseURL := "http://" + address
 	awaitP8HTTPStatus(t, baseURL+"/health/live", http.StatusNoContent, stopped, &output)
 	awaitP8HTTPStatus(t, baseURL+"/health/ready", http.StatusNoContent, stopped, &output)
-	request, err := http.NewRequest(http.MethodPost, baseURL+"/graphql", strings.NewReader(`{"query":"query { posts { id } }"}`))
+	request, err := http.NewRequest(http.MethodPost, baseURL+"/graphql", strings.NewReader(`{"query":"query { posts { items { id } next } }"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestExternalSocialApplicationGenerateCheckBuildAndRun(t *testing.T) {
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("fresh server GraphQL status=%d", response.StatusCode)
 	}
-	if !bytes.Contains(responseBody, []byte(`"posts":[]`)) || bytes.Contains(responseBody, []byte(`"errors"`)) {
+	if !bytes.Contains(responseBody, []byte(`"posts":{"items":[],"next":null}`)) || bytes.Contains(responseBody, []byte(`"errors"`)) {
 		t.Fatalf("fresh server GraphQL body=%s", responseBody)
 	}
 	if err := server.Process.Signal(syscall.SIGTERM); err != nil {

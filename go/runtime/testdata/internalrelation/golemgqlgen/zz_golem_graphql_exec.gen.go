@@ -472,7 +472,7 @@ var sources = []*ast.Source{
   "The current record version to supply when a write requires an expected version." _version: String!
 }
 
-type ChildListPage {
+"A page of matching Child records and its continuation token." type ChildListPage {
   "Records visible to the caller in this page." items: [Child!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }
@@ -512,7 +512,7 @@ type ChildListPage {
   "Counts the visible records in each selected relation." _count: ParentCountOutput
 }
 
-type ParentListPage {
+"A page of matching Parent records and its continuation token." type ParentListPage {
   "Records visible to the caller in this page." items: [Parent!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }

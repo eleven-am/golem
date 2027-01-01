@@ -471,7 +471,7 @@ var sources = []*ast.Source{
   "ScopedGreeting combines the profile name, caller label, and count of profiles returned by a bounded read." scopedGreeting: String!
 }
 
-type UserListPage {
+"A page of matching User records and its continuation token." type UserListPage {
   "Records visible to the caller in this page." items: [User!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }

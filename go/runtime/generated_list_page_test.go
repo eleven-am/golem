@@ -35,7 +35,7 @@ func TestGeneratedPageReadGuardPreservesOrderLookaheadAndKeyProjection(t *testin
 		"projection": func(input *golem.RuntimeReadRequestInput) {
 			input.Selection = []golem.RuntimeReadSelectionInput{{Field: other, Kind: golem.RuntimeReadScalar}}
 		},
-		"offset": func(input *golem.RuntimeReadRequestInput) { skip := 1; input.Skip = &skip },
+		"distinct": func(input *golem.RuntimeReadRequestInput) { input.Distinct = []golem.FieldID{key} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			transformed := input

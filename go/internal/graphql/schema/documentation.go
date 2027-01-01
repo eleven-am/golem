@@ -59,6 +59,10 @@ func Describe(document Document, descriptions []ir.Description) (Document, []ir.
 		owner := document.TypeOwners[def.Name]
 		analytics := generatedAnalyticsType(owner, def)
 		typeDescription := generatedTypeDescription(def)
+		listPage := def.Kind == ast.Object && owner != "" && def.Name == owner+"ListPage"
+		if listPage {
+			typeDescription = "A page of matching " + owner + " records and its continuation token."
+		}
 		if typeDescription == "" {
 			typeDescription = nestedDescription + analytics
 		}
@@ -74,7 +78,7 @@ func Describe(document Document, descriptions []ir.Description) (Document, []ir.
 			path := descriptionPath{typ: def.Name, field: field.Name}
 			description := generatedFieldDescription(def, field)
 			switch {
-			case def.Kind == ast.Object && owner != "" && def.Name == owner+"ListPage":
+			case listPage:
 				description = generatedListPageDescriptions[field.Name]
 			case nestedSource != "":
 				if inherited, ok := metadata[descriptionPath{typ: nestedSource, field: field.Name}]; ok {

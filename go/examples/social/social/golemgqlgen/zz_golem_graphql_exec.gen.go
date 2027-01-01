@@ -2265,7 +2265,7 @@ var sources = []*ast.Source{
   "Counts the visible records in each selected relation." _count: CommentCountOutput
 }
 
-type CommentListPage {
+"A page of matching Comment records and its continuation token." type CommentListPage {
   "Records visible to the caller in this page." items: [Comment!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }
@@ -2381,7 +2381,7 @@ type CommentListPage {
   "Counts the visible records in each selected relation." _count: PostCountOutput
 }
 
-type PostListPage {
+"A page of matching Post records and its continuation token." type PostListPage {
   "Records visible to the caller in this page." items: [Post!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }
@@ -2758,7 +2758,7 @@ type PostListPage {
   "The current record version to supply when a write requires an expected version." _version: String!
 }
 
-type PostTagListPage {
+"A page of matching PostTag records and its continuation token." type PostTagListPage {
   "Records visible to the caller in this page." items: [PostTag!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }
@@ -2826,7 +2826,7 @@ type PostTagListPage {
   "Counts the visible records in each selected relation." _count: TagCountOutput
 }
 
-type TagListPage {
+"A page of matching Tag records and its continuation token." type TagListPage {
   "Records visible to the caller in this page." items: [Tag!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }
@@ -2880,7 +2880,7 @@ type TagListPage {
   "Counts the visible records in each selected relation." _count: UserCountOutput
 }
 
-type UserListPage {
+"A page of matching User records and its continuation token." type UserListPage {
   "Records visible to the caller in this page." items: [User!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }
@@ -2939,7 +2939,7 @@ type UserListPage {
   "Version advances with edits and lets clients detect stale writes." version: BigInt
 }
 
-type VersionedNoteListPage {
+"A page of matching VersionedNote records and its continuation token." type VersionedNoteListPage {
   "Records visible to the caller in this page." items: [VersionedNote!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }

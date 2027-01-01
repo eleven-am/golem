@@ -990,7 +990,7 @@ var sources = []*ast.Source{
   "The current record version to supply when a write requires an expected version." _version: String!
 }
 
-type InviteListPage {
+"A page of matching Invite records and its continuation token." type InviteListPage {
   "Records visible to the caller in this page." items: [Invite!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }
@@ -1070,7 +1070,7 @@ type InviteListPage {
   "Counts the visible records in each selected relation." _count: TeamCountOutput
 }
 
-type TeamListPage {
+"A page of matching Team records and its continuation token." type TeamListPage {
   "Records visible to the caller in this page." items: [Team!]!
   "The continuation token for the next page, or null when the list is exhausted." next: String
 }

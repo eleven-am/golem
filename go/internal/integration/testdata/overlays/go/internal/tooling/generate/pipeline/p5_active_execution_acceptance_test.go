@@ -156,7 +156,7 @@ func TestActive(t *testing.T) {
  custom:=request(t,server,`+"`query { failCustom }`"+`); if len(custom.Errors)!=1 || custom.Errors[0].Extensions["code"]!="INTERNAL_SERVER_ERROR" || len(custom.Errors[0].Path)!=1 || custom.Errors[0].Path[0]!="failCustom" {t.Fatalf("custom=%%#v",custom)}
  invalidTime:=request(t,server,`+"`query { invalidDateTime }`"+`); if len(invalidTime.Errors)!=1 || invalidTime.Errors[0].Extensions["code"]!="INTERNAL_SERVER_ERROR" {t.Fatalf("invalid time=%%#v",invalidTime)}
 	 mu.Lock(); beforeProvider:=reports; mu.Unlock(); if beforeProvider!=13 {t.Fatalf("trusted reports=%%d want 13",beforeProvider)}
-	if err:=db.Close();err!=nil{t.Fatal(err)}; provider:=request(t,server,`+"`query { users { items { name } } }`"+`); if len(provider.Errors)!=1 || provider.Errors[0].Extensions["code"]!="BAD_USER_INPUT" || len(provider.Errors[0].Path)!=2 || provider.Errors[0].Path[0]!="users" {t.Fatalf("provider=%%#v",provider)}
+	if err:=db.Close();err!=nil{t.Fatal(err)}; provider:=request(t,server,`+"`query { users { items { name } } }`"+`); if len(provider.Errors)!=1 || provider.Errors[0].Extensions["code"]!="BAD_USER_INPUT" || len(provider.Errors[0].Path)!=1 || provider.Errors[0].Path[0]!="users" {t.Fatalf("provider=%%#v",provider)}
 	 mu.Lock(); defer mu.Unlock(); if reports!=13 {t.Fatalf("trusted reports=%%d want 13",reports)}
 }
 `, "file:"+databasePath))
