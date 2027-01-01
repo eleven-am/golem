@@ -2,7 +2,7 @@ import { InfiniteQueryObserver, QueryClient, QueryObserver, type InfiniteData, t
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DocumentAnalyzer, GolemClient, GolemError, LiveSync, RECOVERY_COOLDOWN_MS,
-  type ClientManifest, type ContinuationPageParam, type Cursor, type ExecuteRequest, type LiveTransport, type StreamHandlers, type SubscriptionRequest,
+  type ClientManifest, type ContinuationPageParam, type ExecuteRequest, type LiveTransport, type StreamHandlers, type SubscriptionRequest,
 } from '../src/index.js'
 
 // No server fixture: this fake implements only the production LiveTransport
@@ -26,6 +26,18 @@ const manifest = {
     next: { kind: 'scalar', name: 'String', nullable: true },
   } } },
 } as const satisfies ClientManifest
+const recoveryPageManifest = {
+  ...manifest,
+  roots: { ...manifest.roots, posts: {
+    ...manifest.roots.posts, shape: 'object', result: { kind: 'object', name: 'PostListPage', nullable: false },
+    pagination: { kind: 'continuation', sizeArgument: 'first', afterArgument: 'after', itemsField: 'items', nextField: 'next' },
+  } },
+  types: { ...manifest.types, PostListPage: { kind: 'object', fields: {
+    items: { kind: 'list', nullable: false, maxItems: 10, element: { kind: 'model', name: 'Post', nullable: false } },
+    next: { kind: 'scalar', name: 'String', nullable: true },
+  } } },
+} as const satisfies ClientManifest
+const recoveryPageAnalyzer = new DocumentAnalyzer(recoveryPageManifest)
 const analyzer = new DocumentAnalyzer(manifest)
 const LIST = '{ posts { title } }'
 const FILTERED_ROOTS = '{ posts { title } other: posts(where: { title: { equals: "other" } }) { title } }'
@@ -610,19 +622,19 @@ describe('recovery coordinated across replacement streams', () => {
     expect(view.live.statusOf(view.query)?.state).toBe('LIVE')
   })
 
-  it('preserves accepted neighbouring pages while fencing a removal during infinite-query settlement', async () => {
+  it('discards a stale continuation when a removal races page settlement', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } })
     const transport = new RecoveryTransport()
     let removed = false
     transport.respond = (request) => {
-      const cursor = (request.variables?.golemCursor as { ID?: string } | undefined)?.ID
+      const cursor = request.variables?.golemAfter
       const id = cursor === undefined ? 'a' : cursor === 'a' && !removed ? 'b' : 'c'
-      return { posts: [{ id, title: id, _version: '1', __typename: 'Post' }] }
+      return { posts: { items: [{ id, title: id, _version: '1', __typename: 'Post' }], _golemNext: id === 'c' ? null : id } }
     }
-    const live = new LiveSync({ queryClient, transport, manifest, clock: () => Date.now(), random: () => 0 })
+    const live = new LiveSync({ queryClient, transport, manifest: recoveryPageManifest, clock: () => Date.now(), random: () => 0 })
     live.start()
-    const options = live.infiniteOptions(analyzer.analyze('{ posts(take: 1) { title } }'))
-    const observer = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, Cursor | null>, readonly unknown[], Cursor | null>(queryClient, options)
+    const options = live.continuationOptions(recoveryPageAnalyzer.analyze('{ posts(first: 1) { items { title } } }'))
+    const observer = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>(queryClient, options)
     const stop = observer.subscribe(() => undefined)
     cleanups.push(() => queryClient.clear(), () => live.dispose(), stop)
     const query = queryClient.getQueryCache().find({ queryKey: options.queryKey, exact: true })!
@@ -642,12 +654,11 @@ describe('recovery coordinated across replacement streams', () => {
     } })
     await observer.fetchNextPage()
     expect(intercept).toBe(false)
-    const remaining = query.state.data as InfiniteData<{ posts: Array<{ id: string }> }>
-    expect(remaining.pages.map((page) => page.posts.map((row) => row.id))).toEqual([['a'], []])
-    expect(remaining.pages[0]).toBe(cached.pages[0])
+    expect(query.state.data).toBeUndefined()
     expect(query.state.fetchStatus).toBe('idle')
     await vi.advanceTimersByTimeAsync(50)
-    expect((query.state.data as typeof remaining).pages.map((page) => page.posts.map((row) => row.id))).toEqual([['a'], ['c']])
+    const remaining = query.state.data as InfiniteData<{ posts: { items: Array<{ id: string }> } }>
+    expect(remaining.pages.map((page) => page.posts.items.map((row) => row.id))).toEqual([['a'], ['c']])
     expect(live.statusOf(query)?.state).toBe('LIVE')
   })
 
@@ -655,33 +666,33 @@ describe('recovery coordinated across replacement streams', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } })
     const transport = new RecoveryTransport()
     transport.respond = (request) => {
-      const cursor = (request.variables?.golemCursor as { ID?: string } | undefined)?.ID
+      const cursor = request.variables?.golemAfter
       const id = cursor === undefined ? 'a' : cursor === 'a' ? 'b' : 'c'
-      return { posts: [{ id, title: id, _version: '1', __typename: 'Post' }] }
+      return { posts: { items: [{ id, title: id, _version: '1', __typename: 'Post' }], _golemNext: id === 'c' ? null : id } }
     }
-    const live = new LiveSync({ queryClient, transport, manifest, clock: () => Date.now(), random: () => 0 })
+    const live = new LiveSync({ queryClient, transport, manifest: recoveryPageManifest, clock: () => Date.now(), random: () => 0 })
     live.start()
-    const options = live.infiniteOptions(analyzer.analyze('{ posts(take: 1) { title } }'))
-    const observer = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, Cursor | null>, readonly unknown[], Cursor | null>(queryClient, options)
+    const options = live.continuationOptions(recoveryPageAnalyzer.analyze('{ posts(first: 1) { items { title } } }'))
+    const observer = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>(queryClient, options)
     const stop = observer.subscribe(() => undefined)
     cleanups.push(() => queryClient.clear(), () => live.dispose(), stop)
     const query = queryClient.getQueryCache().find({ queryKey: options.queryKey, exact: true })!
     transport.streams[0]!.handlers.onAck()
     await flush()
     await observer.fetchNextPage()
-    const cached = query.state.data as InfiniteData<unknown, Cursor | null>
+    const cached = query.state.data as InfiniteData<unknown, ContinuationPageParam>
     expect(cached.pages).toHaveLength(2)
     live.stop()
     live.start()
     transport.streams[1]!.handlers.onAck()
     await vi.advanceTimersByTimeAsync(50)
-    // Identical authenticated data keeps ordinary structural sharing intact.
-    expect(query.state.data).toBe(cached)
-    expect((query.state.data as InfiniteData<unknown>).pages[0]).toBe(cached.pages[0])
+    expect((query.state.data as InfiniteData<unknown>).pages).toEqual([cached.pages[0]])
+    expect((query.state.data as InfiniteData<unknown, ContinuationPageParam>).pageParams).toEqual([null])
     expect(live.statusOf(query)?.state).toBe('LIVE')
     await observer.fetchNextPage()
+    await observer.fetchNextPage()
     expect((query.state.data as InfiniteData<unknown>).pages).toHaveLength(3)
-    expect((query.state.data as InfiniteData<unknown, Cursor | null>).pageParams).toEqual([null, { ID: 'a' }, { ID: 'b' }])
+    expect((query.state.data as InfiniteData<unknown, ContinuationPageParam>).pageParams).toEqual([null, 'a', 'b'])
     expect(query.state.fetchStatus).toBe('idle')
     expect(live.statusOf(query)?.state).toBe('LIVE')
   })

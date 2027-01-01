@@ -1,13 +1,13 @@
 import { graphql } from 'gql.tada'
 import { describe, expect, it } from 'vitest'
 import {
-  analyzeMutation, DocumentAnalyzer, GolemConfigurationError, golemContinuationQuery, golemInfiniteQuery, golemLiveContinuationQuery,
+  analyzeMutation, DocumentAnalyzer, GolemConfigurationError, golemContinuationQuery, golemLiveContinuationQuery,
   prepareDocumentChecks, streamRequest,
 } from '../src/index.js'
 import { socialManifest } from './fixtures/manifests.js'
 import { continuationManifest } from './fixtures/continuation.js'
 
-const query = 'query Posts($take: Int!) { posts(take: $take) { title } }'
+const query = 'query Posts($take: Int!) { posts(first: $take) { items { title } } }'
 
 describe('document check request preparation', () => {
   it('uses the same live read and stream requests as the runtime with inferred documents', () => {
@@ -21,9 +21,8 @@ describe('document check request preparation', () => {
       { name: 'Posts/read', query: analysis.query, variables },
       ...analysis.streams.map((stream, index) => ({ name: `Posts/stream/${index}`, ...streamRequest(stream, variables) })),
     ])
-    expect(batch.cases[0]?.query).toContain('_version')
-    expect(batch.cases[0]?.query).toContain('__typename')
-    expect(batch.cases[0]?.query).toContain('id')
+    expect(batch.cases[0]?.query).not.toContain('_version')
+    expect(analysis.streams).toMatchObject([{ derived: true, model: 'Post' }])
     expect(JSON.parse(JSON.stringify(batch))).toEqual(batch)
   })
 
@@ -37,19 +36,26 @@ describe('document check request preparation', () => {
     expect(batch.cases[0]?.variables).toEqual({ take: 2 })
   })
 
-  it('uses the existing cursor planner for both infinite modes and supplied pages', () => {
-    const variables = { take: 2 }
-    const cursor = { ID: '00000000-0000-0000-0000-000000000001' }
-    const analysis = new DocumentAnalyzer(socialManifest).analyze(query)
-    const plan = golemInfiniteQuery(analysis, variables, socialManifest)
-    for (const mode of ['infinite', 'staticInfinite'] as const) {
-      const batch = prepareDocumentChecks(socialManifest, [{ name: mode, mode, document: query, variables, pageParams: [cursor] }])
-      expect(batch.cases.slice(0, 2)).toEqual([
-        { name: `${mode}/read`, ...plan.requestFor(null) },
-        { name: `${mode}/page/0`, ...plan.requestFor(cursor) },
-      ])
-      expect(batch.cases.length).toBe(mode === 'infinite' ? 2 + analysis.streams.length : 2)
+  it('watches nested models when a live generated page selects related rows', () => {
+    const analysis = new DocumentAnalyzer(socialManifest).analyze('{ posts(first: 2) { items { title comments(take: 2) { body } } } }')
+    expect(analysis.streams).toEqual(expect.arrayContaining([
+      expect.objectContaining({ model: 'Post', derived: true }),
+      expect.objectContaining({ model: 'Comment', derived: true }),
+    ]))
+  })
+
+  it('shares opaque continuation planning across both sets of paging modes', () => {
+    const manifest = {
+      ...continuationManifest,
+      requiredCapabilities: ['operation-invalidation-v1'],
+      roots: { homeFeed: { ...continuationManifest.roots.homeFeed, invalidation: { kind: 'operation' as const, subscriptionField: 'homeFeedChanges' } } },
     }
+    const document = '{ homeFeed(seed: 7) { items { index } } }'
+    const pageParams = ['next']
+    const check = (mode: 'infinite' | 'staticInfinite' | 'continuation' | 'staticContinuation') =>
+      prepareDocumentChecks(manifest, [{ name: 'Feed', mode, document, pageParams }])
+    expect(check('infinite')).toEqual(check('continuation'))
+    expect(check('staticInfinite')).toEqual(check('staticContinuation'))
   })
 
   it('uses the continuation planner and includes injected next metadata', () => {
@@ -94,7 +100,7 @@ describe('document check request preparation', () => {
     expect(() => prepareDocumentChecks(socialManifest, [])).toThrow(GolemConfigurationError)
     for (const name of ['', ' ']) expect(() => prepareDocumentChecks(socialManifest, [{ name, document: query }])).toThrow(GolemConfigurationError)
     expect(() => prepareDocumentChecks(socialManifest, [{ name: 'A', document: query }, { name: 'A', document: query }])).toThrow(GolemConfigurationError)
-    expect(() => prepareDocumentChecks(socialManifest, [{ name: 'A', mode: 'infinite', document: query, variables: { take: 2 }, pageParams: [] }])).toThrow(GolemConfigurationError)
+    expect(() => prepareDocumentChecks(continuationManifest, [{ name: 'A', mode: 'staticInfinite', document: '{ homeFeed(seed: 7) { items { index } } }', pageParams: [] }])).toThrow(GolemConfigurationError)
     expect(() => prepareDocumentChecks(socialManifest, [{ name: 'A', document: query, variables: { take: 2n } }])).toThrow(GolemConfigurationError)
   })
 })

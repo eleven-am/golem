@@ -6,7 +6,7 @@ import { GolemConfigurationError, GolemNotFoundError, GolemProtocolError, GolemE
 import type { ClientManifest } from './manifest.js'
 import { applyRemoval, decideUpdate, EMPTY_MERGE_STATE, noteChange, parseVersion, resolveResponse, type MergeState } from './merge.js'
 import { backoffDelay } from './protocol.js'
-import { golemContinuationQuery, golemInfiniteQuery, golemLiveContinuationQuery, type ContinuationPageParam, type ContinuationQueryPlan, type Cursor, type PageSpec } from './pagination.js'
+import { golemContinuationQuery, golemLiveContinuationQuery, type ContinuationPageParam, type ContinuationQueryPlan } from './pagination.js'
 import { Patcher, type EventIdentity, type RowKey } from './patcher.js'
 import type { StreamEnd, StreamHandlers, SubscriptionRequest } from './session.js'
 import { sessionState, type SessionStamp, type SessionState } from './session-state.js'
@@ -47,7 +47,6 @@ export interface GolemQueryMeta {
   readonly invalidate: (query: Query) => void
   readonly analysis: DocumentAnalysis
   readonly variables: Readonly<Record<string, unknown>>
-  readonly pagination?: PageSpec
   readonly continuation?: true
 }
 
@@ -123,6 +122,7 @@ interface Entry {
   merge: MergeState
   inFlight: number
   derivedStale: boolean
+  rebuildPages: number
   outage: boolean
   readonly recovery: QueryRecovery
   acceptedGeneration: number | undefined
@@ -683,15 +683,6 @@ export class LiveSync {
       queryFn: (context: Pick<QueryFunctionContext, 'signal'>) => this.fetchStatic(queryKey, { query: analysis.query, variables, signal: context.signal }) }
   }
 
-  staticInfiniteOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
-    const plan = golemInfiniteQuery(analysis, variables, this.manifest)
-    const queryKey = ['golem', 'static', analysis.query, variables, 'infinite'] as const
-    const meta: GolemStaticQueryMeta = { mode: 'static', analysis, variables, invalidate: this.invalidateRead }
-    return { queryKey, meta: { golem: meta }, structuralSharing: this.structuralSharing, persister: this.readPersister<Cursor | null>(queryKey, execution),
-      queryFn: (context: Pick<QueryFunctionContext<readonly unknown[], Cursor | null>, 'signal' | 'pageParam'>) => this.fetchStatic(queryKey, { ...plan.requestFor(context.pageParam), signal: context.signal }),
-      initialPageParam: plan.initialPageParam, getNextPageParam: (lastPage: unknown) => plan.getNextPageParam(lastPage) }
-  }
-
   staticContinuationOptions(analysis: StaticDocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
     const plan = golemContinuationQuery(analysis, variables, this.manifest)
     const queryKey = ['golem', 'static', analysis.query, variables, 'continuation'] as const
@@ -712,22 +703,6 @@ export class LiveSync {
       meta: { golem: meta },
       structuralSharing: this.structuralSharing,
       persister: this.readPersister(queryKey, execution),
-    }
-  }
-
-  infiniteOptions(analysis: DocumentAnalysis, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
-    assertLive(analysis)
-    const plan = golemInfiniteQuery(analysis, variables, this.manifest)
-    const queryKey = ['golem', analysis.query, variables, 'infinite'] as const
-    const meta: GolemQueryMeta = { analysis, variables, invalidate: this.invalidateRead, observesCommit: this.observesCommit, pagination: plan.spec }
-    return {
-      queryKey,
-      queryFn: (context: QueryFunctionContext<readonly unknown[], Cursor | null>) => this.fetch(context, meta, plan.requestFor(context.pageParam)),
-      initialPageParam: plan.initialPageParam,
-      getNextPageParam: (lastPage: unknown) => plan.getNextPageParam(lastPage),
-      meta: { golem: meta },
-      structuralSharing: this.structuralSharing,
-      persister: this.readPersister<Cursor | null>(queryKey, execution),
     }
   }
 
@@ -829,6 +804,7 @@ export class LiveSync {
       merge: EMPTY_MERGE_STATE,
       inFlight: 0,
       derivedStale: false,
+      rebuildPages: 0,
       outage: recovering || query.state.isInvalidated || query.state.dataUpdatedAt !== 0,
       recovery: this.queryRecovery(query),
       acceptedGeneration: undefined,
@@ -1080,8 +1056,9 @@ export class LiveSync {
     entry.derivedStale = false
   }
 
-  private resetEntry(entry: Entry): void {
+  private resetEntry(entry: Entry, rebuildPages = 0): void {
     this.advanceGeneration(entry)
+    entry.rebuildPages = rebuildPages
     entry.outage = true
     entry.notFound = undefined
     entry.coalescer.cancel()
@@ -1158,9 +1135,8 @@ export class LiveSync {
     if (plan.kind === 'invalidation') throw new GolemProtocolError('operation invalidations do not carry row events')
     if (plan.derived) {
       if (entry.meta.continuation || frame.type === 'EXITED' || frame.type === 'DELETED') {
-        // A derived result cannot prove which slots remain authorized. Hide
-        // uncertain data immediately; these still-live streams need no reopen.
-        this.resetEntry(entry)
+        const current = entry.query.state.data as { pages?: unknown[] } | undefined
+        this.resetEntry(entry, entry.meta.continuation ? current?.pages?.length ?? entry.rebuildPages : 0)
       } else {
         entry.derivedStale = entry.inFlight > 0
       }
@@ -1171,7 +1147,7 @@ export class LiveSync {
     const version = parseVersion(frame.version)
     const receivedAt = this.clock()
     const data = entry.query.state.data
-    const within = entry.meta.pagination === undefined && !entry.meta.continuation ? plan.paths : plan.paths.map((path) => `pages.${path}`)
+    const within = !entry.meta.continuation ? plan.paths : plan.paths.map((path) => `pages.${path}`)
     const held = this.patcher.versions(data, frame.type === 'DELETED' ? undefined : within).get(key)
     const recording = entry.inFlight > 0
     switch (frame.type) {
@@ -1250,6 +1226,18 @@ export class LiveSync {
 
   private refetch(entry: Entry): void {
     if (entry.closed || entry.waiters.size > 0 || this.resetWork !== undefined || !this.settled(entry) || entry.failure !== undefined || entry.streams.some((stream) => stream.phase === 'forbidden')) {
+      return
+    }
+    if (entry.rebuildPages > 1) {
+      const { query } = entry
+      const generation = entry.recovery.generation
+      const previous = query.options
+      const options = { ...previous, pages: entry.rebuildPages }
+      const fetch = query.fetch(options, { cancelRefetch: true })
+      query.setOptions(previous)
+      void fetch.then(() => {
+        if (entry.recovery.generation === generation) entry.rebuildPages = 0
+      }, () => undefined)
       return
     }
     void this.client.refetchQueries({ queryKey: entry.query.queryKey, exact: true }, { cancelRefetch: true, throwOnError: false })
@@ -1345,7 +1333,7 @@ export class LiveSync {
     }
     if (stale) {
       entry.coalescer.request()
-      if (entry.meta.pagination === undefined && !entry.meta.continuation) {
+      if (!entry.meta.continuation) {
         return cachedData
       }
     }

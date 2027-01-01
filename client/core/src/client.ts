@@ -61,7 +61,7 @@ export class GolemClient {
   }
 
   infiniteQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
-    return this.live.infiniteOptions(this.analyzer.analyze(document), variables, execution)
+    return this.continuationQueryOptions(document, variables, execution)
   }
 
   staticQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
@@ -69,7 +69,7 @@ export class GolemClient {
   }
 
   staticInfiniteQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {
-    return this.live.staticInfiniteOptions(this.analyzer.analyze(document), variables, execution)
+    return this.staticContinuationQueryOptions(document, variables, execution)
   }
 
   continuationQueryOptions(document: DocumentNode | string, variables: Readonly<Record<string, unknown>> = {}, execution: GolemReadExecutionOptions = {}) {

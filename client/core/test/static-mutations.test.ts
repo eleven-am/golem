@@ -15,11 +15,19 @@ const manifest = {
   roots: {
     ...continuationManifest.roots,
     users: { kind: 'generated', shape: 'rows', nullable: false, models: ['User'] },
+    userPages: { kind: 'generated', shape: 'object', nullable: false, models: ['User'], result: { kind: 'object', name: 'UserListPage', nullable: false }, pagination: { kind: 'continuation', sizeArgument: 'first', afterArgument: 'after', itemsField: 'items', nextField: 'next' } },
     others: { kind: 'generated', shape: 'rows', nullable: false, models: ['Other'] },
     updateUser: { kind: 'generated', shape: 'row', nullable: false, models: ['User'], mutationScope: { kind: 'models', models: ['User'] } },
     updateProfile: { kind: 'generated', shape: 'row', nullable: false, models: ['Profile'], mutationScope: { kind: 'models', models: ['Profile'] } },
     updateOther: { kind: 'generated', shape: 'row', nullable: false, models: ['Other'], mutationScope: { kind: 'models', models: ['Other'] } },
     state: { kind: 'opaque', shape: 'value', nullable: false, models: [] },
+  },
+  types: {
+    ...continuationManifest.types,
+    UserListPage: { kind: 'object', fields: {
+      items: { kind: 'list', nullable: false, maxItems: 10, element: { kind: 'model', name: 'User', nullable: false } },
+      next: { kind: 'scalar', name: 'String', nullable: true },
+    } },
   },
 } as const satisfies ClientManifest
 const USERS = '{users{name}}'
@@ -50,7 +58,11 @@ function world() {
         return response({ [name]: { id: 'changed' } })
       }
       let data: unknown
-      if (name === 'users') data = { users: request.variables?.golemCursor === undefined ? [{ id: 'u', name: `user-${revision}`, profile: { id: 'p', label: `profile-${revision}` } }] : [] }
+      if (name === 'users') data = { users: [{ id: 'u', name: `user-${revision}`, profile: { id: 'p', label: `profile-${revision}` } }] }
+      else if (name === 'userPages') {
+        const after = request.variables?.golemAfter
+        data = { userPages: { items: [{ id: after === undefined ? 'u1' : 'u2', name: `user-${revision}` }], [CONTINUATION_RESPONSE_KEY]: after === undefined ? `${revision}:users` : null } }
+      }
       else if (name === 'others') data = { others: [{ id: 'o', name: 'other' }] }
       else if (name === 'state') data = { state: revision }
       else {
@@ -123,15 +135,15 @@ describe('own-write invalidation of SDK static reads', () => {
     expect(view.socket).not.toHaveBeenCalled()
   })
 
-  it('refreshes a generated cursor API for a model without events while preserving its ordinary refetch traversal', async () => {
+  it('refreshes both generated pages of a model without events', async () => {
     const view = world()
-    const options = view.client.staticInfiniteQueryOptions('{users(take:1){name}}')
+    const options = view.client.staticInfiniteQueryOptions('{userPages(first:1){items{name}}}')
     const observer = new InfiniteQueryObserver(view.queryClient, options)
     cleanups.push(observer.subscribe(() => undefined))
     await observer.refetch(); await observer.fetchNextPage()
     expect(observer.getCurrentResult().data?.pages).toHaveLength(2)
     await view.client.mutate('mutation{updateUser{id}}')
-    await vi.waitFor(() => expect(observer.getCurrentResult().data?.pages[0]).toMatchObject({ users: [{ name: 'user-1' }] }))
+    await vi.waitFor(() => expect(observer.getCurrentResult().data?.pages).toMatchObject([{ userPages: { items: [{ name: 'user-1' }] } }, { userPages: { items: [{ name: 'user-1' }] } }]))
     expect(observer.getCurrentResult().data?.pages).toHaveLength(2)
     expect(view.socket).not.toHaveBeenCalled()
   })

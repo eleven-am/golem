@@ -6,9 +6,9 @@ import { actor, CREATE_POST, headerSocket, manifest, postInput, signUp, socialUr
 
 const analyzer = new DocumentAnalyzer(manifest)
 
-const LIST = 'query($t: String!) { posts(where: { title: { contains: $t } }) { title } }'
-const ORDERED = 'query($t: String!) { posts(where: { title: { contains: $t } }, orderBy: [{ title: asc }]) { title } }'
-const PAGED = 'query($t: String!, $take: Int!) { posts(where: { title: { contains: $t } }, orderBy: [{ title: asc }], take: $take) { title } }'
+const LIST = 'query($t: String!) { posts(where: { title: { contains: $t } }) { items { title } } }'
+const ORDERED = 'query($t: String!) { posts(where: { title: { contains: $t } }, orderBy: [{ title: asc } ]) { items { title } } }'
+const PAGED = 'query($t: String!, $first: Int!) { posts(where: { title: { contains: $t } }, orderBy: [{ title: asc }], first: $first) { items { title } } }'
 const SINGLE = 'query($id: UUID!) { post(where: { ID: $id }) { title } }'
 const RENAME = 'mutation($id: UUID!, $title: String!) { updatePost(where: { ID: $id }, data: { title: { set: $title } }) { title } }'
 const REMOVE = 'mutation($id: UUID!) { deletePost(where: { ID: $id }) { title } }'
@@ -25,9 +25,9 @@ interface Env {
   readonly who: { readonly id: string; readonly credentials: () => Credentials }
 }
 
-type Page = { posts: Array<{ id: string; title: string }> }
+type Page = { posts: { items: Array<{ id: string; title: string }> } }
 
-const titles = (data: unknown): string[] => ((data as { posts?: Array<{ title: string }> } | undefined)?.posts ?? []).map((row) => row.title)
+const titles = (data: unknown): string[] => ((data as { posts?: { items: Array<{ title: string }> } } | undefined)?.posts?.items ?? []).map((row) => row.title)
 
 const open: Array<() => void> = []
 
@@ -95,10 +95,10 @@ describe('mutations on the real social server', () => {
       ids.push(await createPost(world, `${tag}-${name}`))
     }
     const analysis = analyzer.analyze(PAGED)
-    const options = world.live.infiniteOptions(analysis, { t: tag, take: 3 })
+    const options = world.live.continuationOptions(analysis, { t: tag, first: 3 })
     const observer = new InfiniteQueryObserver<Page, Error, InfiniteData<Page, unknown>, readonly unknown[], unknown>(world.queryClient, options as never)
     open.push(observer.subscribe(() => undefined))
-    const shape = () => (observer.getCurrentResult().data?.pages ?? []).map((page) => page.posts.map((row) => row.title.slice(-1)))
+    const shape = () => (observer.getCurrentResult().data?.pages ?? []).map((page) => page.posts.items.map((row) => row.title.slice(-1)))
     await until(() => shape().length === 1)
     await observer.fetchNextPage()
     expect(shape()).toEqual([['1', '2', '3'], ['4', '5']])

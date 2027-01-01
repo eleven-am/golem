@@ -6,20 +6,20 @@ import { postInput } from '../../core/test/harness/social.js'
 import { Boundary } from './boundary.js'
 import { DELETE_POST, settled, UPDATE_POST, until, type Screen, screen } from './harness.js'
 
-const LIST = 'query($t: String!) { posts(where: { title: { contains: $t }, published: { equals: true } }, orderBy: [{ title: asc }]) { id title } }'
+const LIST = 'query($t: String!) { posts(where: { title: { contains: $t }, published: { equals: true } }, orderBy: [{ title: asc }]) { items { id title } } }'
 
-const PAGED = 'query($t: String!, $take: Int!) { posts(where: { title: { contains: $t }, published: { equals: true } }, orderBy: [{ title: asc }], take: $take) { id title } }'
+const PAGED = 'query($t: String!, $first: Int!) { posts(where: { title: { contains: $t }, published: { equals: true } }, orderBy: [{ title: asc }], first: $first) { items { id title } } }'
 
 const CREATE = 'mutation($data: PostCreateInput!) { createPost(data: $data) { id title } }'
 
 const COUNT = 'query($t: String!) { aggregatePosts(where: { title: { contains: $t } }) { count } }'
 
-type Rows = { posts: Array<{ id: string; title: string }> }
+type Rows = { posts: { items: Array<{ id: string; title: string }> } }
 
 function usePostList(token: string) {
   const query = useGolemQuery(LIST, { t: token })
   const status = useGolemStatus(LIST, { t: token })
-  const rows = (query.data as Rows | undefined)?.posts ?? []
+  const rows = (query.data as Rows | undefined)?.posts.items ?? []
   return { titles: rows.map((row) => row.title), state: status?.state ?? 'NONE' }
 }
 
@@ -63,8 +63,8 @@ function Composer({ token }: { token: string }) {
 }
 
 function usePages(token: string) {
-  const query = useGolemInfiniteQuery(PAGED, { t: token, take: 2 })
-  const titles = (query.data?.pages ?? []).flatMap((page) => (page as Rows).posts.map((row) => row.title))
+  const query = useGolemInfiniteQuery(PAGED, { t: token, first: 2 })
+  const titles = (query.data?.pages ?? []).flatMap((page) => (page as Rows).posts.items.map((row) => row.title))
   return { titles, more: query.hasNextPage, next: () => void query.fetchNextPage() }
 }
 

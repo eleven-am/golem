@@ -557,9 +557,15 @@ function visitRoot(field: FieldNode, walk: Walk): FieldNode {
     if (root.result === undefined || field.selectionSet === undefined) {
       throw new GolemDocumentError(`the generated list ${name} requires a declared page type and selection`)
     }
-    derivedRoot(field, root, walk)
-    const staticWalk: Walk = { ...walk, sink: null, enrichRows: false }
-    return { ...field, selectionSet: objectSelection(field.selectionSet, root.result, responseKey(field), staticWalk, new Set()) }
+    const dependencies = { models: new Set(root.models), opaque: false }
+    const staticWalk: Walk = { ...walk, sink: null, enrichRows: false, dependencies }
+    const selectionSet = objectSelection(field.selectionSet, root.result, responseKey(field), staticWalk, new Set())
+    if (walk.dependencies !== undefined) {
+      for (const model of dependencies.models) walk.dependencies.models.add(model)
+      walk.dependencies.opaque ||= dependencies.opaque
+    }
+    derivedRoot(field, { ...root, models: [...dependencies.models] }, walk)
+    return { ...field, selectionSet }
   }
   if (root.shape === 'object') {
     record(walk.sink, new GolemNotLiveError('non-row-root', name, `${name} is not live: custom object results require declared invalidation dependencies`), `non-row-root|${name}`)
