@@ -43,7 +43,7 @@ attempt without running the application authorization policies or opening a
 transaction. The application owns the approval record. `Claim` must check the
 approval and the exact attempt again at execution.
 
-Adapter v0.1.4 requires Golem core v0.14.4. See `THIRD_PARTY_NOTICES` for direct dependency
+Adapter v0.1.5 requires Golem core v0.14.5. See `THIRD_PARTY_NOTICES` for direct dependency
 licenses.
 
 A `denied` result always has an empty receipt. These are the possible codes

@@ -1,7 +1,7 @@
 # Golem user guide
 
-**Go module:** `go/v0.14.4`
-**TypeScript / React client:** `0.3.8`
+**Go module:** `go/v0.14.5`
+**TypeScript / React client:** `0.3.9`
 
 Golem has two independently released backend implementations. Start with the Go
 chapters for a Go application. The Prisma/NestJS backend has its own section,
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.4
-go get github.com/eleven-am/golem/go@v0.14.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.5
+go get github.com/eleven-am/golem/go@v0.14.5
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.4
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.5
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.14.4
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.4
+go get github.com/eleven-am/golem/go@v0.14.5
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.5
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -8386,7 +8386,9 @@ Review wildcard selections when adding fields to a model.
 
 ### go/v0.14.5
 
-Regenerate and deploy the Go server, browser client and MCP catalog together.
+Upgrade the lockstep Go modules to v0.14.5, the MCP adapter to v0.1.5, and
+the browser packages to 0.3.9. Regenerate and deploy the Go server, browser
+client and MCP catalog together.
 Top-level generated lists now return `{items, next}`. Select model fields
 under `items`, replace `take` with `first`, and pass the server's `next`
 unchanged as `after`. The top-level list no longer accepts `cursor`,
