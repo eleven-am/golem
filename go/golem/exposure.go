@@ -36,6 +36,7 @@ func (mcpOption) mcpOption() {}
 // supported operations selected by GraphQLOperations, or to get, list, create
 // and update when ExposeGraphQL selects the GraphQL defaults. On Query and
 // Mutation in DefineOperations, MCP accepts an optional name and description.
+// A custom query may also select MCPFlatResponse and MCPEmbeddedResource.
 // The compiler marker implements TransportOption and CustomOption.
 func MCP(_ ...any) mcpExposure { return mcpExposure{} }
 

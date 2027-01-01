@@ -31,7 +31,7 @@ func MCPDocumentOptions(_ mcpMetadataOption, _ ...mcpDocumentOption) mcpMetadata
 }
 
 // MCPFlatResponse publishes the single non-null object root of a fixed operation
-// document as the tool result. The root must be selected unconditionally.
+// as the tool result. Use it in MCPDocumentOptions or a custom query's MCP options. The root must be selected unconditionally.
 // By default the result is wrapped under the root response key.
 func MCPFlatResponse() mcpDocumentOption { return mcpDocumentOption{} }
 
@@ -57,7 +57,8 @@ func MCPPublicError(_ string, _ string) mcpDocumentOption { return mcpDocumentOp
 func MCPReplayReceipt(_ string, _ string) mcpDocumentOption { return mcpDocumentOption{} }
 
 // MCPEmbeddedResource declares the MIME type of a flat fixed read's embedded
-// resource. The selected resource object supplies uri, mimeType and base64 blob.
+// resource. Use it in MCPDocumentOptions or a custom query's MCP options.
+// The selected resource object supplies uri, mimeType and base64 blob.
 func MCPEmbeddedResource(_ string) mcpDocumentOption { return mcpDocumentOption{} }
 
 // MCPKeepNull preserves null for one JSON wire response field. The path uses

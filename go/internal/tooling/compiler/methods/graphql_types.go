@@ -180,7 +180,11 @@ func (in *interpreter) collectGraphQLTypes(declaration *ast.FuncDecl, parameter 
 			contract.Models[index].Exposed = true
 		}
 	}
-	if err := ir.ValidateGraphQLTypeDefinitions(contract); err != nil {
+	validate := ir.ValidateGraphQLTypeDefinitions
+	if private {
+		validate = ir.ValidateGraphQLTypeReferences
+	}
+	if err := validate(contract); err != nil {
 		in.errorAt("P5_OBJECT_DEFINITION", err.Error(), declaration)
 	}
 	return definitions

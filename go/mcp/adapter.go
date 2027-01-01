@@ -366,25 +366,9 @@ func executeWrite[P any](ctx context.Context, config Config[P], writes WriteBack
 	refuse := func(code, message string) *sdk.CallToolResult {
 		return writeMetadata(toolError(code, message), graphql.MCPWriteDenied, "", code)
 	}
-	if ctx.Err() != nil {
-		return refuse("DEADLINE_EXCEEDED", "MCP tool request was cancelled or timed out")
-	}
-	if !toolEligible(ctx, config, writes, principal, tool) {
-		return refuse("NOT_FOUND", "MCP tool is unavailable")
-	}
-	input, err := toolInput(tool, params.Arguments)
-	if err != nil {
-		return refuse("BAD_USER_INPUT", "MCP tool arguments do not match its input schema")
-	}
-	if ctx.Err() != nil {
-		return refuse("DEADLINE_EXCEEDED", "MCP tool request was cancelled or timed out")
-	}
-	key, conflict := tool.writeKey.read(input, params.Meta)
-	if conflict {
-		return refuse("CONFLICT", "MCP write key sources disagree")
-	}
-	if strings.TrimSpace(key) == "" || len(key) > 1024 {
-		return refuse("BAD_USER_INPUT", "MCP write requires a valid idempotency key")
+	input, key, failure := prepareWriteInput(ctx, config, writes, principal, tool, params.Arguments, params.Meta)
+	if failure != nil {
+		return refuse(failure.code, failure.message)
 	}
 
 	outcome := writes.ExecuteMCPWrite(ctx, principal, tool.metadata.Name, key, input)
