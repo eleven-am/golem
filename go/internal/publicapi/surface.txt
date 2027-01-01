@@ -3728,6 +3728,7 @@ graphql.(*MCPRuntime).ExecuteMCPTool func(context.Context, P, string, map[string
 graphql.(*MCPRuntime).ExecuteMCPWrite func(context.Context, P, string, string, map[string]any) MCPWriteResult
 graphql.(*MCPRuntime).MCPCatalog func() []uint8
 graphql.(*MCPRuntime).MCPWriteAvailable func(string) bool
+graphql.(*MCPRuntime).PrepareMCPWrite func(context.Context, string, string, map[string]any) (MCPWriteAttempt, []Error)
 graphql.(*Server).ContractFingerprint func() golem.SchemaDigest
 graphql.(*Server).Execute func(context.Context, P, Request) Response
 graphql.(*Server).Handler func() net/http.Handler

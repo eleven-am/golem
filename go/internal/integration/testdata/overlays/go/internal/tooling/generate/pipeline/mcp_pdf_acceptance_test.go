@@ -15,6 +15,7 @@ const mcpPDFSchema = `package app
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -79,6 +80,39 @@ func DownloadPDF(ctx context.Context, caller *Caller[string], id string) (string
 	return content, nil
 }
 
+// PDFView describes the embedded PDF and its downloadable metadata.
+type PDFView struct {
+	// Filename names the document.
+	Filename string
+	// MIMEType identifies the media type.
+	MIMEType string §golem:"graphql=mime_type"§
+	// SizeBytes counts the unencoded document bytes.
+	SizeBytes int32 §golem:"graphql=size_bytes"§
+	// Resource contains the embedded document.
+	Resource PDFResource
+}
+
+// PDFResource carries one private PDF.
+type PDFResource struct {
+	// URI identifies the document.
+	URI string §golem:"graphql=uri"§
+	// MIMEType identifies the media type.
+	MIMEType string §golem:"graphql=mimeType"§
+	// Blob encodes the PDF bytes in base64.
+	Blob string
+}
+
+// ReadPDF returns the caller's completed PDF as an embedded resource.
+func ReadPDF(ctx context.Context, caller *Caller[string], args PDFArgs) (PDFView, error) {
+	content, err := DownloadPDF(ctx, caller, args.ID)
+	if err != nil { return PDFView{}, err }
+	const mimeType = "application/pdf"
+	return PDFView{
+		Filename: "report.pdf", MIMEType: mimeType, SizeBytes: int32(len(content)),
+		Resource: PDFResource{URI: "nabu://documents/" + args.ID, MIMEType: mimeType, Blob: base64.StdEncoding.EncodeToString([]byte(content))},
+	}, nil
+}
+
 type NoArgs struct{}
 
 // Health reports the application status.
@@ -86,6 +120,9 @@ func Health(context.Context, *Caller[string], NoArgs) (string, error) { return "
 
 func DefineOperations(operations *golem.Operations) {
 	golem.Query(operations, "health", Health, golem.ExposeGraphQL())
+	golem.Output[PDFView](operations, "PDFView")
+	golem.Output[PDFResource](operations, "PDFResource")
+	golem.Query(operations, "readPdf", ReadPDF, golem.MCP(golem.MCPFlatResponse(), golem.MCPEmbeddedResource("application/pdf")), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Download PDF", ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false}))
 	golem.Mutation(operations, "exportPdf", ExportPDF, golem.MCP(), golem.MCPMetadata(golem.MCPToolMetadata{Title: "Export PDF", ReadOnlyHint: false, DestructiveHint: false, IdempotentHint: false, OpenWorldHint: false}))
 }
 `
@@ -94,6 +131,8 @@ const mcpPDFConsumer = `package acceptance_test
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -174,13 +213,31 @@ func TestAppOwnedPDFExport(t *testing.T) {
 		})
 	if err != nil { t.Fatal(err) }
 	public, err := application.GraphQL(app.GraphQLConfig[string]{
+		Introspection: true,
 		PrincipalFromContext: func(context.Context) (string, bool) { return "alice", true },
 		ReportInternalError: report,
 	})
 	if err != nil { t.Fatal(err) }
 	defer public.Shutdown(context.Background())
-	if strings.Contains(public.SDL(), "exportPdf(") || !strings.Contains(public.SDL(), "health:") {
+	if strings.Contains(public.SDL(), "exportPdf(") || strings.Contains(public.SDL(), "readPdf") || strings.Contains(public.SDL(), "PDFResource") || !strings.Contains(public.SDL(), "health:") {
 		t.Fatalf("unexpected public SDL: %s", public.SDL())
+	}
+
+	publicQuery := func(query string) string {
+		t.Helper()
+		payload, err := json.Marshal(map[string]string{"query":query})
+		if err != nil { t.Fatal(err) }
+		request := httptest.NewRequestWithContext(ctx, http.MethodPost, "/", strings.NewReader(string(payload)))
+		request.Header.Set("Content-Type", "application/json")
+		reply := httptest.NewRecorder()
+		public.Handler().ServeHTTP(reply, request)
+		return reply.Body.String()
+	}
+	if body := publicQuery("{ readPdf(id: \"report\") { resource { blob } } }"); !strings.Contains(body, "GRAPHQL_VALIDATION_FAILED") || strings.Contains(body, "\"blob\":") {
+		t.Fatalf("public document was not refused: %s", body)
+	}
+	if body := publicQuery("{ __type(name: \"PDFResource\") { name } }"); !strings.Contains(body, "\"__type\":null") || strings.Contains(body, "\"errors\"") {
+		t.Fatalf("private type reached public introspection: %s", body)
 	}
 
 	download := func(principal, path string) *httptest.ResponseRecorder {
@@ -212,6 +269,25 @@ func TestAppOwnedPDFExport(t *testing.T) {
 			t.Fatalf("unapproved export: %+v", attempt)
 		}
 	}
+	var catalog struct { Tools []struct {
+		Name string
+		EmbeddedResourceMimeType string
+		OutputSchema struct { Properties map[string]json.RawMessage }
+	}}
+	if err := json.Unmarshal(backend.MCPCatalog(), &catalog); err != nil { t.Fatal(err) }
+	var pdfTool bool
+	for _, tool := range catalog.Tools {
+		if tool.Name == "read_pdf" {
+			properties := tool.OutputSchema.Properties
+			pdfTool = tool.EmbeddedResourceMimeType == "application/pdf" && len(properties) == 3 &&
+				properties["filename"] != nil && properties["mime_type"] != nil && properties["size_bytes"] != nil
+		}
+	}
+	if !pdfTool { t.Fatalf("unexpected embedded PDF catalog: %s", backend.MCPCatalog()) }
+	attempt, failures := backend.PrepareMCPWrite(ctx, "export_pdf", "request-report", args)
+	if len(failures) != 0 || attempt.Tool != "export_pdf" || string(attempt.Arguments) != "{\"id\":\"report\"}" || attempt.CatalogDigest == "" || attempt.OperationDigest == "" {
+		t.Fatalf("preparation attempt=%+v failures=%+v", attempt, failures)
+	}
 	const path = "/exports/report"
 	if reply := download("alice", path); reply.Code != http.StatusNotFound || records != 0 {
 		t.Fatalf("export available before an approved tool call: HTTP %d, receipts=%d", reply.Code, records)
@@ -224,6 +300,22 @@ func TestAppOwnedPDFExport(t *testing.T) {
 	replay := execute("alice", "request-report", args)
 	if replay.State != gql.MCPWriteCommitted || replay.Receipt != receipt || replay.Response.Data != nil || records != 1 {
 		t.Fatalf("export was executed again on replay: %+v, receipts=%d", replay, records)
+	}
+	const pdf = "%PDF-1.7\nsynthetic export fixture\n%%EOF\n"
+	embedded := backend.ExecuteMCPTool(ctx, "alice", "read_pdf", args)
+	want := map[string]any{
+		"filename": "report.pdf", "mime_type": "application/pdf", "size_bytes": float64(len(pdf)),
+		"resource": map[string]any{"uri":"nabu://documents/report", "mimeType":"application/pdf", "blob":base64.StdEncoding.EncodeToString([]byte(pdf))},
+	}
+	gotJSON, _ := json.Marshal(embedded.Data)
+	wantJSON, _ := json.Marshal(want)
+	if len(embedded.Errors) != 0 || string(gotJSON) != string(wantJSON) {
+		t.Fatalf("embedded PDF response = %+v, want %+v", embedded, want)
+	}
+	denied := backend.ExecuteMCPTool(ctx, "bob", "read_pdf", args)
+	if len(denied.Errors) != 1 || denied.Errors[0].Extensions["code"] != "NOT_FOUND" ||
+		!reflect.DeepEqual(denied.Data, map[string]any{"readPdf":nil}) {
+		t.Fatalf("private read did not return the policy failure and a null result: %+v", denied)
 	}
 	if reply := download("bob", path); reply.Code != http.StatusNotFound {
 		t.Fatalf("non-owner downloaded export: HTTP %d, body=%q", reply.Code, reply.Body.String())

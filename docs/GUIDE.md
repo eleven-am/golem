@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.14.3`
+**Go module:** `go/v0.14.4`
 **TypeScript / React client:** `0.3.8`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.3
-go get github.com/eleven-am/golem/go@v0.14.3
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.4
+go get github.com/eleven-am/golem/go@v0.14.4
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.3
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.4
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.14.3
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.3
+go get github.com/eleven-am/golem/go@v0.14.4
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.4
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -8385,6 +8385,28 @@ Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
 
 The selection still runs through the caller’s read policy and field masks.
 Review wildcard selections when adding fields to a model.
+
+### go/v0.14.4
+
+Upgrade the Golem Go modules and CLI together. Use go/mcp v0.1.4 with this
+release and regenerate the application and MCP catalog.
+
+Private typed MCP outputs now coexist with public `PageQuery` definitions.
+A private typed query can declare `golem.MCP(golem.MCPFlatResponse(),
+golem.MCPEmbeddedResource("application/pdf"))` alongside its tool metadata.
+The query returns a non-null object containing a `resource` with `uri`,
+`mimeType` and base64 `blob` fields. The adapter sends the PDF as an embedded
+resource and publishes the remaining fields as structured metadata. The
+private query and its DTOs stay outside the public GraphQL schema.
+
+Use `golemmcp.NewWritePreparer(config)` with the same configuration as the HTTP
+adapter. Pass a verified principal, tool name, raw arguments and key metadata
+to `Prepare`. It applies eligibility and the same input and key rules as a
+tool call, then returns the GraphQL-coerced arguments and exact operation and
+catalog digests. Preparation opens no transaction and calls neither the resolver
+nor the write hooks. Bind approval to the verified principal and the returned
+attempt. Execution still recomputes the attempt and checks and consumes consent
+in `Claim`.
 
 ### go/v0.14.3
 

@@ -36,7 +36,14 @@ The module pins the official MCP Go SDK v1.9.1 and JSON Schema Go v0.4.3.
 Their cached release metadata records December 7 and April 17, 2026,
 respectively. The adapter tests exercise the SDK's Streamable HTTP transport
 for MCP protocol revisions 2025-03-26, 2025-06-18, 2025-11-25 and 2026-07-28.
-Adapter v0.1.3 requires Golem core v0.14.3. See `THIRD_PARTY_NOTICES` for direct dependency
+For consent, build a `NewWritePreparer` from the handler configuration and
+call `Prepare` with the verified principal, raw tool arguments and key metadata.
+Preparation applies the adapter eligibility rule and returns the normalized
+attempt without running the application authorization policies or opening a
+transaction. The application owns the approval record. `Claim` must check the
+approval and the exact attempt again at execution.
+
+Adapter v0.1.4 requires Golem core v0.14.4. See `THIRD_PARTY_NOTICES` for direct dependency
 licenses.
 
 A `denied` result always has an empty receipt. These are the possible codes

@@ -67,6 +67,7 @@ func customToolDocument(tool methods.MCPCustomOperation, compilation ir.Compilat
 	return catalog.ToolSource{
 		Document: catalog.Document{
 			SourceName: tool.Span.RelativeFile, Source: query.String(), OperationName: operation.Name, Metadata: tool.Metadata,
+			FlatResponse: tool.FlatResponse, EmbeddedResourceMIME: tool.EmbeddedResourceMIME,
 		},
 		NameOverride: tool.NameOverride, Description: tool.Description, SDL: sdl, ListDimensions: shape.listDimensions, Private: true,
 	}, nil

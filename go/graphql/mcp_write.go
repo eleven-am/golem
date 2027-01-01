@@ -184,15 +184,12 @@ func (runtime *MCPRuntime[P]) MCPWriteAvailable(name string) bool {
 // ExecuteMCPWrite runs a fixed mutation only through the app's write boundary.
 // An absent or uncertain receipt can be checked through the application.
 func (runtime *MCPRuntime[P]) ExecuteMCPWrite(ctx context.Context, principal P, name, key string, variables map[string]any) MCPWriteResult {
-	if !runtime.MCPWriteAvailable(name) {
-		return mcpWriteRefusal("NOT_FOUND", "MCP write tool is unavailable")
-	}
-	entry := runtime.writes[name]
-	if ctx == nil || strings.TrimSpace(key) == "" || len(key) > 1024 {
-		return mcpWriteRefusal("BAD_USER_INPUT", "MCP write requires an idempotency key")
+	entry, attempt, failures := runtime.mcpWriteInput(ctx, name, key)
+	if len(failures) != 0 {
+		return MCPWriteResult{State: MCPWriteDenied, Response: Response{Errors: failures}}
 	}
 	dispatch := &mcpWriteDispatch{
-		attempt: MCPWriteAttempt{Tool: name, OperationDigest: entry.digest, CatalogDigest: runtime.catalogDigest, IdempotencyKey: key},
+		attempt: attempt,
 		run: func(ctx context.Context, caller CallerExecution, attempt MCPWriteAttempt, execute func(context.Context, CallerExecution) Response) MCPWriteResult {
 			return runtime.writeBoundary(ctx, principal, caller, attempt, execute)
 		},
@@ -243,21 +240,64 @@ func mcpWriteRefusal(code, message string) MCPWriteResult {
 	return MCPWriteResult{State: MCPWriteDenied, Response: Response{Errors: []Error{publicError(code, message)}}}
 }
 
-func fixedMCPDigest(source []byte) string {
-	return fmt.Sprintf("sha256:%x", sha256.Sum256(source))
+// PrepareMCPWrite validates and normalizes a fixed write without beginning caller
+// execution or invoking the application write boundary. The caller must enforce
+// authorization before exposing the attempt and revalidate consent at execution.
+func (runtime *MCPRuntime[P]) PrepareMCPWrite(ctx context.Context, name, key string, variables map[string]any) (MCPWriteAttempt, []Error) {
+	entry, attempt, failures := runtime.mcpWriteInput(ctx, name, key)
+	if len(failures) != 0 {
+		return MCPWriteAttempt{}, failures
+	}
+	if ctx.Err() != nil {
+		return MCPWriteAttempt{}, []Error{publicError("DEADLINE_EXCEEDED", "MCP tool request was cancelled or timed out")}
+	}
+	request := entry.request
+	request.Variables = variables
+	prepared, failure := entry.server.prepareRequest(request, false)
+	if failure != nil {
+		return MCPWriteAttempt{}, failure.Errors
+	}
+	if err := attempt.setArguments(prepared.Operation.Variables); err != nil {
+		return MCPWriteAttempt{}, []Error{publicError("BAD_USER_INPUT", "MCP write arguments are invalid")}
+	}
+	if ctx.Err() != nil {
+		return MCPWriteAttempt{}, []Error{publicError("DEADLINE_EXCEEDED", "MCP tool request was cancelled or timed out")}
+	}
+	return attempt, nil
 }
 
-func (dispatch *mcpWriteDispatch) execute(ctx context.Context, caller CallerExecution, operation Operation, execute func(context.Context, CallerExecution) Response) Response {
-	arguments := operation.Variables
+func (runtime *MCPRuntime[P]) mcpWriteInput(ctx context.Context, name, key string) (mcpOperation[P], MCPWriteAttempt, []Error) {
+	if !runtime.MCPWriteAvailable(name) {
+		return mcpOperation[P]{}, MCPWriteAttempt{}, []Error{publicError("NOT_FOUND", "MCP write tool is unavailable")}
+	}
+	if ctx == nil || strings.TrimSpace(key) == "" || len(key) > 1024 {
+		return mcpOperation[P]{}, MCPWriteAttempt{}, []Error{publicError("BAD_USER_INPUT", "MCP write requires a valid idempotency key")}
+	}
+	entry := runtime.writes[name]
+	return entry, MCPWriteAttempt{Tool: name, OperationDigest: entry.digest, CatalogDigest: runtime.catalogDigest, IdempotencyKey: key}, nil
+}
+
+func (attempt *MCPWriteAttempt) setArguments(arguments map[string]any) error {
 	if arguments == nil {
 		arguments = map[string]any{}
 	}
 	encoded, err := json.Marshal(arguments)
 	if err != nil {
+		return err
+	}
+	attempt.Arguments = encoded
+	return nil
+}
+
+func fixedMCPDigest(source []byte) string {
+	return fmt.Sprintf("sha256:%x", sha256.Sum256(source))
+}
+
+func (dispatch *mcpWriteDispatch) execute(ctx context.Context, caller CallerExecution, operation Operation, execute func(context.Context, CallerExecution) Response) Response {
+	attempt := dispatch.attempt
+	if err := attempt.setArguments(operation.Variables); err != nil {
 		return mcpWriteRefusal("BAD_USER_INPUT", "MCP write arguments are invalid").Response
 	}
-	attempt := dispatch.attempt
-	attempt.Arguments = encoded
 	dispatch.outcome = MCPWriteResult{State: MCPWriteUnknown}
 	var ran atomic.Bool
 	ctx = context.WithValue(ctx, mcpWriteContextKey{}, (*mcpWriteDispatch)(nil))

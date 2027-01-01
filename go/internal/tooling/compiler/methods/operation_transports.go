@@ -14,14 +14,16 @@ import (
 // MCPCustomOperation is private transport metadata. The public GraphQL
 // contract contains Operation only when DefineOperations selects GraphQL too.
 type MCPCustomOperation struct {
-	Operation    ir.CustomOperationContractIR
-	Metadata     *catalog.ToolMetadata
-	NameOverride string
-	Description  string
-	Descriptions []ir.Description
-	Selections   []MCPCustomSelection
-	ResultFields []MCPCustomResultField
-	Span         ir.SourceSpan
+	Operation            ir.CustomOperationContractIR
+	Metadata             *catalog.ToolMetadata
+	NameOverride         string
+	Description          string
+	Descriptions         []ir.Description
+	Selections           []MCPCustomSelection
+	ResultFields         []MCPCustomResultField
+	FlatResponse         bool
+	EmbeddedResourceMIME string
+	Span                 ir.SourceSpan
 }
 
 func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *types.Var, kind ir.CustomOperationKind, definitions []ir.GraphQLTypeDefinitionIR, publicObjects map[string]ir.GraphQLTypeIR, result *operationsResult) {
@@ -83,6 +85,7 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 	}
 	var metadata *catalog.ToolMetadata
 	var name, description string
+	var output MCPDocumentDeclaration
 	if mcp != nil {
 		if metadataOption == nil {
 			in.errorAt("P14_MCP_METADATA", "custom MCP operation requires MCPMetadata", mcp)
@@ -97,7 +100,7 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 			return
 		}
 		var valid bool
-		name, description, valid = in.evalCustomMCP(mcp)
+		name, description, valid = in.evalCustomMCP(mcp, kind, &output)
 		if !valid {
 			return
 		}
@@ -154,6 +157,7 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 			Operation: declaration.Operation, Metadata: metadata, NameOverride: name, Description: description,
 			Descriptions: descriptions, Selections: in.evalCustomMCPSelections(selections),
 			ResultFields: in.evalMCPResultFields(resultFields), Span: declaration.Span,
+			FlatResponse: output.FlatResponse, EmbeddedResourceMIME: output.EmbeddedResourceMIME,
 		})
 	}
 	if public == nil {
@@ -161,13 +165,42 @@ func (in *interpreter) evalOperationTransports(call *ast.CallExpr, parameter *ty
 	}
 }
 
-func (in *interpreter) evalCustomMCP(call *ast.CallExpr) (name, description string, valid bool) {
-	if len(call.Args) > 2 || call.Ellipsis.IsValid() {
-		in.errorAt("P14_CUSTOM_MCP_OPTIONS", "custom MCP accepts an optional constant tool name and description", call)
+func (in *interpreter) evalCustomMCP(call *ast.CallExpr, kind ir.CustomOperationKind, output *MCPDocumentDeclaration) (name, description string, valid bool) {
+	if call.Ellipsis.IsValid() {
+		in.errorAt("P14_CUSTOM_MCP_OPTIONS", "custom MCP options must be direct declarations", call)
+		return "", "", false
+	}
+	var text []ast.Expr
+	for _, expression := range call.Args {
+		option, isCall := unparen(expression).(*ast.CallExpr)
+		if isCall {
+			switch in.callOperation(option) {
+			case "MCPFlatResponse":
+				if kind != ir.CustomOperationQuery || output.FlatResponse || len(option.Args) != 0 {
+					in.errorAt("P14_CUSTOM_MCP_OPTIONS", "MCPFlatResponse requires a query and may be declared once without arguments", option)
+					return "", "", false
+				}
+				output.FlatResponse = true
+				continue
+			case "MCPEmbeddedResource":
+				if kind != ir.CustomOperationQuery || output.EmbeddedResourceMIME != "" {
+					in.errorAt("P14_CUSTOM_MCP_OPTIONS", "MCPEmbeddedResource requires a query and may be declared once", option)
+					return "", "", false
+				}
+				if !in.mcpTransportOption("MCPEmbeddedResource", option, output) {
+					return "", "", false
+				}
+				continue
+			}
+		}
+		text = append(text, expression)
+	}
+	if len(text) > 2 {
+		in.errorAt("P14_CUSTOM_MCP_OPTIONS", "custom MCP accepts at most one constant tool name and description", call)
 		return "", "", false
 	}
 	values := []*string{&name, &description}
-	for index, expression := range call.Args {
+	for index, expression := range text {
 		value, ok := in.constString(expression)
 		if !ok {
 			in.errorAt("P14_CUSTOM_MCP_OPTIONS", "custom MCP name and description must be constant strings", expression)
@@ -177,7 +210,7 @@ func (in *interpreter) evalCustomMCP(call *ast.CallExpr) (name, description stri
 	}
 	description = strings.TrimSpace(description)
 	if description != "" && !graphqlschema.MeaningfulDescription(description, name) {
-		in.errorAt("P5_SCHEMA_DESCRIPTION", "custom MCP description must explain what the tool does", call.Args[1])
+		in.errorAt("P5_SCHEMA_DESCRIPTION", "custom MCP description must explain what the tool does", text[1])
 		return "", "", false
 	}
 	return name, description, true

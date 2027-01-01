@@ -12,6 +12,19 @@ var graphQLDefinitionName = regexp.MustCompile(`^[_A-Za-z][_0-9A-Za-z]*$`)
 // ValidateGraphQLTypeDefinitions checks the named DTO graph and every use of
 // its references. Model and enum authority remains with compilation validation.
 func ValidateGraphQLTypeDefinitions(contract ContractIR) error {
+	if err := ValidateGraphQLTypeReferences(contract); err != nil {
+		return err
+	}
+	if err := ValidateGraphQLPages(contract); err != nil {
+		return err
+	}
+	return ValidateGraphQLInvalidations(contract)
+}
+
+// ValidateGraphQLTypeReferences checks the type graph and attached type uses
+// while declarations are being collected. Full validation also checks that
+// the compiler-owned page definitions have their owning operations.
+func ValidateGraphQLTypeReferences(contract ContractIR) error {
 	if err := ValidateDataIncarnationContract(contract); err != nil {
 		return err
 	}
@@ -200,10 +213,7 @@ func ValidateGraphQLTypeDefinitions(contract ContractIR) error {
 			}
 		}
 	}
-	if err := ValidateGraphQLPages(contract); err != nil {
-		return err
-	}
-	return ValidateGraphQLInvalidations(contract)
+	return nil
 }
 
 // CanTrackInputPresence restricts the wrapper to nullable native input values.
