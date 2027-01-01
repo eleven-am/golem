@@ -808,6 +808,10 @@ func (system System[P, A]) Prepare(request golem.FrozenReadRequest) (PreparedRea
 // transformation is rebound before later hooks observe it, P3 owns all policy
 // and SQL work, and generated typed after hooks receive only masked rows.
 func CallerExecuteFrozenRead[P, A any](ctx context.Context, caller *Caller[P, A], request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
+	return callerExecuteFrozenRead(ctx, caller, request, nil)
+}
+
+func callerExecuteFrozenRead[P, A any](ctx context.Context, caller *Caller[P, A], request golem.FrozenReadRequest, admit func(golem.FrozenReadRequest, PreparedRead) error) ([]golem.RuntimeModelRow, error) {
 	if caller == nil || caller.app == nil || ctx == nil {
 		return nil, golem.RuntimeReadError(golem.CodeUnauthenticated, operationName(request.Operation()), request.ModelID(), golem.FieldID{}, "caller execution is unavailable", nil)
 	}
@@ -826,6 +830,11 @@ func CallerExecuteFrozenRead[P, A any](ctx context.Context, caller *Caller[P, A]
 	prepared, err := caller.Prepare(transformed.Request())
 	if err != nil {
 		return nil, err
+	}
+	if admit != nil {
+		if err := admit(transformed.Request(), prepared); err != nil {
+			return nil, err
+		}
 	}
 	rows, err := executeRuntimeRows(ctx, caller.app, prepared)
 	if err != nil {
