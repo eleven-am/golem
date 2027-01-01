@@ -6,6 +6,7 @@ package bind
 import (
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -65,6 +66,12 @@ func New(compilation compilerir.CompilationIR, limits Limits) (*Binder, error) {
 		for _, contract := range compilation.Contract.Models {
 			if contract.Exposed && int64(contract.Limits.DefaultPageSize) > int64(limits.MaxPageSize) {
 				return nil, fmt.Errorf("GraphQL model %s default page size %d exceeds the MaxPageSize limit %d: raise MaxPageSize or lower the model's default page size", contract.GraphQLName, contract.Limits.DefaultPageSize, limits.MaxPageSize)
+			}
+			if contract.Exposed && slices.Contains(contract.Operations, compilerir.OperationFindMany) {
+				first, _ := contract.Limits.GeneratedListPageSizes()
+				if int64(first) >= int64(limits.MaxPageSize) {
+					return nil, fmt.Errorf("GraphQL model %s default first %d requires one lookahead row within the MaxPageSize limit %d: raise MaxPageSize or lower the model's default page size", contract.GraphQLName, first, limits.MaxPageSize)
+				}
 			}
 		}
 	}

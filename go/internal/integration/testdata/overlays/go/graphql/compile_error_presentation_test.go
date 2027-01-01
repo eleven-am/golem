@@ -50,7 +50,7 @@ func TestInvariantCompileErrorsAreInternalAndReported(t *testing.T) {
 	}
 	executor.(*generatedExecutor[int]).compiler = corrupted
 	post := generatedTestContract(t, compilation.Contract, "Post")
-	query, queryErrors := gqlparser.LoadQuery(schema, `{ `+post.Roots.FindMany+` { author { id } } }`)
+	query, queryErrors := gqlparser.LoadQuery(schema, `{ `+post.Roots.FindMany+` { items { author { id } } } }`)
 	if len(queryErrors) != 0 {
 		t.Fatal(queryErrors)
 	}

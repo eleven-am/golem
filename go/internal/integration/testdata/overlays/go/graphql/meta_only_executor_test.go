@@ -85,7 +85,7 @@ func TestMetaOnlyOperationsAreRefusedExactlyLikeDataWhenThePrincipalIsRefused(t 
 	refusal := golem.RuntimeReadError(golem.CodeUnauthenticated, "begin", golem.ModelID{}, golem.FieldID{}, "principal could not be resolved", errors.New("session revoked"))
 	probe := &metaOnlyProbe{beginErr: refusal, authErr: refusal}
 	executor, schema, findMany := metaOnlyExecutor(t, probe, true)
-	data := executor.Execute(context.Background(), 1, metaOnlyOperation(t, schema, `{ `+findMany+`(take: 1) { title } }`))
+	data := executor.Execute(context.Background(), 1, metaOnlyOperation(t, schema, `{ `+findMany+`(first: 1) { items { title } } }`))
 	if data.Data != nil || len(data.Errors) != 1 || data.Errors[0].Extensions["code"] != "UNAUTHENTICATED" {
 		t.Fatalf("data response=%#v", data)
 	}
@@ -103,7 +103,7 @@ func TestMetaOnlyOperationsAreRefusedExactlyLikeDataWhenThePrincipalIsRefused(t 
 func TestMixedMetaAndDataOperationsRunTheFullCallerSetup(t *testing.T) {
 	probe := &metaOnlyProbe{}
 	executor, schema, findMany := metaOnlyExecutor(t, probe, true)
-	response := executor.Execute(context.Background(), 1, metaOnlyOperation(t, schema, `{ __typename `+findMany+`(take: 1) { title } }`))
+	response := executor.Execute(context.Background(), 1, metaOnlyOperation(t, schema, `{ __typename `+findMany+`(first: 1) { items { title } } }`))
 	if len(response.Errors) != 0 || probe.begins != 1 || probe.authentications != 0 {
 		t.Fatalf("response=%#v begins=%d authentications=%d", response, probe.begins, probe.authentications)
 	}

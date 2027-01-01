@@ -58,7 +58,7 @@ func TestRowVersionIsAStringOnReadsAndMutationsAcrossProviders(t *testing.T) {
 func TestRowVersionCannotBeFilteredOrWrittenThroughGraphQLAcrossProviders(t *testing.T) {
 	forEachP10OperationProfile(t, func(t *testing.T, fixture *p10OperationFixture) {
 		controls := []string{
-			`{ teams(where: {owner: {equals: "alpha"}}, orderBy: [{owner: asc}]) { id } }`,
+			`{ teams(where: {owner: {equals: "alpha"}}, orderBy: [{owner: asc}]) { items { id } } }`,
 			fmt.Sprintf(`mutation { updateTeam(where: {ID: "%s"}, data: {owner: {set: "alpha"}}) { id } }`, fixture.alpha),
 			fmt.Sprintf(`mutation { createTeam(data: {id: "%s", owner: "alpha"}) { id } }`, p10OperationID(t, 7701)),
 		}

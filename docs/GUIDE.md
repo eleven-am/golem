@@ -7462,7 +7462,7 @@ import { QueryObserver } from '@tanstack/query-core'
 
 const POSTS = `
   query PublishedPosts {
-    posts(where: { published: { equals: true } }) { id title }
+    posts(where: { published: { equals: true } }) { items { id title } }
   }
 `
 
@@ -7473,8 +7473,8 @@ const unsubscribe = observer.subscribe((result) => render(result.data))
 
 - `golem.live.start()` starts live sync and returns a function that stops it. Start it before you observe a query, so no query is fetched before its subscriptions are open.
 - `golem.queryOptions(document, variables?)` returns TanStack options for a live query. It throws `GolemNotLiveError` for a document that cannot be live.
-- `golem.infiniteQueryOptions(document, variables?)` returns options for `InfiniteQueryObserver` over a list query with a `take`. Give `take` a variable with a default, or a literal; never write `cursor` or `skip`.
-- `golem.staticInfiniteQueryOptions(document, variables?)` uses the same generated-list cursor planner without live sync or subscriptions. It works for models without events, forwards cancellation to HTTP, and uses a separate static cache entry. Normal TanStack refetch options still apply. Call `resetSession()` after changing the authenticated principal or selected profile; it clears cached pages and starts a new chain. Custom DTO continuation pages require a separate page contract; this method currently accepts generated list roots.
+- `golem.infiniteQueryOptions(document, variables?)` uses the same continuation planner as `golem.continuationQueryOptions`. Select the rows under `items`. The client reads `next` and supplies `after`. Generated lists accept `first`, and app-owned `PageQuery` roots accept `take`.
+- `golem.staticInfiniteQueryOptions(document, variables?)` uses `golem.staticContinuationQueryOptions` for the same page contract without event streams. It keeps a separate cache entry and forwards cancellation to HTTP. Call `resetSession()` after changing the authenticated principal or selected profile.
 - `golem.continuationQueryOptions(document, variables?)` is the live counterpart for a custom page root with generated `invalidation` metadata. Its operation subscription acknowledges before the first fetch and emits no row/data packets. A declared operation's `DEPENDENCY_CHANGED` invalidation retains the displayed chain, waits for replacement acknowledgement and refreshes the loaded pages in place. Ordinary TanStack invalidation also retains pages; `refetchType: 'none'` marks them stale without making a request. Old in-flight pages cannot append, and loading another page waits until the replacement chain is current. A quick remount can reuse open coverage, but reopening after a subscription gap starts a fresh population.
 - `golem.staticContinuationQueryOptions(document, variables?)` pages a registered custom `PageQuery` from a format 3 manifest. It uses opaque `string | null` page parameters and adds the continuation selection automatically. Select one pageable root directly and leave `after` to the client. Empty or short pages continue when the server supplies `next`; only `next: null` ends traversal. Expiry and invalid tokens remain errors: discard accumulated pages before starting a new chain. Call `resetSession()` on principal/profile changes too.
 - `golem.staticQueryOptions(document, variables?)` returns ordinary TanStack query options without event streams, including for a model without events or a custom root with no model rows. Static queries and continuation pages preserve authored model field selections and carry SDK read metadata for own-write invalidation without creating live entries. Normal TanStack refetch options still apply. Counts, aggregates, group-by and custom roots with model rows can be live through `golem.queryOptions`: any event on a model they come from refetches the document through the coalescer, and they are never patched.
@@ -7684,7 +7684,7 @@ The client reads your query document and opens one subscription per (model, filt
 | Document | Streams |
 |---|---|
 | `posts(where: { published: { equals: true } }) { id title }` | 1 (`Post`, exact) |
-| `posts { id comments { id } }` | 2 (`Post` and `Comment`, both policy-only) |
+| `posts { items { id comments { id } } }` | 2 (`Post` and `Comment`, both policy-only) |
 | Two lists, both `posts(where: { published: { equals: true } })` | 1 |
 | `posts(where: { published: { equals: true } })` and `posts(where: { published: { equals: false } })` | 2 |
 
@@ -7700,7 +7700,7 @@ You never filter events in the client. The server judges each event against the 
 
 ##### Patch or refetch
 
-- `UPDATED` is patched into the cache in place only when the stream's selection is plain: a top-level list or single-row root, arguments limited to `where` (or the unique selector of a single-row root), no `orderBy`, `distinct`, `take`, `skip` or cursor, and scalar fields only. Every other `UPDATED` refetches the query.
+- `UPDATED` patches a plain single-row selection in place when it selects only scalar fields. Generated list pages refetch after a dependency changes, rebuilding from the first page with fresh server continuations.
 - `CREATED` refetches.
 - `DELETED` and `EXITED` remove the held row from the cache at once. The query then refetches, because a removal changes a list or empties a slot.
 - A response that carries an older row version than the cache already holds is discarded, and the query refetches.
@@ -7767,7 +7767,7 @@ All server errors are `GolemError` (`code`, `path`, `extensions`, `retryable`) o
 - `GolemUnauthenticatedError`, `GolemHttpError`.
 - `GolemPartialCommitError`, `GolemCommitUnknownError`: a mutation whose commit state is partial or unknown. Affected live queries are invalidated in the same session, as after every committed mutation; stale-session outcomes do not invalidate replacement data.
 
-Client-side failures: `GolemConfigurationError` (bad setup), `GolemDocumentError` (a document the client cannot run, for example one that sets `cursor` or `skip` itself) and its subclass `GolemMultipleOperationsError` (a document with more than one operation), `GolemNotLiveError`, `GolemNotFoundError`, `GolemProtocolError`.
+Client-side failures include `GolemConfigurationError` for bad setup, `GolemDocumentError` for a document the client cannot run, and its subclass `GolemMultipleOperationsError` for a document with more than one operation. A continuation document that supplies `after` directly is a `GolemDocumentError`.
 
 <a id="client-requirements"></a>
 
@@ -8079,18 +8079,18 @@ resync or real coverage gap still clears the chain and restarts at `null`. A
 `DEPENDENCY_CHANGED` terminal is a retained refresh only for declared operation
 invalidation streams; ordinary row-stream dependency resync can signal access
 loss and still clears immediately.
-Generated cursor pagination retains its normal refetch traversal.
+Generated pages use the same continuation planner. A live row event clears the stale result and refreshes the loaded page count from the first page.
 
 <a id="react-usegoleminfinitequery"></a>
 
 #### useGolemInfiniteQuery
 
-`useInfiniteQuery` over a list query with a `take`. Pages stay live. Give `take` a variable with a default, or a literal; never write `cursor` or `skip`, the client adds them from the manifest. `hasNextPage` is true while the last page is full.
+`useInfiniteQuery` over a generated list with a `first` argument and an `items` selection. The hook obtains `next` and passes it back as `after`. `hasNextPage` follows the server's continuation, including on an exact page multiple.
 
 ```tsx
 const FEED = `
-  query Feed($take: Int = 20) {
-    posts(take: $take, orderBy: [{ createdAt: desc }]) { id title }
+  query Feed($first: Int = 20) {
+    posts(first: $first, orderBy: [{ createdAt: desc }]) { items { id title } }
   }
 `
 
@@ -8103,11 +8103,10 @@ const pages = feed.data?.pages ?? []
 
 #### useGolemStaticInfiniteQuery
 
-The same generated-list cursor pagination without event streams. It works for
-models without subscriptions and preserves typed document results, variables
-and `Cursor | null` page parameters. Normal TanStack refetch options still apply;
-clear cached pages when the authenticated principal or selected profile changes.
-Custom `PageQuery` roots use `useGolemStaticContinuationQuery` below.
+The same continuation pagination without event streams. It preserves typed
+document results and variables, and uses `string | null` page parameters for
+generated lists and `PageQuery` roots. Call `resetSession()` when the
+authenticated principal or selected profile changes.
 
 ```tsx
 const feed = useGolemStaticInfiniteQuery(FEED)

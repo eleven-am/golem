@@ -38,9 +38,7 @@ func TestEmitSamePackageSocialAndSelfRelationsCompiles(t *testing.T) {
 		"func (golemGeneratedPostFields) Where(predicate golem.Predicate[Post]) golem.ReadOption[Post]",
 		"func (golemGeneratedPostFields) OrderBy(terms ...golem.OrderTerm[Post]) golem.ReadOption[Post]",
 		"func (golemGeneratedPostFields) Take(value int) golem.ReadOption[Post]",
-		"func (golemGeneratedPostFields) Skip(value int) golem.ReadOption[Post]",
 		"func (golemGeneratedPostFields) Distinct(fields ...golem.Column[Post]) golem.ReadOption[Post]",
-		"func (golemGeneratedPostFields) Cursor(selector golem.UniqueSelectorValue[Post]) golem.ReadOption[Post]",
 		"func (golemGeneratedPostFields) Select(fields ...golem.Selection[Post]) golem.Projection[Post]",
 		"func (golemGeneratedPostFields) Include(relations ...golem.RelationInclusion[Post]) golem.Projection[Post]",
 		"func (golemGeneratedPostFields) Omit(fields ...golem.Column[Post]) golem.Projection[Post]",
@@ -63,7 +61,7 @@ func TestEmitSamePackageSocialAndSelfRelationsCompiles(t *testing.T) {
 			t.Errorf("generated source does not contain %q:\n%s", fragment, source)
 		}
 	}
-	for _, forbidden := range []string{"FieldID(\"", "RelationID(\"", "ModelID(\"", "type Posts ", "Posts.CreateRequest"} {
+	for _, forbidden := range []string{"FieldID(\"", "RelationID(\"", "ModelID(\"", "type Posts ", "Posts.CreateRequest", "Fields) Cursor(", "Fields) Skip("} {
 		if strings.Contains(source, forbidden) {
 			t.Errorf("generated source contains forbidden type/string namespace form %q:\n%s", forbidden, source)
 		}

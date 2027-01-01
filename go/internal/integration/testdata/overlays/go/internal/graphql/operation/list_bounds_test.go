@@ -2,6 +2,7 @@ package operation
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,6 +39,11 @@ func TestListBoundsDeclareEveryCompositeListWithoutATakeDefault(t *testing.T) {
 	}
 	compiler := &Compiler{compilation: compilation}
 	want := map[string]int{"Query.me": 3, "Mutation.submitAll": 10, "Post.related": 7, "Query.labels": 4, "Post.tags": 4}
+	for _, contract := range compilation.Contract.Models {
+		if contract.Exposed && slices.Contains(contract.Operations, compilerir.OperationFindMany) {
+			want[contract.GraphQLName+"ListPage.items"] = 499
+		}
+	}
 	got, err := compiler.ListBounds()
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +147,7 @@ func TestListBoundsLeaveSearchOperationsToTheirSDLDefault(t *testing.T) {
 	}
 }
 
-func TestAdvertisedTakeDefaultIsTheTakeBindApplies(t *testing.T) {
+func TestAdvertisedPageDefaultsMatchBoundReads(t *testing.T) {
 	compilation := social(t)
 	compilation.Contract.Models = append([]compilerir.ModelContractIR(nil), compilation.Contract.Models...)
 	for index := range compilation.Contract.Models {
@@ -168,9 +174,9 @@ func TestAdvertisedTakeDefaultIsTheTakeBindApplies(t *testing.T) {
 	for _, contract := range compilation.Contract.Models {
 		byName[contract.GraphQLName] = contract
 	}
-	advertised := func(field *ast.FieldDefinition) (int64, bool) {
-		take := field.Arguments.ForName("take")
-		if take == nil || take.DefaultValue == nil || field.Type.Elem == nil {
+	advertised := func(field *ast.FieldDefinition, argument string) (int64, bool) {
+		take := field.Arguments.ForName(argument)
+		if take == nil || take.DefaultValue == nil {
 			return 0, false
 		}
 		value, err := take.DefaultValue.Value(nil)
@@ -181,12 +187,12 @@ func TestAdvertisedTakeDefaultIsTheTakeBindApplies(t *testing.T) {
 	}
 	checked := 0
 	for _, root := range schema.Types["Query"].Fields {
-		want, ok := advertised(root)
-		target, listsModel := byName[root.Type.Name()]
+		want, ok := advertised(root, "first")
+		target, listsModel := byName[strings.TrimSuffix(root.Type.Name(), "ListPage")]
 		if !ok || !listsModel {
 			continue
 		}
-		query, errs := gqlparser.LoadQuery(schema, fmt.Sprintf("query { %s { %s } }", root.Name, pk(target)))
+		query, errs := gqlparser.LoadQuery(schema, fmt.Sprintf("query { %s { items { %s } } }", root.Name, pk(target)))
 		if len(errs) != 0 {
 			t.Fatal(errs)
 		}
@@ -194,17 +200,17 @@ func TestAdvertisedTakeDefaultIsTheTakeBindApplies(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if take, present := result.Reads[0].Request.Take(); !present || int64(take) != want {
-			t.Fatalf("%s advertises take %d but bind applies %d/%v", root.Name, want, take, present)
+		if take, present := result.Reads[0].Request.Take(); !present || int64(take) != want+1 {
+			t.Fatalf("%s advertises first %d but bind applies %d/%v with lookahead", root.Name, want, take, present)
 		}
 		checked++
-		for _, relation := range schema.Types[root.Type.Name()].Fields {
-			want, ok := advertised(relation)
+		for _, relation := range schema.Types[target.GraphQLName].Fields {
+			want, ok := advertised(relation, "take")
 			child, listsModel := byName[relation.Type.Name()]
 			if !ok || !listsModel {
 				continue
 			}
-			query, errs := gqlparser.LoadQuery(schema, fmt.Sprintf("query { %s { %s %s { %s } } }", root.Name, pk(target), relation.Name, pk(child)))
+			query, errs := gqlparser.LoadQuery(schema, fmt.Sprintf("query { %s { items { %s %s { %s } } } }", root.Name, pk(target), relation.Name, pk(child)))
 			if len(errs) != 0 {
 				t.Fatal(errs)
 			}

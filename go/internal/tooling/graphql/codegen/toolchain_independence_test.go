@@ -31,11 +31,11 @@ func frameworkModule(t *testing.T) string {
 
 func TestCustomScalarListExecutableBytesAreTheSameUnderEverySupportedGoRelease(t *testing.T) {
 	want := map[string]string{
-		"zz_golem_graphql_exec.gen.go":         "fd0cb7b3dfe632e8616ef87f3d3e866436b8aaaf6ae43eae93654a978eb03fc5",
-		"zz_golem_graphql_exec_builtin.gen.go": "d6e731592df6af13216596c873b8aa87cae96bbeba2bbd6643dd2ddc49130e1c",
-		"zz_golem_graphql_exec_shared.gen.go":  "1729fb254e8025777db071215120eb4dd11950f2c08039b4454b4eb143cadb55",
-		ModelsFilename:                         "8aa98170330befbd792d02b648c2885e9d22441fcf8f3513c3e2931c3686ae5c",
-		ResolversFilename:                      "3877b4958c68ea25c6269e77c172584be02a9fcfb6add28dca37a47c53737861",
+		"zz_golem_graphql_exec.gen.go":         "080fb7923325ae4738baaab2bfc0c38a2e746dc8d7bd89e13b082a4e0843f9ba",
+		"zz_golem_graphql_exec_builtin.gen.go": "32c26f4d468137478e408aad9de7f703d2879215e1bb80f17182ca37f94de683",
+		"zz_golem_graphql_exec_shared.gen.go":  "45cf128fc7eff8cb0675f9cada168d7b6867b3ae3fba1cf800242a94359eb7bc",
+		ModelsFilename:                         "f35565c34325ea8c867c3cf129319f9880cee8aa0f42598f1ad52ad116bdb403",
+		ResolversFilename:                      "2fa43fca13f135e813678ea21146e8c5b33d926fe79be13dc1fc0190e473f880",
 	}
 	result, err := Emit(customScalarListRequest(frameworkModule(t)))
 	if err != nil {

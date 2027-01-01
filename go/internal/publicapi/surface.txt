@@ -4836,6 +4836,7 @@ runtime.(*App).SemanticIndexProgress func(context.Context, golem.ModelID, string
 runtime.(*App).System func() System[P, A]
 runtime.(*App).WaitForEventDelivery func(context.Context) error
 runtime.(*Caller).ExecuteFrozenRead func(context.Context, golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error)
+runtime.(*Caller).ExecuteGeneratedListPage func(context.Context, golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error)
 runtime.(*Caller).GolemGraphQLCallerCapability func()
 runtime.(*Caller).Prepare func(golem.FrozenReadRequest) (PreparedRead, error)
 runtime.(*CallerMutationExecution).ExecuteFrozenMutation func(context.Context, golem.RuntimeMutationRequest) (golem.RuntimeMutationResult, error)

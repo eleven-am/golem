@@ -16,7 +16,7 @@ import (
 )
 
 func TestResultByteBudgetUsesRenderedDataAcrossHTTPAndDirectExecution(t *testing.T) {
-	data := map[string]any{"users": []any{map[string]any{"name": "<é&\n", "id": "u1"}}}
+	data := map[string]any{"users": map[string]any{"items": []any{map[string]any{"name": "<é&\n", "id": "u1"}}}}
 	encoded, err := json.Marshal(data)
 	if err != nil {
 		t.Fatal(err)
@@ -33,9 +33,9 @@ func TestResultByteBudgetUsesRenderedDataAcrossHTTPAndDirectExecution(t *testing
 					schema = p5SocialExecutable()
 				}
 				server := orderServerWithLimits(t, p5SocialSDL(t), schema, orderExecutor{response: staticData(data), bounds: p5SocialListBounds}, graphql.Limits{MaxResultBytes: maximum})
-				response := server.Execute(context.Background(), 1, graphql.Request{Query: `{users{name id}}`})
+				response := server.Execute(context.Background(), 1, graphql.Request{Query: `{users{items{name id}}}`})
 				var httpResponse graphql.Response
-				if err := json.Unmarshal([]byte(orderHTTP(t, server, `{users{name id}}`)), &httpResponse); err != nil {
+				if err := json.Unmarshal([]byte(orderHTTP(t, server, `{users{items{name id}}}`)), &httpResponse); err != nil {
 					t.Fatal(err)
 				}
 				for _, result := range []graphql.Response{response, httpResponse} {

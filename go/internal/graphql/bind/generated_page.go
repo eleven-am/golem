@@ -66,7 +66,7 @@ func (b *Binder) BindGeneratedPage(input QueryInput) (GeneratedPage, error) {
 		}
 	}
 	if first < 1 || first > maximum {
-		return GeneratedPage{}, compileerr.New(compileerr.KindIntegerRange, compileerr.IntegerTake, compileerr.Path("first"), compileerr.Bounds(1, maximum))
+		return GeneratedPage{}, compileerr.New(compileerr.KindIntegerRange, compileerr.IntegerPositive, compileerr.Path("first"), compileerr.Model(contract.GraphQLName), compileerr.Bounds(1, maximum))
 	}
 	primary := make([]policyir.FieldID, 0, len(model.PrimaryKey.Fields))
 	for _, field := range model.PrimaryKey.Fields {

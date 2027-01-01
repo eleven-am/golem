@@ -368,11 +368,11 @@ func TestSelectionArgumentsUseBinderForNestedRelationAndCount(t *testing.T) {
 	}
 	_, contract := modelNamed(t, compilation, "Post")
 	queryText := `query Feed {
-  ` + contract.Roots.FindMany + `(where: { title: { contains: "go" } }, orderBy: [{ createdAt: desc }], take: 5) {
+  ` + contract.Roots.FindMany + `(where: { title: { contains: "go" } }, orderBy: [{ createdAt: desc }], first: 5) { items {
     id
     comments(where: { body: { contains: "useful" } }, take: 2) { id body }
     _count { comments(where: { body: { not: "spam" } }) }
-  }
+  } }
 }`
 	query, errors := gqlparser.LoadQuery(schema, queryText)
 	if len(errors) != 0 {
@@ -382,7 +382,7 @@ func TestSelectionArgumentsUseBinderForNestedRelationAndCount(t *testing.T) {
 	result, err := selectset.Compile(selectset.Request{
 		Compilation: compilation,
 		Model:       contract.ModelID,
-		Selections:  root.SelectionSet,
+		Selections:  root.SelectionSet[0].(*ast.Field).SelectionSet,
 		Fragments:   query.Fragments,
 		Child: func(target compilerir.ModelID, field *ast.Field, selections []readir.Selection) (readir.Request, error) {
 			return binder.Child(target, field, selections, nil)
@@ -398,11 +398,12 @@ func TestSelectionArgumentsUseBinderForNestedRelationAndCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := binder.Query(QueryInput{Operation: readir.FindMany, Model: contract.ModelID, Arguments: args, Selections: result.Selections})
+	page, err := binder.BindGeneratedPage(QueryInput{Operation: readir.FindMany, Model: contract.ModelID, Arguments: args, Selections: result.Selections})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if take, ok := request.Take(); !ok || take != 5 || len(request.Selection()) != 3 {
+	request := page.Request
+	if take, ok := request.Take(); !ok || take != 6 || len(request.Selection()) != 4 {
 		t.Fatalf("root request take/selections = %d/%v/%d", take, ok, len(request.Selection()))
 	}
 	for _, selection := range request.Selection() {
