@@ -105,6 +105,8 @@ func interpretOperations(config Config, loaded loaded, documentation map[types.O
 			entry.evalOperationTransports(call, parameter, ir.CustomOperationQuery, definitions, publicObjects, &result)
 		case "Mutation":
 			entry.evalOperationTransports(call, parameter, ir.CustomOperationMutation, definitions, publicObjects, &result)
+		case "PageQuery":
+			entry.errorAt("P14_CUSTOM_GRAPHQL_OPTION", "PageQuery requires DefineGraphQL", call)
 		case "Input", "Output":
 		case "MCPDocument":
 			if document, valid := entry.evalMCPDocument(call, parameter, documents); valid {

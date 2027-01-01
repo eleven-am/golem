@@ -40,3 +40,21 @@ func TestPrivateMCPQueryAcceptsEmbeddedResource(t *testing.T) {
 		t.Fatalf("custom tools = %d, want 1", len(compiled.MCPCustom))
 	}
 }
+
+func TestPrivateMCPPageAndInvalidationDeclarationsAreRefused(t *testing.T) {
+	for _, tc := range []struct{ name, declaration, code, message string }{
+		{"page", `golem.PageQuery((*golem.GraphQLSchema)(nil), "feed", ExportPDF)`, "P14_CUSTOM_GRAPHQL_OPTION", "PageQuery requires DefineGraphQL"},
+		{"invalidation", `golem.Query(operations, "exportPDF", ExportPDF, golem.MCP(), ` + fixtureMCPMetadata("Export receipt PDF", true) + `, golem.InvalidateRows[Note]("change", nil, Notes.ID))`, "P14_CUSTOM_GRAPHQL_OPTION", "invalidation options require ExposeGraphQL"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := strings.Replace(privateNamedOperation, `golem.Mutation(operations, "exportPDF", ExportPDF, golem.MCP("", "Render one receipt as PDF"), `+fixtureMCPMetadata("Export receipt PDF", false)+`)`, tc.declaration, 1)
+			compiled := Compile(t.Context(), Config{Dir: writeSurfaceRetryFixture(t, source), Pattern: "."})
+			for _, d := range compiled.Diagnostics {
+				if compiled.Compilation == nil && d.Code == tc.code && d.Message == tc.message && d.Primary.StartLine != 0 {
+					return
+				}
+			}
+			t.Fatalf("compiler diagnostics = %+v, want %s: %s", compiled.Diagnostics, tc.code, tc.message)
+		})
+	}
+}
