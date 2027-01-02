@@ -52,9 +52,9 @@ func (User) DefineGraphQL(g *golem.GraphQLModel[User]) {
 	 golem.ComputedField(g, "invalidNullableStrictList", golem.GraphQLList(golem.GraphQLString().NonNull(), 3), User{}.InvalidNullableStrictList, golem.Requires(Users.Name))
 	 golem.ComputedField(g, "computedStatus", golem.GraphQLEnum[Status]().NonNull(), User{}.ComputedStatus, golem.Requires(Users.Status))
 }
-func (User) NullableFailure(context.Context, golem.Row[User], EmptyArgs) (string,error) { return "", errors.New("private nullable failure") }
+func (User) NullableFailure(context.Context, golem.Row[User], EmptyArgs) (*string,error) { return nil, errors.New("private nullable failure") }
 func (User) NonNullFailure(context.Context, golem.Row[User], EmptyArgs) (string,error) { return "", errors.New("private non-null failure") }
-func (User) InvalidUTF8(context.Context, golem.Row[User], EmptyArgs) (string,error) { return string([]byte{0xff}), nil }
+func (User) InvalidUTF8(context.Context, golem.Row[User], EmptyArgs) (*string,error) { value := string([]byte{0xff}); return &value, nil }
 func (User) InvalidList(context.Context, golem.Row[User], EmptyArgs) ([]string,error) { return []string{"ok",string([]byte{0xff}),"still"}, nil }
 func (User) InvalidStrictList(context.Context, golem.Row[User], EmptyArgs) ([]string,error) { return []string{"ok",string([]byte{0xff}),"still"}, nil }
 func (User) InvalidNullableStrictList(context.Context, golem.Row[User], EmptyArgs) ([]string,error) { return []string{"ok",string([]byte{0xff}),"still"}, nil }
@@ -112,7 +112,7 @@ func NonNullMutationFailure(context.Context,*Caller[Principal],EmptyArgs)(string
 	var generatedSDL string
 	for _, artifact := range result.Prospective.Artifacts {
 		switch artifact.Kind {
-		case manifest.ArtifactModelGo, manifest.ArtifactBindingsGo, manifest.ArtifactRegistryGo, manifest.ArtifactGraphQLGo, manifest.ArtifactGraphQLSDL:
+		case manifest.ArtifactModelGo, manifest.ArtifactBindingsGo, manifest.ArtifactRegistryGo, manifest.ArtifactRegistryData, manifest.ArtifactGraphQLGo, manifest.ArtifactGraphQLSDL:
 			writePipelineAcceptanceFile(t, root, artifact.Path, string(artifact.Content))
 			if artifact.Kind == manifest.ArtifactGraphQLSDL {
 				generatedSDL = string(artifact.Content)

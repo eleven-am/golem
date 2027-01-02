@@ -470,9 +470,21 @@ func TestFinalDescriptorAccessorCarriesGenerationDigest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source := string(result.Files[0].Source)
-	if !strings.Contains(source, "golem.GeneratedStampedPackageDescriptors(golem.SchemaDigest{0xaa") {
-		t.Fatalf("final descriptor accessor lacks fixed-width generation stamp:\n%s", source)
+	if len(result.Files) != 3 {
+		t.Fatalf("generated %d files, want two model files and one descriptor registry", len(result.Files))
+	}
+	var source, descriptors string
+	for _, file := range result.Files {
+		switch {
+		case strings.HasPrefix(filepath.Base(file.Path), "zz_golem_model_post_"):
+			source = string(file.Source)
+		case filepath.Base(file.Path) == "zz_golem_model_descriptors.gen.go":
+			descriptors = string(file.Source)
+		}
+	}
+	if !strings.Contains(descriptors, "golem.GeneratedStampedPackageDescriptors(golem.SchemaDigest{0xaa") ||
+		!strings.Contains(descriptors, "GolemGeneratedUserDescriptor.Metadata()") || !strings.Contains(descriptors, "GolemGeneratedPostDescriptor.Metadata()") {
+		t.Fatalf("final descriptor registry lacks its generation stamp or models:\n%s", descriptors)
 	}
 	if !strings.Contains(source, "golem.GeneratedStampedModelDescriptor[Post](golem.SchemaDigest{0xaa") {
 		t.Fatalf("final model descriptor lacks its immutable generation stamp:\n%s", source)

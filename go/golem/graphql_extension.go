@@ -81,14 +81,14 @@ type GraphQLType[T any] struct {
 func (GraphQLType[T]) graphqlResultType() {}
 
 // NonNull returns the same closed GraphQL type with explicit non-null output
-// semantics. Types are nullable unless this method is present in source.
+// semantics. For a direct built-in scalar, NonNull requires the constructor's
+// exact Go value type. Other result types are nullable unless marked NonNull.
 func (value GraphQLType[T]) NonNull() GraphQLType[T] {
 	value.nonNull = true
 	return value
 }
 
-// GraphQLBoolean is the GraphQL Boolean type, for a bool result. Like every
-// result type it is nullable unless NonNull is called.
+// GraphQLBoolean is the GraphQL Boolean type, for a bool or *bool result.
 func GraphQLBoolean() GraphQLType[bool] { return GraphQLType[bool]{} }
 
 // GraphQLInt is the GraphQL Int type, for an int32 result.
@@ -165,7 +165,10 @@ func Requires[M any](_ Field[M], _ ...Field[M]) ComputedOption[M] {
 // signature; the shell intentionally performs no runtime registration. In the
 // generated SDL it is a field of the model's type whose arguments are the
 // argument struct's fields and whose type is the declared GraphQLResultType, as
-// in excerpt(maximum: Int!): String.
+// in publishedAt: DateTime. A direct built-in scalar uses its
+// constructor's Go type for non-null output or a pointer to that type for
+// nullable output. A nil pointer resolves to GraphQL null. NonNull requires
+// the value type. This rule also applies to the values in a batch loader map.
 func ComputedField[M, Resolver any](_ *GraphQLModel[M], _ string, _ GraphQLResultType, _ Resolver, _ ...ComputedOption[M]) {
 }
 

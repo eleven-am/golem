@@ -6,7 +6,7 @@
   "provider": "sqlite",
   "physicalFingerprint": "3057dad7cd8cf266543db248790daa93f7a639951153a30aecdadce8b02f11b1",
   "systemFingerprint": "c86531b2bbe1daa5a3e87d25832eb4a9c9cc8f44d7201c7eeda4a5443aa65c70",
-  "generationDigest": "41c3ffeb98d1ca7112fa88ed4113c42a8b56edc89c89c69c6a93822a352d432e",
+  "generationDigest": "1d882d63fea907c6670cc078760c7f6ed8a44450426b921c414a7a616ee2a188",
   "generatorVersion": "p1-v1",
   "templateAbiVersion": "p8-go-abi-v8",
   "payload": {

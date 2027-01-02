@@ -26,17 +26,18 @@ const (
 type ArtifactKind string
 
 const (
-	ArtifactModelGo    ArtifactKind = "model_go"
-	ArtifactEventGo    ArtifactKind = "event_go"
-	ArtifactBindingsGo ArtifactKind = "bindings_go"
-	ArtifactRegistryGo ArtifactKind = "registry_go"
-	ArtifactGraphQLSDL ArtifactKind = "graphql_sdl"
-	ArtifactGraphQLGo  ArtifactKind = "graphql_go"
-	ArtifactMCPGo      ArtifactKind = "mcp_go"
-	ArtifactClientTS   ArtifactKind = "client_manifest_ts"
-	ArtifactMetadata   ArtifactKind = "metadata"
-	ArtifactProvider   ArtifactKind = "provider"
-	ArtifactSnapshot   ArtifactKind = "snapshot"
+	ArtifactModelGo      ArtifactKind = "model_go"
+	ArtifactEventGo      ArtifactKind = "event_go"
+	ArtifactBindingsGo   ArtifactKind = "bindings_go"
+	ArtifactRegistryGo   ArtifactKind = "registry_go"
+	ArtifactRegistryData ArtifactKind = "registry_data"
+	ArtifactGraphQLSDL   ArtifactKind = "graphql_sdl"
+	ArtifactGraphQLGo    ArtifactKind = "graphql_go"
+	ArtifactMCPGo        ArtifactKind = "mcp_go"
+	ArtifactClientTS     ArtifactKind = "client_manifest_ts"
+	ArtifactMetadata     ArtifactKind = "metadata"
+	ArtifactProvider     ArtifactKind = "provider"
+	ArtifactSnapshot     ArtifactKind = "snapshot"
 
 	// Migration history uses a separate publication inventory. The mutable
 	// provider manifest container and immutable reviewed files have distinct

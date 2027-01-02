@@ -93,7 +93,7 @@ func TestMutateInfersTheResolverSignatureAndRefusesWithoutACaller(t *testing.T) 
 	}
 }
 `,
-	}, "app/"+Filename, file.Source)
+	}, "app/"+Filename, file)
 }
 
 func TestRegistryWithoutCustomMutationsEmitsNoOperationSurface(t *testing.T) {

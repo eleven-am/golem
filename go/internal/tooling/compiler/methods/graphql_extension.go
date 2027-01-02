@@ -195,6 +195,7 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 		if !valid {
 			return
 		}
+		resultWitness, resultType.Nullable = computedResultWitness(resultType, resultWitness, signature, false)
 		callable.ReadScope = validScopedComputedCallable(signature, model, resultWitness, in.config.GolemImportPath, in.config.Compilation.Model.Schema.PackagePath)
 		if !callable.ReadScope && !validComputedCallable(signature, model, resultWitness, in.config.GolemImportPath) {
 			in.errorAt("P5_COMPUTED_SIGNATURE", "computed resolver must accept context, an optional generated ReadScope, Row[Model], and Args and return (Result, error)", call.Args[resolverIndex])
@@ -219,6 +220,7 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 		if !valid {
 			return
 		}
+		resultWitness, resultType.Nullable = computedResultWitness(resultType, resultWitness, signature, true)
 		keyType := in.modelFieldType(model, keySymbol.Name)
 		callable.ReadScope = validScopedBatchCallable(signature, model, keyType, resultWitness, in.config.GolemImportPath, in.config.Compilation.Model.Schema.PackagePath)
 		if keyType == nil || (!callable.ReadScope && !validBatchCallable(signature, keyType, resultWitness, in.config.GolemImportPath)) {
@@ -459,14 +461,6 @@ func (in *interpreter) graphQLResultType(expression ast.Expr) (ir.GraphQLTypeIR,
 	}
 	in.errorAt("P5_COMPUTED_RESULT_TYPE", "computed result type is not a recognized closed GraphQL constructor", expression)
 	return ir.GraphQLTypeIR{}, nil, false
-}
-
-func graphQLTypeWitness(value types.Type, golemPath string) types.Type {
-	named, _ := value.(*types.Named)
-	if named == nil || named.Origin().Obj().Pkg() == nil || named.Origin().Obj().Pkg().Path() != golemPath || named.Origin().Obj().Name() != "GraphQLType" || named.TypeArgs().Len() != 1 {
-		return nil
-	}
-	return named.TypeArgs().At(0)
 }
 
 type graphQLGoTypeUse uint8

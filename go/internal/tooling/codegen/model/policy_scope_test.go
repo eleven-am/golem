@@ -2,6 +2,7 @@ package model
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -64,7 +65,9 @@ func TestEmitPolicyScopesLowersTypedBodiesAndPreservesEmptySetArguments(t *testi
 	}
 	start := strings.Index(source, "type golemGeneratedUserScopes")
 	end := strings.Index(source[start:], "func GolemGeneratedDescriptors") + start
-	if !strings.Contains(string(final.Files[0].Source), source[start:end]) {
+	if !slices.ContainsFunc(final.Files, func(file File) bool {
+		return strings.Contains(string(file.Source), source[start:end])
+	}) {
 		t.Fatal("final generation changed the scope binding emitted by the bootstrap")
 	}
 }

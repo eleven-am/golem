@@ -617,7 +617,7 @@ func compileTextSearchCompatibility[P any](caller CallerMessageClient[P], system
   _, _ = callerTx.TextSearchMailContentSelect(context.Background(), "query", 10, projection, predicates...)
 }
 `,
-	}, "app/"+Filename, file.Source)
+	}, "app/"+Filename, file)
 }
 
 func TestSemanticVectorAndTextMethodNameCollisionIsRejected(t *testing.T) {
@@ -674,7 +674,7 @@ func TestFinalRegistryRejectsUnstampedBootstrapPackages(t *testing.T) {
 	if _, err := GolemGeneratedApplicationDescriptors(); err == nil { t.Fatal("unstamped descriptors accepted") }
 }
 `,
-	}, "app/"+Filename, file.Source)
+	}, "app/"+Filename, file)
 }
 
 func TestEmitCompilesWithSeparateActorAndMultipleModelPackages(t *testing.T) {
@@ -694,7 +694,7 @@ func TestEmitCompilesWithSeparateActorAndMultipleModelPackages(t *testing.T) {
 		"modela/model.go":   packageBindingsSource("modela"),
 		"modelb/model.go":   packageBindingsSource("modelb"),
 		"generated/doc.go":  "package generated\n",
-	}, "generated/"+Filename, file.Source)
+	}, "generated/"+Filename, file)
 }
 
 func TestSchemaBundleEmbedsExactCanonicalDocumentsInProviderOrderAndRejectsMismatches(t *testing.T) {
@@ -741,9 +741,17 @@ func TestSchemaBundleEmbedsExactCanonicalDocumentsInProviderOrderAndRejectsMisma
 		t.Fatal(err)
 	}
 	source := string(file.Source)
-	for _, document := range []preparedDocument{prepared.model, prepared.contract, prepared.providers[0].document, prepared.providers[1].document} {
-		if !strings.Contains(source, documentLiteral("golem", document)) {
-			t.Fatal("generated registry does not contain an exact canonical document literal")
+	documents := []preparedDocument{prepared.model, prepared.contract, prepared.providers[0].document, prepared.providers[1].document}
+	if len(file.Data) != len(documents) {
+		t.Fatalf("registry data files = %d, want %d", len(file.Data), len(documents))
+	}
+	for index, document := range documents {
+		data := file.Data[index]
+		variable := fmt.Sprintf("golemGeneratedSchemaData%d", index)
+		if !bytes.Equal(data.Content, document.payload) ||
+			!strings.Contains(source, "//go:embed "+filepath.Base(data.Path)+"\nvar "+variable+" []byte") ||
+			!strings.Contains(source, documentLiteral("golem", document, variable)) {
+			t.Fatalf("registry file %s did not embed the canonical bytes with the original digest", data.Path)
 		}
 	}
 	for _, provider := range prepared.providers {
@@ -846,7 +854,7 @@ func GolemGeneratedDescriptors() golem.PackageDescriptors { return golem.Generat
 `, packageName)
 }
 
-func compileRegistry(t *testing.T, handwritten map[string]string, generatedPath string, generated []byte) {
+func compileRegistry(t *testing.T, handwritten map[string]string, generatedPath string, generated File) {
 	t.Helper()
 	root := t.TempDir()
 	module := fmt.Sprintf("module example.test/app\n\ngo 1.26\n\nrequire github.com/eleven-am/golem/go v0.0.0\n\nreplace github.com/eleven-am/golem/go => %s\n", moduleDir(t))
@@ -854,7 +862,10 @@ func compileRegistry(t *testing.T, handwritten map[string]string, generatedPath 
 	for path, source := range handwritten {
 		writeRegistryTestFile(t, filepath.Join(root, path), source)
 	}
-	writeRegistryTestFile(t, filepath.Join(root, generatedPath), string(generated))
+	writeRegistryTestFile(t, filepath.Join(root, generatedPath), string(generated.Source))
+	for _, data := range generated.Data {
+		writeRegistryTestFile(t, filepath.Join(root, filepath.Dir(generatedPath), filepath.Base(data.Path)), string(data.Content))
+	}
 	command := exec.Command("go", "test", "-mod=mod", "./...")
 	command.Dir = root
 	command.Env = append(os.Environ(), "GOWORK=off")

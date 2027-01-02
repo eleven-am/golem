@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "modelFingerprint": "44df6dc3236d8771643fd1a3a99f3f59af429a07e0464cc8d3e1df0078a480d6",
   "contractFingerprint": "67a21d51672f65c238fc717ec0f59bb40284fbcc6118730874785fb5bee9329a",
-  "generationDigest": "41c3ffeb98d1ca7112fa88ed4113c42a8b56edc89c89c69c6a93822a352d432e",
+  "generationDigest": "1d882d63fea907c6670cc078760c7f6ed8a44450426b921c414a7a616ee2a188",
   "generatorVersion": "p1-v1",
   "templateAbiVersion": "p8-go-abi-v8",
   "payload": {

@@ -55,7 +55,7 @@ func TestGeneratedSemanticBenchmarkFixtureMatchesGenerator(t *testing.T) {
 	moduleRoot := filepath.Clean(filepath.Join(directory, "..", "..", "..", "..", ".."))
 	expected := make(map[string]bool)
 	for _, artifact := range generated.Prospective.Artifacts {
-		if !strings.HasSuffix(artifact.Path, ".gen.go") {
+		if !strings.HasSuffix(artifact.Path, ".gen.go") && !strings.HasPrefix(filepath.Base(artifact.Path), "zz_golem_schema_") {
 			continue
 		}
 		expected[filepath.Base(artifact.Path)] = true
@@ -72,7 +72,7 @@ func TestGeneratedSemanticBenchmarkFixtureMatchesGenerator(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
-		if strings.HasSuffix(entry.Name(), ".gen.go") && !expected[entry.Name()] {
+		if (strings.HasSuffix(entry.Name(), ".gen.go") || strings.HasPrefix(entry.Name(), "zz_golem_schema_")) && !expected[entry.Name()] {
 			t.Errorf("obsolete generated benchmark fixture: %s", entry.Name())
 		}
 	}

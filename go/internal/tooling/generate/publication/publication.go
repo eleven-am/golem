@@ -180,8 +180,8 @@ func makePlan(moduleDir, manifestPath string, previous *manifest.Manifest, previ
 		if readErr != nil {
 			return publicationPlan{}, Result{}, readErr
 		}
-		if old.GeneratedHeader == "" || !fileHasHeader(content, old.GeneratedHeader) {
-			return publicationPlan{}, Result{}, fmt.Errorf("refusing to remove stale path %q without its exact generated ownership header", path)
+		if err := requireStaleOwnership(path, old, content); err != nil {
+			return publicationPlan{}, Result{}, err
 		}
 		if isMCPCatalog(old) {
 			if err := recordMCPReview(&result, path, content, nil); err != nil {

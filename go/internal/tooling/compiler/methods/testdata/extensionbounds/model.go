@@ -25,11 +25,22 @@ func (User) DefineGraphQL(graphql *g.GraphQLModel[User]) {
 	g.ComputedField(graphql, "okNestedList", g.GraphQLList(g.GraphQLList(g.GraphQLString(), 3), 7), User{}.Grid, g.Requires(Users.Name))
 	g.ComputedField(graphql, "zeroList", g.GraphQLList(g.GraphQLString(), 0), User{}.Words, g.Requires(Users.Name))
 	g.ComputedField(graphql, "variableList", g.GraphQLList(g.GraphQLString(), runtimeLimit), User{}.Words, g.Requires(Users.Name))
+	g.ComputedField(graphql, "invalidNonNullPointer", g.GraphQLString().NonNull(), User{}.OptionalWord)
+	g.ComputedField(graphql, "invalidPointerType", g.GraphQLDateTime(), User{}.OptionalWord)
+	g.BatchedComputedField(graphql, "invalidNonNullBatch", g.GraphQLString().NonNull(), Users.ID, OptionalWords, 8)
 }
 
 func (User) Words(context.Context, g.Row[User], NoArgs) ([]string, error) { return nil, nil }
 
 func (User) Grid(context.Context, g.Row[User], NoArgs) ([][]string, error) { return nil, nil }
+
+func (User) OptionalWord(context.Context, g.Row[User], NoArgs) (*string, error) {
+	return nil, nil
+}
+
+func OptionalWords(context.Context, []int64, NoArgs) (map[int64]*string, error) {
+	return nil, nil
+}
 
 func DefineGraphQL(graphql *g.GraphQLSchema) {
 	g.Query(graphql, "okSingle", Rows, g.MaxItems(1))

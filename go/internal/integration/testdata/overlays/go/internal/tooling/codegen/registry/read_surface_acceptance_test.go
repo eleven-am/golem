@@ -563,6 +563,9 @@ func GolemGeneratedBindings() golem.PackageBindings[security.Actor] {
 	for _, file := range generatedModels.Files {
 		files[filepath.Join("models", filepath.Base(file.Path))] = string(file.Source)
 	}
+	for _, data := range generatedRegistry.Data {
+		files[filepath.Join("generated", filepath.Base(data.Path))] = string(data.Content)
+	}
 	return readSurfaceArtifacts{files: files, registry: generatedRegistry.Source, model: model, contract: contract, sqliteManifest: sqliteManifest, sqliteFiles: sqliteFiles}
 }
 

@@ -14,8 +14,7 @@ import (
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 )
 
-// Emit produces one deterministic same-package bootstrap file per model
-// package. It never writes source to disk.
+// Emit produces deterministic same-package model files. It never writes source to disk.
 func Emit(request Request) (Result, error) {
 	packages, err := packageMap(request.Packages)
 	if err != nil {
@@ -63,11 +62,11 @@ func Emit(request Request) (Result, error) {
 	}
 	result := Result{}
 	for _, path := range paths {
-		file, symbols, emitErr := emitPackage(packages[path], byPackage[path], modelByID, enumByID, relations, contractMap(request.Compilation.Contract), golemPath, request.FinalStamp)
+		files, symbols, emitErr := emitPackage(packages[path], byPackage[path], modelByID, enumByID, relations, contractMap(request.Compilation.Contract), golemPath, request.FinalStamp)
 		if emitErr != nil {
 			return Result{}, emitErr
 		}
-		result.Files = append(result.Files, file)
+		result.Files = append(result.Files, files...)
 		result.Manifest.Symbols = append(result.Manifest.Symbols, symbols...)
 	}
 	sort.Slice(result.Manifest.Symbols, func(i, j int) bool {
@@ -108,7 +107,7 @@ func contractMap(contract ir.ContractIR) map[ir.ModelID]ir.ModelContractIR {
 	return result
 }
 
-func emitPackage(spec PackageSpec, models []ir.ModelDeclIR, modelByID map[ir.ModelID]ir.ModelDeclIR, enumByID map[ir.EnumID]ir.EnumIR, relations map[ir.RelationID]ir.RelationIR, contracts map[ir.ModelID]ir.ModelContractIR, golemPath string, stamp *FinalStamp) (File, []Symbol, error) {
+func emitModelFile(spec PackageSpec, filename string, models, descriptors []ir.ModelDeclIR, modelByID map[ir.ModelID]ir.ModelDeclIR, enumByID map[ir.EnumID]ir.EnumIR, relations map[ir.RelationID]ir.RelationIR, contracts map[ir.ModelID]ir.ModelContractIR, golemPath string, stamp *FinalStamp) (File, []Symbol, error) {
 	scopedSchema := false
 	for _, contract := range contracts {
 		if contract.ScopedReads {
@@ -116,63 +115,6 @@ func emitPackage(spec PackageSpec, models []ir.ModelDeclIR, modelByID map[ir.Mod
 			break
 		}
 	}
-	namespaces := make(map[string]ir.ModelID, len(models))
-	for _, model := range models {
-		namespace := plural(model.LogicalName)
-		if !token.IsIdentifier(namespace) || !token.IsIdentifier(model.Go.Name) {
-			return File{}, nil, fmt.Errorf("model codegen: model %s has invalid generated Go identifiers", model.ID)
-		}
-		if prior, exists := namespaces[namespace]; exists {
-			return File{}, nil, fmt.Errorf("model codegen: namespace %q collides for models %s and %s", namespace, prior, model.ID)
-		}
-		namespaces[namespace] = model.ID
-		members := map[string]string{
-			"Where": "read method", "OrderBy": "read method", "Take": "read method",
-			"Distinct": "read method", "Select": "read method", "All": "read method", "Include": "read method", "Omit": "read method",
-			"Create": "mutation input method", "Update": "mutation input method",
-			"CountAll": "analytics method", "Aggregate": "analytics method", "AggregateWhere": "analytics method", "AggregateSelect": "analytics method",
-			"GroupBy": "analytics method", "GroupDimensions": "analytics method", "GroupMeasures": "analytics method", "GroupWhere": "analytics method",
-			"GroupHaving": "analytics method", "GroupOrderBy": "analytics method", "GroupTake": "analytics method", "GroupSkip": "analytics method",
-		}
-		if !modelUsesOptimisticConcurrency(model) {
-			members["UpdateMany"] = "mutation input method"
-		}
-		if contracts[model.ID].ScopedReads {
-			members["Scope"] = "scoped-read method"
-		}
-		if len(systemOwnedFields(model, contracts[model.ID])) != 0 {
-			members["System"] = "system-field namespace method"
-		}
-		for _, field := range model.Fields {
-			if fieldIsHidden(field.ID, contracts[model.ID]) {
-				continue
-			}
-			if prior := members[field.GoName]; prior != "" {
-				return File{}, nil, fmt.Errorf("model codegen: namespace %s member %q collides between %s and field", namespace, field.GoName, prior)
-			}
-			members[field.GoName] = "field"
-		}
-		for _, selector := range orderedSelectors(contracts[model.ID], model) {
-			name := generatedSelectorName(selector, model)
-			if !token.IsIdentifier(name) {
-				return File{}, nil, fmt.Errorf("model codegen: namespace %s selector %s has invalid generated Go identifier %q", namespace, selector.KeyID, name)
-			}
-			if prior := members[name]; prior != "" {
-				return File{}, nil, fmt.Errorf("model codegen: namespace %s member %q collides between %s and selector %s", namespace, name, prior, selector.KeyID)
-			}
-			members[name] = "selector"
-		}
-		if contracts[model.ID].Aggregation != nil {
-			for _, dimension := range contracts[model.ID].Aggregation.RelationDimensions {
-				name := exportedName(dimension.Name)
-				if !token.IsIdentifier(name) || members[name] != "" {
-					return File{}, nil, fmt.Errorf("model codegen: relation dimension %q collides in namespace %s", dimension.Name, namespace)
-				}
-				members[name] = "relation dimension"
-			}
-		}
-	}
-
 	imports := newImports(spec.ImportPath, golemPath)
 	for _, model := range models {
 		for _, field := range model.Fields {
@@ -382,23 +324,25 @@ func emitPackage(spec PackageSpec, models []ir.ModelDeclIR, modelByID map[ir.Mod
 		}
 		body.WriteString("}\n\n")
 	}
-	if err := emitPolicyScopes(&body, models, modelByID, enumByID, relations, contracts, imports); err != nil {
-		return File{}, nil, err
-	}
-	body.WriteString("func GolemGeneratedDescriptors() golem.PackageDescriptors {\n")
-	if stamp == nil {
-		body.WriteString("\treturn golem.GeneratedPackageDescriptors(\n")
-	} else {
-		digest, digestErr := schemaDigestLiteral(stamp.GenerationDigest)
-		if digestErr != nil {
-			return File{}, nil, digestErr
+	if len(descriptors) != 0 {
+		if err := emitPolicyScopes(&body, descriptors, modelByID, enumByID, relations, contracts, imports); err != nil {
+			return File{}, nil, err
 		}
-		fmt.Fprintf(&body, "\treturn golem.GeneratedStampedPackageDescriptors(%s,\n", digest)
+		body.WriteString("func GolemGeneratedDescriptors() golem.PackageDescriptors {\n")
+		if stamp == nil {
+			body.WriteString("\treturn golem.GeneratedPackageDescriptors(\n")
+		} else {
+			digest, digestErr := schemaDigestLiteral(stamp.GenerationDigest)
+			if digestErr != nil {
+				return File{}, nil, digestErr
+			}
+			fmt.Fprintf(&body, "\treturn golem.GeneratedStampedPackageDescriptors(%s,\n", digest)
+		}
+		for _, model := range descriptors {
+			fmt.Fprintf(&body, "\t\tGolemGenerated%sDescriptor.Metadata(),\n", model.Go.Name)
+		}
+		body.WriteString("\t)\n}\n")
 	}
-	for _, model := range models {
-		fmt.Fprintf(&body, "\t\tGolemGenerated%sDescriptor.Metadata(),\n", model.Go.Name)
-	}
-	body.WriteString("\t)\n}\n")
 
 	var source bytes.Buffer
 	source.WriteString("// Code generated by golem. DO NOT EDIT.\n")
@@ -417,10 +361,6 @@ func emitPackage(spec PackageSpec, models []ir.ModelDeclIR, modelByID map[ir.Mod
 	formatted, err := format.Source(source.Bytes())
 	if err != nil {
 		return File{}, nil, fmt.Errorf("model codegen: format package %q: %w\n%s", spec.ImportPath, err, source.String())
-	}
-	filename := BootstrapFilename
-	if stamp != nil {
-		filename = FinalFilename
 	}
 	path := filename
 	if spec.Directory != "" {

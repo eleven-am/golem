@@ -76,7 +76,7 @@ func TestRunInfersTheOperationSignatureAndRefusesWithoutATransaction(t *testing.
 	}
 }
 `,
-	}, "app/"+Filename, file.Source)
+	}, "app/"+Filename, file)
 }
 
 func TestRegistryWithOnlyTxOperationsRegistersThemWithoutMutate(t *testing.T) {
