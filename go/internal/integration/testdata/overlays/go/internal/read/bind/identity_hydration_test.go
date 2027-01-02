@@ -82,7 +82,6 @@ func TestIdentityHydrationRefusesUnboundedOrPagingBase(t *testing.T) {
 		"wrong take":    {golem.Take[user](2)},
 		"backward take": {golem.Take[user](-1), golem.OrderBy(id.Asc())},
 		"order":         {golem.Take[user](1), golem.OrderBy(id.Asc())},
-		"skip":          {golem.Take[user](1), golem.Skip[user](1)},
 		"distinct":      {golem.Take[user](1), golem.Distinct[user](id)},
 	} {
 		t.Run(label, func(t *testing.T) {

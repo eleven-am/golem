@@ -86,12 +86,12 @@ func TestDocumentChecks(t *testing.T) {
    found[result.Name] = true
    if result.Cost == nil { t.Fatalf("unknown generated request cost: %+v", result) }
    if result.Name == "Expensive/read" {
-     if result.OK() || *result.Cost != 8101 || result.Errors[0].Extensions["code"] != "QUERY_LIMIT_EXCEEDED" { t.Fatalf("live computed bound lost: %+v", result) }
+     if result.OK() || *result.Cost != 2042 || result.Errors[0].Extensions["code"] != "QUERY_LIMIT_EXCEEDED" { t.Fatalf("live computed bound lost: %+v", result) }
    } else if result.Name == "ExpensiveStatic/read" {
-     if result.OK() || *result.Cost != 2041 || result.Errors[0].Extensions["code"] != "QUERY_LIMIT_EXCEEDED" { t.Fatalf("static computed bound lost: %+v", result) }
+     if result.OK() || *result.Cost != 2042 || result.Errors[0].Extensions["code"] != "QUERY_LIMIT_EXCEEDED" { t.Fatalf("static computed bound lost: %+v", result) }
    } else if !result.OK() { t.Fatalf("normal generated request refused: %+v", result) }
-   if result.Name == "Live/read" && *result.Cost != 9 { t.Fatalf("live injected fields omitted: %+v", result) }
-   if result.Name == "Static/read" && *result.Cost != 3 { t.Fatalf("static request enriched: %+v", result) }
+   if result.Name == "Live/read" && *result.Cost != 4 { t.Fatalf("live generated page projection cost changed: %+v", result) }
+   if result.Name == "Static/read" && *result.Cost != 4 { t.Fatalf("static request enriched: %+v", result) }
  }
  for _, name := range []string{"Live/read", "Live/stream/0", "Static/read", "Infinite/page/0", "StaticInfinite/page/0", "Feed/read", "Feed/page/0", "Expensive/read", "ExpensiveStatic/read"} {
    if !found[name] { t.Fatalf("missing prepared case %s", name) }
@@ -111,14 +111,14 @@ const server = await createServer({ root: clientRoot, configFile: false, server:
 try {
  const { prepareDocumentChecks } = await server.ssrLoadModule(join(clientRoot, 'core/src/index.ts'));
  const { golemClientManifest: manifest } = await server.ssrLoadModule(join(directory, 'zz_golem_client.gen.ts'));
- const document = graphql('query Entries($take: Int!) { entries(take: $take) { title } }');
- const cursor = { [manifest.models.Entry.cursorSelector]: '00000000-0000-0000-0000-000000000001' };
- const expensive = graphql('{ entries(take: 20) { title related { title } } }');
+ const document = graphql('query Entries($first: Int!) { entries(first: $first) { items { title } } }');
+ const cursor = 'representative-generated-token';
+ const expensive = graphql('{ entries(first: 20) { items { title related { title } } } }');
  const batch = prepareDocumentChecks(manifest, [
-  { name: 'Live', document, variables: { take: 2 } },
-  { name: 'Static', mode: 'static', document, variables: { take: 2 } },
-  { name: 'Infinite', mode: 'infinite', document, variables: { take: 2 }, pageParams: [cursor] },
-  { name: 'StaticInfinite', mode: 'staticInfinite', document, variables: { take: 2 }, pageParams: [cursor] },
+  { name: 'Live', document, variables: { first: 2 } },
+  { name: 'Static', mode: 'static', document, variables: { first: 2 } },
+  { name: 'Infinite', mode: 'infinite', document, variables: { first: 2 }, pageParams: [cursor] },
+  { name: 'StaticInfinite', mode: 'staticInfinite', document, variables: { first: 2 }, pageParams: [cursor] },
   { name: 'Feed', mode: 'staticContinuation', document: graphql('{ feed(take: 25) { items { title } } }'), pageParams: ['representative-token'] },
   { name: 'Expensive', document: expensive },
   { name: 'ExpensiveStatic', mode: 'static', document: expensive },

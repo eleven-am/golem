@@ -8,7 +8,12 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 )
 
-func operationComplexity(set ast.SelectionSet, fragments ast.FragmentDefinitionList, variables map[string]any, bounds ListBounds, stack map[string]bool, introspection bool) (int, error) {
+type complexityPage struct {
+	items string
+	first int
+}
+
+func operationComplexity(set ast.SelectionSet, fragments ast.FragmentDefinitionList, variables map[string]any, bounds ListBounds, stack map[string]bool, introspection bool, page complexityPage) (int, error) {
 	total := 0
 	for _, selection := range set {
 		switch value := selection.(type) {
@@ -17,7 +22,15 @@ func operationComplexity(set ast.SelectionSet, fragments ast.FragmentDefinitionL
 				continue
 			}
 			nested := introspection || introspectionRoot(value)
-			child, err := operationComplexity(value.SelectionSet, fragments, variables, bounds, stack, nested)
+			var childPage complexityPage
+			if !nested && value.ObjectDefinition != nil && value.ObjectDefinition.Name == "Query" {
+				if items := bounds.pageItems[value.Name]; items != "" {
+					if first, ok := exactComplexityTake(value.ArgumentMap(variables)["first"]); ok {
+						childPage = complexityPage{items: items, first: first}
+					}
+				}
+			}
+			child, err := operationComplexity(value.SelectionSet, fragments, variables, bounds, stack, nested, childPage)
 			if err != nil {
 				return 0, err
 			}
@@ -27,6 +40,9 @@ func operationComplexity(set ast.SelectionSet, fragments ast.FragmentDefinitionL
 				key := value.ObjectDefinition.Name + "." + value.Name
 				if bounds.fixed[key] {
 					multiplier, boundedLeaf = bounds.entries[key], true
+					if key == page.items {
+						multiplier = min(multiplier, page.first)
+					}
 				} else if take, ok := exactComplexityTake(value.ArgumentMap(variables)["take"]); ok {
 					multiplier = take
 				} else if bound, declared := bounds.of(value.ObjectDefinition.Name, value.Name); declared {
@@ -45,7 +61,7 @@ func operationComplexity(set ast.SelectionSet, fragments ast.FragmentDefinitionL
 			if !graphqlIncluded(value.Directives, variables) {
 				continue
 			}
-			cost, err := operationComplexity(value.SelectionSet, fragments, variables, bounds, stack, introspection)
+			cost, err := operationComplexity(value.SelectionSet, fragments, variables, bounds, stack, introspection, page)
 			if err != nil {
 				return 0, err
 			}
@@ -59,7 +75,7 @@ func operationComplexity(set ast.SelectionSet, fragments ast.FragmentDefinitionL
 				return 0, fmt.Errorf("GraphQL fragment expansion is invalid")
 			}
 			stack[value.Name] = true
-			cost, err := operationComplexity(fragment.SelectionSet, fragments, variables, bounds, stack, introspection)
+			cost, err := operationComplexity(fragment.SelectionSet, fragments, variables, bounds, stack, introspection, page)
 			delete(stack, value.Name)
 			if err != nil {
 				return 0, err

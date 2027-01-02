@@ -226,7 +226,7 @@ func TestNonVersionedModelEmissionBytesRemainFrozenAcrossConcurrencyBranch(t *te
 		source = strings.Replace(source, block, "", 1)
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(source)))
-	const want = "b83d676a8eb61633f4eb99f314609664fe0257d7d655d3215264c3abefee0cc7"
+	const want = "7338a14d154a692c576eddb7a07c9966373ffc5a13149093d87694df60b56d10"
 	if digest != want {
 		t.Fatalf("non-versioned model source digest=%s; want %s", digest, want)
 	}

@@ -237,8 +237,8 @@ func TestGeneratedGQLGenHTTPExactScalarAndRenamedEnumContract(t *testing.T) {
     "floatValue":map[string]any{"equals":1.25}, "booleanValue":map[string]any{"equals":true}, "intValue":map[string]any{"equals":int32(2147483647)},
     "stringValue":map[string]any{"equals":"hello"}, "labels":map[string]any{"hasEvery":[]string{"alpha","beta"},"has":"beta"}, "lifecycle":map[string]any{"equals":"READY_PUBLIC"},
   }
-  found := request(t, server.Handler(), "query Find($where: ScalarRecordWhereInput!) { scalarRecords(where: $where, take: 1) { "+selection+" } }", map[string]any{"where":where})
-  rows, ok := object(t, found["data"], "data")["scalarRecords"].([]any); if !ok || len(rows) != 1 { t.Fatalf("filtered rows=%%#v", found) }
+  found := request(t, server.Handler(), "query Find($where: ScalarRecordWhereInput!) { scalarRecords(where: $where, first: 1) { items { "+selection+" } } }", map[string]any{"where":where})
+  rows, ok := object(t, object(t, found["data"], "data")["scalarRecords"], "scalarRecords")["items"].([]any); if !ok || len(rows) != 1 { t.Fatalf("filtered rows=%%#v", found) }
   if got := object(t, rows[0], "data.scalarRecords[0]"); !deepJSONEqual(got, want) { t.Fatalf("read wire result=%%s want=%%s", mustJSON(got), mustJSON(want)) }
 
   updated := request(t, server.Handler(), "mutation Update($where: ScalarRecordWhereUniqueInput!, $data: ScalarRecordUpdateInput!) { updateScalarRecord(where: $where, data: $data) { labels } }", map[string]any{"where":map[string]any{"ID":"00000000-0000-0000-0000-000000000001"},"data":map[string]any{"labels":map[string]any{"set":[]string{"gamma","delta"}}}})

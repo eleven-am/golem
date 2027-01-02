@@ -50,19 +50,19 @@ func TestInputSemantics(t *testing.T){
  if exactDocument["errors"]!=nil{t.Fatalf("native JSON input: %#v",exactDocument)}
  documentView:=exactDocument["data"].(map[string]any)["inputState"].(map[string]any)
  if documentView["documentState"]!="value" || documentView["document"]!="{\"exact\":9007199254740993}"{t.Fatalf("native JSON precision: %#v",exactDocument)}
- computed:=inputRequest(t,handler,"{ users { a: inputState(patch: {}) {noteState tagState} b: inputState(patch: {note: null},tag: null) {noteState tagState} c: batchInputState(patch: {}) {tagState} d: batchInputState(patch: {},tag: null) {tagState} e: batchInputState(patch: {},tag: \"\") {tagState} } }",nil)
+ computed:=inputRequest(t,handler,"{ users { items { a: inputState(patch: {}) {noteState tagState} b: inputState(patch: {note: null},tag: null) {noteState tagState} c: batchInputState(patch: {}) {tagState} d: batchInputState(patch: {},tag: null) {tagState} e: batchInputState(patch: {},tag: \"\") {tagState} } } }",nil)
  if computed["errors"]!=nil{t.Fatalf("computed input presence: %#v",computed)}
- row:=computed["data"].(map[string]any)["users"].([]any)[0].(map[string]any)
+ row:=computed["data"].(map[string]any)["users"].(map[string]any)["items"].([]any)[0].(map[string]any)
  if row["a"].(map[string]any)["noteState"]!="omitted" || row["b"].(map[string]any)["noteState"]!="null" || row["c"].(map[string]any)["tagState"]!="omitted" || row["d"].(map[string]any)["tagState"]!="null" || row["e"].(map[string]any)["tagState"]!="value"{t.Fatalf("computed cache mixed omission/null/value: %#v",row)}
  for _,test:=range []struct{query string;variables map[string]any}{
   {query:"{inputState(patch:{values:\"\"}){valueStates}}"},
   {query:"query($values:[String]){inputState(patch:{values:$values}){valueStates}}",variables:map[string]any{"values":""}},
-  {query:"{users{inputState(patch:{values:\"\"}){valueStates} batchInputState(patch:{values:\"\"}){valueStates}}}"},
+  {query:"{users{items{inputState(patch:{values:\"\"}){valueStates} batchInputState(patch:{values:\"\"}){valueStates}}}}"},
  }{
   response:=inputRequest(t,handler,test.query,test.variables)
   if response["errors"]!=nil{t.Fatalf("singleton list input: %#v",response)}
   views:=[]any{response["data"].(map[string]any)["inputState"]}
-  if users,present:=response["data"].(map[string]any)["users"];present{user:=users.([]any)[0].(map[string]any);views=[]any{user["inputState"],user["batchInputState"]}}
+  if users,present:=response["data"].(map[string]any)["users"];present{user:=users.(map[string]any)["items"].([]any)[0].(map[string]any);views=[]any{user["inputState"],user["batchInputState"]}}
   for _,value:=range views{states:=value.(map[string]any)["valueStates"].([]any);if len(states)!=1 || states[0]!="value"{t.Fatalf("singleton list materialization: %#v",response)}}
  }
  id:=golem.UUID{1}.String()

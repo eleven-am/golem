@@ -6,11 +6,11 @@ import { socialManifest as manifest } from './fixtures/manifests.js'
 const dispose: Array<() => void> = []
 afterEach(() => { for (const close of dispose.splice(0)) close() })
 
-function observedLiveQuery(document = '{ posts { title } }') {
+function observedLiveQuery(document = '{ posts { items { title } } }') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const streams: StreamHandlers[] = []
   const stopped = vi.fn()
-  const data = { posts: [{ id: '00000000-0000-0000-0000-000000000001', title: 'first', _version: '1', __typename: 'Post' }] }
+  const data = { posts: { items: [{ title: 'first' }], next: null } }
   const transport: LiveTransport = {
     execute: async <T>() => data as T,
     subscribe: (_request, handlers) => { streams.push(handlers); return stopped },
@@ -64,7 +64,7 @@ it('recovers a transient stream closure without publishing a query error', async
 })
 
 it('closes sibling streams and ignores callbacks after a terminal refusal', async () => {
-  const view = observedLiveQuery('{ posts { title comments { body } } }')
+  const view = observedLiveQuery('{ posts { items { title comments { body } } } }')
   await vi.waitFor(() => expect(view.streams).toHaveLength(2))
   const failure = new GolemError({ message: 'refused', extensions: { code: 'QUERY_LIMIT_EXCEEDED' } }, false)
   view.streams[0]!.onEnd({ kind: 'error', errors: [failure] })

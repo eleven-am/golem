@@ -268,18 +268,8 @@ func thawReadOptions[M any](request FrozenReadRequest, omitSelectorWhere bool) (
 	if value, ok := request.Take(); ok {
 		options = append(options, Take[M](value))
 	}
-	if value, ok := request.Skip(); ok {
-		options = append(options, Skip[M](value))
-	}
 	if fields := request.Distinct(); len(fields) != 0 {
 		options = append(options, readOptionValue[M]{node: readOptionNode{kind: readOptionDistinct, fields: fields}})
-	}
-	if cursor, ok := request.Cursor(); ok {
-		components, err := selectorComponentsFromPredicate(cursor.Predicate(), cursor.Selector().Fields())
-		if err != nil {
-			return nil, err
-		}
-		options = append(options, readOptionValue[M]{node: readOptionNode{kind: readOptionCursor, selectorModel: cursor.Selector().ModelID(), selectorKey: cursor.Selector().KeyID(), selectorValues: components}})
 	}
 	if selections := request.Selection(); len(selections) != 0 {
 		nodes := make([]readSelectionNode, len(selections))

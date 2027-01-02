@@ -1249,12 +1249,12 @@ func (f *fixture) disjunctiveAuthorization() {
 			return result, nil
 		}, []string{"bob:1"}},
 		{"graphql-find-many", func() ([]string, error) {
-			response := f.graphql(`query { posts(where: {OR: [{title: {equals: "a-private"}}, {title: {equals: "e-hidden"}}]}) { title } }`)
+			response := f.graphql(`query { posts(where: {OR: [{title: {equals: "a-private"}}, {title: {equals: "e-hidden"}}]}) { items { title } } }`)
 			if len(response.Errors) != 0 {
 				return nil, fmt.Errorf("graphql errors: %v", response.Errors)
 			}
 			result := []string{}
-			for _, item := range list(t, response.Data["posts"]) {
+			for _, item := range list(t, object(t, response.Data["posts"])["items"]) {
 				result = append(result, fmt.Sprint(object(t, item)["title"]))
 			}
 			return result, nil

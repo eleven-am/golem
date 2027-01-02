@@ -18,7 +18,7 @@ The delimiter */ stays in prose.
 """
 type Post {`,
 		"  post(where:", "  \"Look up a post.\"\n  post(where:",
-		"  posts(cursor:", "  \"Return posts.\"\n  posts(cursor:",
+		"  posts(first:", "  \"Return posts.\"\n  posts(first:",
 		"  updatePost: Post!", "  \"Update a post.\"\n  updatePost: Post!",
 	).Replace(shapeSDL)
 

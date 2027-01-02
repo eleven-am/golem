@@ -397,34 +397,44 @@ func TestActiveGeneratedSocialPositionsPagingSelectorsAndZeroSQLAcrossProviders(
 			}
 			h := newP5SocialGeneratedHarness(t, profile)
 			principal := p5social.Principal{UserID: golem.UUID{15: 1}, Valid: true}
-			response := h.execute(t, principal, `query Positions($cursor: UUID!) {
-  defaultPage: posts(orderBy: [{id: asc}]) { id title }
-  reversePage: posts(orderBy: [{id: asc}], take: -2) { id }
+			response := h.execute(t, principal, `query Positions {
+  defaultPage: posts(orderBy: [{id: asc}]) { items { id title } next }
+  reversePage: posts(orderBy: [{id: desc}], first: 2) { items { id } next }
   classified: posts(
     where: {AND: [{title: {contains: "open"}}, {author: {is: {id: {in: ["00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002"]}}}}]}
     orderBy: [{title: asc}, {id: asc}]
-    skip: 0
-    take: 3
-  ) { id title author { id } _count { comments(where: {body: {contains: "root"}}) } }
-  cursorPage: posts(orderBy: [{id: asc}], cursor: {ID: $cursor}, take: 3) { id }
-  distinctPage: posts(orderBy: [{title: asc}, {id: asc}], distinct: [title], take: 10) { id title }
+    first: 3
+  ) { items { id title author { id } _count { comments(where: {body: {contains: "root"}}) } } }
   tagByUnique: tag(where: {Name: "tag-a"}) { id name }
   postTagByCompound: postTag(where: {PostID_TagName: {postID: "00000000-0000-0000-0000-000000000010", tagName: "tag-a"}}) { postID tagName }
-}`, map[string]any{"cursor": p5SocialID(10)})
+}`, nil)
 			if len(response.Errors) != 0 {
 				t.Fatalf("positions errors=%#v", response.Errors)
 			}
-			if len(p5SocialSlice(t, response.Data["defaultPage"])) != 4 || len(p5SocialSlice(t, response.Data["reversePage"])) != 2 || response.Data["tagByUnique"] == nil || response.Data["postTagByCompound"] == nil {
+			if len(p5SocialSlice(t, p5SocialMap(t, response.Data["defaultPage"])["items"])) != 4 || len(p5SocialSlice(t, p5SocialMap(t, response.Data["reversePage"])["items"])) != 2 || response.Data["tagByUnique"] == nil || response.Data["postTagByCompound"] == nil {
 				t.Fatalf("positions/paging=%#v", response.Data)
+			}
+			first := p5SocialMap(t, response.Data["reversePage"])
+			cursor, ok := first["next"].(string)
+			if !ok || cursor == "" {
+				t.Fatalf("first page has no continuation: %#v", first)
+			}
+			more := h.execute(t, principal, `query($after: String!) { posts(orderBy: [{id: desc}], first: 2, after: $after) { items { id } next } }`, map[string]any{"after": cursor})
+			if len(more.Errors) != 0 {
+				t.Fatalf("continuation errors=%#v", more.Errors)
+			}
+			last := p5SocialMap(t, more.Data["posts"])
+			if len(p5SocialSlice(t, last["items"])) != 2 || last["next"] != nil {
+				t.Fatalf("exact multiple must end at the second page: %#v", last)
 			}
 
 			invalidPositions := map[string]string{
-				"where":    `query { posts(where: {title: {equals: 1}}) { id } }`,
-				"order":    `query { posts(orderBy: [{author: asc}]) { id } }`,
-				"cursor":   `query { posts(cursor: {}) { id } }`,
-				"distinct": `query { posts(distinct: [author]) { id } }`,
-				"relation": `query { posts(where: {author: {is: {unknown: {equals: "x"}}}}) { id } }`,
-				"count":    `query { posts { id _count { comments(where: {body: {equals: 1}}) } } }`,
+				"where":    `query { posts(where: {title: {equals: 1}}) { items { id } } }`,
+				"order":    `query { posts(orderBy: [{author: asc}]) { items { id } } }`,
+				"cursor":   `query { posts(cursor: {}) { items { id } } }`,
+				"distinct": `query { posts(distinct: [author]) { items { id } } }`,
+				"relation": `query { posts(where: {author: {is: {unknown: {equals: "x"}}}}) { items { id } } }`,
+				"count":    `query { posts { items { id _count { comments(where: {body: {equals: 1}}) } } } }`,
 			}
 			for name, query := range invalidPositions {
 				h.trace.reset()
@@ -456,7 +466,7 @@ func TestActiveGeneratedSocialGraphQLMatchesGeneratedGoCallerAndInvisibleUnique(
 			}
 			h := newP5SocialGeneratedHarness(t, profile)
 			principal := p5social.Principal{UserID: golem.UUID{15: 1}, Valid: true}
-			graphqlResponse := h.execute(t, principal, `query Parity { posts(orderBy: [{title: asc}, {id: asc}], take: 10) { id title } other: user(where: {ID: "00000000-0000-0000-0000-000000000002"}) { id name } hidden: tag(where: {Name: "tag-b"}) { id name } missing: tag(where: {Name: "absent"}) { id name } }`, nil)
+			graphqlResponse := h.execute(t, principal, `query Parity { posts(orderBy: [{title: asc}, {id: asc}], first: 10) { items { id title } } other: user(where: {ID: "00000000-0000-0000-0000-000000000002"}) { id name } hidden: tag(where: {Name: "tag-b"}) { id name } missing: tag(where: {Name: "absent"}) { id name } }`, nil)
 			if len(graphqlResponse.Errors) != 0 {
 				t.Fatalf("GraphQL parity errors=%#v", graphqlResponse.Errors)
 			}
@@ -500,7 +510,7 @@ func TestActiveGeneratedSocialGraphQLMatchesGeneratedGoCallerAndInvisibleUnique(
 				goValues[index] = title + ":" + id.String()
 			}
 			graphqlValues := make([]string, 0, len(rows))
-			for _, value := range p5SocialSlice(t, graphqlResponse.Data["posts"]) {
+			for _, value := range p5SocialSlice(t, p5SocialMap(t, graphqlResponse.Data["posts"])["items"]) {
 				row := p5SocialMap(t, value)
 				graphqlValues = append(graphqlValues, row["title"].(string)+":"+row["id"].(string))
 			}

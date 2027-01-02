@@ -265,7 +265,7 @@ func TestDistinctResultsUnchangedByHiddenIdentity(t *testing.T) {
 				}
 
 				paged, err := reader.posts(ctx, golem.Distinct[identityGuardPost](h.postTitle), golem.OrderBy(h.postTitle.Asc()),
-					golem.Skip[identityGuardPost](1), golem.Take[identityGuardPost](2), golem.Select[identityGuardPost](h.postTitle))
+					golem.Where(h.postTitle.GT("p-a")), golem.Take[identityGuardPost](2), golem.Select[identityGuardPost](h.postTitle))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -317,26 +317,24 @@ func TestDistinctResultsUnchangedByHiddenIdentity(t *testing.T) {
 	})
 }
 
-func TestCursorPagesUnchangedByHiddenIdentity(t *testing.T) {
+func TestSeekPagesUnchangedByHiddenIdentity(t *testing.T) {
 	runIdentityGuard(t, func(t *testing.T, h *identityGuardHarness) {
 		ctx := context.Background()
-		cursor := golem.Cursor(golem.GeneratedUniqueSelectorValue[identityGuardUser](h.schema.User, h.schema.UserKey, golem.GeneratedSelectorComponent(h.schema.UserID, golem.UUID{15: 3})))
+		boundary := golem.SeekAfter(golem.SeekValue(h.userName, "carol"), golem.SeekValue(h.userID, golem.UUID{15: 3}))
 		pages := []struct {
 			name      string
 			options   []golem.ReadOption[identityGuardUser]
 			wantNames []string
 			wantIDs   []string
 		}{
-			{"forward-exclusive", []golem.ReadOption[identityGuardUser]{golem.Skip[identityGuardUser](1), golem.Take[identityGuardUser](2)}, []string{"dave", "erin"}, uuidTexts(4, 5)},
-			{"forward-inclusive", []golem.ReadOption[identityGuardUser]{golem.Take[identityGuardUser](2)}, []string{"carol", "dave"}, uuidTexts(3, 4)},
-			{"backward-exclusive", []golem.ReadOption[identityGuardUser]{golem.Skip[identityGuardUser](1), golem.Take[identityGuardUser](-2)}, []string{"alice", "bob"}, uuidTexts(1, 2)},
-			{"backward-inclusive", []golem.ReadOption[identityGuardUser]{golem.Take[identityGuardUser](-2)}, []string{"bob", "carol"}, uuidTexts(2, 3)},
+			{"ascending", []golem.ReadOption[identityGuardUser]{golem.OrderBy(h.userName.Asc(), h.userID.Asc()), golem.Take[identityGuardUser](2)}, []string{"dave", "erin"}, uuidTexts(4, 5)},
+			{"descending", []golem.ReadOption[identityGuardUser]{golem.OrderBy(h.userName.Desc(), h.userID.Desc()), golem.Take[identityGuardUser](2)}, []string{"bob", "alice"}, uuidTexts(2, 1)},
 		}
 		for _, reader := range h.readers(t) {
 			reader := reader
 			t.Run(reader.name, func(t *testing.T) {
 				for _, page := range pages {
-					base := append([]golem.ReadOption[identityGuardUser]{golem.OrderBy(h.userName.Asc()), cursor}, page.options...)
+					base := append([]golem.ReadOption[identityGuardUser]{boundary}, page.options...)
 					withKey := append(append([]golem.ReadOption[identityGuardUser](nil), base...), golem.Select[identityGuardUser](h.userID, h.userName))
 					withoutKey := append(append([]golem.ReadOption[identityGuardUser](nil), base...), golem.Select[identityGuardUser](h.userName))
 					keyed, err := reader.users(ctx, withKey...)
@@ -376,10 +374,10 @@ func TestCursorPagesUnchangedByHiddenIdentity(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					tokenWith, withPresent := frozenWith.Cursor()
-					tokenWithout, withoutPresent := frozenWithout.Cursor()
+					tokenWith, withPresent := frozenWith.Seek()
+					tokenWithout, withoutPresent := frozenWithout.Seek()
 					if !withPresent || !withoutPresent || !reflect.DeepEqual(tokenWith, tokenWithout) {
-						t.Fatalf("%s cursor tokens differ: with=%#v without=%#v", page.name, tokenWith, tokenWithout)
+						t.Fatalf("%s seek boundaries differ: with=%#v without=%#v", page.name, tokenWith, tokenWithout)
 					}
 				}
 			})

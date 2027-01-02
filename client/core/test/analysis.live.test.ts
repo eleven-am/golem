@@ -44,11 +44,11 @@ describe('document analysis against the real social server', () => {
     const alice = actor()
     const client = transport({ credentials: alice.credentials })
     await signUp(client, alice)
-    const analysis = analyzer.analyze('{ users(take: 1) { handle } }')
-    const data = await client.execute<{ users: Array<Row & { handle: string }> }>({ query: analysis.query })
-    expect(data.users[0]?.__typename).toBe('User')
-    expect(data.users[0]).not.toHaveProperty('_version')
-    await expect(client.execute({ query: '{ users(take: 1) { handle _version } }' })).rejects.toBeInstanceOf(GolemError)
+    const analysis = analyzer.analyze('{ users(first: 1) { items { handle __typename } } }')
+    const data = await client.execute<{ users: { items: Array<{ __typename: string; handle: string }> } }>({ query: analysis.query })
+    expect(data.users.items[0]?.__typename).toBe('User')
+    expect(data.users.items[0]).not.toHaveProperty('_version')
+    await expect(client.execute({ query: '{ users(first: 1) { items { handle _version } } }' })).rejects.toBeInstanceOf(GolemError)
     client.dispose()
   })
 
@@ -108,7 +108,7 @@ describe('document analysis against the real social server', () => {
   })
 
   it('says User is not live, and the server really has no User events', async () => {
-    const analysis = analyzer.analyze('{ users { handle } }')
+    const analysis = analyzer.analyze('{ users { items { handle } } }')
     expect(analysis.live).toBe(false)
     expect(analysis.notLive.map((error) => [error.reason, error.subject])).toEqual([['model-without-events', 'User']])
 

@@ -178,13 +178,10 @@ type Plan struct {
 	operation   readir.Operation
 	model       policyir.ModelID
 	where       policyir.Condition
-	anchor      policyir.Condition
 	orders      []readir.Order
 	take        *int
 	resultLimit int
-	skip        *int
 	distinct    []policyir.FieldID
-	cursor      *readir.Cursor
 	seek        *readir.Seek
 	fields      []Field
 	relations   []Relation
@@ -198,11 +195,7 @@ func (plan Plan) Operation() readir.Operation { return plan.operation }
 func (plan Plan) ModelID() policyir.ModelID   { return plan.model }
 func (plan Plan) Where() policyir.Condition   { return plan.where }
 
-// CursorAnchor is the authorization reach used to locate a cursor row. It
-// deliberately excludes unrelated caller filters while retaining row policy,
-// conditional order/selector field guards, and trusted relation correlation.
-func (plan Plan) CursorAnchor() policyir.Condition { return plan.anchor }
-func (plan Plan) OrderBy() []readir.Order          { return append([]readir.Order(nil), plan.orders...) }
+func (plan Plan) OrderBy() []readir.Order { return append([]readir.Order(nil), plan.orders...) }
 func (plan Plan) Take() (int, bool) {
 	if plan.take == nil {
 		return 0, false
@@ -215,21 +208,8 @@ func (plan Plan) Take() (int, bool) {
 // than silently truncate it.
 func (plan Plan) ResultLimit() int { return plan.resultLimit }
 func (plan Plan) Limits() Limits   { return plan.limits }
-func (plan Plan) Skip() (int, bool) {
-	if plan.skip == nil {
-		return 0, false
-	}
-	return *plan.skip, true
-}
 func (plan Plan) Distinct() []policyir.FieldID {
 	return append([]policyir.FieldID(nil), plan.distinct...)
-}
-func (plan Plan) Cursor() (readir.Cursor, bool) {
-	if plan.cursor == nil {
-		return readir.Cursor{}, false
-	}
-	value, err := readir.NewCursor(plan.cursor.Selector(), plan.cursor.Predicate())
-	return value, err == nil
 }
 func (plan Plan) Seek() (readir.Seek, bool) {
 	if plan.seek == nil {
@@ -292,11 +272,6 @@ func WithAdditionalWhere(plan Plan, condition policyir.Condition) (Plan, error) 
 	}
 	result := plan.clone()
 	result.where = merged
-	anchor, err := and(plan.model, plan.anchor, condition)
-	if err != nil {
-		return Plan{}, fail(CodeInput, plan.model, policyir.FieldID{}, "additional cursor-anchor predicate could not be merged", err)
-	}
-	result.anchor = anchor
 	return result, nil
 }
 
@@ -438,7 +413,6 @@ func build(request readir.Request, registry *schema.Registry, policies PolicySet
 			return Plan{}, err
 		}
 	}
-	cursorAnchor := row
 	if !system {
 		if callerWhere, ok := request.Where(); ok {
 			if err := classifyCondition(callerWhere, registry, policies, policy, authorizedWhere, expander, depth); err != nil {
@@ -453,19 +427,8 @@ func build(request readir.Request, registry *schema.Registry, policies PolicySet
 			}
 		}
 		for _, order := range orders {
-			classification, classifyErr := classifyField(registry, policy, model, order.FieldID(), classify.UseOrder, authorizedWhere, true, expander, depth)
-			if classifyErr != nil {
-				return Plan{}, classifyErr
-			}
-			if classification.Access() == classify.AccessConditional {
-				guard, present := classification.ReachCondition()
-				if !present {
-					return Plan{}, fail(CodePolicy, model, order.FieldID(), "conditional order field has no authorization guard", nil)
-				}
-				cursorAnchor, err = and(model, cursorAnchor, guard)
-				if err != nil {
-					return Plan{}, fail(CodePolicy, model, order.FieldID(), "cursor order-field guard could not be merged", err)
-				}
+			if _, err := classifyField(registry, policy, model, order.FieldID(), classify.UseOrder, authorizedWhere, true, expander, depth); err != nil {
+				return Plan{}, err
 			}
 		}
 		for _, field := range request.Distinct() {
@@ -473,44 +436,10 @@ func build(request readir.Request, registry *schema.Registry, policies PolicySet
 				return Plan{}, err
 			}
 		}
-		if cursor, ok := request.Cursor(); ok {
-			cursorReach, reachErr := and(model, authorizedWhere, cursor.Predicate())
-			if reachErr != nil {
-				return Plan{}, fail(CodePolicy, model, policyir.FieldID{}, "cursor reach could not be resolved", reachErr)
-			}
-			for _, field := range cursor.Selector().Fields() {
-				classification, classifyErr := classifyField(registry, policy, model, field, classify.UseCursor, cursorReach, true, expander, depth)
-				if classifyErr != nil {
-					return Plan{}, classifyErr
-				}
-				if classification.Access() == classify.AccessConditional {
-					guard, present := classification.ReachCondition()
-					if !present {
-						return Plan{}, fail(CodePolicy, model, field, "conditional cursor field has no authorization guard", nil)
-					}
-					cursorAnchor, err = and(model, cursorAnchor, guard)
-					if err != nil {
-						return Plan{}, fail(CodePolicy, model, field, "cursor selector-field guard could not be merged", err)
-					}
-				}
-			}
-		}
 	}
-	cursorAnchor, err = normalize.Condition(cursorAnchor)
-	if err != nil {
-		return Plan{}, fail(CodePolicy, model, policyir.FieldID{}, "cursor authorization reach could not be normalized", err)
-	}
-
-	result := Plan{operation: request.Operation(), model: model, where: authorizedWhere, anchor: cursorAnchor, orders: orders, distinct: request.Distinct(), system: system, limits: limits}
+	result := Plan{operation: request.Operation(), model: model, where: authorizedWhere, orders: orders, distinct: request.Distinct(), system: system, limits: limits}
 	if seek, present := request.Seek(); present {
 		result.seek = &seek
-	}
-	if cursor, ok := request.Cursor(); ok {
-		value, cursorErr := readir.NewCursor(cursor.Selector(), cursor.Predicate())
-		if cursorErr != nil {
-			return Plan{}, fail(CodeInput, model, policyir.FieldID{}, "cursor is invalid", cursorErr)
-		}
-		result.cursor = &value
 	}
 	if take, ok := request.Take(); ok {
 		result.take = &take
@@ -518,9 +447,6 @@ func build(request readir.Request, registry *schema.Registry, policies PolicySet
 		fetch := effectiveMaxTake + 1
 		result.take = &fetch
 		result.resultLimit = effectiveMaxTake
-	}
-	if skip, ok := request.Skip(); ok {
-		result.skip = &skip
 	}
 	if request.Operation() == readir.Count {
 		return result, nil
@@ -674,7 +600,7 @@ func build(request readir.Request, registry *schema.Registry, policies PolicySet
 
 // hydrateDependencies adds the exact private record graph required by mask
 // evaluation. Public relation plans are never reused here: their caller-owned
-// where/skip/take/distinct shape must not influence authorization.
+// where/take/distinct shape must not influence authorization.
 func hydrateDependencies(plan *Plan, tree dependency.Tree, registry *schema.Registry, policies PolicySet, limits Limits, authority dependencyAuthority, toOneOnly bool, depth int, planned map[policyir.FieldID]int) error {
 	if tree.ModelID() != plan.model {
 		return fail(CodePolicy, plan.model, policyir.FieldID{}, "field-mask dependency root does not match the read model", nil)
@@ -751,7 +677,7 @@ func dependencyReadPlan(tree dependency.Tree, registry *schema.Registry, policie
 	if err != nil {
 		return Plan{}, fail(CodePolicy, model, policyir.FieldID{}, "relation dependency target predicate could not be normalized", err)
 	}
-	result := Plan{operation: readir.FindMany, model: model, where: row, anchor: row, system: authority == physicalDependencies, limits: limits}
+	result := Plan{operation: readir.FindMany, model: model, where: row, system: authority == physicalDependencies, limits: limits}
 	effectiveRowCap := modelRowCap(registry, model, configuredRowCap)
 	if effectiveRowCap > 0 {
 		fetch := effectiveRowCap + 1
@@ -916,14 +842,6 @@ func (plan Plan) clone() Plan {
 	if plan.take != nil {
 		value := *plan.take
 		result.take = &value
-	}
-	if plan.skip != nil {
-		value := *plan.skip
-		result.skip = &value
-	}
-	if plan.cursor != nil {
-		value, _ := readir.NewCursor(plan.cursor.Selector(), plan.cursor.Predicate())
-		result.cursor = &value
 	}
 	return result
 }

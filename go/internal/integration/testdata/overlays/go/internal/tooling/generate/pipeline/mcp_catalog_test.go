@@ -25,7 +25,7 @@ func DefineOperations(operations *golem.Operations) {
 }
 `
 	writePipelineAcceptanceFile(t, fixture.root, "app/schema.go", source)
-	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes($includeID: Boolean!) { notes { id @include(if: $includeID) } }\n")
+	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes($includeID: Boolean!) { notes { items { id @include(if: $includeID) } } }\n")
 	result, err := Build(ctx, request)
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func DefineOperations(operations *golem.Operations) {
 	if _, err := publication.Apply(ctx, check); err != nil {
 		t.Fatalf("check rejected the generated catalog: %v", err)
 	}
-	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes($includeID: Boolean!) { notes { noteID: id @include(if: $includeID) } }\n")
+	writePipelineAcceptanceFile(t, fixture.root, "tools/list.graphql", "# Read the current user's note IDs.\nquery ListNotes($includeID: Boolean!) { notes { items { noteID: id @include(if: $includeID) } } }\n")
 	changed, err := Build(ctx, request)
 	if err != nil {
 		t.Fatal(err)

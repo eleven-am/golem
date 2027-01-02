@@ -9,14 +9,18 @@ import (
 )
 
 type ListBounds struct {
-	entries map[string]int
-	fixed   map[string]bool
+	entries   map[string]int
+	fixed     map[string]bool
+	pageItems map[string]string
 }
 
 func generatedListBounds(entries map[string]graphqloperation.ListBound) ListBounds {
-	bounds := ListBounds{entries: make(map[string]int, len(entries)), fixed: make(map[string]bool, len(entries))}
+	bounds := ListBounds{entries: make(map[string]int, len(entries)), fixed: make(map[string]bool, len(entries)), pageItems: map[string]string{}}
 	for key, bound := range entries {
 		bounds.entries[key], bounds.fixed[key] = bound.Maximum, !bound.TakeBounded
+		if bound.PageRoot != "" {
+			bounds.pageItems[bound.PageRoot] = key
+		}
 	}
 	return bounds
 }
@@ -91,6 +95,19 @@ func validateListBounds(schema *ast.Schema, bounds ListBounds) error {
 		}
 		if bounds.entries[key] < 1 {
 			return fmt.Errorf("GraphQL executor list bound for %s must be at least 1", key)
+		}
+	}
+	for root, key := range bounds.pageItems {
+		if schema.Query == nil {
+			return fmt.Errorf("GraphQL page bound %s has no query root", key)
+		}
+		field := schema.Query.Fields.ForName(root)
+		if field == nil || field.Type == nil || field.Type.Elem != nil || field.Type.Name()+".items" != key || !bounds.fixed[key] {
+			return fmt.Errorf("GraphQL page bound %s does not match query root %s", key, root)
+		}
+		first := field.Arguments.ForName("first")
+		if first == nil || first.Type.NamedType != "Int" || first.DefaultValue == nil {
+			return fmt.Errorf("GraphQL page root %s needs a default first argument", root)
 		}
 	}
 	return nil

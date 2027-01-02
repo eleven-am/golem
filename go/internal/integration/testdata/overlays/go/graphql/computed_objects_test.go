@@ -104,12 +104,11 @@ func TestComputedDTOHydratesSharedIdentitiesAcrossParents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	document := computedQuery(t, `{ movies(take: 10) { watching { playhead media { title } } } }`)
+	document := computedQuery(t, `{ movies(first: 10) { items { watching { playhead media { title } } } } }`)
 	operation, err := compiler.Compile(document, document.Operations[0], nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	slot := operation.Reads[0].Slots[0]
 	caller := &storedRowsCaller{stored: []golem.RuntimeModelRow{row(1, "fresh")}}
 	execution := &computedExecution{hydrator: &resultHydrator{compiler: compiler, caller: caller, maxRows: defaultLimits.MaxHydratedRows}}
 	// Start at the normalized-value boundary; the generated HTTP acceptance
@@ -118,21 +117,17 @@ func TestComputedDTOHydratesSharedIdentitiesAcrossParents(t *testing.T) {
 		[]any{map[string]any{"playhead": int64(7), "media": row(1, "supplied"), "episode": nil}},
 		[]any{map[string]any{"playhead": int64(9), "media": row(1, "supplied"), "episode": nil}},
 	}
-	values, err = execution.hydrateValues(context.Background(), slot, values, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(caller.takes, []int{1}) {
-		t.Fatalf("computed DTO hydration read separately for each parent: %v", caller.takes)
-	}
-	encoded, failures, err := compiler.EncodeReadWithComputedPartial(context.Background(), operation.Reads[0], []golem.RuntimeModelRow{row(1, "parent one"), row(2, "parent two")}, func(context.Context, compilerir.ModelID, []golem.RuntimeModelRow, selectset.Slot) ([]any, error) {
-		return values, nil
+	encoded, failures, err := compiler.EncodeReadWithComputedPartial(context.Background(), operation.Reads[0], []golem.RuntimeModelRow{row(1, "parent one"), row(2, "parent two")}, func(ctx context.Context, _ compilerir.ModelID, _ []golem.RuntimeModelRow, slot selectset.Slot) ([]any, error) {
+		return execution.hydrateValues(ctx, slot, values, nil)
 	})
 	if err != nil || len(failures) != 0 {
 		t.Fatalf("encoded=%#v failures=%#v error=%v", encoded, failures, err)
 	}
+	if !reflect.DeepEqual(caller.takes, []int{1}) {
+		t.Fatalf("computed DTO hydration read separately for each parent: %v", caller.takes)
+	}
 	for i, playhead := range []string{"7", "9"} {
-		item := encoded.([]any)[i].(map[string]any)["watching"].([]any)[0].(map[string]any)
+		item := encoded.(map[string]any)["items"].([]map[string]any)[i]["watching"].([]any)[0].(map[string]any)
 		if item["playhead"] != playhead || item["media"].(map[string]any)["title"] != "fresh" {
 			t.Fatalf("computed DTO restored wrong value: %#v", item)
 		}

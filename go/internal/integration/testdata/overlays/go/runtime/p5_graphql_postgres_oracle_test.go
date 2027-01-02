@@ -167,23 +167,33 @@ func TestIndependentSocialGraphQLOraclePostgreSQLProfiles(t *testing.T) {
 					harness.seed(t)
 					principal := oraclePrincipal{PostPrefix: "allowed-"}
 					response := harness.server.Execute(context.Background(), principal, publicgraphql.Request{Query: `query {
-  users(orderBy: [{name: asc}], take: 10) {
-    id name
-    posts(orderBy: [{id: asc}], take: 1) { id title }
+  users(orderBy: [{name: asc}], first: 10) {
+    items {
+      id name
+      posts(orderBy: [{id: asc}], take: 1) { id title }
+    }
+    next
   }
 }`})
 					if len(response.Errors) != 0 {
 						t.Fatalf("GraphQL errors: %#v", response.Errors)
 					}
-					want := []any{
+					want := map[string]any{"next": nil, "items": []any{
 						map[string]any{"id": "00000000-0000-0000-0000-000000000001", "name": "Z-open", "posts": []any{map[string]any{"id": "00000000-0000-0000-0000-000000000011", "title": "allowed-z-open"}}},
 						map[string]any{"id": "00000000-0000-0000-0000-000000000002", "name": "a-closed", "posts": []any{map[string]any{"id": "00000000-0000-0000-0000-000000000013", "title": "allowed-a-closed"}}},
 						map[string]any{"id": "00000000-0000-0000-0000-000000000003", "name": "é-open", "posts": []any{map[string]any{"id": "00000000-0000-0000-0000-000000000014", "title": "allowed-e-open"}}},
 						map[string]any{"id": "00000000-0000-0000-0000-000000000004", "name": "É-closed", "posts": []any{map[string]any{"id": "00000000-0000-0000-0000-000000000015", "title": "allowed-accent-closed"}}},
-					}
+					}}
 					data := response.Data.(map[string]any)
-					if !reflect.DeepEqual(data["users"], want) {
-						gotJSON, _ := json.Marshal(data["users"])
+					gotJSON, err := json.Marshal(data["users"])
+					if err != nil {
+						t.Fatal(err)
+					}
+					var page map[string]any
+					if err := json.Unmarshal(gotJSON, &page); err != nil {
+						t.Fatal(err)
+					}
+					if !reflect.DeepEqual(page, want) {
 						wantJSON, _ := json.Marshal(want)
 						t.Fatalf("portable GraphQL oracle mismatch\ngot:  %s\nwant: %s", gotJSON, wantJSON)
 					}

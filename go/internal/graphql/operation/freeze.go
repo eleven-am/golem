@@ -32,9 +32,6 @@ func (c *Compiler) freezeRequest(request readir.Request) (golem.FrozenReadReques
 	if value, ok := request.Take(); ok {
 		input.Take = &value
 	}
-	if value, ok := request.Skip(); ok {
-		input.Skip = &value
-	}
 	for _, field := range request.Distinct() {
 		input.Distinct = append(input.Distinct, golem.FieldID(field))
 	}
@@ -60,13 +57,6 @@ func (c *Compiler) freezeRequest(request readir.Request) (golem.FrozenReadReques
 	}
 	if selector, ok := request.Selector(); ok {
 		input.Selector = runtimeSelector(golem.ModelID(request.ModelID()), selector)
-	}
-	if cursor, ok := request.Cursor(); ok {
-		where, freezeErr := c.binder.FreezePredicate(cursor.Predicate())
-		if freezeErr != nil {
-			return golem.FrozenReadRequest{}, freezeErr
-		}
-		input.Cursor = &golem.RuntimeReadCursorInput{Selector: *runtimeSelector(golem.ModelID(request.ModelID()), cursor.Selector()), Where: where}
 	}
 	if seek, ok := request.Seek(); ok {
 		boundary, freezeErr := c.binder.FreezePredicate(seek.Predicate())

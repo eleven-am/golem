@@ -104,7 +104,7 @@ func TestBatchChunkMagnitudeAndPerParentPagingSQLite(t *testing.T) {
 		rows, readErr := SystemFindMany(ctx, app.System(), userDescriptor,
 			golem.OrderBy(userName.Asc()),
 			golem.Select[testUser](userName, postRelation.Args(
-				golem.OrderBy(postTitle.Asc()), golem.Skip[testPost](1), golem.Take[testPost](take), golem.Select[testPost](postTitle),
+				golem.OrderBy(postTitle.Asc()), golem.Take[testPost](take), golem.Select[testPost](postTitle),
 			)),
 		)
 		if readErr != nil {
@@ -154,9 +154,9 @@ func TestBatchChunkMagnitudeAndPerParentPagingSQLite(t *testing.T) {
 				}
 				continue
 			}
-			wantSuffixes := []int{1, 2}
+			wantSuffixes := []int{0, 1}
 			if take < 0 {
-				wantSuffixes = []int{0, 1}
+				wantSuffixes = []int{1, 2}
 			}
 			for childIndex, wantSuffix := range wantSuffixes {
 				title, childPresent := golem.Value(children[childIndex], postTitle).Get()

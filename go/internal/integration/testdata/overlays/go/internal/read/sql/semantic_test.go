@@ -47,7 +47,8 @@ func semanticCandidateFixture(t *testing.T, provider policyir.Provider, operatio
 	case "filtered":
 		frozen, err = golem.FreezeFindMany(descriptor, golem.Where(name.Eq("requested")), golem.Select[candidateUser](name))
 	case "paged":
-		frozen, err = golem.FreezeFindMany(descriptor, golem.Select[candidateUser](name), golem.Skip[candidateUser](1))
+		frozen, err = golem.FreezeFindMany(descriptor, golem.Select[candidateUser](name),
+			golem.SeekAfter(golem.SeekValue(golem.GeneratedEqualField[candidateUser, golem.UUID](fixture.UserID), golem.UUID{1})))
 	case "taken":
 		frozen, err = golem.FreezeFindMany(descriptor, golem.Select[candidateUser](name), golem.Take[candidateUser](3))
 	default:

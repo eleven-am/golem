@@ -71,10 +71,8 @@ func TestRowVersionIsAStringOnSubscribedOutputTypesOnly(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"PostScalarField", "FriendshipScalarField"} {
-		for _, value := range requireDefinition(t, parsed, name).EnumValues {
-			if value.Name == compilerir.RowVersionGraphQLName {
-				t.Fatalf("%s offers _version for distinct", name)
-			}
+		if parsed.Types[name] != nil {
+			t.Fatalf("legacy distinct enum %s is still reachable", name)
 		}
 	}
 }

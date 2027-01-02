@@ -67,8 +67,8 @@ func TestQueryCompileRefusalsAreTypedAndRootedAtTheResponseName(t *testing.T) {
 		{name: "root-directive-without-if", source: `{ ` + many + ` @skip { id } }`, kind: compileerr.KindDirectiveInvalid, message: "Directive @skip requires a Boolean if"},
 		{name: "root-directive-not-boolean", source: `{ ` + many + ` @include(if: "yes") { id } }`, kind: compileerr.KindDirectiveInvalid, message: "Directive @include requires a Boolean if"},
 		{name: "argument-literal-out-of-range", source: `{ list: ` + many + `(take: 99999999999999999999) { id } }`, kind: compileerr.KindInvalidValue, message: "Argument take on " + many + " has the wrong kind of value", root: "list"},
-		{name: "argument-take-zero", source: `{ list: ` + many + `(take: 0) { id } }`, kind: compileerr.KindIntegerRange, message: "Argument take on Post must not be 0", root: "list"},
-		{name: "selection-shape", source: `{ list: ` + many + ` { id { x } } }`, kind: compileerr.KindSelectionShape, message: "Field id on Post must not have a selection set", root: "list"},
+		{name: "argument-first-zero", source: `{ list: ` + many + `(first: 0) { items { id } } }`, kind: compileerr.KindIntegerRange, message: "Argument first on Post must be between 1 and 499", root: "list"},
+		{name: "selection-shape", source: `{ list: ` + many + ` { items { id { x } } } }`, kind: compileerr.KindSelectionShape, message: "Field id on Post must not have a selection set", root: "list"},
 		{name: "unknown-root-is-an-invariant", source: `{ ghost { id } }`, kind: compileerr.KindInvariant, message: "internal server error", root: "ghost"},
 	})
 }

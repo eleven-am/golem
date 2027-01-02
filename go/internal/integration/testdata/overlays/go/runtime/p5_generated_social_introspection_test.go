@@ -61,7 +61,7 @@ func TestGeneratedSocialMetaOnlyOperationsResolveThePrincipalWithoutPolicyOrSQL(
 			}
 
 			reset()
-			mixed := h.execute(t, valid, `{ __typename users { id } }`, nil)
+			mixed := h.execute(t, valid, `{ __typename users { items { id } } }`, nil)
 			if len(mixed.Errors) != 0 || mixed.Data["__typename"] != "Query" || mixed.Data["users"] == nil {
 				t.Fatalf("mixed response=%#v", mixed)
 			}
@@ -76,7 +76,7 @@ func TestGeneratedSocialMetaOnlyOperationsResolveThePrincipalWithoutPolicyOrSQL(
 
 			invalid := p5social.Principal{UserID: golem.UUID{15: 1}}
 			reset()
-			refusedData := h.execute(t, invalid, `{ users { id } }`, nil)
+			refusedData := h.execute(t, invalid, `{ users { items { id } } }`, nil)
 			if len(refusedData.Errors) != 1 || refusedData.Errors[0].Extensions["code"] != "UNAUTHENTICATED" || refusedData.Data != nil {
 				t.Fatalf("invalid principal data response=%#v", refusedData)
 			}

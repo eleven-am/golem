@@ -112,8 +112,8 @@ func runGraphQLResponseOrder(t *testing.T, database *provider.Database) {
 	}{
 		{
 			name:  "roots aliases fragments typename and nested lists",
-			query: `query { zeta: users(orderBy: [{handle: desc}]) { ...Handles id ... on User { handle _count { posts comments } posts { title id metadata __typename } } } alpha: tags { name } kind: __typename } fragment Handles on User { handle __typename }`,
-			want:  `{"data":{"zeta":[{"handle":"orderly","__typename":"User","id":"13000000-0000-0000-0000-000000000001","_count":{"posts":1,"comments":0},"posts":[{"title":"\u003cordered \u0026 escaped\u003e","id":"23000000-0000-0000-0000-000000000001","metadata":{"alpha":"\u003c","zulu":1},"__typename":"Post"}]},{"handle":"another","__typename":"User","id":"13000000-0000-0000-0000-000000000002","_count":{"posts":0,"comments":0},"posts":[]}],"alpha":[],"kind":"Query"}}`,
+			query: `query { zeta: users(orderBy: [{handle: desc}]) { next items { ...Handles id ... on User { handle _count { posts comments } posts { title id metadata __typename } } } } alpha: tags { items { name } next } kind: __typename } fragment Handles on User { handle __typename }`,
+			want:  `{"data":{"zeta":{"next":null,"items":[{"handle":"orderly","__typename":"User","id":"13000000-0000-0000-0000-000000000001","_count":{"posts":1,"comments":0},"posts":[{"title":"\u003cordered \u0026 escaped\u003e","id":"23000000-0000-0000-0000-000000000001","metadata":{"alpha":"\u003c","zulu":1},"__typename":"Post"}]},{"handle":"another","__typename":"User","id":"13000000-0000-0000-0000-000000000002","_count":{"posts":0,"comments":0},"posts":[]}]},"alpha":{"items":[],"next":null},"kind":"Query"}}`,
 		},
 		{
 			name:  "introspection",
@@ -128,8 +128,8 @@ func runGraphQLResponseOrder(t *testing.T, database *provider.Database) {
 		{
 			name:  "masked and denied fields",
 			setup: createHiddenBodyPost,
-			query: `{ zeta: posts(orderBy: [{title: desc}]) { excerpt(maximum: 4) title id } alpha: user(where: {ID: "13000000-0000-0000-0000-000000000001"}) { handle email id } }`,
-			want:  `{"data":{"zeta":[{"excerpt":null,"title":"zz hidden body","id":"23000000-0000-0000-0000-000000000003"},{"excerpt":"body","title":"\u003cordered \u0026 escaped\u003e","id":"23000000-0000-0000-0000-000000000001"}],"alpha":{"handle":"orderly","email":"orderly@example.test","id":"13000000-0000-0000-0000-000000000001"}}}`,
+			query: `{ zeta: posts(orderBy: [{title: desc}]) { items { excerpt(maximum: 4) title id } next } alpha: user(where: {ID: "13000000-0000-0000-0000-000000000001"}) { handle email id } }`,
+			want:  `{"data":{"zeta":{"items":[{"excerpt":null,"title":"zz hidden body","id":"23000000-0000-0000-0000-000000000003"},{"excerpt":"body","title":"\u003cordered \u0026 escaped\u003e","id":"23000000-0000-0000-0000-000000000001"}],"next":null},"alpha":{"handle":"orderly","email":"orderly@example.test","id":"13000000-0000-0000-0000-000000000001"}}}`,
 		},
 		{
 			name:  "conflicting mutation keeps data omitted",

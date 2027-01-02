@@ -13,13 +13,13 @@ import {
 } from '../src/index.js'
 import { actor, collector, headerSocket, manifest, POST_EVENTS, socialUrl, transport } from './harness/social.js'
 
-const WRONG_CONTRACT = { contract: 'f'.repeat(64) }
+const WRONG_CONTRACT = { contract: 'f'.repeat(64), formatVersion: manifest.formatVersion }
 
 async function postRaw(extensions: unknown, headers: Record<string, string> = {}) {
   const response = await fetch(`${socialUrl()}/graphql`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
-    body: JSON.stringify({ query: '{ posts { id } }', extensions }),
+    body: JSON.stringify({ query: '{ posts { items { id } } }', extensions }),
   })
   return { status: response.status, body: await response.json() }
 }
@@ -39,8 +39,8 @@ describe('negotiation on the real server', () => {
   it('serves ordinary HTTP requests without requiring a matching manifest', async () => {
     const client = transport({ manifest: WRONG_CONTRACT })
     try {
-      const rows = await client.execute<{ posts: unknown[] }>({ query: '{ posts { id } }' })
-      expect(Array.isArray(rows.posts)).toBe(true)
+      const rows = await client.execute<{ posts: { items: unknown[] } }>({ query: '{ posts { items { id } } }' })
+      expect(Array.isArray(rows.posts.items)).toBe(true)
     } finally {
       client.dispose()
     }
@@ -51,7 +51,7 @@ describe('negotiation on the real server', () => {
       const body = JSON.parse(String(init?.body)) as object
       return fetch(input, { ...init, body: JSON.stringify({ ...body, extensions: { golem: golemBlock(WRONG_CONTRACT) } }) })
     } })
-    const failure = await client.execute({ query: '{ posts { id } }' }).catch((error: unknown) => error)
+    const failure = await client.execute({ query: '{ posts { items { id } } }' }).catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(GolemContractMismatchError)
     expect((failure as GolemError).code).toBe(CODE_CONTRACT_MISMATCH)
     expect((failure as GolemError).retryable).toBe(false)
@@ -71,7 +71,7 @@ describe('negotiation on the real server', () => {
     expect(protocol).toEqual({ code: 4426, reason: 'golem:protocol' })
     const protocolDisposition = classifyClose(protocol.code, protocol.reason, false)
     expect(protocolDisposition.action === 'fatal' && protocolDisposition.status).toBe('protocol-mismatch')
-    const contract = await refusalOf({ protocol: 1, contract: WRONG_CONTRACT.contract })
+    const contract = await refusalOf(golemBlock(WRONG_CONTRACT))
     expect(contract).toEqual({ code: 4426, reason: 'golem:contract' })
     const contractDisposition = classifyClose(contract.code, contract.reason, false)
     expect(contractDisposition.action === 'fatal' && contractDisposition.status).toBe('contract-mismatch')
@@ -118,8 +118,8 @@ describe('the credential deadline on the real server', () => {
     expect(end).toMatchObject({ kind: 'fatal', status: 'deadline-required' })
     expect(end?.kind === 'fatal' && end.error).toBeInstanceOf(GolemDeadlineRequiredError)
     expect(seen.acks()).toBe(0)
-    const rows = await client.execute<{ posts: unknown[] }>({ query: '{ posts { id } }' })
-    expect(Array.isArray(rows.posts)).toBe(true)
+    const rows = await client.execute<{ posts: { items: unknown[] } }>({ query: '{ posts { items { id } } }' })
+    expect(Array.isArray(rows.posts.items)).toBe(true)
     client.dispose()
   })
 
@@ -182,7 +182,7 @@ describe('commit reports on the real server', () => {
 
   it('types a non-GraphQL HTTP failure with its status', async () => {
     const client = transport({ credentials: () => ({ headers: { authorization: 'Bearer nope' } }) })
-    const failure = await client.execute({ query: '{ posts { id } }' }).catch((error: unknown) => error)
+    const failure = await client.execute({ query: '{ posts { items { id } } }' }).catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(GolemHttpError)
     expect((failure as GolemHttpError).status).toBe(401)
   })

@@ -146,17 +146,18 @@ func TestPostgreSQLLiveAuthorizedReadGraph(t *testing.T) {
 	}
 
 	cursorID, _ := golem.ParseUUID("00000000-0000-0000-0000-000000000002")
-	cursor := golem.GeneratedUniqueSelectorValue[oracleUser](fixture.User, fixture.UserKey, golem.GeneratedSelectorComponent(fixture.UserID, cursorID))
-	page, err := CallerFindMany(ctx, caller, users, golem.OrderBy(userName.Asc()), golem.Cursor(cursor), golem.Take[oracleUser](2), golem.Select[oracleUser](userID, userName))
+	boundary := golem.SeekAfter(golem.SeekValue(userName, "visible-a"), golem.SeekValue(userID, cursorID))
+	page, err := CallerFindMany(ctx, caller, users, golem.OrderBy(userName.Asc()), boundary, golem.Take[oracleUser](2), golem.Select[oracleUser](userID, userName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := oracleUserIDs(t, page, userID); len(got) != 2 || got[0] != "00000000-0000-0000-0000-000000000002" || got[1] != "00000000-0000-0000-0000-000000000003" {
+	if got := oracleUserIDs(t, page, userID); len(got) != 1 || got[0] != "00000000-0000-0000-0000-000000000003" {
 		t.Fatalf("cursor page=%v", got)
 	}
-	invisiblePage, err := CallerFindMany(ctx, caller, users, golem.OrderBy(userName.Asc()), golem.Cursor(hiddenSelector), golem.Take[oracleUser](2), golem.Select[oracleUser](userID))
-	if err != nil || len(invisiblePage) != 0 {
-		t.Fatalf("invisible cursor rows=%d err=%v", len(invisiblePage), err)
+	probe := golem.SeekAfter(golem.SeekValue(userName, ""), golem.SeekValue(userID, hiddenID))
+	page, err = CallerFindMany(ctx, caller, users, golem.OrderBy(userName.Asc()), probe, golem.Take[oracleUser](2), golem.Select[oracleUser](userID))
+	if err != nil || !reflect.DeepEqual(oracleUserIDs(t, page, userID), []string{cursorID.String(), visibleID.String()}) {
+		t.Fatalf("seek result did not reapply row policy: rows=%v err=%v", page, err)
 	}
 }
 
@@ -241,8 +242,9 @@ func postgresLiveSystemNameOrder(t *testing.T, dsn, label string) []string {
 		result[index] = value
 	}
 	cursorID, _ := golem.ParseUUID("00000000-0000-0000-0000-000000000003")
-	cursor := golem.GeneratedUniqueSelectorValue[oracleUser](fixture.User, fixture.UserKey, golem.GeneratedSelectorComponent(fixture.UserID, cursorID))
-	cursorRows, err := SystemFindMany(ctx, app.System(), users, golem.OrderBy(name.Asc()), golem.Cursor(cursor), golem.Take[oracleUser](4), golem.Select[oracleUser](name))
+	key := golem.GeneratedEqualField[oracleUser, golem.UUID](fixture.UserID)
+	boundary := golem.SeekAfter(golem.SeekValue(name, "Z"), golem.SeekValue(key, cursorID))
+	cursorRows, err := SystemFindMany(ctx, app.System(), users, golem.OrderBy(name.Asc()), boundary, golem.Take[oracleUser](4), golem.Select[oracleUser](name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +256,7 @@ func postgresLiveSystemNameOrder(t *testing.T, dsn, label string) []string {
 		}
 		cursorOrder[index] = value
 	}
-	wantCursor := []string{"Z", "a", "é", "É"}
+	wantCursor := []string{"a", "é", "É"}
 	if !reflect.DeepEqual(cursorOrder, wantCursor) {
 		t.Fatalf("%s cursor order=%q want=%q", label, cursorOrder, wantCursor)
 	}

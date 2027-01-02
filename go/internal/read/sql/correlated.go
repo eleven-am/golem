@@ -8,7 +8,6 @@ import (
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 	"github.com/eleven-am/golem/go/internal/physical"
 	policyir "github.com/eleven-am/golem/go/internal/policy/ir"
-	"github.com/eleven-am/golem/go/internal/policy/normalize"
 	"github.com/eleven-am/golem/go/internal/policy/schema"
 	policysql "github.com/eleven-am/golem/go/internal/policy/sql"
 	readir "github.com/eleven-am/golem/go/internal/read/ir"
@@ -171,16 +170,6 @@ func renderCorrelatedRelation(parent readplan.Plan, relation readplan.Relation, 
 	if err != nil || rootOrder == "" {
 		return renderedCorrelated{}, fail(CodeRender, child.ModelID(), relation.FieldID(), "correlated child order did not render", err)
 	}
-	if cursor, present := child.Cursor(); present {
-		cursorWhere, cursorArgs, boundary, cursorPlanMap, cursorErr := renderCorrelatedCursor(child, cursor, registry, provider, capabilities, dialect, model, baseAlias, parentAlias, parentField, childField, physicalColumns, reverse, len(args), relation.RelationID(), policyAliases)
-		if cursorErr != nil {
-			return renderedCorrelated{}, cursorErr
-		}
-		args = append(args, cursorArgs...)
-		planMap.merge(cursorPlanMap)
-		whereSQL += " AND (" + cursorWhere + ") AND (" + boundary + ")"
-	}
-
 	if seek, present := child.Seek(); present {
 		boundary, values, seekErr := renderValueSeek(child, seek, registry, dialect, physicalColumns, len(args))
 		if seekErr != nil {
@@ -246,13 +235,6 @@ func renderCorrelatedRelation(parent readplan.Plan, relation readplan.Relation, 
 		args = append(args, int64(take))
 		page += " LIMIT " + dialect.Placeholder(len(args))
 	}
-	if skip, present := child.Skip(); present {
-		if !pageTakePresent && provider == policyir.ProviderSQLite {
-			page += " LIMIT -1"
-		}
-		args = append(args, int64(skip))
-		page += " OFFSET " + dialect.Placeholder(len(args))
-	}
 	aggregateAlias := physical.PhysicalName(fmt.Sprintf("golem_cg%d", relationIndex))
 	var aggregate string
 	if provider == policyir.ProviderPostgreSQL {
@@ -262,41 +244,6 @@ func renderCorrelatedRelation(parent readplan.Plan, relation readplan.Relation, 
 	}
 	alias := fmt.Sprintf("golem_rel%d", relationIndex)
 	return renderedCorrelated{expression: aggregate + " AS " + dialect.Quote(physical.PhysicalName(alias)), column: CorrelatedColumn{field: relation.FieldID(), relation: relation.RelationID(), alias: alias, occurrence: relation.OccurrenceID()}, args: args, planMap: planMap.freeze()}, nil
-}
-
-func renderCorrelatedCursor(plan readplan.Plan, cursor readir.Cursor, registry *schema.Registry, provider policyir.Provider, capabilities policysql.CapabilityProof, dialect policysql.Dialect, model policysql.Model, childAlias, parentAlias physical.PhysicalName, parentField, childField policysql.Field, physicalColumns map[policyir.FieldID]string, reverse bool, offset int, relation policyir.RelationID, policyAliases *policysql.PolicyAliasAllocator) (string, []any, string, PlanMap, error) {
-	condition, err := policyir.NewLogical(plan.ModelID(), policyir.LogicalAnd, []policyir.Condition{plan.CursorAnchor(), cursor.Predicate()})
-	if err != nil {
-		return "", nil, "", PlanMap{}, err
-	}
-	condition, err = normalize.Condition(condition)
-	if err != nil {
-		return "", nil, "", PlanMap{}, err
-	}
-	resolver := policysql.SchemaResolver(registry)
-	anchorAlias := physical.PhysicalName(string(childAlias) + "_cursor")
-	var planMap planMapBuilder
-	planMap.add(string(anchorAlias), plan.ModelID(), relation, orderFieldIDs(plan.OrderBy()), PlanAliasCorrelatedRelation)
-	fragment, err := policysql.CompileWithPolicyAliasAllocator(policysql.Request{Condition: condition, Provider: provider, Resolver: resolver, Dialect: dialect, Capabilities: capabilities, BoundFingerprint: resolver.SchemaFingerprint(), RootAlias: anchorAlias}, policyAliases)
-	if err != nil {
-		return "", nil, "", PlanMap{}, err
-	}
-	planMap.mergePolicy(fragment.PolicyRelationAliases())
-	fragmentSQL := policysql.RebasePlaceholders(fragment.SQL(), offset, provider)
-	anchorCorrelation := dialect.Quote(anchorAlias) + "." + dialect.Quote(childField.Column) + " = " + dialect.Quote(parentAlias) + "." + dialect.Quote(parentField.Column)
-	anchorWhere := "(" + fragmentSQL + ") AND (" + anchorCorrelation + ")"
-	orders := plan.OrderBy()
-	cursorColumns := make([]string, len(orders))
-	for index, order := range orders {
-		resolved, ok := resolver.Field(provider, plan.ModelID(), order.FieldID())
-		if !ok {
-			return "", nil, "", PlanMap{}, fmt.Errorf("correlated cursor order field is absent")
-		}
-		cursorColumns[index] = "(SELECT " + dialect.Quote(anchorAlias) + "." + dialect.Quote(resolved.Column) + " FROM " + dialect.Table(model) + " AS " + dialect.Quote(anchorAlias) + " WHERE " + anchorWhere + " LIMIT 1)"
-	}
-	boundary := cursorBoundary(orders, physicalColumns, cursorColumns, provider, logicalTypesByField(plan.Fields()), reverse)
-	exists := "EXISTS (SELECT 1 FROM " + dialect.Table(model) + " AS " + dialect.Quote(anchorAlias) + " WHERE " + anchorWhere + ")"
-	return exists, fragment.Args(), boundary, planMap.freeze(), nil
 }
 
 func quoteJSONKey(dialect policysql.Dialect, value string) string {

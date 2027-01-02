@@ -73,12 +73,8 @@ func TestOrdinaryReadStatementPlanMapMergesPolicyRelationAliasesWithoutChangingR
 	name := golem.GeneratedTextField[renderUser, string](fixture.UserName)
 	title := golem.GeneratedTextField[renderPost, string](fixture.PostTitle)
 	posts := golem.GeneratedToMany[renderUser, renderPost](fixture.UserPosts, fixture.Authorship, fixture.Post)
-	cursorID, err := golem.ParseUUID("00000000-0000-0000-0000-000000000001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cursor := golem.GeneratedUniqueSelectorValue[renderUser](fixture.User, fixture.UserKey, golem.GeneratedSelectorComponent(fixture.UserID, cursorID))
-	frozen, err := golem.FreezeFindMany(descriptor, golem.OrderBy(name.Asc()), golem.Cursor(cursor), golem.Select[renderUser](name))
+	frozen, err := golem.FreezeFindMany(descriptor,
+		golem.OrderBy(name.Asc()), golem.Select[renderUser](name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,21 +130,11 @@ func TestOrdinaryReadStatementPlanMapMergesPolicyRelationAliasesWithoutChangingR
 		t.Fatal("statement-scoped alias allocation changed deterministic SQL or binds")
 	}
 	facts := statement.PlanMap().AliasFacts()
-	if len(facts) != 4 {
-		t.Fatalf("root, root-policy, cursor, cursor-policy facts = %#v", facts)
+	if len(facts) != 2 {
+		t.Fatalf("root and root-policy facts = %#v", facts)
 	}
 	assertPlanAliasFact(t, facts[0], "golem_r0", policyir.ModelID(fixture.User), policyir.RelationID{}, nil, PlanAliasPhysicalAccess)
 	assertPlanAliasFact(t, facts[1], "golem_p1", policyir.ModelID(fixture.Post), policyir.RelationID(fixture.Authorship), nil, PlanAliasCorrelatedRelation)
-	if !facts[2].Matches("golem_cp0") || facts[2].ModelID() != policyir.ModelID(fixture.User) {
-		t.Fatalf("cursor root fact = %#v", facts[2])
-	}
-	if facts[2].Role() != PlanAliasPhysicalAccess {
-		t.Fatalf("cursor root role = %d", facts[2].Role())
-	}
-	assertPlanAliasFact(t, facts[3], "golem_p2", policyir.ModelID(fixture.Post), policyir.RelationID(fixture.Authorship), nil, PlanAliasCorrelatedRelation)
-	if len(statement.PlanMap().MatchingAliasFacts("golem_p1")) != 1 || len(statement.PlanMap().MatchingAliasFacts("golem_p2")) != 1 {
-		t.Fatalf("independent policy fragments did not receive statement-unique aliases: %#v", facts)
-	}
 }
 
 func TestPlanAliasFactRetainsOnlyOpaqueMatcherAndStableSanitizerIdentities(t *testing.T) {

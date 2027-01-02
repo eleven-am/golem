@@ -370,17 +370,16 @@ func TestRelationExecutionUsesAuthorizedBoundedChildPlans(t *testing.T) {
 		t.Fatalf("nested author post count=%d present=%t", count, present)
 	}
 
-	// One cursor anchor belongs to Alice. Bob now has an otherwise matching
-	// child in the same loader chunk; per-parent cursor ownership must leave
-	// Bob empty in both the batch and correlated oracle strategies.
+	// A typed value boundary applies independently to each parent's children.
 	if _, err := database.ExecContext(ctx, `INSERT INTO "posts"("id","author_id","title") VALUES (?,?,?)`, "00000000-0000-0000-0000-000000000013", "00000000-0000-0000-0000-000000000002", "beta"); err != nil {
 		t.Fatal(err)
 	}
 	alphaID, _ := golem.ParseUUID("00000000-0000-0000-0000-000000000011")
-	postCursor := golem.GeneratedUniqueSelectorValue[testPost](fixture.Post, fixture.PostKey, golem.GeneratedSelectorComponent(fixture.PostID, alphaID))
+	postID := golem.GeneratedEqualField[testPost, golem.UUID](fixture.PostID)
+	boundary := golem.SeekAfter(golem.SeekValue(postTitle, "alpha"), golem.SeekValue(postID, alphaID))
 	cursorOptions := []golem.ReadOption[testUser]{
 		golem.OrderBy(userName.Asc()),
-		golem.Select[testUser](posts.Args(golem.OrderBy(postTitle.Asc()), golem.Cursor(postCursor), golem.Take[testPost](2), golem.Select[testPost](postTitle))),
+		golem.Select[testUser](posts.Args(golem.OrderBy(postTitle.Asc()), boundary, golem.Take[testPost](2), golem.Select[testPost](postTitle))),
 	}
 	batchCursorRows, err := SystemFindMany(ctx, app.System(), userDescriptor, cursorOptions...)
 	if err != nil {
@@ -393,8 +392,8 @@ func TestRelationExecutionUsesAuthorizedBoundedChildPlans(t *testing.T) {
 	for _, candidate := range [][]golem.Row[testUser]{batchCursorRows, oracleCursorRows} {
 		alice, _ := golem.Many(candidate[0], posts).Get()
 		bob, present := golem.Many(candidate[1], posts).Get()
-		if len(alice) != 2 || !present || bob == nil || len(bob) != 0 {
-			t.Fatalf("per-parent cursor batch alice=%d bob=%v present=%t", len(alice), bob, present)
+		if len(alice) != 1 || !present || len(bob) != 1 {
+			t.Fatalf("per-parent seek batch alice=%d bob=%v present=%t", len(alice), bob, present)
 		}
 	}
 

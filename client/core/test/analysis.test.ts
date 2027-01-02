@@ -4,7 +4,8 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import { DocumentAnalyzer, GolemClient, GolemDocumentError, GolemMultipleOperationsError, analyzeMutation, GolemNotLiveError, assertLive, streamRequest, type GolemReadExecutionOptions, type MutateOptions } from '../src/index.js'
 import {
   socialHiddenCommentInverse,
-  socialManifest,
+  flatRowManifest,
+  socialManifest as schemaManifest,
   socialWithEventfulUsers,
   teamsManifest,
   socialPostNotNullable,
@@ -15,6 +16,7 @@ const normal = (text: string): string => print(parse(text))
 
 const flat = (text: string | undefined): string => (text ?? '').replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')')
 
+const socialManifest = flatRowManifest(schemaManifest)
 const social = new DocumentAnalyzer(socialManifest)
 
 function streamFilter(query: string | undefined): { root: string; where: string } {
@@ -32,7 +34,7 @@ function streamQueries(analyzer: DocumentAnalyzer, text: string): string[] {
   return analyzer.analyze(text).streams.map((stream) => stream.query)
 }
 
-describe('identity injection', () => {
+describe('identity injection for model rows', () => {
   it.each([
     ['a list root', '{ posts { title } }', ['id', '_version', '__typename']],
     ['a single root', 'query($id: UUID!) { post(where: { ID: $id }) { title } }', ['id', '_version', '__typename']],
@@ -93,7 +95,7 @@ describe('identity injection', () => {
 
 describe('stream set', () => {
   it('opens the root stream with the list root filter and the selected scalars', () => {
-    const analysis = social.analyze('query($w: PostWhereInput) { posts(where: $w, take: 5) { title views } }')
+    const analysis = social.analyze('query($w: PostWhereInput) { posts(where: $w) { title views } }')
     expect(analysis.live).toBe(true)
     expect(analysis.streams).toHaveLength(1)
     const [stream] = analysis.streams
@@ -165,7 +167,7 @@ describe('stream set', () => {
 
   it('opens the slot stream for a computed field that returns model rows', () => {
     const analyzer = new DocumentAnalyzer(teamsManifest)
-    const analysis = analyzer.analyze('{ teams { name openInvites { email } } }')
+    const analysis = analyzer.analyze('{ teams { items { name openInvites { email } } } }')
     expect(analysis.streams.map((stream) => [stream.eventsRoot, stream.patchable, stream.scope])).toEqual([
       ['teamEvents', false, 'policy-only'],
       ['inviteEvents', false, 'policy-only'],
@@ -254,7 +256,7 @@ describe('G7: a query is live, or it says it is not', () => {
   })
 
   it('names a relation whose inverse is hidden', () => {
-    const error = notLive(new DocumentAnalyzer(socialHiddenCommentInverse), '{ posts { comments { body } } }')
+    const error = notLive(new DocumentAnalyzer(flatRowManifest(socialHiddenCommentInverse)), '{ posts { comments { body } } }')
     expect([error.reason, error.subject]).toEqual(['hidden-inverse', 'Post.comments'])
   })
 
@@ -416,13 +418,17 @@ describe('patchable streams and nullable roots', () => {
 
   it.each([
     ['orderBy', '{ posts(orderBy: { priority: asc }) { title } }'],
-    ['distinct', '{ posts(distinct: [published]) { title published } }'],
-    ['take', '{ posts(take: 2) { title } }'],
-    ['skip', '{ posts(skip: 1) { title } }'],
-    ['cursor', '{ posts(cursor: { ID: "a" }) { title } }'],
     ['a custom root', '{ searchPosts(take: 5, where: {}) { title } }'],
   ])('refetches a stream under %s', (_name, document) => {
     expect(patchable(document)).toBe(false)
+  })
+
+  it.each([
+    '{ posts(first: 2) { items { title } next } }',
+    '{ posts(first: 2, after: "opaque-token") { items { title } next } }',
+  ])('refetches a generated page for %s', (document) => {
+    const analysis = new DocumentAnalyzer(schemaManifest).analyze(document)
+    expect(analysis.streams).toMatchObject([{ model: 'Post', patchable: false, derived: true }])
   })
 
   it('refetches the stream of a row that selects a relation, and of the relation itself', () => {

@@ -35,6 +35,7 @@ type inspectOutput struct {
 	GenerationDigest    string            `json:"generationDigest"`
 	Policies            []inspectPolicy   `json:"policies"`
 	PolicyOperators     []inspectOperator `json:"policyOperators"`
+	Diagnostics         []ir.Diagnostic   `json:"diagnostics,omitempty"`
 }
 
 type inspectDocumentationOutput struct {
@@ -157,6 +158,7 @@ func runInspect(ctx context.Context, directory string, args []string, stdout, st
 		ModelFingerprint: result.ModelFingerprint, ContractFingerprint: result.ContractFingerprint,
 		GenerationDigest: result.Prospective.GenerationDigest,
 		Policies:         policies, PolicyOperators: operators,
+		Diagnostics: uncoveredListOrderings(result.Compilation),
 	}
 	if err := encodeJSON(stdout, output); err != nil {
 		writeError(stderr, err)

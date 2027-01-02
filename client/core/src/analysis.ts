@@ -20,80 +20,13 @@ import {
 import { nameNode } from './ast.js'
 import { GolemDocumentError, GolemMultipleOperationsError, GolemNotLiveError } from './errors.js'
 import { assertClientManifest, type ClientManifest, type ManifestModel, type ManifestMutationScope, type ManifestRoot, type ManifestType } from './manifest.js'
-import type { SubscriptionRequest } from './session.js'
+import type { DocumentAnalysis, LivePlan, OperationInvalidationPlan, StaticDocumentAnalysis, StreamPlan } from './analysis-types.js'
 
 const VERSION_FIELD = '_version'
 const TYPENAME_FIELD = '__typename'
 
-export interface StreamPlan {
-  readonly kind?: 'rows'
-  readonly key: string
-  readonly model: string
-  readonly eventsRoot: string
-  readonly patchable: boolean
-  readonly derived: boolean
-  readonly scope: 'exact' | 'policy-only'
-  readonly paths: ReadonlyArray<string>
-  readonly query: string
-  readonly variableNames: ReadonlyArray<string>
-}
-
-export interface OperationInvalidationPlan {
-  readonly kind: 'invalidation'
-  readonly key: string
-  readonly query: string
-  readonly variableNames: ReadonlyArray<string>
-  // Deliberately no row identity, patch scope or returned-model dependency.
-  readonly model?: never
-  readonly eventsRoot?: never
-  readonly patchable?: never
-  readonly derived?: never
-  readonly scope?: never
-  readonly paths?: never
-}
-export type LivePlan = StreamPlan | OperationInvalidationPlan
-
-export interface ReadDependencies {
-  readonly models: ReadonlyArray<string>
-  // Opaque resolvers may depend on facts absent from the public manifest.
-  readonly opaque: boolean
-}
-
-export interface DocumentAnalysis {
-  readonly dependencies: ReadDependencies
-  readonly document: DocumentNode
-  readonly query: string
-  readonly streams: ReadonlyArray<LivePlan>
-  readonly nullableRoots: ReadonlySet<string>
-  readonly notLive: ReadonlyArray<GolemNotLiveError>
-  readonly live: boolean
-}
-
-// Static requests validate the same document vocabulary without broadening
-// model projections for live row identity/version bookkeeping.
-export interface StaticDocumentAnalysis {
-  readonly dependencies: ReadDependencies
-  readonly mode: 'static'
-  readonly document: DocumentNode
-  readonly query: string
-}
-
-export function assertLive(analysis: DocumentAnalysis): void {
-  const first = analysis.notLive[0]
-  if (first !== undefined) {
-    throw first
-  }
-}
-
-export function streamRequest(stream: LivePlan, variables: Readonly<Record<string, unknown>> = {}): SubscriptionRequest {
-  const picked: Record<string, unknown> = {}
-  for (const name of stream.variableNames) {
-    if (name in variables) {
-      picked[name] = variables[name]
-    }
-  }
-  return { query: stream.query, variables: picked }
-}
+export { assertLive, streamRequest } from './analysis-types.js'
+export type { DocumentAnalysis, LivePlan, OperationInvalidationPlan, ReadDependencies, StaticDocumentAnalysis, StreamPlan } from './analysis-types.js'
 
 interface StreamDraft {
   readonly key: string
@@ -553,6 +486,20 @@ function visitRoot(field: FieldNode, walk: Walk): FieldNode {
   }
   argumentDependencies(field, root.models, walk)
   if (root.invalidation !== undefined) return operationInvalidationRoot(field, root, walk)
+  if (root.kind === 'generated' && root.pagination !== undefined) {
+    if (root.result === undefined || field.selectionSet === undefined) {
+      throw new GolemDocumentError(`the generated list ${name} requires a declared page type and selection`)
+    }
+    const dependencies = { models: new Set(root.models), opaque: false }
+    const staticWalk: Walk = { ...walk, sink: null, enrichRows: false, dependencies }
+    const selectionSet = objectSelection(field.selectionSet, root.result, responseKey(field), staticWalk, new Set())
+    if (walk.dependencies !== undefined) {
+      for (const model of dependencies.models) walk.dependencies.models.add(model)
+      walk.dependencies.opaque ||= dependencies.opaque
+    }
+    derivedRoot(field, { ...root, models: [...dependencies.models] }, walk)
+    return { ...field, selectionSet }
+  }
   if (root.shape === 'object') {
     record(walk.sink, new GolemNotLiveError('non-row-root', name, `${name} is not live: custom object results require declared invalidation dependencies`), `non-row-root|${name}`)
     if (root.result === undefined || field.selectionSet === undefined) {
@@ -610,7 +557,7 @@ function operationInvalidationRoot(field: FieldNode, root: ManifestRoot, walk: W
   if (walk.sink !== null) {
     const subscription: FieldNode = {
       kind: Kind.FIELD, name: nameNode(root.invalidation!.subscriptionField),
-      arguments: (field.arguments ?? []).filter((argument) => root.pagination === undefined || argument.name.value !== root.pagination.takeArgument && argument.name.value !== root.pagination.afterArgument),
+      arguments: (field.arguments ?? []).filter((argument) => root.pagination === undefined || argument.name.value !== root.pagination.sizeArgument && argument.name.value !== root.pagination.afterArgument),
     }
     const body: SelectionSetNode = { kind: Kind.SELECTION_SET, selections: [subscription] }
     const used = collectVariables(body)

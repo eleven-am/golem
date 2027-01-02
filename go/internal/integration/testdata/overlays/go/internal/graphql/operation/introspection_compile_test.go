@@ -33,8 +33,8 @@ func TestCompilerLeavesQueryMetaRootsToTheExecutable(t *testing.T) {
 		{"typename", `query Probe { __typename }`, nil},
 		{"aliased typename", `query Probe { kind: __typename }`, nil},
 		{"meta roots through a fragment", `query Probe { ...Meta } fragment Meta on Query { __typename __schema { queryType { name } } }`, nil},
-		{"schema beside a read", `query Probe { __schema { queryType { name } } feed: ` + post.Roots.FindMany + `(take: 1) { id } }`, []string{"feed"}},
-		{"typename beside a read", `query Probe { __typename feed: ` + post.Roots.FindMany + `(take: 1) { id } }`, []string{"feed"}},
+		{"schema beside a read", `query Probe { __schema { queryType { name } } feed: ` + post.Roots.FindMany + `(first: 1) { items { id } } }`, []string{"feed"}},
+		{"typename beside a read", `query Probe { __typename feed: ` + post.Roots.FindMany + `(first: 1) { items { id } } }`, []string{"feed"}},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			query, errors := gqlparser.LoadQuery(schema, testCase.query)

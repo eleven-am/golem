@@ -2,7 +2,7 @@ import type { DocumentNode } from 'graphql'
 import { analyzeMutation, assertLive, DocumentAnalyzer, streamRequest, type DocumentAnalysis } from './analysis.js'
 import { GolemConfigurationError } from './errors.js'
 import type { ClientManifest } from './manifest.js'
-import { golemContinuationQuery, golemInfiniteQuery, golemLiveContinuationQuery, type Cursor } from './pagination.js'
+import { golemContinuationQuery, golemLiveContinuationQuery } from './pagination.js'
 
 export const DOCUMENT_CHECK_FORMAT_VERSION = 1
 
@@ -14,8 +14,7 @@ interface DocumentCheckInputBase {
 
 export type DocumentCheckInput = DocumentCheckInputBase & (
   | { readonly mode?: 'live' | 'static' | 'mutation' }
-  | { readonly mode: 'infinite' | 'staticInfinite'; readonly pageParams: ReadonlyArray<Cursor> }
-  | { readonly mode: 'continuation' | 'staticContinuation'; readonly pageParams: ReadonlyArray<string> }
+  | { readonly mode: 'infinite' | 'staticInfinite' | 'continuation' | 'staticContinuation'; readonly pageParams: ReadonlyArray<string> }
 )
 
 export interface DocumentCheckRequest {
@@ -52,20 +51,12 @@ function prepareDocumentCase(manifest: ClientManifest, analyzer: DocumentAnalyze
       return [{ name: `${input.name}/mutation`, query: analyzeMutation(input.document, manifest).query, variables }]
     case 'static':
       return [{ name: readName, query: analyzer.analyzeStatic(input.document).query, variables }]
+    case 'staticInfinite':
     case 'staticContinuation': {
       const plan = golemContinuationQuery(analyzer.analyzeStatic(input.document), variables, manifest)
       return documentCheckPages(input.name, input.pageParams, plan)
     }
     case 'infinite':
-    case 'staticInfinite': {
-      const analysis = analyzer.analyze(input.document)
-      if (input.mode === 'infinite') assertLive(analysis)
-      const plan = golemInfiniteQuery(analysis, variables, manifest)
-      return [
-        ...documentCheckPages(input.name, input.pageParams, plan),
-        ...(input.mode === 'infinite' ? documentCheckStreams(input.name, analysis, variables) : []),
-      ]
-    }
     case 'continuation': {
       const analysis = analyzer.analyze(input.document)
       const plan = golemLiveContinuationQuery(analysis, variables, manifest)

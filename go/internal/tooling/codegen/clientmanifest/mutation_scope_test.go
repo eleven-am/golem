@@ -85,7 +85,7 @@ func TestCompiledGeneratedMutationScopesCoverNestedWritesFKActionsHooksAndPrivat
 			}
 		}
 	}
-	if manifest.FormatVersion != 0 || len(manifest.RequiredCapabilities) != 0 {
+	if manifest.FormatVersion != ir.PageClientManifestVersion || len(manifest.RequiredCapabilities) != 0 {
 		t.Fatalf("optional hint changed protocol requirements: %#v", manifest)
 	}
 	encoded, err := json.Marshal(manifest)
@@ -169,6 +169,9 @@ func TestMutationScopeIsAnOptionalHintAcrossExistingManifestFormats(t *testing.T
 	for _, version := range []int{1, 2, 3} {
 		compilation := shapeCompilation()
 		sdl := shapeSDL
+		if version < 3 {
+			compilation, sdl = shapeCompilationWithoutGeneratedList()
+		}
 		if version >= 2 {
 			compilation.Contract.GraphQLTypes = []ir.GraphQLTypeDefinitionIR{{
 				Kind: ir.GraphQLTypeObject, Name: "Transport", Go: ir.GoNamedTypeIR{PackagePath: "example.test/transport", Name: "Transport"},
@@ -193,7 +196,7 @@ func TestMutationScopeIsAnOptionalHintAcrossExistingManifestFormats(t *testing.T
 		if scope := manifest.Roots["createPost"].MutationScope; !reflect.DeepEqual(scope, &MutationScope{Kind: MutationScopeModels, Models: []string{"Post"}}) {
 			t.Fatalf("format %d lost scope: %#v", version, scope)
 		}
-		if manifest.Roots["posts"].MutationScope != nil || !reflect.DeepEqual(manifest.Roots["posts"].Models, []string{"Post"}) {
+		if manifest.Roots["post"].MutationScope != nil || !reflect.DeepEqual(manifest.Roots["post"].Models, []string{"Post"}) {
 			t.Fatalf("format %d changed read metadata", version)
 		}
 	}

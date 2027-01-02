@@ -427,11 +427,11 @@ func TestScopedComputedParentsKeepMasksCallerPoliciesHooksBatchingAndExecutionLi
 		var hooks atomic.Int64
 		ctx := golem.RuntimeContextWithActor(context.WithValue(context.Background(), instanceextensions.HookCountKey{}, &hooks), instanceextensions.Actor{ID: "beta"})
 		for pass := 0; pass < 2; pass++ {
-			response := executeInstanceExtensionGraphQL(t, ctx, app, "alpha", `{ users(orderBy: [{id: asc}], take: 10) { id scopedGreeting scopedBatchGreeting } }`)
+			response := executeInstanceExtensionGraphQL(t, ctx, app, "alpha", `{ users(orderBy: [{id: asc}], first: 10) { items { id scopedGreeting scopedBatchGreeting } } }`)
 			if len(response.Errors) != 0 {
 				t.Fatalf("scoped computed errors=%#v", response.Errors)
 			}
-			rows := p5ExtensionRows(t, response.Data["users"])
+			rows := p5ExtensionRows(t, p5ExtensionObject(t, response.Data["users"])["items"])
 			if len(rows) != 3 {
 				t.Fatalf("authorized users = %d, want 3", len(rows))
 			}
@@ -468,9 +468,9 @@ func TestScopedComputedParentsKeepMasksCallerPoliciesHooksBatchingAndExecutionLi
 func TestScopedComputedReadsRetainNativeReadLimits(t *testing.T) {
 	fixture := newInstanceExtensionFixture(t)
 	app := fixture.open(t, &instanceextensions.Handlers{Prefix: "limited"}, golemruntime.ReadLimits{MaxTake: 2})
-	response := executeInstanceExtensionGraphQL(t, context.Background(), app, "alpha", `{ users(take: 1) { id scopedBatchGreeting } }`)
-	if len(response.Errors) == 0 {
-		t.Fatal("computed read bypassed the native maximum take")
+	response := executeInstanceExtensionGraphQL(t, context.Background(), app, "alpha", `{ users(first: 1) { items { id scopedBatchGreeting } } }`)
+	if len(response.Errors) != 1 || response.Errors[0].Extensions["code"] != "LIMIT_EXCEEDED" {
+		t.Fatalf("computed read did not return the native read limit: %#v", response.Errors)
 	}
 }
 

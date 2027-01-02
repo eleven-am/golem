@@ -69,8 +69,8 @@ func RuntimeIdentityHydrationRequest(base FrozenReadRequest, identities []Runtim
 	if base.operation != ReadFindMany || base.model == (ModelID{}) || len(identities) == 0 || len(identities) > RuntimeIdentityHydrationLimit || len(filters) > 1 {
 		return FrozenReadRequest{}, fmt.Errorf("identity hydration: findMany request and identities are required")
 	}
-	if base.hydration != nil || len(base.orders) != 0 || base.skip != nil || len(base.distinct) != 0 || base.cursor != nil || base.seek != nil || base.selector != nil || base.take == nil || *base.take != len(identities) {
-		return FrozenReadRequest{}, fmt.Errorf("identity hydration: an uncorrelated bounded lookup without ordering, skip, distinct, or cursor is required")
+	if base.hydration != nil || len(base.orders) != 0 || len(base.distinct) != 0 || base.seek != nil || base.selector != nil || base.take == nil || *base.take != len(identities) {
+		return FrozenReadRequest{}, fmt.Errorf("identity hydration: an uncorrelated bounded lookup without ordering, distinct, or seek is required")
 	}
 	fields := identities[0].Fields()
 	if len(fields) == 0 || len(fields) > RuntimeIdentityHydrationLimit/len(identities) {

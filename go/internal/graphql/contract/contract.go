@@ -14,13 +14,6 @@ import (
 	graphqlextension "github.com/eleven-am/golem/go/internal/graphql/extension"
 )
 
-const ABIVersion uint16 = 6
-
-const (
-	DefaultPageSize    uint32 = 50
-	DefaultMaxPageSize uint32 = 500
-)
-
 var ordinaryOperations = []ir.Operation{
 	ir.OperationFindOne,
 	ir.OperationFindMany,

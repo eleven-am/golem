@@ -2,6 +2,7 @@ package bind
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 )
 
-func TestGraphQLSelectorOrderCursorDistinctAndPagingLowerToExactP3Request(t *testing.T) {
+func TestGraphQLSelectorOrderDistinctAndTakeLowerToExactP3Request(t *testing.T) {
 	compilation := socialCompilation(t)
 	binder, err := New(compilation, Limits{})
 	if err != nil {
@@ -41,9 +42,7 @@ func TestGraphQLSelectorOrderCursorDistinctAndPagingLowerToExactP3Request(t *tes
 		Arguments: map[string]any{
 			"where":    map[string]any{"title": map[string]any{"contains": "go"}},
 			"orderBy":  []any{map[string]any{"createdAt": "desc"}, map[string]any{selectorField: "asc"}},
-			"cursor":   map[string]any{selectorName: selectorValue},
 			"distinct": []any{selectorField},
-			"skip":     2,
 			"take":     -5,
 		},
 		Selections: []readir.Selection{postID},
@@ -57,14 +56,8 @@ func TestGraphQLSelectorOrderCursorDistinctAndPagingLowerToExactP3Request(t *tes
 	if value, ok := request.Take(); !ok || value != -5 {
 		t.Fatalf("take = %d/%v", value, ok)
 	}
-	if value, ok := request.Skip(); !ok || value != 2 {
-		t.Fatalf("skip = %d/%v", value, ok)
-	}
 	if len(request.OrderBy()) != 2 || request.OrderBy()[0].Direction() != readir.Descending || len(request.Distinct()) != 1 {
 		t.Fatalf("order/distinct = %#v/%#v", request.OrderBy(), request.Distinct())
-	}
-	if _, ok := request.Cursor(); !ok {
-		t.Fatal("cursor was not lowered")
 	}
 	if where, ok := request.Where(); !ok || where.Kind() != policyir.ConditionScalar {
 		t.Fatalf("where = %#v/%v", where, ok)
@@ -79,12 +72,18 @@ func TestGraphQLSelectorOrderCursorDistinctAndPagingLowerToExactP3Request(t *tes
 	}
 }
 
-func TestGraphQLDefaultPageAndExplicitReversePageRespectStricterLimitsWithoutHiddenTruncation(t *testing.T) {
+func TestBoundedRelationReadsKeepDefaultAndExplicitReverseLimits(t *testing.T) {
 	compilation := socialCompilation(t)
 	post, contract := modelNamed(t, compilation, "Post")
 	selection := scalarSelection(t, contract.Selectors[0].Fields[0])
 
 	compilation = withDefaultPageSize(compilation, 3)
+	for index := range compilation.Contract.Models {
+		model := &compilation.Contract.Models[index]
+		model.Operations = slices.DeleteFunc(slices.Clone(model.Operations), func(operation compilerir.Operation) bool {
+			return operation == compilerir.OperationFindMany
+		})
+	}
 	stricter, err := New(compilation, Limits{MaxPageSize: 3})
 	if err != nil {
 		t.Fatal(err)
@@ -133,13 +132,16 @@ func withDefaultPageSize(compilation compilerir.CompilationIR, size uint32) comp
 	return compilation
 }
 
-func TestNewRefusesAnAdvertisedDefaultPageAboveTheRuntimeMaximum(t *testing.T) {
+func TestNewReservesLookaheadForAnAdvertisedGeneratedPage(t *testing.T) {
 	compilation := withDefaultPageSize(socialCompilation(t), 5)
-	if _, err := New(compilation, Limits{MaxPageSize: 5}); err != nil {
-		t.Fatalf("a default page equal to the runtime maximum was refused: %v", err)
+	if _, err := New(compilation, Limits{MaxPageSize: 6}); err != nil {
+		t.Fatalf("a default page with space for lookahead was refused: %v", err)
 	}
 	if _, err := New(compilation, Limits{}); err != nil {
 		t.Fatalf("an unset runtime maximum was refused: %v", err)
+	}
+	if _, err := New(compilation, Limits{MaxPageSize: 5}); err == nil || !strings.Contains(err.Error(), "default first 5 requires one lookahead row within the MaxPageSize limit 5") {
+		t.Fatalf("a default page with no space for lookahead: %v", err)
 	}
 	_, err := New(compilation, Limits{MaxPageSize: 4})
 	if err == nil || !strings.Contains(err.Error(), "default page size 5 exceeds the MaxPageSize limit 4") {
@@ -368,11 +370,11 @@ func TestSelectionArgumentsUseBinderForNestedRelationAndCount(t *testing.T) {
 	}
 	_, contract := modelNamed(t, compilation, "Post")
 	queryText := `query Feed {
-  ` + contract.Roots.FindMany + `(where: { title: { contains: "go" } }, orderBy: [{ createdAt: desc }], take: 5) {
+  ` + contract.Roots.FindMany + `(where: { title: { contains: "go" } }, orderBy: [{ createdAt: desc }], first: 5) { items {
     id
     comments(where: { body: { contains: "useful" } }, take: 2) { id body }
     _count { comments(where: { body: { not: "spam" } }) }
-  }
+  } }
 }`
 	query, errors := gqlparser.LoadQuery(schema, queryText)
 	if len(errors) != 0 {
@@ -382,7 +384,7 @@ func TestSelectionArgumentsUseBinderForNestedRelationAndCount(t *testing.T) {
 	result, err := selectset.Compile(selectset.Request{
 		Compilation: compilation,
 		Model:       contract.ModelID,
-		Selections:  root.SelectionSet,
+		Selections:  root.SelectionSet[0].(*ast.Field).SelectionSet,
 		Fragments:   query.Fragments,
 		Child: func(target compilerir.ModelID, field *ast.Field, selections []readir.Selection) (readir.Request, error) {
 			return binder.Child(target, field, selections, nil)
@@ -398,11 +400,12 @@ func TestSelectionArgumentsUseBinderForNestedRelationAndCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := binder.Query(QueryInput{Operation: readir.FindMany, Model: contract.ModelID, Arguments: args, Selections: result.Selections})
+	page, err := binder.BindGeneratedPage(QueryInput{Operation: readir.FindMany, Model: contract.ModelID, Arguments: args, Selections: result.Selections})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if take, ok := request.Take(); !ok || take != 5 || len(request.Selection()) != 3 {
+	request := page.Request
+	if take, ok := request.Take(); !ok || take != 6 || len(request.Selection()) != 4 {
 		t.Fatalf("root request take/selections = %d/%v/%d", take, ok, len(request.Selection()))
 	}
 	for _, selection := range request.Selection() {

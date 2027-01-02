@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -36,11 +37,11 @@ func TestCompilerLowersAliasedRootAndNestedArgumentsToP3(t *testing.T) {
 	}
 	post := contractNamed(t, compilation.Contract, "Post")
 	query, errors := gqlparser.LoadQuery(schema, `query Feed($take: Int!) {
-  feed: `+post.Roots.FindMany+`(where: { title: { contains: "go" } }, take: $take) {
+  feed: `+post.Roots.FindMany+`(where: { title: { contains: "go" } }, first: $take) { items {
     id
     recent: comments(take: 2) { id body }
     _count { comments(where: { body: { not: "spam" } }) }
-  }
+  } }
 }`)
 	if len(errors) != 0 {
 		t.Fatalf("query errors = %v", errors)
@@ -57,11 +58,11 @@ func TestCompilerLowersAliasedRootAndNestedArgumentsToP3(t *testing.T) {
 		t.Fatalf("roots = %#v", result.Reads)
 	}
 	request := result.Reads[0].Request
-	if take, ok := request.Take(); !ok || take != 5 || len(request.Selection()) != 3 {
+	if take, ok := request.Take(); !ok || take != 6 || len(request.Selection()) != 3 {
 		t.Fatalf("take/selections = %d/%v/%d", take, ok, len(request.Selection()))
 	}
-	if len(result.Reads[0].Slots) != 3 || result.Reads[0].Slots[1].ResponseName != "recent" {
-		t.Fatalf("slots = %#v", result.Reads[0].Slots)
+	if len(generatedItemSlots(t, result.Reads[0])) != 3 || generatedItemSlots(t, result.Reads[0])[1].ResponseName != "recent" {
+		t.Fatalf("slots = %#v", generatedItemSlots(t, result.Reads[0]))
 	}
 	frozen := result.Reads[0].Frozen
 	if frozen.ModelID() != golemModelID(post.ModelID) || frozen.Operation() != golem.ReadFindMany {
@@ -80,6 +81,27 @@ func TestCompilerLowersAliasedRootAndNestedArgumentsToP3(t *testing.T) {
 	}
 }
 
+func generatedItemSlots(t *testing.T, root ReadRoot) []selectset.Slot {
+	t.Helper()
+	if root.Page != nil {
+		for _, field := range root.Page.fields {
+			if field.name == "items" {
+				return field.slots
+			}
+		}
+	}
+	t.Fatal("generated root has no items selection")
+	return nil
+}
+
+func encodeGeneratedTestItems(compiler *Compiler, root ReadRoot, row golem.RuntimeModelRow) ([]map[string]any, error) {
+	encoded, _, err := compiler.encodeGeneratedPage(context.Background(), root, []golem.RuntimeModelRow{row}, nil)
+	if err != nil {
+		return nil, err
+	}
+	return encoded.(map[string]any)["items"].([]map[string]any), nil
+}
+
 func withDefaultPageSize(compilation compilerir.CompilationIR, size uint32) compilerir.CompilationIR {
 	models := append([]compilerir.ModelContractIR(nil), compilation.Contract.Models...)
 	for index := range models {
@@ -89,8 +111,18 @@ func withDefaultPageSize(compilation compilerir.CompilationIR, size uint32) comp
 	return compilation
 }
 
+func withoutGeneratedLists(compilation compilerir.CompilationIR) compilerir.CompilationIR {
+	for index := range compilation.Contract.Models {
+		model := &compilation.Contract.Models[index]
+		model.Operations = slices.DeleteFunc(slices.Clone(model.Operations), func(operation compilerir.Operation) bool {
+			return operation == compilerir.OperationFindMany
+		})
+	}
+	return compilation
+}
+
 func TestSemanticCustomSearchBindsRuntimeLimitAndReloadsSelectedRelationsInRankOrder(t *testing.T) {
-	compilation := withDefaultPageSize(semanticSocial(t), 2)
+	compilation := withoutGeneratedLists(withDefaultPageSize(semanticSocial(t), 2))
 	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
@@ -475,7 +507,7 @@ func TestCompilerRejectsIncompatibleMergedRoot(t *testing.T) {
 	document, _ := graphqlschema.Build(compilation)
 	schema, _ := gqlparser.LoadSchema(&ast.Source{Name: "generated.graphql", Input: document.SDL})
 	post := contractNamed(t, compilation.Contract, "Post")
-	query, errors := gqlparser.LoadQuery(schema, `query { same: `+post.Roots.FindMany+`(take: 1) { id } same: `+post.Roots.FindMany+`(take: 2) { id } }`)
+	query, errors := gqlparser.LoadQuery(schema, `query { same: `+post.Roots.FindMany+`(first: 1) { items { id } } same: `+post.Roots.FindMany+`(first: 2) { items { id } } }`)
 	if len(errors) == 0 {
 		compiler, _ := New(compilation, Limits{})
 		if _, err := compiler.Compile(query, query.Operations[0], nil); err == nil {
@@ -495,7 +527,7 @@ func TestConditionalScalarRelationListAndCountMasksStayLocalToSelectedField(t *t
 		t.Fatal(err)
 	}
 	post := contractNamed(t, compilation.Contract, "Post")
-	query, errors := gqlparser.LoadQuery(schema, `query { `+post.Roots.FindMany+`(take: 1) { body title author { handle } comments(take: 1) { body } _count { comments } } }`)
+	query, errors := gqlparser.LoadQuery(schema, `query { `+post.Roots.FindMany+`(first: 1) { items { body title author { handle } comments(take: 1) { body } _count { comments } } } }`)
 	if len(errors) != 0 {
 		t.Fatal(errors)
 	}
@@ -510,7 +542,7 @@ func TestConditionalScalarRelationListAndCountMasksStayLocalToSelectedField(t *t
 	root := compiled.Reads[0]
 	var body, title, author, comments selectset.Slot
 	var count selectset.Slot
-	for _, slot := range root.Slots {
+	for _, slot := range generatedItemSlots(t, root) {
 		switch slot.ResponseName {
 		case "body":
 			body = slot
@@ -525,7 +557,7 @@ func TestConditionalScalarRelationListAndCountMasksStayLocalToSelectedField(t *t
 		}
 	}
 	if body.FieldID == "" || title.FieldID == "" || author.Occurrence == 0 || comments.Occurrence == 0 || count.Occurrence == 0 {
-		t.Fatalf("slots=%#v", root.Slots)
+		t.Fatalf("slots=%#v", generatedItemSlots(t, root))
 	}
 	postID, _ := publicModelID(root.Model)
 	bodyID, _ := publicFieldID(body.FieldID)
@@ -545,12 +577,11 @@ func TestConditionalScalarRelationListAndCountMasksStayLocalToSelectedField(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err := compiler.EncodeRead(root, []golem.RuntimeModelRow{row})
+	encoded, err := encodeGeneratedTestItems(compiler, root, row)
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := encoded.([]any)
-	value := items[0].(map[string]any)
+	value := encoded[0]
 	if value["body"] != "visible" {
 		t.Fatalf("unmasked sibling body=%#v", value["body"])
 	}
@@ -579,11 +610,11 @@ func TestGraphQLAliasedRelationAndCountOccurrencesKeepIndependentArgumentsAndRes
 		t.Fatal(err)
 	}
 	post := contractNamed(t, compilation.Contract, "Post")
-	query, errors := gqlparser.LoadQuery(schema, `query { `+post.Roots.FindMany+`(take: 1) {
+	query, errors := gqlparser.LoadQuery(schema, `query { `+post.Roots.FindMany+`(first: 1) { items {
   recent: comments(take: 1) { body }
   archive: comments(take: 2) { body }
   _count { visible: comments(where: { body: { contains: "ok" } }) total: comments }
-} }`)
+} } }`)
 	if len(errors) != 0 {
 		t.Fatal(errors)
 	}
@@ -597,7 +628,7 @@ func TestGraphQLAliasedRelationAndCountOccurrencesKeepIndependentArgumentsAndRes
 	}
 	root := compiled.Reads[0]
 	var recent, archive, visible, total selectset.Slot
-	for _, slot := range root.Slots {
+	for _, slot := range generatedItemSlots(t, root) {
 		switch slot.ResponseName {
 		case "recent":
 			recent = slot
@@ -615,7 +646,7 @@ func TestGraphQLAliasedRelationAndCountOccurrencesKeepIndependentArgumentsAndRes
 		}
 	}
 	if recent.Occurrence == 0 || archive.Occurrence == 0 || recent.Occurrence == archive.Occurrence || visible.Occurrence == 0 || total.Occurrence == 0 || visible.Occurrence == total.Occurrence {
-		t.Fatalf("aliases collapsed to shared occurrences: %#v", root.Slots)
+		t.Fatalf("aliases collapsed to shared occurrences: %#v", generatedItemSlots(t, root))
 	}
 	recentRequest, recentOK := root.Request.Selection()[0].Request()
 	archiveRequest, archiveOK := root.Request.Selection()[1].Request()
@@ -659,11 +690,11 @@ func TestGraphQLAliasedRelationAndCountOccurrencesKeepIndependentArgumentsAndRes
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err := compiler.EncodeRead(root, []golem.RuntimeModelRow{row})
+	encoded, err := encodeGeneratedTestItems(compiler, root, row)
 	if err != nil {
 		t.Fatal(err)
 	}
-	value := encoded.([]any)[0].(map[string]any)
+	value := encoded[0]
 	gotRecent := value["recent"].([]any)
 	gotArchive := value["archive"].([]any)
 	if len(gotRecent) != 1 || gotRecent[0].(map[string]any)["body"] != "recent" {
@@ -685,7 +716,7 @@ func TestCompilerCarriesComputedSlotsAndWithholdsDependenciesFromResponse(t *tes
 	}
 	compilation := *result.Compilation
 	user := contractNamed(t, compilation.Contract, "User")
-	document, parseErr := parser.ParseQuery(&ast.Source{Name: "computed.graphql", Input: `{ ` + user.Roots.FindMany + ` { batchGreeting(prefix: "hello") } }`})
+	document, parseErr := parser.ParseQuery(&ast.Source{Name: "computed.graphql", Input: `{ ` + user.Roots.FindMany + ` { items { batchGreeting(prefix: "hello") } } }`})
 	if parseErr != nil {
 		t.Fatal(parseErr)
 	}
@@ -697,10 +728,10 @@ func TestCompilerCarriesComputedSlotsAndWithholdsDependenciesFromResponse(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(compiled.Reads) != 1 || len(compiled.Reads[0].Slots) != 1 || len(compiled.Reads[0].Request.Selection()) != 2 {
+	if len(compiled.Reads) != 1 || len(generatedItemSlots(t, compiled.Reads[0])) != 1 || len(compiled.Reads[0].Request.Selection()) != 2 {
 		t.Fatalf("compiled computed read = %#v", compiled)
 	}
-	slot := compiled.Reads[0].Slots[0]
+	slot := generatedItemSlots(t, compiled.Reads[0])[0]
 	if slot.Kind != selectset.SlotComputed || slot.Computed == nil || slot.Computed.Batch == nil {
 		t.Fatalf("computed slot = %#v", slot)
 	}
@@ -749,7 +780,7 @@ func TestGraphQLEnumNamesMapExactlyToDeclaredWireValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	query, queryErrors := gqlparser.LoadQuery(schema, `{ `+user.Roots.FindMany+`(where: { status: { equals: `+activeName+` } }) { status } }`)
+	query, queryErrors := gqlparser.LoadQuery(schema, `{ `+user.Roots.FindMany+`(where: { status: { equals: `+activeName+` } }) { items { status } } }`)
 	if len(queryErrors) != 0 {
 		t.Fatalf("query errors = %v", queryErrors)
 	}
@@ -787,18 +818,18 @@ func TestGraphQLEnumNamesMapExactlyToDeclaredWireValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err := compiler.EncodeRead(compiled.Reads[0], []golem.RuntimeModelRow{row})
+	encoded, err := encodeGeneratedTestItems(compiler, compiled.Reads[0], row)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := encoded.([]any)[0].(map[string]any)["status"]; got != activeName {
+	if got := encoded[0]["status"]; got != activeName {
 		t.Fatalf("serialized enum = %#v, want %q", got, activeName)
 	}
 	invalid, err := golem.RuntimeModelReadRow(modelID, golem.RuntimePresentReadCell(fieldID, "UNDECLARED", nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := compiler.EncodeRead(compiled.Reads[0], []golem.RuntimeModelRow{invalid}); err == nil {
+	if _, err := encodeGeneratedTestItems(compiler, compiled.Reads[0], invalid); err == nil {
 		t.Fatal("undeclared enum wire value was serialized")
 	}
 }
@@ -1017,7 +1048,7 @@ func golemModelID(id compilerir.ModelID) (result golem.ModelID) {
 }
 
 func TestSemanticTakeOutsideItsMaximumNamesTheRootAndTheRange(t *testing.T) {
-	compilation := withDefaultPageSize(semanticSocial(t), 2)
+	compilation := withoutGeneratedLists(withDefaultPageSize(semanticSocial(t), 2))
 	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)

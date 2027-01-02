@@ -291,7 +291,6 @@ func TestFreezeFindManyOwnsNestedTypedReadShape(t *testing.T) {
 		Where(readPosts.Title.Contains("go")),
 		OrderBy(readPosts.Title.Desc(), readPosts.ID.Asc()),
 		Take[readPost](20),
-		Skip[readPost](2),
 		Distinct[readPost](readPosts.ID),
 		projection,
 	)
@@ -307,9 +306,6 @@ func TestFreezeFindManyOwnsNestedTypedReadShape(t *testing.T) {
 	}
 	if take, ok := request.Take(); !ok || take != 20 {
 		t.Fatalf("take=%d ok=%t", take, ok)
-	}
-	if skip, ok := request.Skip(); !ok || skip != 2 {
-		t.Fatalf("skip=%d ok=%t", skip, ok)
 	}
 	selection := request.Selection()
 	if len(selection) != 3 || !selection[2].IsRelation() || selection[2].TargetModelID() != readCommentModel {
@@ -379,12 +375,10 @@ func TestFreezeRelationCountOwnsWhereOnlyChildAndCanCoexistWithRows(t *testing.T
 	}
 }
 
-func TestFreezeCursorIncludeAndOmitOwnTheirModes(t *testing.T) {
-	cursorValue := GeneratedUniqueSelectorValue[readPost](readPostModel, readPostKey,
-		GeneratedSelectorComponent(readPostID, UUID{1}),
-	)
+func TestFreezeSeekIncludeAndOmitOwnTheirModes(t *testing.T) {
 	request, err := FreezeFindMany(readPostDescriptor,
-		Cursor(cursorValue),
+		OrderBy(readPosts.ID.Asc()),
+		SeekAfter(SeekValue(readPosts.ID, UUID{1})),
 		Include[readPost](readPosts.Comments),
 		Omit[readPost](readPosts.Body, readPosts.Payload),
 	)
@@ -397,12 +391,8 @@ func TestFreezeCursorIncludeAndOmitOwnTheirModes(t *testing.T) {
 	if omitted := request.Omitted(); len(omitted) != 2 || omitted[0] != readPostBody || omitted[1] != readPostPayload {
 		t.Fatalf("omitted=%x", omitted)
 	}
-	cursor, ok := request.Cursor()
-	if !ok || cursor.Selector().KeyID() != readPostKey || len(cursor.Selector().Fields()) != 1 {
-		t.Fatalf("cursor=%#v present=%t", cursor, ok)
-	}
-	if predicate := cursor.Predicate(); predicate.View().RootModelID() != readPostModel {
-		t.Fatalf("cursor predicate model=%x", predicate.View().RootModelID())
+	if seek, ok := request.Seek(); !ok || seek.View().RootModelID() != readPostModel {
+		t.Fatal("seek boundary was not frozen")
 	}
 	selection := request.Selection()
 	if len(selection) != 1 || !selection[0].IsRelation() {
@@ -422,10 +412,6 @@ func TestFreezeReadRequestRejectsStructuralAmbiguity(t *testing.T) {
 	}{
 		{"negative take without order", func() error {
 			_, err := FreezeFindMany(readPostDescriptor, Take[readPost](-2))
-			return err
-		}},
-		{"negative skip", func() error {
-			_, err := FreezeFindMany(readPostDescriptor, Skip[readPost](-1))
 			return err
 		}},
 		{"duplicate projection", func() error {
@@ -451,11 +437,6 @@ func TestFreezeReadRequestRejectsStructuralAmbiguity(t *testing.T) {
 		}},
 		{"empty include", func() error {
 			_, err := FreezeFindMany(readPostDescriptor, Include[readPost]())
-			return err
-		}},
-		{"cursor on count", func() error {
-			selector := GeneratedUniqueSelectorValue[readPost](readPostModel, readPostKey, GeneratedSelectorComponent(readPostID, UUID{1}))
-			_, err := FreezeCount(readPostDescriptor, Cursor(selector))
 			return err
 		}},
 		{"empty where", func() error {

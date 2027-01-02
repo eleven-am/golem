@@ -1,6 +1,10 @@
 package ir
 
-import "math"
+import (
+	"math"
+
+	"github.com/eleven-am/golem/go/internal/pagecontract"
+)
 
 type ListBoundFault uint8
 
@@ -22,6 +26,20 @@ func (limits LimitContractIR) PageMaximum() uint32 {
 		maximum = limits.MaxTake
 	}
 	return maximum
+}
+
+// GeneratedListPageSizes reserves one fetch slot for authorized lookahead.
+func (limits LimitContractIR) GeneratedListPageSizes() (defaultSize, maximum uint32) {
+	fetch := limits.PageMaximum()
+	if fetch == 0 {
+		fetch = pagecontract.DefaultFetch
+	}
+	maximum = min(fetch, pagecontract.MaxItems) - 1
+	defaultSize = limits.DefaultTake()
+	if defaultSize == 0 {
+		defaultSize = pagecontract.DefaultItems
+	}
+	return min(defaultSize, maximum), maximum
 }
 
 func (value GraphQLTypeIR) ListDepth() int {

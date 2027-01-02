@@ -120,20 +120,20 @@ func TestCustomQueryNestedRelationResolvesThroughCallerPolicy(t *testing.T) {
 		fixture.seedOwned(t, 11, fixture.alpha, "alpha", "pending")
 		fixture.seedOwned(t, 12, fixture.alpha, "alpha", "pending")
 		selection := `{ id email status team { owner invites { id } } }`
-		response := fixture.run(t, "alpha", `{ custom: searchInvites(owner: "alpha") `+selection+` ordinary: invites(where: {owner: {equals: "alpha"}}, orderBy: [{id: asc}]) `+selection+` }`)
+		response := fixture.run(t, "alpha", `{ custom: searchInvites(owner: "alpha") `+selection+` ordinary: invites(where: {owner: {equals: "alpha"}}, orderBy: [{id: asc}]) { items `+selection+` next } }`)
 		if len(response.Errors) != 0 {
 			t.Fatalf("custom nested selection failed: %#v", response.Errors)
 		}
-		if len(response.items(t, "custom")) != 2 || !reflect.DeepEqual(response.Data["custom"], response.Data["ordinary"]) {
+		if len(response.items(t, "custom")) != 2 || !reflect.DeepEqual(response.Data["ordinary"], map[string]any{"items": response.Data["custom"], "next": nil}) {
 			t.Fatalf("custom result differs from the generated root\ncustom=%#v\nordinary=%#v", response.Data["custom"], response.Data["ordinary"])
 		}
 		counts := `{ id owner invites { id } _count { invites } }`
-		response = fixture.run(t, "alpha", `{ custom: searchTeams(owner: "alpha") `+counts+` ordinary: teams(where: {owner: {equals: "alpha"}}, orderBy: [{id: asc}]) `+counts+` }`)
+		response = fixture.run(t, "alpha", `{ custom: searchTeams(owner: "alpha") `+counts+` ordinary: teams(where: {owner: {equals: "alpha"}}, orderBy: [{id: asc}]) { items `+counts+` next } }`)
 		if len(response.Errors) != 0 {
 			t.Fatalf("custom relation count failed: %#v", response.Errors)
 		}
 		teams := response.items(t, "custom")
-		if len(teams) != 1 || !reflect.DeepEqual(response.Data["custom"], response.Data["ordinary"]) {
+		if len(teams) != 1 || !reflect.DeepEqual(response.Data["ordinary"], map[string]any{"items": response.Data["custom"], "next": nil}) {
 			t.Fatalf("custom team result differs from the generated root\ncustom=%#v\nordinary=%#v", response.Data["custom"], response.Data["ordinary"])
 		}
 		if count, _ := teams[0]["_count"].(map[string]any); fmt.Sprint(count["invites"]) != "2" {
@@ -147,7 +147,7 @@ func TestCustomQueryNestedRelationRespectsNestedPolicy(t *testing.T) {
 		fixture.seedOwned(t, 21, fixture.alpha, "alpha", "pending")
 		fixture.seedOwned(t, 22, fixture.beta, "alpha", "pending")
 		selection := `{ id team { owner } }`
-		response := fixture.run(t, "alpha", `{ custom: searchInvites(owner: "alpha") `+selection+` ordinary: invites(where: {owner: {equals: "alpha"}}, orderBy: [{id: asc}]) `+selection+` }`)
+		response := fixture.run(t, "alpha", `{ custom: searchInvites(owner: "alpha") `+selection+` ordinary: invites(where: {owner: {equals: "alpha"}}, orderBy: [{id: asc}]) { items `+selection+` next } }`)
 		if len(response.Errors) != 0 {
 			t.Fatalf("errors: %#v", response.Errors)
 		}
@@ -155,7 +155,7 @@ func TestCustomQueryNestedRelationRespectsNestedPolicy(t *testing.T) {
 		if len(custom) != 2 || custom[0]["team"] == nil || custom[1]["team"] != nil {
 			t.Fatalf("another owner's team was disclosed or dropped: %#v", custom)
 		}
-		if !reflect.DeepEqual(response.Data["custom"], response.Data["ordinary"]) {
+		if !reflect.DeepEqual(response.Data["ordinary"], map[string]any{"items": response.Data["custom"], "next": nil}) {
 			t.Fatalf("custom differs from generated\ncustom=%#v\nordinary=%#v", response.Data["custom"], response.Data["ordinary"])
 		}
 	})

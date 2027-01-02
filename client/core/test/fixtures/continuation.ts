@@ -15,7 +15,7 @@ export const continuationManifest = {
     homeFeed: {
       kind: 'opaque', shape: 'object', nullable: false, models: [],
       result: { kind: 'object', name: 'HomeFeedPage', nullable: false },
-      pagination: { kind: 'continuation', takeArgument: 'take', afterArgument: 'after', itemsField: 'items', nextField: 'next' },
+      pagination: { kind: 'continuation', sizeArgument: 'take', afterArgument: 'after', itemsField: 'items', nextField: 'next' },
     },
   },
   types: {

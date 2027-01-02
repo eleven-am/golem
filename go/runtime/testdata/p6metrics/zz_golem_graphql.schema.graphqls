@@ -85,8 +85,8 @@ directive @oneOf on INPUT_OBJECT
   "Name is the label displayed for the category." name: String
   "ParentID identifies the enclosing category when present." parentID: UUID
   "Parent is the enclosing category, if any." parent: Category
-  "Children lists categories immediately below this category." children("Restricts the records considered by the operation." where: CategoryWhereInput, "Specifies the ordering of matching records." orderBy: [CategoryOrderByInput!], "Starts from the supplied unique record selector." cursor: CategoryWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [CategoryScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Category!]
-  "Metrics lists measurements filed directly in this category." metrics("Restricts the records considered by the operation." where: MetricWhereInput, "Specifies the ordering of matching records." orderBy: [MetricOrderByInput!], "Starts from the supplied unique record selector." cursor: MetricWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [MetricScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Metric!]
+  "Children lists categories immediately below this category." children("Restricts the records considered by the operation." where: CategoryWhereInput, "Specifies the ordering of matching records." orderBy: [CategoryOrderByInput!], "Limits the number of items returned." take: Int = 50): [Category!]
+  "Metrics lists measurements filed directly in this category." metrics("Restricts the records considered by the operation." where: MetricWhereInput, "Specifies the ordering of matching records." orderBy: [MetricOrderByInput!], "Limits the number of items returned." take: Int = 50): [Metric!]
   "Counts the visible records in each selected relation." _count: CategoryCountOutput
 }
 
@@ -112,12 +112,6 @@ directive @oneOf on INPUT_OBJECT
   "ID identifies the category." id: SortOrder
   "Name is the label displayed for the category." name: SortOrder
   "ParentID identifies the enclosing category when present." parentID: SortOrder
-}
-
-"A model field available for scalar field selection." enum CategoryScalarField {
-  "ID identifies the category." id
-  "Name is the label displayed for the category." name
-  "ParentID identifies the enclosing category when present." parentID
 }
 
 "Selects a single record by one unique key." input CategoryWhereUniqueInput @oneOf {
@@ -210,34 +204,6 @@ directive @oneOf on INPUT_OBJECT
   "OptionalClock is an additional time of day that may be absent." optionalClock: SortOrder
   "OptionalInstant is an additional timestamp that may be absent." optionalInstant: SortOrder
   "CategoryID identifies the filing category when one has been assigned." categoryID: SortOrder
-}
-
-"A model field available for scalar field selection." enum MetricScalarField {
-  "ID identifies the measurement record." id
-  "Flag records the Boolean classification of the measurement." flag
-  "Small is the signed sixteen-bit measurement value." small
-  "Integer is the signed thirty-two-bit measurement value." integer
-  "Big is the signed sixty-four-bit measurement value." big
-  "Float is the single-precision measurement value." float
-  "Double is the double-precision measurement value." double
-  "Amount is an exact decimal measurement with four fractional places." amount
-  "Label is the text used to identify a measurement group." label
-  "Reference is a UUID stored as a grouping dimension." reference
-  "Day is the calendar date associated with the measurement." day
-  "Clock is the time of day associated with the measurement." clock
-  "OccurredAt is the instant when the measurement was recorded." occurredAt
-  "State is the status used to classify the measurement." state
-  "OptionalBig is a nullable signed sixty-four-bit measurement." optionalBig
-  "OptionalAmount is a nullable exact decimal measurement." optionalAmount
-  "OptionalLabel is an additional text label that may be absent." optionalLabel
-  "OptionalDay is an additional calendar date that may be absent." optionalDay
-  "OptionalClock is an additional time of day that may be absent." optionalClock
-  "OptionalInstant is an additional timestamp that may be absent." optionalInstant
-  "CategoryID identifies the filing category when one has been assigned." categoryID
-}
-
-"Selects a single record by one unique key." input MetricWhereUniqueInput @oneOf {
-  "Selects a record using this unique key." ID: UUID
 }
 
 "Supplies client-owned values for a new record." input MetricCreateInput {

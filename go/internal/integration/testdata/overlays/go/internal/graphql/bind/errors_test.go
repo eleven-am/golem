@@ -69,9 +69,8 @@ func refusalsForEntry(selector string) []refusal {
 		{"unexpected-argument", readir.FindMany, map[string]any{"nope": 1}, "Argument nope on Entry is not available for this operation", "nope"},
 		{"count-rejects-take", readir.Count, map[string]any{"take": 1}, "Argument take on Entry is not available for this operation", "take"},
 		{"take-null", readir.FindMany, map[string]any{"take": nil}, "Argument take on Entry cannot be null", "take"},
-		{"skip-null", readir.FindMany, map[string]any{"skip": nil}, "Argument skip on Entry cannot be null", "skip"},
+		{"offset-unavailable", readir.FindMany, map[string]any{"skip": nil}, "Argument skip on Entry is not available for this operation", "skip"},
 		{"take-wrong-kind", readir.FindMany, map[string]any{"take": "x"}, "Argument take on Entry must be of type Int", "take"},
-		{"skip-wrong-kind", readir.FindMany, map[string]any{"skip": "x"}, "Argument skip on Entry must be of type Int", "skip"},
 		{"order-direction", readir.FindMany, map[string]any{"orderBy": []any{map[string]any{"text": "sideways"}}}, "Input orderBy[0].text on Entry is not one of the allowed values", "orderBy[0].text"},
 		{"order-direction-wrong-kind", readir.FindMany, map[string]any{"orderBy": []any{map[string]any{"text": 3}}}, "Input orderBy[0].text on Entry is not one of the allowed values", "orderBy[0].text"},
 		{"order-unknown-field", readir.FindMany, map[string]any{"orderBy": []any{map[string]any{"nope": "asc"}}}, "Input orderBy[0].nope on Entry is not available for this operation", "orderBy[0].nope"},
@@ -88,7 +87,7 @@ func refusalsForEntry(selector string) []refusal {
 		{"find-one-null-arm", readir.FindUnique, map[string]any{"where": map[string]any{selector: nil}}, "Input where." + selector + " on Entry cannot be null", "where." + selector},
 		{"find-one-unknown-arm", readir.FindUnique, map[string]any{"where": map[string]any{"nope": "x"}}, "Input where.nope on Entry is not available for this operation", "where.nope"},
 		{"find-one-id-malformed", readir.FindUnique, map[string]any{"where": map[string]any{selector: "private-driver-token"}}, "Input where." + selector + " on Entry is not a valid UUID", "where." + selector},
-		{"cursor-wrong-shape", readir.FindMany, map[string]any{"cursor": "x"}, "Argument cursor on Entry has the wrong kind of value", "cursor"},
+		{"unique-cursor-unavailable", readir.FindMany, map[string]any{"cursor": "x"}, "Argument cursor on Entry is not available for this operation", "cursor"},
 		{"negative-take-needs-order", readir.FindMany, map[string]any{"take": -2}, "Argument take on Entry is negative and requires orderBy", "take"},
 	}
 }

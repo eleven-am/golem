@@ -6,6 +6,7 @@ package operation
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -37,6 +38,7 @@ type ReadRoot struct {
 	Request      readir.Request
 	Frozen       golem.FrozenReadRequest
 	Slots        []selectset.Slot
+	Page         *GeneratedPage
 }
 
 type Result struct {
@@ -133,16 +135,17 @@ type BatchSlot struct {
 }
 
 type Compiler struct {
-	compilation   compilerir.CompilationIR
-	binder        *graphqlbind.Binder
-	limits        Limits
-	queries       map[string]rootBinding
-	mutations     map[string]mutationRootBinding
-	mutation      *graphqlmutation.MapBinder
-	custom        *graphqlcustom.Registry
-	analytics     *graphqlanalytics.Compiler
-	subscriptions map[string]compilerir.ModelID
-	invalidations map[string]compilerir.ExtensionID
+	compilation    compilerir.CompilationIR
+	binder         *graphqlbind.Binder
+	limits         Limits
+	queries        map[string]rootBinding
+	mutations      map[string]mutationRootBinding
+	mutation       *graphqlmutation.MapBinder
+	custom         *graphqlcustom.Registry
+	analytics      *graphqlanalytics.Compiler
+	subscriptions  map[string]compilerir.ModelID
+	invalidations  map[string]compilerir.ExtensionID
+	keysetRevision string
 }
 
 type rootBinding struct {
@@ -191,6 +194,20 @@ func New(compilation compilerir.CompilationIR, limits Limits) (*Compiler, error)
 		return nil, err
 	}
 	compiler := &Compiler{compilation: compilation, binder: binder, mutation: mutationBinder, custom: customRegistry, analytics: analyticsCompiler, limits: limits, queries: map[string]rootBinding{}, mutations: map[string]mutationRootBinding{}, subscriptions: map[string]compilerir.ModelID{}, invalidations: map[string]compilerir.ExtensionID{}}
+	if slices.ContainsFunc(compilation.Contract.Models, func(model compilerir.ModelContractIR) bool {
+		return model.Exposed && slices.Contains(model.Operations, compilerir.OperationFindMany)
+	}) {
+		contract, err := compilerir.ContractFingerprint(compilation.Contract)
+		if err != nil {
+			return nil, err
+		}
+		model, err := compilerir.ModelFingerprint(compilation.Model)
+		if err != nil {
+			return nil, err
+		}
+		compiler.keysetRevision = string(model) + ":" + string(contract)
+	}
+
 	for _, contract := range compilation.Contract.Models {
 		if !contract.Exposed {
 			continue
@@ -530,81 +547,6 @@ func compileEventIdentitySlots(contract compilerir.ModelContractIR, model compil
 		result = append(result, EventIdentitySlot{ResponseName: field.responseName, FieldID: fieldID})
 	}
 	return result, nil
-}
-
-func (c *Compiler) compileQuery(document *ast.QueryDocument, definition *ast.OperationDefinition, variables map[string]any) (Result, error) {
-	fields, err := expandRoots(definition.SelectionSet, document.Fragments, variables, map[string]bool{})
-	if err != nil {
-		return Result{}, err
-	}
-	if len(fields) == 0 {
-		return Result{}, compileerr.New(compileerr.KindEmpty, compileerr.EmptySelection)
-	}
-	result := Result{Reads: make([]ReadRoot, 0, len(fields))}
-	for _, root := range fields {
-		if queryMetaRoot(root.field.Name) {
-			continue
-		}
-		binding, ok := c.queries[root.field.Name]
-		if !ok {
-			analyticsRoot, analyticsOK, analyticsErr := c.analytics.Compile(root.field, document.Fragments, variables)
-			if analyticsErr != nil {
-				return Result{}, compileerr.Root(analyticsErr, root.responseName)
-			}
-			if analyticsOK {
-				analyticsRoot.ResponseName = root.responseName
-				result.Analytics = append(result.Analytics, analyticsRoot)
-				result.Order = append(result.Order, RootRef{Kind: RootAnalytics, Index: len(result.Analytics) - 1})
-				continue
-			}
-			custom, customErr := c.compileCustom(root, compilerir.CustomOperationQuery, document.Fragments, variables)
-			if customErr != nil {
-				return Result{}, compileerr.Root(customErr, root.responseName)
-			}
-			result.Custom = append(result.Custom, custom)
-			result.Order = append(result.Order, RootRef{Kind: RootCustomQuery, Index: len(result.Custom) - 1})
-			continue
-		}
-		selected, selectErr := selectset.Compile(selectset.Request{
-			Compilation:  c.compilation,
-			Model:        binding.model,
-			Selections:   root.selections,
-			Fragments:    document.Fragments,
-			Variables:    variables,
-			MaxDepth:     c.limits.Depth,
-			MaxFields:    c.limits.Fields,
-			MaxAliases:   c.limits.Aliases,
-			MaxListItems: c.limits.ListItems,
-			Child: func(target compilerir.ModelID, field *ast.Field, selections []readir.Selection) (readir.Request, error) {
-				return c.binder.Child(target, field, selections, variables)
-			},
-			Count: func(target compilerir.ModelID, field *ast.Field) (readir.Request, error) {
-				return c.binder.Count(target, field, variables)
-			},
-		})
-		if selectErr != nil {
-			return Result{}, compileerr.Root(selectErr, root.responseName)
-		}
-		arguments, argumentErr := values(root.field, variables)
-		if argumentErr != nil {
-			return Result{}, compileerr.Root(argumentErr, root.responseName)
-		}
-		request, bindErr := c.binder.Query(graphqlbind.QueryInput{Operation: binding.operation, Model: binding.model, Arguments: arguments, Selections: selected.Selections})
-		if bindErr != nil {
-			return Result{}, compileerr.Root(bindErr, root.responseName)
-		}
-		frozen, freezeErr := c.freezeRequest(request)
-		if freezeErr != nil {
-			return Result{}, compileerr.Root(freezeErr, root.responseName)
-		}
-		result.Reads = append(result.Reads, ReadRoot{ResponseName: root.responseName, Model: binding.model, Operation: binding.operation, Request: request, Frozen: frozen, Slots: selectset.StableSlots(selected.Slots)})
-		result.Order = append(result.Order, RootRef{Kind: RootRead, Index: len(result.Reads) - 1})
-	}
-	return result, nil
-}
-
-func queryMetaRoot(name string) bool {
-	return name == "__schema" || name == "__type" || name == "__typename"
 }
 
 func (c *Compiler) EncodeAnalytics(root graphqlanalytics.Root, rows [][]golem.RuntimeAnalyticsCell) (any, error) {

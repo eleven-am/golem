@@ -17,6 +17,26 @@ fragment Segment on HomeSegment { kind index }`
 const response = (next: unknown, items: unknown[] = []) => ({ feed: { items, [CONTINUATION_RESPONSE_KEY]: next } })
 
 describe('custom continuation planning', () => {
+  it('uses the size argument declared by the page metadata', () => {
+    const firstManifest: ClientManifest = {
+      ...manifest,
+      roots: {
+        ...manifest.roots,
+        homeFeed: {
+          ...manifest.roots.homeFeed!,
+          pagination: { kind: 'continuation', sizeArgument: 'first', afterArgument: 'after', itemsField: 'items', nextField: 'next' },
+        },
+      },
+    }
+    const source = 'query Feed($size: Int) { homeFeed(seed: 7, first: $size) { items { kind index } } }'
+    const analysis = new DocumentAnalyzer(firstManifest).analyzeStatic(source)
+    expect(() => golemContinuationQuery(analysis, { size: 0 }, firstManifest)).toThrow(/positive integer first/)
+    const next = golemContinuationQuery(analysis, { size: 2 }, firstManifest).requestFor('opaque-next')
+    expect(next.query).toContain('first: $size')
+    expect(next.query).toContain('after: $golemAfter')
+    expect(next.variables).toEqual({ size: 2, golemAfter: 'opaque-next' })
+  })
+
   it('requires static analysis rather than accepting a live-enriched document', () => {
     expectTypeOf(golemContinuationQuery).parameter(0).toEqualTypeOf<StaticDocumentAnalysis>()
     const live = analyzer.analyze(document)
@@ -247,6 +267,54 @@ describe('continuation transport and manifest', () => {
       expect(client.live.started).toBe(false)
       expect(queryClient.getQueryCache().getAll()[0]?.meta?.golem).toMatchObject({ mode: 'static' })
     } finally { client.dispose(); queryClient.clear() }
+  })
+
+  it('restarts from the first page when a continuation is rejected', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const requested: unknown[] = []
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+      const { variables } = JSON.parse(String(init?.body))
+      requested.push(variables.golemAfter)
+      if (variables.golemAfter === 'stale') {
+        return new Response(JSON.stringify({ errors: [{ message: 'Invalid cursor', extensions: { code: 'CURSOR_INVALID' } }] }))
+      }
+      const firstRead = requested.length === 1
+      return new Response(JSON.stringify({ data: response(firstRead ? 'stale' : null, [{ index: firstRead ? 1 : 2 }]) }))
+    })
+    const client = new GolemClient({ queryClient, url: 'http://pages.test/graphql', manifest, fetch })
+    try {
+      const options = client.staticContinuationQueryOptions(document, { seed: 7 })
+      const observer = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>(queryClient, options)
+      await observer.refetch()
+      await observer.fetchNextPage()
+      await vi.waitFor(() => expect(queryClient.getQueryData(options.queryKey)).toEqual({ pages: [response(null, [{ index: 2 }])], pageParams: [null] }))
+      expect(requested).toEqual([undefined, 'stale', undefined])
+    } finally { client.dispose(); queryClient.clear() }
+  })
+
+  it('exposes a failed continuation restart and discards the old page', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const requested: unknown[] = []
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+      const { variables } = JSON.parse(String(init?.body))
+      requested.push(variables.golemAfter)
+      if (requested.length === 1) {
+        return new Response(JSON.stringify({ data: response('stale', [{ index: 1 }]) }))
+      }
+      const code = variables.golemAfter === 'stale' ? 'CURSOR_INVALID' : 'INTERNAL_SERVER_ERROR'
+      return new Response(JSON.stringify({ errors: [{ message: code, extensions: { code } }] }))
+    })
+    const client = new GolemClient({ queryClient, url: 'http://pages.test/graphql', manifest, fetch })
+    const options = client.staticContinuationQueryOptions(document, { seed: 7 })
+    const observer = new InfiniteQueryObserver<unknown, Error, InfiniteData<unknown, ContinuationPageParam>, readonly unknown[], ContinuationPageParam>(queryClient, { ...options, enabled: false })
+    const stop = observer.subscribe(() => undefined)
+    try {
+      await observer.refetch()
+      await observer.fetchNextPage()
+      await vi.waitFor(() => expect(observer.getCurrentResult().error).toMatchObject({ code: 'INTERNAL_SERVER_ERROR' }))
+      expect(observer.getCurrentResult().data).toBeUndefined()
+      expect(requested).toEqual([undefined, 'stale', undefined])
+    } finally { stop(); client.dispose(); queryClient.clear() }
   })
 
   it('forwards AbortSignal and opaque page parameter through direct HTTP', async () => {

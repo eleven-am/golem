@@ -156,7 +156,7 @@ func testCancellationAndSlowClient(t *testing.T) {
 	requestContext, cancelRequest := context.WithCancel(social.WithPostDisplayCodeLoaderObserver(f.ctx, probe))
 	done := make(chan graphResult, 1)
 	go func() {
-		done <- executeGraphQL(t, graph.Handler(), requestContext, `query { posts(take: 1) { id displayCode(prefix: "slow-") } }`)
+		done <- executeGraphQL(t, graph.Handler(), requestContext, `query { posts(first: 1) { items { id displayCode(prefix: "slow-") } } }`)
 	}()
 	select {
 	case <-probe.entered:
@@ -172,7 +172,7 @@ func testCancellationAndSlowClient(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("cancelled slow GraphQL operation did not return")
 	}
-	if recovered := executeGraphQL(t, graph.Handler(), f.ctx, `query { posts(take: 1) { id } }`); len(recovered.Errors) != 0 {
+	if recovered := executeGraphQL(t, graph.Handler(), f.ctx, `query { posts(first: 1) { items { id } } }`); len(recovered.Errors) != 0 {
 		t.Fatalf("GraphQL did not recover after cancellation: %+v", recovered)
 	}
 	testDisconnectedSlowWebSocket(t, f, graph, probe, transport)
@@ -535,11 +535,11 @@ func testHookComputedAndObserverFailure(t *testing.T) {
 	testAfterCommitPanic(t, f)
 	testHookAndObserverLatency(t, f)
 
-	result := executeGraphQL(t, graph.Handler(), social.WithPostDisplayCodeLoaderObserver(f.ctx, panicComputed{}), `query { posts(take: 1) { id displayCode(prefix: "panic-") } }`)
+	result := executeGraphQL(t, graph.Handler(), social.WithPostDisplayCodeLoaderObserver(f.ctx, panicComputed{}), `query { posts(first: 1) { items { id displayCode(prefix: "panic-") } } }`)
 	if len(result.Errors) == 0 {
 		t.Fatalf("panicking computed field returned false success: %+v", result)
 	}
-	if recovered := executeGraphQL(t, graph.Handler(), f.ctx, `query { posts(take: 1) { id displayCode(prefix: "ok-") } }`); len(recovered.Errors) != 0 {
+	if recovered := executeGraphQL(t, graph.Handler(), f.ctx, `query { posts(first: 1) { items { id displayCode(prefix: "ok-") } } }`); len(recovered.Errors) != 0 {
 		t.Fatalf("computed path did not recover: %+v", recovered)
 	}
 	if count, err := f.caller.Posts.Count(f.ctx); err != nil || count != 2 {
@@ -1264,7 +1264,7 @@ func testGracefulAndForcedShutdown(t *testing.T) {
 
 	restarted := startFailureHost(t, example, binary)
 	assertFailureHostReady(t, restarted)
-	response := failureHTTPGraphQL(t, restarted.address, `query { posts(take: 1) { id } }`)
+	response := failureHTTPGraphQL(t, restarted.address, `query { posts(first: 1) { items { id } } }`)
 	if !bytes.Contains(response, []byte(`"posts"`)) || bytes.Contains(response, []byte(`"errors"`)) {
 		t.Fatalf("post-kill GraphQL response=%s", response)
 	}
@@ -1576,5 +1576,5 @@ func settleFailureGoroutines() {
 }
 
 func liveInitPayload() map[string]any {
-	return map[string]any{"golem": map[string]any{"protocol": 1, "contract": social.GolemGeneratedSchemaBundle().Contract().Fingerprint().String()}}
+	return map[string]any{"golem": map[string]any{"protocol": 1, "manifestVersion": 3, "contract": social.GolemGeneratedSchemaBundle().Contract().Fingerprint().String()}}
 }

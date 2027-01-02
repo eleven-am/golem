@@ -143,10 +143,10 @@ func TestMutationMASK_ONE_STRATEGYIndexedCorrelatedSQLiteAgreesWithBatchAndCover
 	if err != nil {
 		t.Fatal(err)
 	}
-	postCursor := golem.GeneratedUniqueSelectorValue[testPost](fixture.Post, fixture.PostKey, golem.GeneratedSelectorComponent(fixture.PostID, anchorID))
+	boundary := golem.SeekAfter(golem.SeekValue(postTitle, "a-allowed"), golem.SeekValue(postID, anchorID))
 	cursorOptions := []golem.ReadOption[testUser]{
 		golem.OrderBy(userName.Asc()),
-		golem.Select[testUser](posts.Args(golem.OrderBy(postTitle.Asc()), golem.Cursor(postCursor), golem.Take[testPost](2), golem.Select[testPost](postTitle))),
+		golem.Select[testUser](posts.Args(golem.OrderBy(postTitle.Asc()), boundary, golem.Take[testPost](2), golem.Select[testPost](postTitle))),
 	}
 	statementCount.Store(0)
 	cursorRows, err := SystemFindMany(ctx, app.System(), userDescriptor, cursorOptions...)
@@ -163,7 +163,7 @@ func TestMutationMASK_ONE_STRATEGYIndexedCorrelatedSQLiteAgreesWithBatchAndCover
 	for index, candidate := range [][]golem.Row[testUser]{cursorRows, batchCursorRows} {
 		alice, alicePresent := golem.Many(candidate[0], posts).Get()
 		bob, bobPresent := golem.Many(candidate[1], posts).Get()
-		if !alicePresent || len(alice) != 2 || !bobPresent || bob == nil || len(bob) != 0 {
+		if !alicePresent || len(alice) != 2 || !bobPresent || len(bob) != 1 {
 			t.Fatalf("strategy=%d cursor ownership alice=%v bob=%v states=%t/%t", index, alice, bob, alicePresent, bobPresent)
 		}
 	}

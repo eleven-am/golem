@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/query-core'
 import { afterEach, describe, expect, it } from 'vitest'
 import { GolemError, LiveSync, type LiveTransport, type StreamHandlers, type SubscriptionRequest } from '../src/index.js'
-import { analyzer, LIST, sleep, until } from './harness/live.js'
+import { analyzer, sleep, until } from './harness/live.js'
 import { manifest } from './harness/social.js'
 
 class FakeTransport implements LiveTransport {
@@ -9,11 +9,11 @@ class FakeTransport implements LiveTransport {
   readonly requests: SubscriptionRequest[] = []
   executes = 0
   renews = 0
-  posts: unknown[] = []
+  post: unknown = null
 
   async execute<T>(): Promise<T> {
     this.executes++
-    return { posts: this.posts } as T
+    return { post: this.post } as T
   }
 
   subscribe(request: SubscriptionRequest, handlers: StreamHandlers): () => void {
@@ -40,8 +40,8 @@ function mount() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   const live = new LiveSync({ queryClient, transport, manifest, random: () => 0, windowMs: 20, maxWaitMs: 100 })
   live.start()
-  const analysis = analyzer.analyze(LIST)
-  const options = live.options(analysis, { t: 'x' })
+  const analysis = analyzer.analyze('query($id: UUID!) { post(where: { ID: $id }) { title } }')
+  const options = live.options(analysis, { id: '00000000-0000-0000-0000-000000000001' })
   const observer = new QueryObserver(queryClient, options)
   const stop = observer.subscribe(() => undefined)
   const query = queryClient.getQueryCache().find({ queryKey: options.queryKey, exact: true })
@@ -97,7 +97,7 @@ describe('stream ends the real server does not emit in a reachable scenario', ()
 
   it('an UPDATED event without an entity for a held row fails the query instead of keeping the stale row', async () => {
     const { transport, live, query } = mount()
-    transport.posts = [{ __typename: 'Post', id: 'a', _version: '1', title: 'held' }]
+    transport.post = { __typename: 'Post', id: 'a', _version: '1', title: 'held' }
     transport.streams[0]?.onAck()
     await until(() => transport.executes === 1)
     transport.streams[0]?.onEvent({ data: { postEvents: { version: '2', type: 'UPDATED', id: 'a', entity: null } } })

@@ -41,6 +41,11 @@ type p5OracleHarness struct {
 	captured  *[]golem.FrozenReadRequest
 }
 
+func (capture p5OracleCapture) ExecuteGeneratedListPage(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
+	*capture.requests = append(*capture.requests, request)
+	return capture.caller.ExecuteGeneratedListPage(ctx, request)
+}
+
 func newP5OracleHarness(t *testing.T, indexed bool) p5OracleHarness {
 	t.Helper()
 	ctx := context.Background()
@@ -174,7 +179,7 @@ func TestGraphQLAndGoCallerReadOracleAgreeOnRowsOrderMasksErrorsAndPolicyTrace(t
 	h := newP5OracleHarness(t, true)
 	h.seed(t, [][2]string{{"00000000-0000-0000-0000-000000000001", "beta-closed"}, {"00000000-0000-0000-0000-000000000002", "alpha-open"}}, [][3]string{{"00000000-0000-0000-0000-000000000011", "00000000-0000-0000-0000-000000000001", "allowed-z"}, {"00000000-0000-0000-0000-000000000012", "00000000-0000-0000-0000-000000000001", "denied"}, {"00000000-0000-0000-0000-000000000013", "00000000-0000-0000-0000-000000000002", "allowed-a"}})
 	principal := oraclePrincipal{PostPrefix: "allowed-"}
-	response := h.server.Execute(context.Background(), principal, publicgraphql.Request{Query: `query { users(orderBy: [{id: asc}]) { id name posts(orderBy: [{title: desc}], take: 1) { id title } } }`})
+	response := h.server.Execute(context.Background(), principal, publicgraphql.Request{Query: `query { users(orderBy: [{id: asc}]) { items { id name posts(orderBy: [{title: desc}], take: 1) { id title } } } }`})
 	if len(response.Errors) != 0 {
 		t.Fatalf("GraphQL errors: %#v", response.Errors)
 	}
@@ -203,7 +208,7 @@ func TestGraphQLAndGoCallerReadOracleAgreeOnRowsOrderMasksErrorsAndPolicyTrace(t
 		want[i] = map[string]any{"id": id.String(), "name": name, "posts": encodedChildren}
 	}
 	data := response.Data.(map[string]any)
-	gotJSON, _ := json.Marshal(data["users"])
+	gotJSON, _ := json.Marshal(data["users"].(map[string]any)["items"])
 	wantJSON, _ := json.Marshal(want)
 	if string(gotJSON) != string(wantJSON) {
 		t.Fatalf("GraphQL/Go rows disagree\ngot:  %#v\nwant: %#v", data["users"], want)
@@ -211,7 +216,7 @@ func TestGraphQLAndGoCallerReadOracleAgreeOnRowsOrderMasksErrorsAndPolicyTrace(t
 	if len(*h.captured) != 1 {
 		t.Fatalf("captured requests=%d want 1", len(*h.captured))
 	}
-	direct, err := golem.FreezeFindMany(h.users, golem.OrderBy(h.userID.Asc()), golem.Select(h.userID, h.userName, h.userPosts.Args(golem.OrderBy(h.postTitle.Desc()), golem.Take[oraclePost](1), golem.Select(h.postID, h.postTitle))))
+	direct, err := golem.FreezeFindMany(h.users, golem.OrderBy(h.userID.Asc()), golem.Take[oracleUser](51), golem.Select(h.userID, h.userName, h.userPosts.Args(golem.OrderBy(h.postTitle.Desc()), golem.Take[oraclePost](1), golem.Select(h.postID, h.postTitle))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +239,7 @@ func TestGraphQLAndGoCallerReadOracleAgreeOnRowsOrderMasksErrorsAndPolicyTrace(t
 	if got, expected := p5Trace(graphqlPlan), p5Trace(directPlan); !reflect.DeepEqual(got, expected) {
 		t.Fatalf("policy trace differs\ngraphql: %#v\ngo:      %#v", got, expected)
 	}
-	denied := h.server.Execute(context.Background(), principal, publicgraphql.Request{Query: `query { users(orderBy: [{name: asc}]) { id } }`})
+	denied := h.server.Execute(context.Background(), principal, publicgraphql.Request{Query: `query { users(orderBy: [{name: asc}]) { items { id } } }`})
 	if len(denied.Errors) != 1 || denied.Errors[0].Extensions["code"] != "FORBIDDEN" {
 		t.Fatalf("GraphQL conditional-order error=%#v", denied.Errors)
 	}
@@ -277,12 +282,12 @@ func TestIndependentSocialGraphQLOracleSQLite(t *testing.T) {
 	users := [][2]string{{"00000000-0000-0000-0000-000000000001", "zed-closed"}, {"00000000-0000-0000-0000-000000000002", "amy-open"}}
 	posts := [][3]string{{"00000000-0000-0000-0000-000000000011", users[0][0], "allowed-second"}, {"00000000-0000-0000-0000-000000000012", users[0][0], "blocked"}, {"00000000-0000-0000-0000-000000000013", users[1][0], "allowed-first"}}
 	h.seed(t, users, posts)
-	response := h.server.Execute(context.Background(), oraclePrincipal{PostPrefix: "allowed-"}, publicgraphql.Request{Query: `query { users(orderBy: [{id: asc}]) { id name posts(orderBy: [{title: asc}]) { id title } } }`})
+	response := h.server.Execute(context.Background(), oraclePrincipal{PostPrefix: "allowed-"}, publicgraphql.Request{Query: `query { users(orderBy: [{id: asc}]) { items { id name posts(orderBy: [{title: asc}]) { id title } } } }`})
 	if len(response.Errors) != 0 {
 		t.Fatalf("GraphQL errors: %#v", response.Errors)
 	}
 	want := []map[string]any{{"id": users[0][0], "name": nil, "posts": []map[string]any{{"id": posts[0][0], "title": posts[0][2]}}}, {"id": users[1][0], "name": users[1][1], "posts": []map[string]any{{"id": posts[2][0], "title": posts[2][2]}}}}
-	got := response.Data.(map[string]any)["users"]
+	got := response.Data.(map[string]any)["users"].(map[string]any)["items"]
 	gotJSON, _ := json.Marshal(got)
 	wantJSON, _ := json.Marshal(want)
 	if string(gotJSON) != string(wantJSON) {

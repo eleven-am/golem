@@ -115,17 +115,20 @@ func TestPortableOrderOperandCoversTextAndEnumOnly(t *testing.T) {
 
 func TestBoundedBatchSQLIsDeterministicPortableAndPerParent(t *testing.T) {
 	fixture := schematest.New(t)
-	userDescriptor := golem.GeneratedModelDescriptor[renderUser](fixture.User, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
 	title := golem.GeneratedTextField[renderPost, string](fixture.PostTitle)
-	posts := golem.GeneratedToMany[renderUser, renderPost](fixture.UserPosts, fixture.Authorship, fixture.Post)
-	cursorID, _ := golem.ParseUUID("00000000-0000-0000-0000-000000000011")
-	cursor := golem.GeneratedUniqueSelectorValue[renderPost](fixture.Post, fixture.PostKey, golem.GeneratedSelectorComponent(fixture.PostID, cursorID))
-	frozen, err := golem.FreezeFindMany(userDescriptor,
-		golem.Select[renderUser](posts.Args(
-			golem.OrderBy(title.Asc()), golem.Skip[renderPost](1), golem.Take[renderPost](-2),
-			golem.Distinct[renderPost](title), golem.Cursor(cursor), golem.Select[renderPost](title),
-		)),
-	)
+	postDescriptor := golem.GeneratedModelDescriptor[renderPost](fixture.Post, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
+	nested, err := golem.FreezeFindMany(postDescriptor, golem.OrderBy(title.Asc()), golem.Take[renderPost](-2),
+		golem.Distinct[renderPost](title), golem.Select[renderPost](title))
+	if err != nil {
+		t.Fatal(err)
+	}
+	frozen, err := golem.RuntimeFreezeReadRequest(golem.RuntimeReadRequestInput{
+		Operation: golem.ReadFindMany, Model: fixture.User, Projection: golem.ProjectionSelect,
+		Selection: []golem.RuntimeReadSelectionInput{{
+			Kind: golem.RuntimeReadRelation, Field: fixture.UserPosts, Relation: fixture.Authorship,
+			Target: fixture.Post, Request: &nested,
+		}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,24 +169,17 @@ func TestBoundedBatchSQLIsDeterministicPortableAndPerParent(t *testing.T) {
 			t.Fatalf("provider %d batch root facts=%#v", provider, batchRoot)
 		}
 		assertPlanAliasFact(t, batchRoot[0], "golem_br0", policyir.ModelID(fixture.Post), policyir.RelationID(fixture.Authorship), []policyir.FieldID{policyir.FieldID(fixture.AuthorID)}, PlanAliasPhysicalAccess)
-		cursorFacts := first.PlanMap().MatchingAliasFacts("golem_cp0")
-		if len(cursorFacts) != 1 || cursorFacts[0].ModelID() != policyir.ModelID(fixture.Post) {
-			t.Fatalf("provider %d batch cursor facts=%#v", provider, cursorFacts)
-		}
-		for _, omitted := range []string{"golem_b0", "golem_bd0", "golem_bp0", "golem_cursor0", "golem_c0"} {
+		for _, omitted := range []string{"golem_b0", "golem_bd0", "golem_bp0", "golem_c0"} {
 			if facts := first.PlanMap().MatchingAliasFacts(omitted); len(facts) != 0 {
 				t.Fatalf("provider %d derived/projection alias %q retained facts %#v", provider, omitted, facts)
 			}
 		}
-		for _, fragment := range []string{"ROW_NUMBER() OVER (PARTITION BY", "golem_distinct_rank", "golem_page_rank", "> 1", "<= 3"} {
+		for _, fragment := range []string{"ROW_NUMBER() OVER (PARTITION BY", "golem_distinct_rank", "golem_page_rank", "<= 2"} {
 			if !strings.Contains(first.SQL(), fragment) {
 				t.Errorf("provider %d batch SQL lacks %q: %s", provider, fragment, first.SQL())
 			}
 		}
-		if !strings.Contains(first.SQL(), `"golem_cp0"."author_id"`) || !strings.Contains(first.SQL(), `"golem_br0"."author_id"`) {
-			t.Errorf("provider %d cursor anchor was not scoped by trusted parent keys: %s", provider, first.SQL())
-		}
-		if len(first.Args()) != 3 || !first.ReverseBuckets() {
+		if len(first.Args()) != 2 || !first.ReverseBuckets() {
 			t.Errorf("provider %d batch shape args=%#v reverse=%t SQL=%s", provider, first.Args(), first.ReverseBuckets(), first.SQL())
 		}
 		collation := "COLLATE BINARY"
@@ -400,189 +396,19 @@ func TestRelationCountRendersDeterministicallyAndExecutesAuthorizedTargetBeforeC
 	}
 }
 
-func TestRenderedCursorIsInclusiveOrderedAndAuthorized(t *testing.T) {
-	ctx := context.Background()
-	fixture := schematest.New(t)
-	database, err := testproviders.SQLite().Open(ctx, "file:"+filepath.Join(t.TempDir(), "render-cursor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	if err := testproviders.SQLite().ApplyInitial(ctx, database, fixture.SQLite); err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range [][2]string{{"00000000-0000-0000-0000-000000000001", "a"}, {"00000000-0000-0000-0000-000000000002", "b"}, {"00000000-0000-0000-0000-000000000003", "b"}, {"00000000-0000-0000-0000-000000000004", "c"}} {
-		if _, err := database.ExecContext(ctx, `INSERT INTO "users"("id","name") VALUES (?,?)`, row[0], row[1]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	descriptor := golem.GeneratedModelDescriptor[renderUser](fixture.User, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
-	id := golem.GeneratedEqualField[renderUser, golem.UUID](fixture.UserID)
-	name := golem.GeneratedTextField[renderUser, string](fixture.UserName)
-	cursorID, err := golem.ParseUUID("00000000-0000-0000-0000-000000000002")
-	if err != nil {
-		t.Fatal(err)
-	}
-	selector := golem.GeneratedUniqueSelectorValue[renderUser](fixture.User, fixture.UserKey, golem.GeneratedSelectorComponent(fixture.UserID, cursorID))
-	frozen, err := golem.FreezeFindMany(descriptor,
-		golem.OrderBy(name.Asc()), golem.Cursor(selector), golem.Skip[renderUser](1), golem.Take[renderUser](2), golem.Select[renderUser](id),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request, err := readbind.Request(frozen, fixture.Registry, policyir.PortableProviders())
-	if err != nil {
-		t.Fatal(err)
-	}
-	planned, err := readplan.System(request, fixture.Registry, readplan.DefaultLimits())
-	if err != nil {
-		t.Fatal(err)
-	}
-	proof, err := testproviders.SQLite().PolicyCapabilityProof(ctx, database, [32]byte(fixture.Registry.ModelFingerprint()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	statement, err := Render(planned, fixture.Registry, policyir.ProviderSQLite, proof)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(statement.SQL(), `WITH "golem_cursor0"`) || !strings.Contains(statement.SQL(), `CROSS JOIN "golem_cursor0"`) {
-		t.Fatalf("cursor SQL=%s", statement.SQL())
-	}
-	rows, err := database.QueryxContext(ctx, statement.SQL(), statement.Args()...)
-	if err != nil {
-		t.Fatalf("execute %s args=%#v: %v", statement.SQL(), statement.Args(), err)
-	}
-	defer rows.Close()
-	var ids []string
-	for rows.Next() {
-		var gotID, ignoredName string
-		if err := rows.Scan(&gotID, &ignoredName); err != nil {
-			t.Fatal(err)
-		}
-		ids = append(ids, gotID)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	if len(ids) != 2 || ids[0] != "00000000-0000-0000-0000-000000000003" || ids[1] != "00000000-0000-0000-0000-000000000004" {
-		t.Fatalf("cursor page=%v", ids)
-	}
-
-	// Cursor lookup is authorized independently of the caller's narrowing
-	// filter. The cursor row is "b" and therefore does not match this Where,
-	// but it still defines the boundary from which the matching "c" row is
-	// returned.
-	narrowedFrozen, err := golem.FreezeFindMany(descriptor,
-		golem.Where(name.StartsWith("c")), golem.OrderBy(name.Asc()),
-		golem.Cursor(selector), golem.Select[renderUser](id),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	narrowedRequest, err := readbind.Request(narrowedFrozen, fixture.Registry, policyir.PortableProviders())
-	if err != nil {
-		t.Fatal(err)
-	}
-	narrowedPlan, err := readplan.System(narrowedRequest, fixture.Registry, readplan.DefaultLimits())
-	if err != nil {
-		t.Fatal(err)
-	}
-	narrowedStatement, err := Render(narrowedPlan, fixture.Registry, policyir.ProviderSQLite, proof)
-	if err != nil {
-		t.Fatal(err)
-	}
-	narrowedRows, err := database.QueryxContext(ctx, narrowedStatement.SQL(), narrowedStatement.Args()...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer narrowedRows.Close()
-	if !narrowedRows.Next() {
-		t.Fatal("caller filter incorrectly removed the cursor anchor")
-	}
-	var narrowedID, narrowedName string
-	if err := narrowedRows.Scan(&narrowedID, &narrowedName); err != nil {
-		t.Fatal(err)
-	}
-	if narrowedID != "00000000-0000-0000-0000-000000000004" {
-		t.Fatalf("narrowed cursor row=%s", narrowedID)
-	}
-
-	policyFor := func(prefix string) policyir.Policy {
-		t.Helper()
-		rules := golem.NewRules[renderUser]()
-		rules.CanRead(name.StartsWith(prefix))
-		frozenPolicy, freezeErr := rules.Freeze(fixture.User)
-		if freezeErr != nil {
-			t.Fatal(freezeErr)
-		}
-		bound, bindErr := policybind.Policy(frozenPolicy, fixture.Registry, policyir.PortableProviders())
-		if bindErr != nil {
-			t.Fatal(bindErr)
-		}
-		bound, normalizeErr := normalize.Policy(bound)
-		if normalizeErr != nil {
-			t.Fatal(normalizeErr)
-		}
-		return bound
-	}
-
-	// The policy predicate is rendered independently in the cursor CTE and
-	// root query. Numbered SQLite parameters must be rebased so both retain
-	// their own values.
-	authorized, err := readplan.Caller(request, fixture.Registry, renderPolicySet{policyir.ModelID(fixture.User): policyFor("b")}, readplan.DefaultLimits())
-	if err != nil {
-		t.Fatal(err)
-	}
-	authorizedStatement, err := Render(authorized, fixture.Registry, policyir.ProviderSQLite, proof)
-	if err != nil {
-		t.Fatal(err)
-	}
-	authorizedRows, err := database.QueryxContext(ctx, authorizedStatement.SQL(), authorizedStatement.Args()...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer authorizedRows.Close()
-	if !authorizedRows.Next() {
-		t.Fatal("policy-visible cursor did not return its authorized successor")
-	}
-	var authorizedID, authorizedName string
-	if err := authorizedRows.Scan(&authorizedID, &authorizedName); err != nil {
-		t.Fatal(err)
-	}
-	if authorizedID != "00000000-0000-0000-0000-000000000003" {
-		t.Fatalf("authorized cursor row=%s", authorizedID)
-	}
-
-	// A cursor row outside the caller's policy produces an empty page. The CTE
-	// is authorized by the same row constraint and therefore does not disclose
-	// whether that cursor exists.
-	denied, err := readplan.Caller(request, fixture.Registry, renderPolicySet{policyir.ModelID(fixture.User): policyFor("c")}, readplan.DefaultLimits())
-	if err != nil {
-		t.Fatal(err)
-	}
-	deniedStatement, err := Render(denied, fixture.Registry, policyir.ProviderSQLite, proof)
-	if err != nil {
-		t.Fatal(err)
-	}
-	deniedRows, err := database.QueryxContext(ctx, deniedStatement.SQL(), deniedStatement.Args()...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer deniedRows.Close()
-	if deniedRows.Next() {
-		t.Fatal("policy-invisible cursor returned a page")
-	}
-}
-
-func TestPostgreSQLCursorPlaceholdersAreDeterministicAndRebased(t *testing.T) {
+func TestPostgreSQLSeekPlaceholdersAreDeterministicAndRebased(t *testing.T) {
 	fixture := schematest.New(t)
 	descriptor := golem.GeneratedModelDescriptor[renderUser](fixture.User, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
 	id := golem.GeneratedEqualField[renderUser, golem.UUID](fixture.UserID)
 	name := golem.GeneratedTextField[renderUser, string](fixture.UserName)
-	cursorID, _ := golem.ParseUUID("00000000-0000-0000-0000-000000000002")
-	selector := golem.GeneratedUniqueSelectorValue[renderUser](fixture.User, fixture.UserKey, golem.GeneratedSelectorComponent(fixture.UserID, cursorID))
-	frozen, _ := golem.FreezeFindMany(descriptor, golem.Where(name.Contains("b")), golem.OrderBy(name.Asc()), golem.Cursor(selector), golem.Take[renderUser](2), golem.Select[renderUser](id))
+	positionID, _ := golem.ParseUUID("00000000-0000-0000-0000-000000000002")
+	frozen, err := golem.FreezeFindMany(descriptor, golem.Where(name.Contains("b")),
+		golem.OrderBy(name.Asc(), id.Asc()),
+		golem.SeekAfter(golem.SeekValue(name, "b"), golem.SeekValue(id, positionID)),
+		golem.Take[renderUser](2), golem.Select[renderUser](id))
+	if err != nil {
+		t.Fatal(err)
+	}
 	request, _ := readbind.Request(frozen, fixture.Registry, policyir.PortableProviders())
 	planned, _ := readplan.System(request, fixture.Registry, readplan.DefaultLimits())
 	proof, err := policysql.NewCapabilityProof(policyir.ProviderPostgreSQL, [32]byte(fixture.Registry.ModelFingerprint()), policyir.CapabilityBinaryText, policyir.CapabilityASCIIInsensitiveText, policyir.CapabilityExactJSON, policyir.CapabilityScalarListJSON, policyir.CapabilityRelationCorrelation)
@@ -595,77 +421,17 @@ func TestPostgreSQLCursorPlaceholdersAreDeterministicAndRebased(t *testing.T) {
 	}
 	second, err := Render(planned, fixture.Registry, policyir.ProviderPostgreSQL, proof)
 	if err != nil || first.SQL() != second.SQL() {
-		t.Fatalf("nondeterministic cursor SQL: %v", err)
+		t.Fatalf("nondeterministic seek SQL: %v", err)
 	}
-	// The cursor anchor contains authorization reach plus selector only. The
-	// unrelated caller Where belongs to the outer query and is bound once.
-	if len(first.Args()) != 3 {
+	if len(first.Args()) != 4 {
 		t.Fatalf("args=%#v", first.Args())
 	}
-	if strings.Count(first.SQL(), `COLLATE "C"`) < 6 {
-		t.Fatalf("cursor/order comparison did not normalize both sides: %s", first.SQL())
+	if !strings.Contains(first.SQL(), `(("golem_r0"."name" COLLATE "C"), "golem_r0"."id") > (($1 COLLATE "C"), $2)`) {
+		t.Fatalf("seek/order comparison did not normalize both sides: %s", first.SQL())
 	}
-	for index := 1; index <= 3; index++ {
+	for index := 1; index <= 4; index++ {
 		if !strings.Contains(first.SQL(), fmt.Sprintf("$%d", index)) {
 			t.Fatalf("SQL lacks rebased placeholder $%d: %s", index, first.SQL())
 		}
-	}
-}
-
-func TestRenderedSQLiteSkipWithoutTakeUsesNoLimitSentinel(t *testing.T) {
-	ctx := context.Background()
-	fixture := schematest.New(t)
-	database, err := testproviders.SQLite().Open(ctx, "file:"+filepath.Join(t.TempDir(), "render-skip.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	if err := testproviders.SQLite().ApplyInitial(ctx, database, fixture.SQLite); err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range [][2]string{{"00000000-0000-0000-0000-000000000001", "a"}, {"00000000-0000-0000-0000-000000000002", "b"}} {
-		if _, err := database.ExecContext(ctx, `INSERT INTO "users"("id","name") VALUES (?,?)`, row[0], row[1]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	descriptor := golem.GeneratedModelDescriptor[renderUser](fixture.User, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
-	name := golem.GeneratedTextField[renderUser, string](fixture.UserName)
-	frozen, err := golem.FreezeFindMany(descriptor, golem.OrderBy(name.Asc()), golem.Skip[renderUser](1), golem.Select[renderUser](name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	request, err := readbind.Request(frozen, fixture.Registry, policyir.PortableProviders())
-	if err != nil {
-		t.Fatal(err)
-	}
-	planned, err := readplan.System(request, fixture.Registry, readplan.DefaultLimits())
-	if err != nil {
-		t.Fatal(err)
-	}
-	proof, err := testproviders.SQLite().PolicyCapabilityProof(ctx, database, [32]byte(fixture.Registry.ModelFingerprint()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	statement, err := Render(planned, fixture.Registry, policyir.ProviderSQLite, proof)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(statement.SQL(), "LIMIT -1 OFFSET") {
-		t.Fatalf("SQLite skip SQL=%s", statement.SQL())
-	}
-	rows, err := database.QueryxContext(ctx, statement.SQL(), statement.Args()...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	count := 0
-	for rows.Next() {
-		count++
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	if count != 1 {
-		t.Fatalf("rows=%d want=1", count)
 	}
 }

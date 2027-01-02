@@ -119,18 +119,16 @@ func TestRequestBindsRelationCountInsideNestedRelationProjection(t *testing.T) {
 	}
 }
 
-func TestRequestBindsCursorIncludeAndOmit(t *testing.T) {
+func TestRequestBindsSeekIncludeAndOmit(t *testing.T) {
 	fixture := schematest.New(t)
 	descriptor := golem.GeneratedModelDescriptor[user](fixture.User, golem.GeneratedDescriptorShape(nil, nil, nil, nil))
 	userID := golem.GeneratedEqualField[user, golem.UUID](fixture.UserID)
 	userName := golem.GeneratedTextField[user, string](fixture.UserName)
 	postID := golem.GeneratedEqualField[post, golem.UUID](fixture.PostID)
 	posts := golem.GeneratedToMany[user, post](fixture.UserPosts, fixture.Authorship, fixture.Post)
-	selector := golem.GeneratedUniqueSelectorValue[user](fixture.User, fixture.UserKey,
-		golem.GeneratedSelectorComponent(fixture.UserID, golem.UUID{1}),
-	)
 	frozen, err := golem.FreezeFindMany(descriptor,
-		golem.Cursor(selector),
+		golem.OrderBy(userID.Asc()),
+		golem.SeekAfter(golem.SeekValue(userID, golem.UUID{1})),
 		golem.Include[user](posts.Select(postID)),
 		golem.Omit[user](userName),
 	)
@@ -147,17 +145,12 @@ func TestRequestBindsCursorIncludeAndOmit(t *testing.T) {
 	if omitted := bound.Omitted(); len(omitted) != 1 || omitted[0] != policyir.FieldID(fixture.UserName) {
 		t.Fatalf("omitted=%x", omitted)
 	}
-	cursor, ok := bound.Cursor()
-	if !ok || cursor.Selector().KeyID() != fixture.UserKey || len(cursor.Selector().Fields()) != 1 {
-		t.Fatalf("cursor=%#v present=%t", cursor, ok)
-	}
-	if cursor.Predicate().ModelID() != policyir.ModelID(fixture.User) {
-		t.Fatalf("cursor predicate model=%x", cursor.Predicate().ModelID())
+	if seek, ok := bound.Seek(); !ok || len(seek.Components()) != 1 || seek.Components()[0].FieldID() != policyir.FieldID(fixture.UserID) {
+		t.Fatal("seek component was not bound")
 	}
 	if selections := bound.Selection(); len(selections) != 1 || selections[0].Kind() != readir.SelectRelation {
 		t.Fatalf("selections=%#v", selections)
 	}
-	_ = userID // The selector field is deliberately represented by its generated identity value.
 }
 
 func TestRequestRejectsForgedAndCrossModelFacts(t *testing.T) {
@@ -232,8 +225,9 @@ func TestRequestRejectsNonPublicFieldsInEveryExplicitPosition(t *testing.T) {
 		{name: "selector", field: fixture.UserID, make: func() (golem.FrozenReadRequest, error) {
 			return golem.FreezeFindUnique(descriptor, selector)
 		}},
-		{name: "cursor", field: fixture.UserID, make: func() (golem.FrozenReadRequest, error) {
-			return golem.FreezeFindMany(descriptor, golem.Cursor(selector))
+		{name: "seek", field: fixture.UserID, make: func() (golem.FrozenReadRequest, error) {
+			field := golem.GeneratedEqualField[user, golem.UUID](fixture.UserID)
+			return golem.FreezeFindMany(descriptor, golem.SeekAfter(golem.SeekValue(field, golem.UUID{1})))
 		}},
 		{name: "include", field: fixture.UserPosts, make: func() (golem.FrozenReadRequest, error) {
 			return golem.FreezeFindMany(descriptor, golem.Include[user](posts))

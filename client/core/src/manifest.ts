@@ -43,7 +43,7 @@ export type RootShape = 'rows' | 'row' | 'deletedRow' | 'aggregate' | 'groupBy' 
 
 export interface ManifestPagination {
   readonly kind: 'continuation'
-  readonly takeArgument: 'take'
+  readonly sizeArgument: 'take' | 'first'
   readonly afterArgument: 'after'
   readonly itemsField: 'items'
   readonly nextField: 'next'
@@ -122,14 +122,14 @@ export function assertClientManifest(manifest: ClientManifest): void {
     if (root.pagination !== undefined) {
       if (version !== 3) throw new GolemConfigurationError('continuation pages require client manifest format 3')
       const page = root.pagination
-      if (page === null || page.kind !== 'continuation' || page.takeArgument !== 'take' || page.afterArgument !== 'after' || page.itemsField !== 'items' || page.nextField !== 'next') {
+      if (page === null || page.kind !== 'continuation' || (page.sizeArgument !== 'take' && page.sizeArgument !== 'first') || page.afterArgument !== 'after' || page.itemsField !== 'items' || page.nextField !== 'next') {
         throw new GolemConfigurationError(`the manifest page ${name} has invalid continuation metadata`)
       }
       const result = root.result
       const definition = result?.kind === 'object' ? manifest.types?.[result.name] : undefined
       const items = definition?.fields[page.itemsField]
       const next = definition?.fields[page.nextField]
-      if (root.kind !== 'opaque' || root.shape !== 'object' || root.nullable || result?.kind !== 'object' || result.nullable || definition?.kind !== 'object' || Object.keys(definition.fields).length !== 2 || items?.kind !== 'list' || items.nullable || items.element.nullable || !Number.isInteger(items.maxItems) || (items.maxItems ?? 0) < 1 || (items.maxItems ?? 0) > 1000 || next?.kind !== 'scalar' || next.name !== 'String' || !next.nullable) {
+      if ((root.kind !== 'opaque' && root.kind !== 'generated') || root.shape !== 'object' || root.nullable || result?.kind !== 'object' || result.nullable || definition?.kind !== 'object' || Object.keys(definition.fields).length !== 2 || items?.kind !== 'list' || items.nullable || items.element.nullable || !Number.isInteger(items.maxItems) || (items.maxItems ?? 0) < 1 || (items.maxItems ?? 0) > 1000 || next?.kind !== 'scalar' || next.name !== 'String' || !next.nullable) {
         throw new GolemConfigurationError(`the manifest page ${name} must return a bounded items list and nullable String next`)
       }
     }

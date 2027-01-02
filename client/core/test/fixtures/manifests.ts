@@ -6,6 +6,17 @@ export const socialManifest: ClientManifest = social
 
 export const teamsManifest: ClientManifest = teams
 
+// These tests isolate row projection and cache patching from the generated page contract.
+export function flatRowManifest(manifest: ClientManifest): ClientManifest {
+  const roots = { ...manifest.roots }
+  for (const [name, root] of Object.entries(roots)) {
+    if (root.kind === 'generated' && root.pagination !== undefined) {
+      roots[name] = { kind: root.kind, models: root.models, shape: 'rows', nullable: false }
+    }
+  }
+  return { ...manifest, roots }
+}
+
 export const socialWithRenamedPostUniqueInput: ClientManifest = {
   ...social,
   models: {

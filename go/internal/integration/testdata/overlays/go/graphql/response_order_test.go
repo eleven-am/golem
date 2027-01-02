@@ -28,7 +28,15 @@ type orderExecutor struct {
 	bounds   map[string]int
 }
 
-var p5SocialListBounds = map[string]int{"Query.groupByPosts": 10_000, "Query.relationGroupByPosts": 10_000}
+var p5SocialListBounds = map[string]int{
+	"Query.groupByPosts": 10_000, "Query.relationGroupByPosts": 10_000,
+	"CommentListPage.items": 499, "FriendshipListPage.items": 499, "PostListPage.items": 499,
+	"PostTagListPage.items": 499, "TagListPage.items": 499, "UserListPage.items": 499,
+}
+
+func orderPage(items ...any) map[string]any {
+	return map[string]any{"items": items}
+}
 
 var abstractListBounds = map[string]int{"Query.pets": 2, "Query.nodes": 2}
 
@@ -119,32 +127,32 @@ func executableOrderCases() []orderCase {
 	return []orderCase{
 		{
 			name:  "roots and aliases",
-			query: `{ zeta: users { name id } alpha: tags { name id } middle: users { id } }`,
+			query: `{ zeta: users { items { name id } } alpha: tags { items { name id } } middle: users { items { id } } }`,
 			response: staticData(map[string]any{
-				"zeta":   []any{map[string]any{"name": "Ada", "id": "u1"}},
-				"alpha":  []any{map[string]any{"name": "go", "id": "t1"}},
-				"middle": []any{map[string]any{"id": "u1"}},
+				"zeta":   orderPage(map[string]any{"name": "Ada", "id": "u1"}),
+				"alpha":  orderPage(map[string]any{"name": "go", "id": "t1"}),
+				"middle": orderPage(map[string]any{"id": "u1"}),
 			}),
-			want: `{"data":{"zeta":[{"name":"Ada","id":"u1"}],"alpha":[{"name":"go","id":"t1"}],"middle":[{"id":"u1"}]}}`,
+			want: `{"data":{"zeta":{"items":[{"name":"Ada","id":"u1"}]},"alpha":{"items":[{"name":"go","id":"t1"}]},"middle":{"items":[{"id":"u1"}]}}}`,
 		},
 		{
 			name:  "fragments inline fragments and typename",
-			query: `query { users { ...Names id ... on User { name _count { posts comments } } } } fragment Names on User { name __typename }`,
+			query: `query { users { items { ...Names id ... on User { name _count { posts comments } } } } } fragment Names on User { name __typename }`,
 			response: staticData(map[string]any{
-				"users": []any{map[string]any{"name": "Ada", "id": "u1", "_count": map[string]any{"posts": 2, "comments": 1}}},
+				"users": orderPage(map[string]any{"name": "Ada", "id": "u1", "_count": map[string]any{"posts": 2, "comments": 1}}),
 			}),
-			want: `{"data":{"users":[{"name":"Ada","__typename":"User","id":"u1","_count":{"posts":2,"comments":1}}]}}`,
+			want: `{"data":{"users":{"items":[{"name":"Ada","__typename":"User","id":"u1","_count":{"posts":2,"comments":1}}]}}}`,
 		},
 		{
 			name:  "nested lists",
-			query: `{ users(take: 2) { posts(take: 2) { title id author { name id } } name } }`,
+			query: `{ users(first: 2) { items { posts(take: 2) { title id author { name id } } name } } }`,
 			response: staticData(map[string]any{
-				"users": []any{map[string]any{"name": "Ada", "posts": []any{
+				"users": orderPage(map[string]any{"name": "Ada", "posts": []any{
 					map[string]any{"title": "b", "id": "p2", "author": map[string]any{"name": "Ada", "id": "u1"}},
 					map[string]any{"title": "a", "id": "p1", "author": nil},
-				}}},
+				}}),
 			}),
-			want: `{"data":{"users":[{"posts":[{"title":"b","id":"p2","author":{"name":"Ada","id":"u1"}},{"title":"a","id":"p1","author":null}],"name":"Ada"}]}}`,
+			want: `{"data":{"users":{"items":[{"posts":[{"title":"b","id":"p2","author":{"name":"Ada","id":"u1"}},{"title":"a","id":"p1","author":null}],"name":"Ada"}]}}}`,
 		},
 		{
 			name:     "root typename and introspection",
@@ -163,13 +171,13 @@ func executableOrderCases() []orderCase {
 		},
 		{
 			name:  "errors with partial data",
-			query: `{ zeta: user(where: {ID: "00000000-0000-0000-0000-000000000001"}) { name id } alpha: users { name id } }`,
+			query: `{ zeta: user(where: {ID: "00000000-0000-0000-0000-000000000001"}) { name id } alpha: users { items { name id } } }`,
 			response: staticData(map[string]any{
 				"zeta":  nil,
-				"alpha": []any{map[string]any{"name": nil, "id": "u1"}},
+				"alpha": orderPage(map[string]any{"name": nil, "id": "u1"}),
 			}, graphql.Error{Message: "forbidden", Path: []any{"zeta"}, Extensions: map[string]any{"code": "FORBIDDEN"}},
-				graphql.Error{Message: "hidden", Path: []any{"alpha", 0, "name"}, Extensions: map[string]any{"code": "FORBIDDEN"}}),
-			want: `{"data":{"zeta":null,"alpha":[{"name":null,"id":"u1"}]},"errors":[{"message":"forbidden","path":["zeta"],"extensions":{"code":"FORBIDDEN"}},{"message":"hidden","path":["alpha",0,"name"],"extensions":{"code":"FORBIDDEN"}}]}`,
+				graphql.Error{Message: "hidden", Path: []any{"alpha", "items", 0, "name"}, Extensions: map[string]any{"code": "FORBIDDEN"}}),
+			want: `{"data":{"zeta":null,"alpha":{"items":[{"name":null,"id":"u1"}]}},"errors":[{"message":"forbidden","path":["zeta"],"extensions":{"code":"FORBIDDEN"}},{"message":"hidden","path":["alpha","items",0,"name"],"extensions":{"code":"FORBIDDEN"}}]}`,
 		},
 		{
 			name:  "non-null root failure keeps data omitted",
@@ -180,15 +188,15 @@ func executableOrderCases() []orderCase {
 		},
 		{
 			name:  "string and number encoding is unchanged",
-			query: `{ users { name id _count { posts } } }`,
+			query: `{ users { items { name id _count { posts } } } }`,
 			response: staticData(map[string]any{
-				"users": []any{
+				"users": orderPage(
 					map[string]any{"name": "<a&b>", "id": "line sep end", "_count": map[string]any{"posts": 2147483647}},
 					map[string]any{"name": "ctl\x01\b\f\t\n\r\x1f", "id": "quote\"back\\slash/", "_count": map[string]any{"posts": 0}},
 					map[string]any{"name": "é emoji 😀", "id": "bad\xffutf8", "_count": nil},
-				},
+				),
 			}),
-			want: `{"data":{"users":[{"name":"\u003ca\u0026b\u003e","id":"line\u2028sep\u2029end","_count":{"posts":2147483647}},{"name":"ctl\u0001\b\f\t\n\r\u001f","id":"quote\"back\\slash/","_count":{"posts":0}},{"name":"é emoji 😀","id":"bad�utf8","_count":null}]}}`,
+			want: `{"data":{"users":{"items":[{"name":"\u003ca\u0026b\u003e","id":"line\u2028sep\u2029end","_count":{"posts":2147483647}},{"name":"ctl\u0001\b\f\t\n\r\u001f","id":"quote\"back\\slash/","_count":{"posts":0}},{"name":"é emoji 😀","id":"bad�utf8","_count":null}]}}}`,
 		},
 	}
 }
@@ -210,21 +218,21 @@ func TestHTTPResponsesFollowSelectionOrderWithoutAnExecutable(t *testing.T) {
 	cases := []orderCase{
 		{
 			name:  "roots aliases fragments and typename",
-			query: `query Q($hide: Boolean!) { zeta: users { ...Names id posts { title } ... on User { name _count { posts comments } posts { id authorID } } skipped: id @skip(if: $hide) } alpha: tags { name id } } fragment Names on User { name __typename }`,
+			query: `query Q($hide: Boolean!) { zeta: users { items { ...Names id posts(take: 2) { title } ... on User { name _count { posts comments } posts(take: 2) { id authorID } } skipped: id @skip(if: $hide) } } alpha: tags { items { name id } } } fragment Names on User { name __typename }`,
 			response: staticData(map[string]any{
-				"alpha": []any{map[string]any{"name": "go", "id": "t1"}},
-				"zeta":  []any{map[string]any{"name": "Ada", "__typename": "User", "id": "u1", "_count": map[string]any{"posts": 2, "comments": 1}, "posts": []any{map[string]any{"authorID": "u1", "id": "p1", "title": "t"}}}},
+				"alpha": orderPage(map[string]any{"name": "go", "id": "t1"}),
+				"zeta":  orderPage(map[string]any{"name": "Ada", "__typename": "User", "id": "u1", "_count": map[string]any{"posts": 2, "comments": 1}, "posts": []any{map[string]any{"authorID": "u1", "id": "p1", "title": "t"}}}),
 			}),
-			want: `{"data":{"zeta":[{"name":"Ada","__typename":"User","id":"u1","posts":[{"title":"t","id":"p1","authorID":"u1"}],"_count":{"posts":2,"comments":1}}],"alpha":[{"name":"go","id":"t1"}]}}`,
+			want: `{"data":{"zeta":{"items":[{"name":"Ada","__typename":"User","id":"u1","posts":[{"title":"t","id":"p1","authorID":"u1"}],"_count":{"posts":2,"comments":1}}]},"alpha":{"items":[{"name":"go","id":"t1"}]}}}`,
 		},
 		{
 			name:  "errors with partial data and leaf JSON values",
-			query: `{ zeta: user(where: {ID: "00000000-0000-0000-0000-000000000001"}) { name id } alpha: users { name id } }`,
+			query: `{ zeta: user(where: {ID: "00000000-0000-0000-0000-000000000001"}) { name id } alpha: users { items { name id } } }`,
 			response: staticData(map[string]any{
 				"zeta":  nil,
-				"alpha": []any{map[string]any{"name": map[string]any{"z": 1, "a": "<"}, "id": "u1"}},
+				"alpha": orderPage(map[string]any{"name": map[string]any{"z": 1, "a": "<"}, "id": "u1"}),
 			}, graphql.Error{Message: "forbidden", Path: []any{"zeta"}, Extensions: map[string]any{"code": "FORBIDDEN"}}),
-			want: `{"data":{"zeta":null,"alpha":[{"name":{"a":"\u003c","z":1},"id":"u1"}]},"errors":[{"message":"forbidden","path":["zeta"],"extensions":{"code":"FORBIDDEN"}}]}`,
+			want: `{"data":{"zeta":null,"alpha":{"items":[{"name":{"a":"\u003c","z":1},"id":"u1"}]}},"errors":[{"message":"forbidden","path":["zeta"],"extensions":{"code":"FORBIDDEN"}}]}`,
 		},
 	}
 	for _, testCase := range cases {
@@ -249,14 +257,14 @@ func TestDirectExecuteKeepsDecodedGoValues(t *testing.T) {
 	sdl := p5SocialSDL(t)
 	for _, executable := range []gqlgengraphql.ExecutableSchema{p5SocialExecutable(), nil} {
 		server := orderServer(t, sdl, executable, orderExecutor{response: staticData(map[string]any{
-			"zeta": []any{map[string]any{"name": "Ada", "id": "u1"}},
+			"zeta": orderPage(map[string]any{"name": "Ada", "id": "u1"}),
 		}), bounds: p5SocialListBounds})
-		response := server.Execute(context.Background(), 1, graphql.Request{Query: `{ zeta: users { name id } }`})
+		response := server.Execute(context.Background(), 1, graphql.Request{Query: `{ zeta: users { items { name id } } }`})
 		data, ok := response.Data.(map[string]any)
 		if !ok || len(response.Errors) != 0 {
 			t.Fatalf("executable=%v data=%T %#v errors=%#v", executable != nil, response.Data, response.Data, response.Errors)
 		}
-		users, _ := data["zeta"].([]any)
+		users, _ := data["zeta"].(map[string]any)["items"].([]any)
 		if len(users) != 1 || users[0].(map[string]any)["name"] != "Ada" {
 			t.Fatalf("executable=%v data=%#v", executable != nil, data)
 		}

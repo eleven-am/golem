@@ -82,7 +82,7 @@ func TestGraphQLMixedOrdinaryAndCustomRootsShareExactOperationCaller(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	response := server.Execute(context.Background(), 7, Request{Query: `query Mixed { users(take: 1) { id } searchUsers(where: { all: true }) { id } }`, OperationName: "Mixed"})
+	response := server.Execute(context.Background(), 7, Request{Query: `query Mixed { users(first: 1) { items { id } } searchUsers(where: { all: true }) { id } }`, OperationName: "Mixed"})
 	if len(response.Errors) != 0 {
 		t.Fatalf("mixed response errors=%#v data=%#v", response.Errors, response.Data)
 	}

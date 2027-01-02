@@ -50,6 +50,11 @@ func writeGraphQLCaller(body *bytes.Buffer, compilation *ir.CompilationIR, actor
 		body.WriteString("\tif caller == nil || caller.public == nil { return nil, fmt.Errorf(\"GraphQL caller is unavailable\") }\n")
 		body.WriteString("\treturn golemruntime.CallerInvalidations(ctx, caller.public.runtime, operationID, arguments)\n}\n\n")
 	}
+	if compilation != nil {
+		body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) ExecuteGeneratedListPage(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {\n")
+		body.WriteString("\tif caller == nil || caller.public == nil { return nil, fmt.Errorf(\"GraphQL caller is unavailable\") }\n")
+		body.WriteString("\treturn caller.public.runtime.ExecuteGeneratedListPage(ctx, request)\n}\n\n")
+	}
 	body.WriteString("func (caller *golemGeneratedGraphQLCaller[P]) ExecuteFrozenRead(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {\n")
 	body.WriteString("\treturn caller.execution.ExecuteFrozenRead(ctx, request)\n")
 	body.WriteString("}\n\n")

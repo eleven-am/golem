@@ -1,16 +1,19 @@
 package operation
 
 import (
+	"slices"
+
 	compilerir "github.com/eleven-am/golem/go/internal/compiler/ir"
 	graphqlextension "github.com/eleven-am/golem/go/internal/graphql/extension"
 	graphqlschema "github.com/eleven-am/golem/go/internal/graphql/schema"
 )
 
-// ListBound identifies whether take is enforced by an operation owner. Custom
-// resolver arguments named take do not narrow their declared result maximum.
+// ListBound describes the enforced output bound on a list field. PageRoot is
+// the generated root whose first argument controls a page's items.
 type ListBound struct {
 	Maximum     int
 	TakeBounded bool
+	PageRoot    string
 }
 
 func (c *Compiler) ListBounds() (map[string]ListBound, error) {
@@ -59,6 +62,10 @@ func (c *Compiler) listBounds(reachable map[string]bool) map[string]ListBound {
 	for _, contract := range c.compilation.Contract.Models {
 		if !reachable[contract.GraphQLName] {
 			continue
+		}
+		if pageType := contract.GraphQLName + "ListPage"; reachable[pageType] && contract.Exposed && slices.Contains(contract.Operations, compilerir.OperationFindMany) {
+			_, maximum := contract.Limits.GeneratedListPageSizes()
+			bounds[pageType+".items"] = ListBound{Maximum: int(maximum), PageRoot: contract.Roots.FindMany}
 		}
 		for _, field := range contract.Computed {
 			if capacity, _ := field.Result.CompositeListCapacity(); field.Result.Kind == compilerir.GraphQLTypeList {

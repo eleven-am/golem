@@ -159,35 +159,9 @@ directive @oneOf on INPUT_OBJECT
   "Day stores a calendar date without a time of day." day: SortOrder
   "Clock stores a time of day without a calendar date." clock: SortOrder
   "Instant stores the timestamp supplied by the mutation." instant: SortOrder
-  "Payload stores the binary content of the entry." payload: SortOrder
   "State stores the current kind recorded by the hook." state: SortOrder
-  "Tags stores the ordered list of text labels supplied to the mutation." tags: SortOrder
-  "States stores the ordered list of recorded kinds." states: SortOrder
   "Nick stores an optional nickname and can be cleared to null." nick: SortOrder
   "Rank stores an optional integer that can be adjusted by a mutation." rank: SortOrder
-}
-
-"A model field available for scalar field selection." enum EntryScalarField {
-  "ID uniquely identifies this entry." id
-  "OwnerID identifies the linked owner when the entry has one." ownerID
-  "Text stores the entry text supplied by a mutation." text
-  "Flag stores the Boolean value recorded by the mutation hook." flag
-  "Small stores the signed 16-bit input value." small
-  "Integer stores the signed 32-bit input value." integer
-  "Big stores a signed 64-bit value without rounding large integers." big
-  "Single stores the single-precision floating-point value." single
-  "Double stores the double-precision floating-point value." double
-  "Amount stores an exact decimal with up to four fractional digits." amount
-  "Ref stores the UUID value separately from the entry key and owner link." ref
-  "Day stores a calendar date without a time of day." day
-  "Clock stores a time of day without a calendar date." clock
-  "Instant stores the timestamp supplied by the mutation." instant
-  "Payload stores the binary content of the entry." payload
-  "State stores the current kind recorded by the hook." state
-  "Tags stores the ordered list of text labels supplied to the mutation." tags
-  "States stores the ordered list of recorded kinds." states
-  "Nick stores an optional nickname and can be cleared to null." nick
-  "Rank stores an optional integer that can be adjusted by a mutation." rank
 }
 
 "Selects a single record by one unique key." input EntryWhereUniqueInput @oneOf {
@@ -286,7 +260,7 @@ directive @oneOf on INPUT_OBJECT
 "Owner groups entries that may be written through a nested mutation." type Owner {
   "ID identifies the owner and links its entries." id: UUID
   "Name is the owner label stored with the record." name: String
-  "Entries are the records linked to this owner." entries("Restricts the records considered by the operation." where: EntryWhereInput, "Specifies the ordering of matching records." orderBy: [EntryOrderByInput!], "Starts from the supplied unique record selector." cursor: EntryWhereUniqueInput, "Returns at most one row for each combination of these fields." distinct: [EntryScalarField!], "Skips this many matching records before returning results." skip: Int, "Limits the number of items returned." take: Int = 50): [Entry!]
+  "Entries are the records linked to this owner." entries("Restricts the records considered by the operation." where: EntryWhereInput, "Specifies the ordering of matching records." orderBy: [EntryOrderByInput!], "Limits the number of items returned." take: Int = 50): [Entry!]
   "Counts the visible records in each selected relation." _count: OwnerCountOutput
 }
 

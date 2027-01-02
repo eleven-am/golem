@@ -24,16 +24,17 @@ func TestUniqueSelectorAndCursorRefuseSubMicrosecondDateTimeNamingTheField(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	cursor, err := golem.FreezeFindMany(descriptor, golem.Cursor(selector(at)))
+	atField := golem.GeneratedOrderedField[post, time.Time](fixture.PostAt)
+	seek, err := golem.FreezeFindMany(descriptor, golem.SeekAfter(golem.SeekValue(atField, at)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, frozen := range map[string]golem.FrozenReadRequest{"find-unique": unique, "cursor": cursor} {
+	for name, frozen := range map[string]golem.FrozenReadRequest{"find-unique": unique, "seek": seek} {
 		t.Run(name, func(t *testing.T) {
 			_, err := Request(frozen, fixture.Registry, policyir.PortableProviders())
 			var failure *policybind.Error
 			if !errors.As(err, &failure) || failure.Reason != golem.ReasonValuePrecision || failure.FieldID != policyir.FieldID(fixture.PostAt) {
-				t.Fatalf("sub-microsecond selector err=%v", err)
+				t.Fatalf("sub-microsecond read position error=%v", err)
 			}
 		})
 	}
@@ -44,7 +45,6 @@ func TestUniqueSelectorAndCursorRefuseSubMicrosecondDateTimeNamingTheField(t *te
 	if _, err := Request(onGrid, fixture.Registry, policyir.PortableProviders()); err != nil {
 		t.Fatalf("on-grid selector refused: %v", err)
 	}
-	atField := golem.GeneratedOrderedField[post, time.Time](fixture.PostAt)
 	filter, err := golem.FreezeFindMany(descriptor, golem.Where(atField.GTE(at)))
 	if err != nil {
 		t.Fatal(err)

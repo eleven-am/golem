@@ -56,8 +56,13 @@ func Describe(document Document, descriptions []ir.Description) (Document, []ir.
 			offset--
 		}
 		nestedDescription, nestedSource := generatedNestedWrite(def.Name, document.RelationInputs)
-		analytics := generatedAnalyticsType(document.TypeOwners[def.Name], def)
+		owner := document.TypeOwners[def.Name]
+		analytics := generatedAnalyticsType(owner, def)
 		typeDescription := generatedTypeDescription(def)
+		listPage := def.Kind == ast.Object && owner != "" && def.Name == owner+"ListPage"
+		if listPage {
+			typeDescription = "A page of matching " + owner + " records and its continuation token."
+		}
 		if typeDescription == "" {
 			typeDescription = nestedDescription + analytics
 		}
@@ -73,6 +78,8 @@ func Describe(document Document, descriptions []ir.Description) (Document, []ir.
 			path := descriptionPath{typ: def.Name, field: field.Name}
 			description := generatedFieldDescription(def, field)
 			switch {
+			case listPage:
+				description = generatedListPageDescriptions[field.Name]
 			case nestedSource != "":
 				if inherited, ok := metadata[descriptionPath{typ: nestedSource, field: field.Name}]; ok {
 					metadata[path] = inherited
@@ -319,11 +326,17 @@ var generatedConcurrencyExpectationDescriptions = map[string]string{
 	"absent":  "Requires the record to be absent before the write.",
 }
 
+var generatedListPageDescriptions = map[string]string{
+	"items": "Records visible to the caller in this page.",
+	"next":  "The continuation token for the next page, or null when the list is exhausted.",
+}
+
 var generatedArgumentDescriptions = map[string]string{
 	"where":           "Restricts the records considered by the operation.",
 	"orderBy":         "Specifies the ordering of matching records.",
 	"take":            "Limits the number of items returned.",
 	"skip":            "Skips this many matching records before returning results.",
+	"first":           "Maximum number of records to return in this page.",
 	"after":           "Continues from the cursor returned by a previous page.",
 	"cursor":          "Starts from the supplied unique record selector.",
 	"distinct":        "Returns at most one row for each combination of these fields.",

@@ -20,14 +20,16 @@ const token = () => `t${randomUUID().slice(0, 8)}`
 
 const SINGLE = 'query($id: UUID!) { post(where: { ID: $id }) { title } }'
 
-const PUBLISHED = 'query($t: String!) { posts(where: { title: { contains: $t }, published: { equals: true } }) { title } }'
+const PUBLISHED = 'query($t: String!) { posts(where: { title: { contains: $t }, published: { equals: true } }) { items { title } } }'
 
 const SEARCH = 'query($t: String!) { searchPosts(take: 20, where: { title: { contains: $t } }) { title } }'
 
-const RANKED = 'query($t: String!) { posts(where: { title: { contains: $t } }, orderBy: [{ priority: asc }]) { title } }'
+const RANKED = 'query($t: String!) { posts(where: { title: { contains: $t } }, orderBy: [{ priority: asc }]) { items { title } } }'
 
-const names = (data: unknown, root: string): string[] =>
-  ((data as Record<string, Array<{ title: string }> | undefined> | undefined)?.[root] ?? []).map((row) => row.title).sort()
+const names = (data: unknown, root: 'posts' | 'searchPosts'): string[] => {
+  const result = data as { posts?: { items: Array<{ title: string }> }; searchPosts?: Array<{ title: string }> } | undefined
+  return ((root === 'posts' ? result?.posts?.items : result?.searchPosts) ?? []).map((row) => row.title).sort()
+}
 
 async function settled(view: Watch): Promise<void> {
   await idle(view)
@@ -79,10 +81,11 @@ describe('removal while every response is held', () => {
     const before = view.fetches()
     w.gate.hold()
     await w.updatePost(leaving, { published: { set: false } })
+    await until(() => view.fetches() === before + 1)
+    expect(view.data()).toBeUndefined()
+    w.gate.release()
     await until(() => names(view.data(), 'posts').length === 1)
     expect(names(view.data(), 'posts')).toEqual([`${mine}-stays`])
-    await until(() => view.fetches() === before + 1)
-    w.gate.release()
   })
 })
 
@@ -192,12 +195,12 @@ describe('ranked and custom results', () => {
 })
 
 describe('bounded lists refill after a removal', () => {
-  const FIRST = 'query($t: String!) { posts(where: { title: { contains: $t }, published: { equals: true } }, take: 1, orderBy: [{ title: asc }]) { title } }'
+  const FIRST = 'query($t: String!) { posts(where: { title: { contains: $t }, published: { equals: true } }, first: 1, orderBy: [{ title: asc }]) { items { title } } }'
 
   it.each([
     ['DELETED', (w: World, id: string) => w.run(DELETE_POST, { id })],
     ['EXITED', (w: World, id: string) => w.updatePost(id, { published: { set: false } })],
-  ])('a %s row leaves a take of one and the next row refills it', async (_name, remove) => {
+  ])('a %s row leaves a page of one and the next row refills it', async (_name, remove) => {
     const w = await fresh()
     const mine = token()
     const first = await w.createPost(`${mine}-a`)
@@ -212,7 +215,7 @@ describe('bounded lists refill after a removal', () => {
 })
 
 describe('a composite-key model', () => {
-  it('removes a PostTag from the delete event while every response is held', async () => {
+  it('clears a composite-key page on a deletion and refills it', async () => {
     const w = await fresh()
     const mine = token()
     const post = await w.createPost(`${mine}-host`)
@@ -222,16 +225,17 @@ describe('a composite-key model', () => {
       await w.run('mutation($data: TagCreateInput!) { createTag(data: $data) { id } }', { data: { name } })
       await w.run('mutation($data: PostTagCreateInput!) { createPostTag(data: $data) { postID } }', { data: { post: { connect: { ID: post } }, tag: { connect: { Name: name } } } })
     }
-    const view = watch(w, 'query($p: String!) { postTags(where: { tagName: { startsWith: $p } }) { tagName } }', { p: mine })
-    const tagNames = () => ((view.data() as { postTags?: Array<{ tagName: string }> } | undefined)?.postTags ?? []).map((row) => row.tagName).sort()
+    const view = watch(w, 'query($p: String!) { postTags(where: { tagName: { startsWith: $p } }) { items { tagName } } }', { p: mine })
+    const tagNames = () => ((view.data() as { postTags?: { items: Array<{ tagName: string }> } } | undefined)?.postTags?.items ?? []).map((row) => row.tagName).sort()
     await until(() => tagNames().length === 2)
     await settled(view)
     const before = view.fetches()
     w.gate.hold()
     await w.run('mutation($post: UUID!, $name: String!) { deletePostTag(where: { PostID_TagName: { postID: $post, tagName: $name } }) { postID } }', { post, name: gone })
+    await until(() => view.fetches() === before + 1)
+    expect(view.data()).toBeUndefined()
+    w.gate.release()
     await until(() => tagNames().length === 1)
     expect(tagNames()).toEqual([stays])
-    await until(() => view.fetches() === before + 1)
-    w.gate.release()
   })
 })

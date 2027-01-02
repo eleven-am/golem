@@ -17,7 +17,7 @@ const graphql = initGraphQLTada<{ introspection: introspection; scalars: { UUID:
 const HOME = graphql(`query Home($input: HomeInput!) {
   homeFeed(input: $input) { page totalPages totalResults exhausted results { kind index } }
 }`)
-const COMPUTED = graphql(`query Computed { users { metadata { identity: id items { kind } } } }`)
+const COMPUTED = graphql(`query Computed { users { items { metadata { identity: id items { kind } } } } }`)
 const CHOICE = graphql(`mutation Choice($target: PlaybackTarget!) { choosePlayback(target: $target) }`)
 const validChoice: VariablesFor<typeof CHOICE> = { target: { videoId: '00000000-0000-0000-0000-000000000001' } }
 // @ts-expect-error one-of inputs require a choice
@@ -61,8 +61,8 @@ it('keeps gql.tada introspection tied to the generated Go SDL', () => {
   expect(target).toBeInstanceOf(GraphQLInputObjectType)
   expect(() => validateInputValue(multipleChoices.target, target as GraphQLInputObjectType, (error) => { throw error })).toThrow('exactly one field must be specified')
   expectTypeOf<ResultFor<typeof HOME>['homeFeed']['results'][number]['kind']>().toEqualTypeOf<'BASIC_PICK' | 'EDITOR_PICK' | 'RECOMMENDATION'>()
-  expectTypeOf<ResultFor<typeof COMPUTED>['users'][number]['metadata']['identity']>().toEqualTypeOf<string>()
-  expectTypeOf<NonNullable<ResultFor<typeof COMPUTED>['users'][number]['metadata']['items'][number]>['kind']>().toEqualTypeOf<'BASIC_PICK' | 'EDITOR_PICK' | 'RECOMMENDATION'>()
+  expectTypeOf<ResultFor<typeof COMPUTED>['users']['items'][number]['metadata']['identity']>().toEqualTypeOf<string>()
+  expectTypeOf<NonNullable<ResultFor<typeof COMPUTED>['users']['items'][number]['metadata']['items'][number]>['kind']>().toEqualTypeOf<'BASIC_PICK' | 'EDITOR_PICK' | 'RECOMMENDATION'>()
 })
 
 it('renders the typed home-feed fixture with the static hook and no row stream', async () => {

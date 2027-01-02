@@ -607,7 +607,7 @@ func runP8SocialJourney(t *testing.T, database *provider.Database) {
   searchPosts(where: {id: {equals: $id}}, take: 10) { id }
   aggregatePosts { count }
   relationGroupByPosts(by: [authorHandle], take: 100) { key { authorHandle } count }
-  users(orderBy: [{handle: asc}]) { handle email }
+  users(orderBy: [{handle: asc}]) { items { handle email } }
 }`, map[string]any{"id": postID.String()})
 	if len(response.Errors) != 0 {
 		t.Fatalf("GraphQL query errors=%v body=%s", response.Errors, response.Raw)
@@ -616,7 +616,7 @@ func runP8SocialJourney(t *testing.T, database *provider.Database) {
 	if post["excerpt"] != "A comple" || post["displayCode"] != "post:"+postID.String() {
 		t.Fatalf("ordinary/batched computed output=%v", post)
 	}
-	users := graphSlice(t, graphMap(t, response.Data)["users"])
+	users := graphSlice(t, graphMap(t, graphMap(t, response.Data)["users"])["items"])
 	if len(users) != 2 || graphMap(t, users[0])["email"] != "alice@example.test" || graphMap(t, users[1])["email"] != nil {
 		t.Fatalf("conditional field masking=%v", users)
 	}

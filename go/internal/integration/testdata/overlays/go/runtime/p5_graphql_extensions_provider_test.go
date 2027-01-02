@@ -66,13 +66,13 @@ func TestGeneratedGraphQLExtensionsUseOneCallerAndOperationLocalLoadersAcrossPro
 			p5extensions.ResetProbe()
 
 			response := executeP5ExtensionGraphQL(t, fixture, p5extensions.Principal{ID: "alpha", Valid: true}, `query Mixed($prefix: String!) {
-  ordinary: users(orderBy: [{id: asc}], take: 10) { id name greeting(prefix: $prefix) batchGreeting(prefix: $prefix) }
+  ordinary: users(orderBy: [{id: asc}], first: 10) { items { id name greeting(prefix: $prefix) batchGreeting(prefix: $prefix) } }
   custom: searchUsers(where: {all: true}) { id name greeting(prefix: $prefix) batchGreeting(prefix: $prefix) }
 }`, map[string]any{"prefix": "mixed"})
 			if len(response.Errors) != 0 {
 				t.Fatalf("mixed generated GraphQL errors=%#v", response.Errors)
 			}
-			ordinary := p5ExtensionRows(t, response.Data["ordinary"])
+			ordinary := p5ExtensionRows(t, p5ExtensionObject(t, response.Data["ordinary"])["items"])
 			custom := p5ExtensionRows(t, response.Data["custom"])
 			if fmt.Sprint(ordinary) != fmt.Sprint(custom) {
 				t.Fatalf("ordinary/custom results differ\nordinary=%#v\ncustom=%#v", ordinary, custom)
@@ -181,7 +181,7 @@ func TestGeneratedGraphQLPrincipalRefusalsIssueZeroSQLAcrossProviders(t *testing
 				testenv.SkipMissingPostgreSQL(t, profile.env+" is not configured")
 			}
 			server, trace, resolutions := newP5ExtensionTracedProviderFixture(t, profile)
-			query := `query Refused { users(where: {all: true}) { id } }`
+			query := `query Refused { users(where: {all: true}) { items { id } } }`
 
 			trace.reset()
 			missing := executeP5ExtensionGraphQLOptional(t, server, nil, query, nil)
@@ -216,26 +216,26 @@ func TestSILENT_PAGE_TRUNCATIONGeneratedGraphQLDefaultPageNeverSilentlyTruncates
 	application, _, _, _ := openP5ExtensionTracedApplication(t, profile)
 	_, err := application.GraphQL(p5extensions.GraphQLConfig[p5extensions.Principal]{
 		PrincipalFromContext: func(context.Context) (p5extensions.Principal, bool) { return p5extensions.Principal{}, false },
-		Limits:               p5extensions.GraphQLLimits{MaxPageSize: 2},
+		Limits:               p5extensions.GraphQLLimits{MaxPageSize: 50},
 		ReportInternalError:  func(context.Context, error) {},
 	})
-	if err == nil || !strings.Contains(err.Error(), "default page size 50 exceeds the MaxPageSize limit 2") {
+	if err == nil || !strings.Contains(err.Error(), "default first 50 requires one lookahead row within the MaxPageSize limit 50") {
 		t.Fatalf("a runtime maximum below the advertised default page was accepted: %v", err)
 	}
 
-	server, database, trace, _ := newP5ExtensionTracedProviderFixtureWithLimits(t, profile, p5extensions.GraphQLLimits{MaxPageSize: 50})
+	server, database, trace, _ := newP5ExtensionTracedProviderFixtureWithLimits(t, profile, p5extensions.GraphQLLimits{MaxPageSize: 51})
 	seedP5ExtensionUsers(t, database, profile.provider)
-	if !strings.Contains(server.SDL(), "take: Int = 50") {
+	if !strings.Contains(server.SDL(), "first: Int = 50") {
 		t.Fatalf("generated public SDL does not expose the ContractIR page default:\n%s", server.SDL())
 	}
 	trace.reset()
-	omitted := executeP5ExtensionGraphQL(t, server, p5extensions.Principal{ID: "alpha", Valid: true}, `query { users(orderBy: [{id: asc}]) { id } }`, nil)
+	omitted := executeP5ExtensionGraphQL(t, server, p5extensions.Principal{ID: "alpha", Valid: true}, `query { users(orderBy: [{id: asc}]) { items { id } } }`, nil)
 	if len(omitted.Errors) != 0 {
-		t.Fatalf("omitted take at the runtime maximum failed: %#v", omitted)
+		t.Fatalf("omitted first at the runtime maximum failed: %#v", omitted)
 	}
-	oversized := executeP5ExtensionGraphQL(t, server, p5extensions.Principal{ID: "alpha", Valid: true}, `query { users(orderBy: [{id: asc}], take: 51) { id } }`, nil)
-	if len(oversized.Errors) != 1 || oversized.Errors[0].Extensions["code"] != "BAD_USER_INPUT" || oversized.Errors[0].Message != "Argument take on User must be between -50 and 50, excluding 0" {
-		t.Fatalf("take above the runtime maximum was not visibly refused: %#v", oversized)
+	oversized := executeP5ExtensionGraphQL(t, server, p5extensions.Principal{ID: "alpha", Valid: true}, `query { users(orderBy: [{id: asc}], first: 51) { items { id } } }`, nil)
+	if len(oversized.Errors) != 1 || oversized.Errors[0].Extensions["code"] != "BAD_USER_INPUT" || oversized.Errors[0].Message != "Argument first on User must be between 1 and 50" {
+		t.Fatalf("first above the runtime maximum was not visibly refused: %#v", oversized)
 	}
 }
 
@@ -244,7 +244,7 @@ func TestGeneratedGraphQLComputedBatchLimitBoundsActiveResolverSQLite(t *testing
 	server, database, _, _ := newP5ExtensionTracedProviderFixtureWithLimits(t, profile, p5extensions.GraphQLLimits{MaxComputedBatchSize: 1})
 	seedP5ExtensionUsers(t, database, profile.provider)
 	p5extensions.ResetProbe()
-	response := executeP5ExtensionGraphQL(t, server, p5extensions.Principal{ID: "alpha", Valid: true}, `query { users(orderBy: [{id: asc}], take: 3) { id batchGreeting(prefix: "bounded") } }`, nil)
+	response := executeP5ExtensionGraphQL(t, server, p5extensions.Principal{ID: "alpha", Valid: true}, `query { users(orderBy: [{id: asc}], first: 3) { items { id batchGreeting(prefix: "bounded") } } }`, nil)
 	if len(response.Errors) != 0 {
 		t.Fatalf("bounded computed query errors=%#v", response.Errors)
 	}
@@ -261,7 +261,7 @@ func TestGeneratedGraphQLOperationStateIsPrincipalLocalUnderConcurrencySQLite(t 
 	p5extensions.ResetProbe()
 	const operations = 32
 	query := `query Isolation($prefix: String!) {
-  ordinary: users(orderBy: [{id: asc}], take: 10) { id name batchGreeting(prefix: $prefix) }
+  ordinary: users(orderBy: [{id: asc}], first: 10) { items { id name batchGreeting(prefix: $prefix) } }
   custom: searchUsers(where: {all: true}) { id name batchGreeting(prefix: $prefix) }
 }`
 	type outcome struct {
@@ -289,7 +289,7 @@ func TestGeneratedGraphQLOperationStateIsPrincipalLocalUnderConcurrencySQLite(t 
 		if result.err != nil || len(result.response.Errors) != 0 {
 			t.Fatalf("concurrent %s response err=%v graphql=%#v", result.principal, result.err, result.response.Errors)
 		}
-		ordinary := p5ExtensionRows(t, result.response.Data["ordinary"])
+		ordinary := p5ExtensionRows(t, p5ExtensionObject(t, result.response.Data["ordinary"])["items"])
 		custom := p5ExtensionRows(t, result.response.Data["custom"])
 		if len(ordinary) != 3 || fmt.Sprint(ordinary) != fmt.Sprint(custom) {
 			t.Fatalf("concurrent %s ordinary/custom=%#v/%#v", result.principal, ordinary, custom)
@@ -332,7 +332,7 @@ func TestGeneratedBatchedComputedCancellationReachesLoaderAcrossProviders(t *tes
 			ctx, cancel := context.WithCancel(context.WithValue(context.Background(), p5ExtensionPrincipalKey{}, p5extensions.Principal{ID: "alpha", Valid: true}))
 			result := make(chan error, 1)
 			go func() {
-				response, err := executeP5ExtensionGraphQLRaw(ctx, server, `query Cancel { users(orderBy: [{id: asc}], take: 1) { id batchGreeting(prefix: "cancel") } }`, nil)
+				response, err := executeP5ExtensionGraphQLRaw(ctx, server, `query Cancel { users(orderBy: [{id: asc}], first: 1) { items { id batchGreeting(prefix: "cancel") } } }`, nil)
 				if err == nil && len(response.Errors) == 0 {
 					err = fmt.Errorf("cancelled computed request returned no GraphQL error: %#v", response.Data)
 				}

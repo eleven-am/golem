@@ -6,6 +6,7 @@ package bind
 import (
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/eleven-am/golem/go/golem"
@@ -65,6 +66,12 @@ func New(compilation compilerir.CompilationIR, limits Limits) (*Binder, error) {
 		for _, contract := range compilation.Contract.Models {
 			if contract.Exposed && int64(contract.Limits.DefaultPageSize) > int64(limits.MaxPageSize) {
 				return nil, fmt.Errorf("GraphQL model %s default page size %d exceeds the MaxPageSize limit %d: raise MaxPageSize or lower the model's default page size", contract.GraphQLName, contract.Limits.DefaultPageSize, limits.MaxPageSize)
+			}
+			if contract.Exposed && slices.Contains(contract.Operations, compilerir.OperationFindMany) {
+				first, _ := contract.Limits.GeneratedListPageSizes()
+				if int64(first) >= int64(limits.MaxPageSize) {
+					return nil, fmt.Errorf("GraphQL model %s default first %d requires one lookahead row within the MaxPageSize limit %d: raise MaxPageSize or lower the model's default page size", contract.GraphQLName, first, limits.MaxPageSize)
+				}
 			}
 		}
 	}
@@ -128,7 +135,7 @@ func (b *Binder) query(input QueryInput) (readir.Request, error) {
 	}
 	allowed := map[string]bool{"where": true}
 	if input.Operation == readir.FindMany {
-		for _, name := range []string{"orderBy", "cursor", "distinct", "skip", "take"} {
+		for _, name := range []string{"orderBy", "distinct", "take"} {
 			allowed[name] = true
 		}
 	}
@@ -181,36 +188,12 @@ func (b *Binder) query(input QueryInput) (readir.Request, error) {
 			}
 			request.OrderBy = orders
 		}
-		if raw, present := args["cursor"]; present {
-			if raw == nil {
-				return readir.Request{}, compileerr.New(compileerr.KindNullNotAllowed, compileerr.DetailNone, compileerr.Path("cursor"))
-			}
-			selector, predicate, cursorErr := state.selector(model, contract, raw, "cursor", 1)
-			if cursorErr != nil {
-				return readir.Request{}, cursorErr
-			}
-			cursor, cursorErr := readir.NewCursor(selector, predicate)
-			if cursorErr != nil {
-				return readir.Request{}, compileerr.Invariant(cursorErr)
-			}
-			request.Cursor = &cursor
-		}
 		if raw, present := args["distinct"]; present {
 			fields, distinctErr := state.distinct(model, contract, raw)
 			if distinctErr != nil {
 				return readir.Request{}, distinctErr
 			}
 			request.Distinct = fields
-		}
-		if raw, present := args["skip"]; present {
-			value, valueErr := exactInt(raw)
-			if valueErr != nil {
-				return readir.Request{}, compileerr.At(valueErr, "skip")
-			}
-			if value < 0 {
-				return readir.Request{}, compileerr.New(compileerr.KindIntegerRange, compileerr.IntegerSkip, compileerr.Path("skip"))
-			}
-			request.Skip = &value
 		}
 		if raw, present := args["take"]; present {
 			value, valueErr := exactInt(raw)

@@ -25,7 +25,7 @@ func TestComputedDTOUsesObjectSelectionAndEncoding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	query, failures := gqlparser.LoadQuery(schema, fmt.Sprintf(`{ %s { value: feed { results { label: kind index } } } }`, contract.Roots.FindMany))
+	query, failures := gqlparser.LoadQuery(schema, fmt.Sprintf(`{ %s { items { value: feed { results { label: kind index } } } } }`, contract.Roots.FindMany))
 	if len(failures) != 0 {
 		t.Fatal(failures)
 	}
@@ -54,7 +54,7 @@ func TestComputedDTOUsesObjectSelectionAndEncoding(t *testing.T) {
 	if err != nil || len(fieldFailures) != 0 {
 		t.Fatalf("encoding=%#v failures=%#v error=%v", encoded, fieldFailures, err)
 	}
-	item := encoded.([]any)[0].(map[string]any)["value"].(map[string]any)["results"].([]any)[0].(map[string]any)
+	item := encoded.(map[string]any)["items"].([]map[string]any)[0]["value"].(map[string]any)["results"].([]any)[0].(map[string]any)
 	if item["label"] != "BASIC_PICK" || item["index"] != int32(1) {
 		t.Fatalf("computed DTO=%#v", item)
 	}

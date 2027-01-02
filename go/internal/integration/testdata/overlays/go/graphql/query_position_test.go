@@ -19,14 +19,17 @@ func (spy *queryPositionExecutionSpy) ExecuteFrozenRead(_ context.Context, reque
 	return nil, golem.RuntimeReadError(golem.CodeForbidden, "position-spy", request.ModelID(), golem.FieldID{}, "position spy stopped before SQL", nil)
 }
 
-func TestGraphQLQueryPositionSpyVisitsWhereOrderCursorDistinctRelationAndCount(t *testing.T) {
+func (spy *queryPositionExecutionSpy) ExecuteGeneratedListPage(ctx context.Context, request golem.FrozenReadRequest) ([]golem.RuntimeModelRow, error) {
+	return spy.ExecuteFrozenRead(ctx, request)
+}
+
+func TestGraphQLQueryPositionSpyVisitsWhereOrderRelationAndCount(t *testing.T) {
 	compilation, bundle := generatedTestCompilation(t)
 	document, err := graphqlschema.Build(compilation)
 	if err != nil {
 		t.Fatal(err)
 	}
 	post := generatedTestContract(t, compilation.Contract, "Post")
-	postSelector := generatedTestSelectorForField(t, post, "id")
 	spy := &queryPositionExecutionSpy{}
 	begins := 0
 	executor, err := NewGeneratedExecutor(GeneratedExecutorConfig[int]{
@@ -51,14 +54,12 @@ func TestGraphQLQueryPositionSpyVisitsWhereOrderCursorDistinctRelationAndCount(t
   ` + post.Roots.FindMany + `(
     where: { title: { contains: "go" } }
     orderBy: [{ createdAt: desc }]
-		cursor: { ` + postSelector + `: "00000000-0000-0000-0000-000000000011" }
-    distinct: [title]
-    take: 2
-  ) {
+    first: 2
+  ) { items {
     id
     comments(where: { body: { contains: "visible" } }, take: 1) { id }
     _count { comments(where: { body: { not: "spam" } }) }
-  }
+  } }
 }`})
 	if begins != 1 || spy.calls != 1 || len(response.Errors) != 1 || response.Errors[0].Extensions["code"] != "FORBIDDEN" {
 		t.Fatalf("response=%#v begins=%d calls=%d", response, begins, spy.calls)
@@ -68,15 +69,11 @@ func TestGraphQLQueryPositionSpyVisitsWhereOrderCursorDistinctRelationAndCount(t
 	if !hasWhere || where.View().RootModelID() != request.ModelID() {
 		t.Fatalf("root where position = %#v/%v", where, hasWhere)
 	}
-	if len(request.OrderBy()) != 1 || request.OrderBy()[0].FieldID() == (golem.FieldID{}) {
+	if len(request.OrderBy()) != 2 || request.OrderBy()[0].FieldID() == (golem.FieldID{}) {
 		t.Fatalf("order position = %#v", request.OrderBy())
 	}
-	cursor, hasCursor := request.Cursor()
-	if !hasCursor || len(cursor.Selector().Fields()) != 1 || cursor.Predicate().View().RootModelID() != request.ModelID() {
-		t.Fatalf("cursor position = %#v/%v", cursor, hasCursor)
-	}
-	if distinct := request.Distinct(); len(distinct) != 1 || distinct[0] == (golem.FieldID{}) {
-		t.Fatalf("distinct position = %#v", distinct)
+	if take, ok := request.Take(); !ok || take != 3 {
+		t.Fatalf("generated lookahead take = %d/%t", take, ok)
 	}
 	relation, count := false, false
 	for _, selection := range request.Selection() {
@@ -124,7 +121,7 @@ func TestGraphQLRefusedQueryInputDoesNotOpenExecutionOrIssueSQL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response := server.Execute(context.Background(), 1, Request{Query: `{ ` + post.Roots.FindMany + `(where: { all: true, title: { equals: "ambiguous" } }) { id } }`})
+	response := server.Execute(context.Background(), 1, Request{Query: `{ ` + post.Roots.FindMany + `(where: { all: true, title: { equals: "ambiguous" } }) { items { id } } }`})
 	if begins != 0 || spy.calls != 0 || len(response.Errors) != 1 || response.Errors[0].Extensions["code"] != "BAD_USER_INPUT" {
 		t.Fatalf("refused input crossed execution boundary: response=%#v begins=%d SQL-spy=%d", response, begins, spy.calls)
 	}

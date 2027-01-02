@@ -245,29 +245,30 @@ func TestMCPGeneratedPrivateRead(t *testing.T) {
 	}
 
 	type boardPage struct {
-		Rows []struct { ID string; Scores [][]string }
+		Items []struct { ID string; Scores [][]string }
 		Next *string
 	}
-	parsePage := func(response gql.Response) boardPage {
+	parsePage := func(value any) boardPage {
 		t.Helper()
-		if len(response.Errors) != 0 { t.Fatalf("board page: %+v", response) }
-		data, err := json.Marshal(response.Data)
+		data, err := json.Marshal(value)
 		if err != nil { t.Fatal(err) }
-		var decoded struct { Boards boardPage }
+		var decoded boardPage
 		if err := json.Unmarshal(data, &decoded); err != nil { t.Fatal(err) }
-		if decoded.Boards.Rows == nil { t.Fatalf("board page lacks its rows array: %s", data) }
-		return decoded.Boards
+		if decoded.Items == nil { t.Fatalf("board page lacks its items array: %s", data) }
+		return decoded
 	}
-	callPage := func(principal string, cursor *string) boardPage {
+	callPage := func(principal string, after *string) boardPage {
 		t.Helper()
-		args := map[string]any{"take": 2}
-		if cursor != nil { args["cursor"] = *cursor }
-		return parsePage(backend.ExecuteMCPTool(ctx, principal, "list_boards", args))
+		args := map[string]any{"first": 2}
+		if after != nil { args["after"] = *after }
+		response := backend.ExecuteMCPTool(ctx, principal, "list_boards", args)
+		if len(response.Errors) != 0 { t.Fatalf("board page: %+v", response) }
+		return parsePage(response.Data)
 	}
 	requireIDs := func(page boardPage, more bool, want ...string) {
 		t.Helper()
 		var ids []string
-		for _, row := range page.Rows {
+		for _, row := range page.Items {
 			ids = append(ids, row.ID)
 			if !reflect.DeepEqual(row.Scores, [][]string{{"fixed arguments"}}) {
 				t.Fatalf("board %s computed output = %v", row.ID, row.Scores)
@@ -287,18 +288,13 @@ func TestMCPGeneratedPrivateRead(t *testing.T) {
 	requireIDs(callPage("row-denied", scoped.Next), false, "4", "5")
 
 	rawList := mcpFixedRequest(t, "list_boards")
-	rawList.Variables = map[string]any{"take": 3, "skip": 1, "cursor": map[string]any{"ID": "2"}}
-	hiddenAnchor := graph.Execute(ctx, "row-denied", rawList)
-	got = backend.ExecuteMCPTool(ctx, "row-denied", "list_boards", map[string]any{"take": 2, "cursor": *first.Next})
-	if len(hiddenAnchor.Errors) != 0 {
-		if !reflect.DeepEqual(got.Data, hiddenAnchor.Data) || !reflect.DeepEqual(got.Errors, hiddenAnchor.Errors) {
-			t.Fatalf("hidden cursor error mismatch: MCP=%+v GraphQL=%+v", got, hiddenAnchor)
-		}
-	} else {
-		if !reflect.DeepEqual(hiddenAnchor.Data, map[string]any{"boards": []any{}}) {
-			t.Fatalf("GraphQL restarted from a hidden anchor: %+v", hiddenAnchor)
-		}
-		requireIDs(parsePage(got), false)
+	rawList.Variables = map[string]any{"first": 2, "after": *first.Next}
+	graphPage := graph.Execute(ctx, "row-denied", rawList)
+	if len(graphPage.Errors) != 0 { t.Fatalf("GraphQL page: %+v", graphPage) }
+	scopedAfter := callPage("row-denied", first.Next)
+	requireIDs(scopedAfter, true, "3", "4")
+	if want := parsePage(graphPage.Data.(map[string]any)["boards"]); !reflect.DeepEqual(scopedAfter, want) {
+		t.Fatalf("cross-caller continuation differs: MCP=%+v GraphQL=%+v", scopedAfter, want)
 	}
 }
 `

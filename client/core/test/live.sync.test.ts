@@ -72,13 +72,13 @@ describe('ordering between responses and events', () => {
     void w.queryClient.refetchQueries({ queryKey: view.query.queryKey, exact: true })
     await until(() => view.fetches() === before + 1)
     await w.updatePost(id, { title: { set: `${mine}-b` } })
-    await until(() => titles(view.data())[0] === `${mine}-b`)
     w.gate.release()
+    await until(() => titles(view.data())[0] === `${mine}-b`)
     await idle(view)
     expect(titles(view.data())).toEqual([`${mine}-b`])
     const shown = view.frames.map((frame) => titles(frame)[0])
     expect(shown.lastIndexOf(`${mine}-a`)).toBeLessThan(shown.indexOf(`${mine}-b`))
-    const database = await w.run<{ posts: Array<{ title: string }> }>(LIST, { t: mine })
+    const database = await w.run<{ posts: { items: Array<{ title: string }> } }>(LIST, { t: mine })
     expect(titles(view.data())).toEqual(titles(database))
   })
 
@@ -86,9 +86,9 @@ describe('ordering between responses and events', () => {
     const w = await fresh()
     const mine = token()
     const id = await w.createPost(`${mine}-a`)
-    const document = 'query($t: String!) { titles: posts(where: { title: { contains: $t } }) { title } bodies: posts(where: { title: { contains: $t } }) { body } }'
+    const document = 'query($t: String!) { titles: posts(where: { title: { contains: $t } }) { items { title } } bodies: posts(where: { title: { contains: $t } }) { items { body } } }'
     const view = watch(w, document, { t: mine })
-    const shown = () => ((view.data() as { titles?: Array<{ title: string }> } | undefined)?.titles ?? []).map((row) => row.title)
+    const shown = () => ((view.data() as { titles?: { items: Array<{ title: string }> } } | undefined)?.titles?.items ?? []).map((row) => row.title)
     await until(() => shown().length === 1)
     await settled(view)
     w.gate.hold()
@@ -96,8 +96,8 @@ describe('ordering between responses and events', () => {
     void w.queryClient.refetchQueries({ queryKey: view.query.queryKey, exact: true })
     await until(() => view.fetches() === before + 1)
     await w.updatePost(id, { title: { set: `${mine}-b` } })
-    await until(() => shown()[0] === `${mine}-b`)
     w.gate.release()
+    await until(() => shown()[0] === `${mine}-b`)
     await idle(view)
     expect(shown()).toEqual([`${mine}-b`])
   })
@@ -138,8 +138,9 @@ describe('ordering between responses and events', () => {
     void w.queryClient.refetchQueries({ queryKey: view.query.queryKey, exact: true })
     await until(() => view.fetches() === before + 1)
     await w.run(DELETE_POST, { id })
-    await until(() => titles(view.data()).length === 1)
+    await until(() => view.data() === undefined)
     w.gate.release()
+    await until(() => titles(view.data()).length === 1)
     await idle(view)
     expect(titles(view.data())).toEqual([`${mine}-stays`])
     expect(view.frames.slice(view.frames.findIndex((frame) => titles(frame).length === 1)).every((frame) => titles(frame).length === 1)).toBe(true)
@@ -209,7 +210,7 @@ describe('coalescing', () => {
       )
       ids.push(...created.map((one) => one.createPost.id))
     }
-    const document = 'query($t: String!) { posts(where: { published: { equals: true }, title: { contains: $t } }, take: 100) { title } }'
+    const document = 'query($t: String!) { posts(where: { published: { equals: true }, title: { contains: $t } }, first: 100) { items { title } } }'
     const view = watch(w, document, { t: mine })
     await until(() => w.live.statusOf(view.query)?.state === 'LIVE' && view.data() !== undefined)
     expect(titles(view.data())).toHaveLength(0)

@@ -123,7 +123,7 @@ func BenchmarkP8ExternalReferenceApplication(b *testing.B) {
 		b.ReportAllocs()
 		b.ResetTimer()
 		for iteration := 0; iteration < b.N; iteration++ {
-			response := f.graphQL(`query { posts(orderBy: [{id: asc}], take: 128) { id displayCode(prefix: "bench-") } }`)
+			response := f.graphQL(`query { posts(orderBy: [{id: asc}], first: 128) { items { id displayCode(prefix: "bench-") } } }`)
 			if len(response.Errors) != 0 {
 				b.Fatalf("GraphQL errors=%v", response.Errors)
 			}
@@ -274,15 +274,17 @@ func (f *fixture) statementConnection() {
 	}
 
 	f.trace.reset()
-	response := f.graphQL(`query { posts(orderBy: [{id: asc}], take: 64) { id title author { id handle } comments { id body } _count { comments } } }`)
+	response := f.graphQL(`query { posts(orderBy: [{id: asc}], first: 64) { items { id title author { id handle } comments { id body } _count { comments } } } }`)
 	if len(response.Errors) != 0 {
 		f.t.Fatalf("GraphQL errors=%v", response.Errors)
 	}
 	var data struct {
-		Posts []json.RawMessage `json:"posts"`
+		Posts struct {
+			Items []json.RawMessage `json:"items"`
+		} `json:"posts"`
 	}
-	if err := json.Unmarshal(response.Data, &data); err != nil || len(data.Posts) != 64 {
-		f.t.Fatalf("GraphQL rows=%d error=%v", len(data.Posts), err)
+	if err := json.Unmarshal(response.Data, &data); err != nil || len(data.Posts.Items) != 64 {
+		f.t.Fatalf("GraphQL rows=%d error=%v", len(data.Posts.Items), err)
 	}
 	assertReadPlan(f.t, f.trace.snapshot(), 64)
 	assertOne(f.t, f.trace.snapshot(), observe.KindGraphQL, observe.OperationGraphQLQuery, 1)
@@ -297,7 +299,7 @@ func (f *fixture) relationDepthBounds() {
 		selection = "replies { " + selection + " }"
 	}
 	f.trace.reset()
-	response := f.graphQL("query { comments(take: 1) { " + selection + " } }")
+	response := f.graphQL("query { comments(first: 1) { items { " + selection + " } } }")
 	if len(response.Errors) == 0 {
 		f.t.Fatal("over-depth recursive relation selection was accepted")
 	}
@@ -644,7 +646,7 @@ func (f *fixture) computedBatchConcurrency() {
 		go func(probe *batchProbe) {
 			defer group.Done()
 			ctx := social.WithPostDisplayCodeLoaderObserver(f.ctx, probe)
-			response := f.graphQLContext(ctx, `query { posts(orderBy: [{id: asc}], take: 128) { id displayCode(prefix: "load-") } }`)
+			response := f.graphQLContext(ctx, `query { posts(orderBy: [{id: asc}], first: 128) { items { id displayCode(prefix: "load-") } } }`)
 			if len(response.Errors) != 0 {
 				f.t.Errorf("computed GraphQL errors=%v", response.Errors)
 			}

@@ -288,7 +288,7 @@ func (policy *documentCheckPolicy) prepareRequest(request Request, byteLimitsChe
 	if bound := resolvedInputLimit(policy.schema, definition, document.Fragments, coerced, limits); bound != nil {
 		return fail(limitError(bound, limits.valueOf(bound), nil))
 	}
-	complexity, err := operationComplexity(definition.SelectionSet, document.Fragments, coerced, policy.listBounds, map[string]bool{}, false)
+	complexity, err := operationComplexity(definition.SelectionSet, document.Fragments, coerced, policy.listBounds, map[string]bool{}, false, complexityPage{})
 	if err != nil {
 		return fail(invalidDocumentError())
 	}
