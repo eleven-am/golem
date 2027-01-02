@@ -58,6 +58,7 @@ type ProviderInput struct {
 type File struct {
 	ImportPath, PackageName, Path string
 	Source                        []byte
+	Data                          []DataFile
 }
 
 func Emit(request Request) (File, error) {
@@ -245,6 +246,9 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 		}
 	}
 	fmt.Fprintf(&source, "\npackage %s\n\n", request.AppPackage.PackageName)
+	if bundle != nil {
+		imports.aliases["embed"] = "_"
+	}
 	imports.write(&source)
 	subscribedPackages := subscriptionPackages(request.Schema.Model, request.Schema.Contract)
 	if bundle == nil {
@@ -331,22 +335,7 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 		}
 	}
 	source.WriteString("}\n")
-	fmt.Fprintf(&source, "\nvar golemGeneratedBundle = %s.OnceValue(func() %s.SchemaBundle {\n", syncAlias, golem)
-	fmt.Fprintf(&source, "\treturn %s.GeneratedSchemaBundle(\n", golem)
-	source.WriteString("\t\tgolemGeneratedGenerationDigest(),\n")
-	fmt.Fprintf(&source, "\t\t%q,\n\t\t%q,\n", request.GeneratorVersion, request.TemplateABIVersion)
-	fmt.Fprintf(&source, "\t\t%s,\n", documentLiteral(golem, bundle.model))
-	fmt.Fprintf(&source, "\t\t%s,\n", documentLiteral(golem, bundle.contract))
-	for _, provider := range bundle.providers {
-		if len(provider.migrationManifest) == 0 {
-			fmt.Fprintf(&source, "\t\t%s.GeneratedProviderSchemaDocument(%s, %s, %s),\n", golem, providerLiteral(golem, provider.provider), digestLiteral(golem, provider.systemFingerprint), documentLiteral(golem, provider.document))
-		} else if len(provider.migrationModel) != 0 {
-			fmt.Fprintf(&source, "\t\t%s.GeneratedProviderSchemaDocumentWithMigration(%s, %s, %s, %s.GeneratedMigrationManifestDocumentWithModel(golemGeneratedGenerationDigest(), %s, []byte(%q), []byte(%q))),\n", golem, providerLiteral(golem, provider.provider), digestLiteral(golem, provider.systemFingerprint), documentLiteral(golem, provider.document), golem, providerLiteral(golem, provider.provider), string(provider.migrationManifest), string(provider.migrationModel))
-		} else {
-			fmt.Fprintf(&source, "\t\t%s.GeneratedProviderSchemaDocumentWithMigration(%s, %s, %s, %s.GeneratedMigrationManifestDocument(golemGeneratedGenerationDigest(), %s, []byte(%q))),\n", golem, providerLiteral(golem, provider.provider), digestLiteral(golem, provider.systemFingerprint), documentLiteral(golem, provider.document), golem, providerLiteral(golem, provider.provider), string(provider.migrationManifest))
-		}
-	}
-	source.WriteString("\t)\n})\n")
+	data := emitEmbeddedBundle(&source, request, golem, syncAlias, bundle)
 	fmt.Fprintf(&source, "\nfunc GolemGeneratedSchemaBundle() %s.SchemaBundle { return golemGeneratedBundle() }\n", golem)
 	fmt.Fprintf(&source, "\nfunc GolemGeneratedApplicationDescriptors() (%s.ApplicationDescriptors, error) {\n", golem)
 	fmt.Fprintf(&source, "\treturn %s.GeneratedApplicationDescriptors(golemGeneratedGenerationDigest(),\n", golem)
@@ -387,7 +376,9 @@ func emitRegistry(request Request, bundle *preparedBundle) (File, error) {
 		source.WriteString("\t)\n}\n")
 	}
 	emitRuntimeSurface(&source, actorType, contextAlias, fmtAlias, providerAlias, embeddingAlias, queueAlias, golem, golemRuntime, queryplanAlias, eventsAlias, observeAlias, models, modelAliases, contractModels(request.Schema.Contract), semantic, fulltext, extensions, len(mutations) != 0, len(customQueries(request.Schema.Contract)) != 0, len(transactionOperations) != 0, len(pages) != 0, request.Schema.Contract.DataIncarnation != nil, request.MCP)
-	return formatRegistry(request, source)
+	file, err := formatRegistry(request, source)
+	file.Data = data
+	return file, err
 }
 
 func pageQueries(contract ir.ContractIR) []ir.CustomOperationContractIR {
@@ -1064,10 +1055,6 @@ func digestLiteral(golem string, digest [32]byte) string {
 		values[index] = fmt.Sprintf("0x%02x", value)
 	}
 	return golem + ".SchemaDigest{" + strings.Join(values, ", ") + "}"
-}
-
-func documentLiteral(golem string, document preparedDocument) string {
-	return fmt.Sprintf("%s.GeneratedSchemaDocument(%d, %d, %s, []byte(%q))", golem, document.formatVersion, document.canonicalVersion, digestLiteral(golem, document.fingerprint), string(document.payload))
 }
 
 func providerLiteral(golem string, provider ir.Provider) string {

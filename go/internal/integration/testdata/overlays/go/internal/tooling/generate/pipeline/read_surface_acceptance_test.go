@@ -153,7 +153,7 @@ func DefineSchema(schema *golem.Schema) {
 	})
 	result := reviewed.Result
 	for _, artifact := range result.Prospective.Artifacts {
-		if artifact.Kind != manifest.ArtifactModelGo && artifact.Kind != manifest.ArtifactEventGo && artifact.Kind != manifest.ArtifactBindingsGo && artifact.Kind != manifest.ArtifactRegistryGo && artifact.Kind != manifest.ArtifactGraphQLGo && artifact.Kind != manifest.ArtifactGraphQLSDL {
+		if artifact.Kind != manifest.ArtifactModelGo && artifact.Kind != manifest.ArtifactEventGo && artifact.Kind != manifest.ArtifactBindingsGo && artifact.Kind != manifest.ArtifactRegistryGo && artifact.Kind != manifest.ArtifactRegistryData && artifact.Kind != manifest.ArtifactGraphQLGo && artifact.Kind != manifest.ArtifactGraphQLSDL {
 			continue
 		}
 		writePipelineAcceptanceFile(t, root, artifact.Path, string(artifact.Content))

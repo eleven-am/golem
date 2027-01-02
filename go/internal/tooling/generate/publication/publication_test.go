@@ -420,3 +420,31 @@ func write(t *testing.T, directory, relative, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestStaleRegistryDataRequiresExactOwnedContent(t *testing.T) {
+	directory := t.TempDir()
+	data := manifest.Artifact{
+		Path:    "app/zz_golem_schema_contract.json",
+		Kind:    manifest.ArtifactRegistryData,
+		Content: []byte("{}"),
+	}
+	first := build(t, data)
+	if _, err := Apply(context.Background(), Request{ModuleDir: directory, Prospective: first}); err != nil {
+		t.Fatal(err)
+	}
+	write(t, directory, data.Path, "{\"edited\":true}")
+	empty := build(t)
+	if _, err := Apply(context.Background(), Request{ModuleDir: directory, Prospective: empty}); err == nil {
+		t.Fatal("stale removal of modified registry data succeeded")
+	}
+	if got := read(t, directory, data.Path); got != "{\"edited\":true}" {
+		t.Fatalf("modified data was overwritten: %q", got)
+	}
+	write(t, directory, data.Path, string(data.Content))
+	if _, err := Apply(context.Background(), Request{ModuleDir: directory, Prospective: empty}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, filepath.FromSlash(data.Path))); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("owned stale registry data remains: %v", err)
+	}
+}

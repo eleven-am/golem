@@ -14,8 +14,6 @@ const (
 	DefaultGolemImportPath = "github.com/eleven-am/golem/go/golem"
 	// BootstrapFilename is the stable filename used for every emitted package.
 	BootstrapFilename = "zz_golem_bootstrap.go"
-	// FinalFilename is the manifest-owned descriptor file emitted after typed discovery.
-	FinalFilename = "zz_golem_models.gen.go"
 )
 
 // PackageSpec supplies the Go package information that is intentionally absent

@@ -85,3 +85,19 @@ func TestInterpretListMaximaAcceptsDeclaredBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestInterpretRejectsInvalidComputedScalarPointers(t *testing.T) {
+	result := interpretBounds(t)
+	signature, batch := 0, 0
+	for _, diagnostic := range result.Diagnostics {
+		switch diagnostic.Code {
+		case "P5_COMPUTED_SIGNATURE":
+			signature++
+		case "P5_COMPUTED_BATCH_SIGNATURE":
+			batch++
+		}
+	}
+	if signature != 2 || batch != 1 {
+		t.Fatalf("want two scalar resolver signature errors and one batch signature error, got %d and %d: %v", signature, batch, result.Diagnostics)
+	}
+}

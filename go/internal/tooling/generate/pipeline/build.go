@@ -476,6 +476,13 @@ func emitArtifacts(compiled compile.Result, request Request, compilation ir.Comp
 		return nil, err
 	}
 	artifacts = append(artifacts, artifact)
+	for _, data := range application.Data {
+		path, err := moduleRelative(compiled.ModuleDir, data.Path)
+		if err != nil {
+			return nil, err
+		}
+		artifacts = append(artifacts, manifest.Artifact{Path: path, Kind: manifest.ArtifactRegistryData, Content: data.Content})
+	}
 	if graphqlSchema != nil {
 		graphqlArtifacts, err := emitGraphQLArtifacts(compiled, request, compilation, *graphqlSchema, contractFingerprint, digest, generatorVersion, templateABI)
 		if err != nil {
@@ -678,33 +685,6 @@ func graphqlMutationModels(compilation ir.CompilationIR) []graphqlcodegen.Mutati
 	return result
 }
 
-func goArtifact(moduleDir, filePath string, kind manifest.ArtifactKind, content []byte) (manifest.Artifact, error) {
-	relative, err := moduleRelative(moduleDir, filePath)
-	if err != nil {
-		return manifest.Artifact{}, err
-	}
-	return manifest.Artifact{Path: relative, Kind: kind, Content: append([]byte(nil), content...), GeneratedHeader: manifest.GeneratedHeader}, nil
-}
-
-func moduleRelative(moduleDir, value string) (string, error) {
-	if !filepath.IsAbs(value) {
-		value = filepath.Join(moduleDir, value)
-	}
-	absolute, err := filepath.Abs(value)
-	if err != nil {
-		return "", err
-	}
-	root, err := filepath.Abs(moduleDir)
-	if err != nil {
-		return "", err
-	}
-	relative, err := filepath.Rel(root, absolute)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("generated artifact %q is outside module root", value)
-	}
-	return filepath.ToSlash(relative), nil
-}
-
 func buildManifest(modelFingerprint, contractFingerprint ir.Fingerprint, providers []ProviderResult, migrationDocuments map[ir.Provider]reviewedMigrationDocument, artifacts []manifest.Artifact, generatorVersion, templateABI string) (manifest.Result, error) {
 	fingerprints := make([]manifest.ProviderFingerprint, len(providers))
 	for index, provider := range providers {
@@ -735,7 +715,7 @@ func compileProspective(ctx context.Context, compiled compile.Result, request Re
 		patterns[model.Go.PackagePath] = true
 	}
 	for _, artifact := range artifacts {
-		if !isGoArtifact(artifact.Kind) {
+		if !isGoArtifact(artifact.Kind) && artifact.Kind != manifest.ArtifactRegistryData {
 			continue
 		}
 		absolute := filepath.Join(compiled.ModuleDir, filepath.FromSlash(artifact.Path))

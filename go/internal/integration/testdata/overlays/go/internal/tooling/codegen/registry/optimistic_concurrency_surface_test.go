@@ -154,7 +154,7 @@ func nonVersioned(ctx context.Context, client generated.CallerUserClient[string]
 	_, _ = client.DeleteMany(ctx, golem.All[models.User]())
 }
 `,
-	}, "generated/"+Filename, final.Source)
+	}, "generated/"+Filename, final)
 }
 
 func TestNonVersionedRegistryEmissionBytesRemainFrozenAcrossConcurrencyBranch(t *testing.T) {
@@ -176,7 +176,7 @@ func (app *App[P]) WaitForEventDelivery(ctx context.Context) error {
 		t.Fatal("generated event delivery wait differs from the expected addition")
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Replace(source, waitForDelivery, "", 1))))
-	const want = "cdb59001ac0a1ba22e3b1a7116faafdb5fbd37274052ad026fdee7e4532736f2"
+	const want = "bea46eedfe281f8ad8bee5becf64d52386fbbd572b50f321cab3f603086a07b2"
 	if digest != want {
 		t.Fatalf("non-versioned registry source digest=%s; want %s", digest, want)
 	}

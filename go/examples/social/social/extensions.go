@@ -24,10 +24,10 @@ func (Post) DefineGraphQL(graphql *golem.GraphQLModel[Post]) {
 }
 
 // Excerpt returns the first part of the readable post body.
-func (Post) Excerpt(_ context.Context, row golem.Row[Post], arguments ExcerptArgs) (string, error) {
+func (Post) Excerpt(_ context.Context, row golem.Row[Post], arguments ExcerptArgs) (*string, error) {
 	body, present := golem.Value(row, Posts.Body).Get()
 	if !present {
-		return "", golem.MaskedDependency("excerpt", "body")
+		return nil, golem.MaskedDependency("excerpt", "body")
 	}
 	maximum := int(arguments.Maximum)
 	if maximum <= 0 || maximum > 280 {
@@ -37,7 +37,8 @@ func (Post) Excerpt(_ context.Context, row golem.Row[Post], arguments ExcerptArg
 	if len(runes) > maximum {
 		runes = runes[:maximum]
 	}
-	return string(runes), nil
+	excerpt := string(runes)
+	return &excerpt, nil
 }
 
 type PostDisplayCodeLoaderObserver interface {

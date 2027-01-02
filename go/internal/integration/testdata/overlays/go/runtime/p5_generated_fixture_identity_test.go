@@ -211,7 +211,11 @@ func TestP6GeneratedArtifactsAreByteIdenticalAcrossShuffleAndRepeat(t *testing.T
 			}
 		}
 	}
-	assertArtifactContains("runtime/testdata/p5social/zz_golem_models.gen.go", "func (golemGeneratedPostFields) Aggregate", "func (golemGeneratedPostFields) Scope")
+	postFiles, err := filepath.Glob(filepath.Join(directory, "zz_golem_model_post_*.gen.go"))
+	if err != nil || len(postFiles) != 1 {
+		t.Fatalf("generated Post owner files: %v, error: %v", postFiles, err)
+	}
+	assertArtifactContains("runtime/testdata/p5social/"+filepath.Base(postFiles[0]), "func (golemGeneratedPostFields) Aggregate", "func (golemGeneratedPostFields) Scope")
 	assertArtifactContains("runtime/testdata/p5social/zz_golem_registry.gen.go", "func (client CallerPostClient[P]) Scoped", "func (client CallerPostClient[P]) GroupBy")
 	assertArtifactContains("runtime/testdata/p5social/zz_golem_graphql.schema.graphqls", "aggregatePosts", "groupByPosts", "relationGroupByPosts")
 }

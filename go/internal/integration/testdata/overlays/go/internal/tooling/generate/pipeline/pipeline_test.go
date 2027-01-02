@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -74,6 +73,7 @@ func TestBuildCleanCheckoutAcrossActorModelAndApplicationPackages(t *testing.T) 
 		}
 	}
 	var registrySource string
+	registryData := map[string][]byte{}
 	var graphqlGo, graphqlSDL bool
 	for _, artifact := range result.Prospective.Artifacts {
 		if isGoArtifact(artifact.Kind) {
@@ -83,8 +83,14 @@ func TestBuildCleanCheckoutAcrossActorModelAndApplicationPackages(t *testing.T) 
 				}
 			}
 		}
-		if artifact.Kind == manifest.ArtifactModelGo && !bytes.Contains(artifact.Content, []byte("GeneratedStampedPackageDescriptors")) {
-			t.Fatalf("final model artifact %s is not generation-stamped", artifact.Path)
+		if artifact.Kind == manifest.ArtifactModelGo {
+			descriptors := filepath.Base(artifact.Path) == "zz_golem_model_descriptors.gen.go"
+			if bytes.Contains(artifact.Content, []byte("GeneratedStampedPackageDescriptors")) != descriptors {
+				t.Fatalf("final model artifact %s violates package descriptor ownership", artifact.Path)
+			}
+		}
+		if artifact.Kind == manifest.ArtifactRegistryData {
+			registryData[filepath.Base(artifact.Path)] = artifact.Content
 		}
 		if artifact.Kind == manifest.ArtifactBindingsGo && !bytes.Contains(artifact.Content, []byte("GeneratedStampedPackageBindings")) {
 			t.Fatalf("final binding artifact %s is not generation-stamped", artifact.Path)
@@ -124,18 +130,23 @@ func TestBuildCleanCheckoutAcrossActorModelAndApplicationPackages(t *testing.T) 
 	}
 	modelBytes, _ := ir.CanonicalModel(result.Compilation.Model)
 	contractBytes, _ := ir.CanonicalContract(result.Compilation.Contract)
-	for _, payload := range [][]byte{modelBytes, contractBytes} {
-		if !strings.Contains(registrySource, strconv.Quote(string(payload))) {
-			t.Fatal("application registry does not embed the exact canonical logical schema payload")
-		}
+	expectedData := map[string][]byte{
+		"zz_golem_schema_model.json":    modelBytes,
+		"zz_golem_schema_contract.json": contractBytes,
 	}
 	for _, provider := range result.Providers {
 		payload, encodeErr := physical.CanonicalEncode(provider.Schema)
 		if encodeErr != nil {
 			t.Fatal(encodeErr)
 		}
-		if !strings.Contains(registrySource, strconv.Quote(string(payload))) {
-			t.Fatalf("application registry does not embed exact %s physical schema payload", provider.Provider.Provider)
+		expectedData["zz_golem_schema_"+string(provider.Provider.Provider)+".bin"] = payload
+	}
+	if len(registryData) != len(expectedData) {
+		t.Fatalf("registry schema document count = %d, want %d", len(registryData), len(expectedData))
+	}
+	for name, payload := range expectedData {
+		if !bytes.Equal(registryData[name], payload) || !strings.Contains(registrySource, "//go:embed "+name+"\n") {
+			t.Fatalf("application registry does not embed exact canonical payload %s", name)
 		}
 	}
 	if !strings.Contains(registrySource, "func GolemGeneratedSchemaBundle() golem.SchemaBundle") || strings.Contains(registrySource, "internal/compiler/ir") || strings.Contains(registrySource, "internal/physical") {

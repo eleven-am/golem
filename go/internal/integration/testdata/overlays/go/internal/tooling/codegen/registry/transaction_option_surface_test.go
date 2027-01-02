@@ -82,5 +82,5 @@ func transactions(ctx context.Context, caller *generated.Caller[string], system 
 	_ = system.Transaction(ctx, func(*generated.SystemTx[string]) error { return nil }, golem.Isolation(golem.ReadCommitted))
 }
 `,
-	}, "generated/"+Filename, final.Source)
+	}, "generated/"+Filename, final)
 }

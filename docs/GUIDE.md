@@ -1,6 +1,6 @@
 # Golem user guide
 
-**Go module:** `go/v0.14.5`
+**Go module:** `go/v0.14.6`
 **TypeScript / React client:** `0.3.9`
 
 Golem has two independently released backend implementations. Start with the Go
@@ -11,8 +11,8 @@ with the Go module. The browser client described here targets the Go live protoc
 Use Go 1.26.12 or later and matching CLI/library versions. Install the Go module:
 
 ```sh
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.5
-go get github.com/eleven-am/golem/go@v0.14.5
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.6
+go get github.com/eleven-am/golem/go@v0.14.6
 ```
 
 `golem` runs the `go` command of the Go release it was built with, which must be
@@ -83,11 +83,11 @@ The example is a note-taking application on SQLite.
 ### 1. A module and a schema
 
 ```
-go install github.com/eleven-am/golem/go/cmd/golem@v0.14.5
+go install github.com/eleven-am/golem/go/cmd/golem@v0.14.6
 mkdir notes-app && cd notes-app
 go mod init example.com/notes
-go get github.com/eleven-am/golem/go@v0.14.5
-go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.5
+go get github.com/eleven-am/golem/go@v0.14.6
+go get github.com/eleven-am/golem/go/provider/sqlite@v0.14.6
 ```
 
 A schema is ordinary Go. One file declares the actor, the models, and the
@@ -2449,6 +2449,21 @@ non-null member. All members must be nullable; zero choices, multiple choices
 and a null choice are rejected before the resolver runs. This is separate from
 ordinary nullable input semantics. The compiled DTO/input schema linked above
 includes nested patches and an exactly-one playback target.
+
+##### Computed scalar nullability
+
+For a computed field declared with a built-in GraphQL scalar constructor,
+the resolver's Go result determines the generated field's nullability.
+For example, a resolver returning `(*time.Time, error)` with
+`golem.GraphQLDateTime()` produces a nullable `DateTime` field. A nil
+pointer returns GraphQL null, and a non-nil pointer uses the usual scalar
+encoding. Returning `(time.Time, error)` produces `DateTime!`.
+Explicit `.NonNull()` requires the value type. For batch loaders, the map's
+value type determines nullability in the same way.
+
+When regenerating an existing application, computed scalar fields declared
+with a plain value resolver and no `.NonNull()` become non-null in the schema.
+Use a pointer result when the field should remain nullable.
 
 <a id="application-how-many-items-a-list-may-hold"></a>
 
@@ -8383,6 +8398,21 @@ Posts.Select(Posts.All(), Posts.Author.Select(Users.All().Except(Users.Email)))
 
 The selection still runs through the caller’s read policy and field masks.
 Review wildcard selections when adding fields to a model.
+
+### go/v0.14.6
+
+Upgrade the lockstep Go modules to v0.14.6 and the optional MCP adapter to
+v0.1.6. Run `golem generate` and commit the regenerated Go files and schema
+data files. The registry embeds those files at build time. The generator
+replaces the former combined model file with one file per model and removes
+the old file from its owned output.
+
+Built-in computed scalars infer GraphQL nullability from the resolver result.
+A pointer result can return `nil` for GraphQL `null`. A value result now
+generates a non-null field. To preserve an existing nullable contract, use
+the pointer form, such as `(*time.Time, error)` for `GraphQLDateTime()`.
+An explicit `.NonNull()` still requires a value result. Regenerate clients
+against the updated schema.
 
 ### go/v0.14.5
 
