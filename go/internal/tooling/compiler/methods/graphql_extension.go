@@ -195,7 +195,7 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 		if !valid {
 			return
 		}
-		resultWitness = computedResultWitness(&resultType, resultWitness, signature, false)
+		resultWitness, resultType.Nullable = computedResultWitness(resultType, resultWitness, signature, false)
 		callable.ReadScope = validScopedComputedCallable(signature, model, resultWitness, in.config.GolemImportPath, in.config.Compilation.Model.Schema.PackagePath)
 		if !callable.ReadScope && !validComputedCallable(signature, model, resultWitness, in.config.GolemImportPath) {
 			in.errorAt("P5_COMPUTED_SIGNATURE", "computed resolver must accept context, an optional generated ReadScope, Row[Model], and Args and return (Result, error)", call.Args[resolverIndex])
@@ -220,7 +220,7 @@ func (in *interpreter) evalComputedField(call *ast.CallExpr, parameter *types.Va
 		if !valid {
 			return
 		}
-		resultWitness = computedResultWitness(&resultType, resultWitness, signature, true)
+		resultWitness, resultType.Nullable = computedResultWitness(resultType, resultWitness, signature, true)
 		keyType := in.modelFieldType(model, keySymbol.Name)
 		callable.ReadScope = validScopedBatchCallable(signature, model, keyType, resultWitness, in.config.GolemImportPath, in.config.Compilation.Model.Schema.PackagePath)
 		if keyType == nil || (!callable.ReadScope && !validBatchCallable(signature, keyType, resultWitness, in.config.GolemImportPath)) {

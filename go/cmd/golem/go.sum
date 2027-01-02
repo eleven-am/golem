@@ -14,7 +14,7 @@ github.com/dgryski/trifles v0.0.0-20260922202040-4f260e6f130b h1:mk56NEXxlYtqkzZ
 github.com/dgryski/trifles v0.0.0-20260922202040-4f260e6f130b/go.mod h1:if7Fbed8SFyPtHLHbg49SI7NAdJiC5WIA09pe59rfAA=
 github.com/eleven-am/golem/go v0.14.6 h1:GsWoqbAFbW6XOJSK31BHJXnCe+7u0hHhQ12njml0GEs=
 github.com/eleven-am/golem/go v0.14.6/go.mod h1:L3pkEtxE5r9n9CiY4B3l2KLYSmHbaDiko5YZbzlPIyU=
-github.com/eleven-am/golem/go/internal/tooling v0.14.6 h1:gN4WTBhrNwSYw+ISO021yhQygb3eDukV668I3lPllCQ=
+github.com/eleven-am/golem/go/internal/tooling v0.14.6 h1:cNl7A1hXAITaiSqpA2AFux0nvz/28+AQifv9lJqkSjs=
 github.com/eleven-am/golem/go/internal/tooling v0.14.6/go.mod h1:O5fEtJCGdj7XBWeCDTAsY+VvEuf1eqWNXhTspXKLU9o=
 github.com/eleven-am/golem/go/provider/postgresql v0.14.6 h1:tgbwXY4EdkIQQuNHgTUSK0oPF0DDzAkKZUbZOGCETls=
 github.com/eleven-am/golem/go/provider/postgresql v0.14.6/go.mod h1:myJfl3BAt0jflVlVvPRo8MKEhbyXiHzWCJOsZQXQEb0=

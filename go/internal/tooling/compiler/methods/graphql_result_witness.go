@@ -6,27 +6,26 @@ import (
 	"github.com/eleven-am/golem/go/internal/compiler/ir"
 )
 
-// Only a direct built-in scalar can select its output nullability from the
-// resolver result. List element witnesses and explicit NonNull stay exact.
-func computedResultWitness(result *ir.GraphQLTypeIR, witness types.Type, signature *types.Signature, batched bool) types.Type {
+// computedResultWitness infers nullability for a direct built-in scalar.
+// List elements and explicit NonNull keep their declared witnesses.
+func computedResultWitness(result ir.GraphQLTypeIR, witness types.Type, signature *types.Signature, batched bool) (types.Type, bool) {
 	if result.Kind != ir.GraphQLTypeScalar || !result.Nullable || signature.Results().Len() != 2 {
-		return witness
+		return witness, result.Nullable
 	}
 	actual := signature.Results().At(0).Type()
 	if batched {
 		values, ok := actual.(*types.Map)
 		if !ok {
-			return witness
+			return witness, result.Nullable
 		}
 		actual = values.Elem()
 	}
 
 	pointer := types.NewPointer(witness)
-	result.Nullable = types.Identical(actual, pointer)
-	if result.Nullable {
-		return pointer
+	if types.Identical(actual, pointer) {
+		return pointer, true
 	}
-	return witness
+	return witness, false
 }
 
 func graphQLTypeWitness(value types.Type, golemPath string) types.Type {

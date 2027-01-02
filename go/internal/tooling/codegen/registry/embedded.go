@@ -12,20 +12,27 @@ type DataFile struct {
 	Content []byte
 }
 
-func emitEmbeddedBundle(source *bytes.Buffer, request Request, golem, syncAlias string, bundle *preparedBundle) []DataFile {
-	var files []DataFile
-	embed := func(name string, payload []byte) string {
-		if len(payload) == 0 {
-			return ""
-		}
-		filename := "zz_golem_schema_" + name
-		variable := fmt.Sprintf("golemGeneratedSchemaData%d", len(files))
-		files = append(files, DataFile{Path: filepath.Join(request.AppPackage.Directory, filename), Content: payload})
-		fmt.Fprintf(source, "\n//go:embed %s\nvar %s []byte\n", filename, variable)
-		return variable
+type embeddedSchemaFiles struct {
+	source    *bytes.Buffer
+	directory string
+	files     []DataFile
+}
+
+func (output *embeddedSchemaFiles) add(name string, payload []byte) string {
+	if len(payload) == 0 {
+		return ""
 	}
-	model := embed("model.json", bundle.model.payload)
-	contract := embed("contract.json", bundle.contract.payload)
+	filename := "zz_golem_schema_" + name
+	variable := fmt.Sprintf("golemGeneratedSchemaData%d", len(output.files))
+	output.files = append(output.files, DataFile{Path: filepath.Join(output.directory, filename), Content: payload})
+	fmt.Fprintf(output.source, "\n//go:embed %s\nvar %s []byte\n", filename, variable)
+	return variable
+}
+
+func emitEmbeddedBundle(source *bytes.Buffer, request Request, golem, syncAlias string, bundle *preparedBundle) []DataFile {
+	output := embeddedSchemaFiles{source: source, directory: request.AppPackage.Directory}
+	model := output.add("model.json", bundle.model.payload)
+	contract := output.add("contract.json", bundle.contract.payload)
 	type embeddedProvider struct {
 		preparedProvider
 		schema, manifest, reviewedModel string
@@ -35,9 +42,9 @@ func emitEmbeddedBundle(source *bytes.Buffer, request Request, golem, syncAlias 
 		name := string(provider.provider)
 		providers = append(providers, embeddedProvider{
 			preparedProvider: provider,
-			schema:           embed(name+".bin", provider.document.payload),
-			manifest:         embed(name+"_migration.json", provider.migrationManifest),
-			reviewedModel:    embed(name+"_reviewed_model.json", provider.migrationModel),
+			schema:           output.add(name+".bin", provider.document.payload),
+			manifest:         output.add(name+"_migration.json", provider.migrationManifest),
+			reviewedModel:    output.add(name+"_reviewed_model.json", provider.migrationModel),
 		})
 	}
 	fmt.Fprintf(source, "\nvar golemGeneratedBundle = %s.OnceValue(func() %s.SchemaBundle {\n", syncAlias, golem)
@@ -56,7 +63,7 @@ func emitEmbeddedBundle(source *bytes.Buffer, request Request, golem, syncAlias 
 		}
 	}
 	source.WriteString("\t)\n})\n")
-	return files
+	return output.files
 }
 
 func documentLiteral(golem string, document preparedDocument, payload string) string {
